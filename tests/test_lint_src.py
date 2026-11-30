@@ -3,6 +3,7 @@
 import pytest
 
 import lint_src
+import wbre_config
 
 BANNED = [
     'asm("nop");',
@@ -47,3 +48,40 @@ def test_line_numbers_survive_stripping():
 
 def test_repo_sources_clean():
     assert lint_src.main([]) == 0
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        '#pragma GCC diagnostic ignored "-Wall"\n',
+        "#pragma clang loop unroll(disable)\n",
+        "__attribute__((noinline)) int f();\n",
+        "int f() __attribute__((__always_inline__));\n",
+        "__attribute__((unused, cold)) void g();\n",
+        "int x; // NOLINT\n",
+        "// clang-format off\n",
+    ],
+)
+def test_strict_banned(src):
+    assert lint_src.lint_text(src, strict=True), src
+    assert not lint_src.lint_text(src), "strict rules must not apply outside src/include"
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        "#pragma once\n",
+        "#pragma pack(push, 1)\n",
+        "__attribute__((noreturn)) void die();\n",
+        "int hot_path_count; int coldness;\n",
+        "// the original inlines this\n",
+    ],
+)
+def test_strict_allowed(src):
+    assert not lint_src.lint_text(src, strict=True), src
+
+
+def test_strict_dirs():
+    assert lint_src.is_strict(wbre_config.ROOT / "src" / "rgl" / "x.cpp")
+    assert lint_src.is_strict(wbre_config.ROOT / "include" / "x.h")
+    assert not lint_src.is_strict(wbre_config.ROOT / "hook" / "wbre_loader.cpp")

@@ -44,6 +44,15 @@ def image() -> str:
 
 
 def ensure_sysroot() -> Path:
+    chroot = os.environ.get("WBRE_TOOLCHAIN_CHROOT")  # agent sandbox: same image rootfs, no docker
+    if chroot:
+        stamp = SYSROOT / ".image"
+        if not (stamp.exists() and stamp.read_text() == "chroot"):
+            shutil.rmtree(SYSROOT, ignore_errors=True)
+            for d in COPY:
+                shutil.copytree(Path(chroot) / d.lstrip("/"), SYSROOT / d.lstrip("/"), symlinks=True)
+            stamp.write_text("chroot")
+        return SYSROOT
     img_id = subprocess.run(
         ["docker", "image", "inspect", "-f", "{{.Id}}", image()], check=True, capture_output=True, text=True
     ).stdout.strip()

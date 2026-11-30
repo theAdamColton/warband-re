@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import hashlib
 import os
+import shutil
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -75,3 +77,19 @@ if __name__ == "__main__":
     path = require_target(load())
     print(f"OK {path}")
     sys.exit(0)
+
+
+def toolchain_missing() -> str | None:
+    """Why tools/bin/wbre-gcc can't run here, or None if it can.
+
+    Docker image wbre-gcc54 on the host; the chroot copy in the agent sandbox.
+    """
+    chroot = os.environ.get("WBRE_TOOLCHAIN_CHROOT")
+    if chroot:
+        return None if Path(chroot, "usr/bin/g++-5").exists() else f"toolchain chroot {chroot} incomplete"
+    if not shutil.which("docker"):
+        return "docker missing"
+    image = os.environ.get("WBRE_TOOLCHAIN_IMAGE", "wbre-gcc54")
+    if subprocess.run(["docker", "image", "inspect", image], check=False, capture_output=True).returncode:
+        return "run `tools/compilers.sh build` first"
+    return None

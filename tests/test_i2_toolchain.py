@@ -4,7 +4,6 @@ Needs docker and the image from `tools/compilers.sh build`; skips otherwise.
 """
 
 import os
-import shutil
 import subprocess
 
 import pytest
@@ -17,14 +16,9 @@ BIN = wbre_config.ROOT / "tools" / "bin"
 IMAGE = os.environ.get("WBRE_TOOLCHAIN_IMAGE", "wbre-gcc54")
 
 
-def _image_present() -> bool:
-    if not shutil.which("docker"):
-        return False
-    r = subprocess.run(["docker", "image", "inspect", IMAGE], check=False, capture_output=True)
-    return r.returncode == 0
-
-
-pytestmark = pytest.mark.skipif(not _image_present(), reason="run `tools/compilers.sh build` first")
+pytestmark = pytest.mark.skipif(
+    wbre_config.toolchain_missing() is not None, reason=wbre_config.toolchain_missing() or ""
+)
 
 
 def _comment(path) -> list[str]:

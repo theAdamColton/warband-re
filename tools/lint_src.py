@@ -11,6 +11,15 @@ original was. Banned in reconstructed code (src/, include/, test fixtures):
 Comments and string/char literals are blanked first (line structure kept),
 so mentioning these in a comment or string is fine.
 
+Stricter, for src/ and include/ only (code agents write; the hook loader may
+use these legitimately):
+
+- any #pragma except `once` and `pack` (no diagnostic or other overrides)
+- codegen-shaping attributes: noinline, always_inline, noclone, noipa,
+  flatten, hot, cold, optimize. If the original really used one, a human
+  adds the exception here with the evidence.
+- lint/format suppressions in comments: NOLINT, clang-format off
+
 Usage: uv run tools/lint_src.py [PATH ...]    (exit 1 on any finding)
 """
 
@@ -36,6 +45,24 @@ RULES = [
         "__attribute__ optimize/target",
     ),
 ]
+
+# src/ and include/ only. STRICT_CODE runs on stripped text, STRICT_RAW on the
+# raw text (the suppressions live in comments).
+STRICT_CODE = [
+    (re.compile(r"#\s*pragma\s+(?!once\b|pack\b)\w+"), "#pragma other than once/pack"),
+    (
+        re.compile(
+            r"__attribute__\s*\(\((?:[^;{}]*?[,(\s])?(?:__)?"
+            r"(?:noinline|always_inline|noclone|noipa|flatten|hot|cold)(?:__)?\b"
+        ),
+        "codegen-shaping __attribute__",
+    ),
+]
+STRICT_RAW = [
+    (re.compile(r"\bNOLINT"), "NOLINT suppression"),
+    (re.compile(r"clang-format\s+off"), "clang-format off"),
+]
+STRICT_DIRS = ("src", "include")
 
 
 def strip(src: str) -> str:
@@ -66,14 +93,26 @@ def strip(src: str) -> str:
     return "".join(out)
 
 
-def lint_text(text: str) -> list[tuple[int, str]]:
+def lint_text(text: str, strict: bool = False) -> list[tuple[int, str]]:
     """(line, message) findings. Joins backslash-continued lines first."""
     found = []
     clean = strip(text)
-    for rx, msg in RULES:
-        for m in rx.finditer(clean.replace("\\\n", "  ")):
-            found.append((clean.count("\n", 0, m.start()) + 1, msg))
+    passes = [(clean, RULES)]
+    if strict:
+        passes += [(clean, STRICT_CODE), (text, STRICT_RAW)]
+    for body, rules in passes:
+        for rx, msg in rules:
+            for m in rx.finditer(body.replace("\\\n", "  ")):
+                found.append((body.count("\n", 0, m.start()) + 1, msg))
     return sorted(found)
+
+
+def is_strict(path: Path) -> bool:
+    try:
+        rel = path.resolve().relative_to(wbre_config.ROOT)
+    except ValueError:
+        return False
+    return rel.parts[:1] in [(d,) for d in STRICT_DIRS]
 
 
 def files(paths: list[Path]) -> list[Path]:
@@ -91,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     paths = [Path(a) for a in args] or [wbre_config.ROOT / d for d in DEFAULT_DIRS]
     bad = 0
     for f in files(paths):
-        for line, msg in lint_text(f.read_text(errors="replace")):
+        for line, msg in lint_text(f.read_text(errors="replace"), strict=is_strict(f)):
             print(f"{f}:{line}: {msg}")
             bad += 1
     return 1 if bad else 0

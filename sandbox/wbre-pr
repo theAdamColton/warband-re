@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Local pull requests: push the current branch to the forge; the host's merge
+# queue (tools/mergeq.py) gates it and fast-forwards master if it passes.
+#
+#   wbre-pr               submit the current branch (commit first)
+#   wbre-pr status [BR]   gate result for BR (default: current branch)
+#   wbre-pr sync          fetch master and rebase the current branch onto it
+set -euo pipefail
+cd /work/warband-re
+br="$(git rev-parse --abbrev-ref HEAD)"
+safe() { printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '-'; }
+case "${1:-submit}" in
+submit)
+    [ "$br" != master ] || { echo "wbre-pr: make a branch first (git switch -c <name>)" >&2; exit 2; }
+    git diff --quiet && git diff --cached --quiet || { echo "wbre-pr: uncommitted changes; commit them first" >&2; exit 2; }
+    git push -q -f forge "HEAD:refs/heads/pr/$SANDBOX/$(safe "$br")"
+    echo "submitted pr/$SANDBOX/$(safe "$br") @ $(git rev-parse --short HEAD)"
+    echo "result: wbre-pr status   (the queue polls every few seconds; a gate run takes ~30 s)"
+    ;;
+status)
+    f="/mergeq/${SANDBOX}__$(safe "${2:-$br}").txt"
+    [ -f "$f" ] && cat "$f" || echo "no result yet for ${2:-$br} (queued, running, or never submitted)"
+    ;;
+sync)
+    git fetch -q origin master && git rebase origin/master
+    ;;
+*) sed -n '2,9p' "$0"; exit 2 ;;
+esac

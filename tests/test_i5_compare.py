@@ -5,8 +5,6 @@ Hermetic: builds tests/fixtures/i5/sample.cpp with the I2 toolchain into a
 non-PIE -rdynamic executable (same shape as the game) and compares against it.
 """
 
-import os
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -30,17 +28,9 @@ FUNCS = [
 ]
 
 
-def _image_present() -> bool:
-    if not shutil.which("docker"):
-        return False
-    image = os.environ.get("WBRE_TOOLCHAIN_IMAGE", "wbre-gcc54")
-    return (
-        subprocess.run(["docker", "image", "inspect", image], check=False, capture_output=True).returncode
-        == 0
-    )
-
-
-pytestmark = pytest.mark.skipif(not _image_present(), reason="run `tools/compilers.sh build` first")
+pytestmark = pytest.mark.skipif(
+    wbre_config.toolchain_missing() is not None, reason=wbre_config.toolchain_missing() or ""
+)
 
 
 def _cc(out_dir: Path, name: str, *defines: str) -> Path:

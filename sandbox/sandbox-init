@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Container main process: start the inner tmux session, then idle.
+# Window "agent" runs $WBRE_AGENT_CMD (falls back to a shell when it exits).
+set -euo pipefail
+cd /work/warband-re
+tmux new-session -d -s "$SANDBOX" -n agent "bash -lc '${WBRE_AGENT_CMD:-bash}; exec bash'"
+tmux new-window -d -t "$SANDBOX" -n sh
+exec sleep infinity

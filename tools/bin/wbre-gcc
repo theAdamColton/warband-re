@@ -6,6 +6,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 IMAGE="${WBRE_TOOLCHAIN_IMAGE:-wbre-gcc54}"
 tool="${WBRE_TOOL:-gcc}"
+# Agent sandbox (sandbox/Dockerfile): the same image's rootfs, entered by chroot.
+# /work and /tmp are mounted at the same paths inside it.
+if [ -n "${WBRE_TOOLCHAIN_CHROOT:-}" ]; then
+    exec chroot "$WBRE_TOOLCHAIN_CHROOT" /bin/sh -c \
+        'cd "$1" || { echo "wbre-gcc: $1 is not visible in the toolchain chroot (use /work or /tmp)" >&2; exit 2; }; shift; exec "$@"' \
+        sh "$PWD" "$tool" "$@"
+fi
 mounts=(-v "$ROOT:$ROOT")
 case "$PWD/" in "$ROOT"/*) ;; *) mounts+=(-v "$PWD:$PWD") ;; esac
 user_args="$(cat "$ROOT/build/toolchain/user_args" 2>/dev/null || echo "-u $(id -u):$(id -g)")"

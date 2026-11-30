@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# Agent sandboxes for warband-re (image: sandbox/Dockerfile; gate: tools/mergeq.py).
+#
+#   tools/sandbox.sh NAME [claude|omp|pi|shell]  start sandbox NAME (default agent: claude) and
+#                                                open it in a new tmux window (or attach here)
+#   tools/sandbox.sh attach NAME                 attach in this terminal
+#   tools/sandbox.sh send NAME TEXT...           type TEXT + Enter into NAME's agent pane
+#   tools/sandbox.sh peek NAME [LINES]           print the last LINES of NAME's agent pane
+#   tools/sandbox.sh sh NAME [CMD...]            shell (or CMD) inside NAME
+#   tools/sandbox.sh ls | stop NAME | rm NAME | build | mergeq
+#
+# Each sandbox is container wbre-sb-NAME with its own clone in
+# $WBRE_SANDBOX_HOME/NAME (default ~/.local/share/wbre-sandbox). The clone's
+# origin is your repo (read-only); agents submit with `wbre-pr` to a local
+# forge, and the merge queue (tmux window "mergeq", started here if needed)
+# gates each PR and fast-forwards master. Inner tmux prefix is C-a.
+# The container is disposable (stop/start freely); the clone persists.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SBHOME="${WBRE_SANDBOX_HOME:-$HOME/.local/share/wbre-sandbox}"
+FORGE="$SBHOME/forge.git"
+IMAGE=wbre-sandbox
+
+die() { echo "sandbox: $*" >&2; exit 2; }
+ctr() { echo "wbre-sb-$1"; }
+running() { [ "$(docker inspect -f '{{.State.Running}}' "$(ctr "$1")" 2>/dev/null)" = true ]; }
+need_running() { running "$1" || die "$1 is not running (tools/sandbox.sh $1)"; }
+
+build() {
+    docker image inspect wbre-gcc54 >/dev/null 2>&1 || die "toolchain image missing: tools/compilers.sh build"
+    local h
+    h="$( (cat "$ROOT"/sandbox/*; docker image inspect -f '{{.Id}}' wbre-gcc54; echo "$HOME") | sha256sum | cut -c1-16)"
+    if [ "${1:-}" = force ] || [ "$(docker image inspect -f '{{index .Config.Labels "wbre.hash"}}' "$IMAGE" 2>/dev/null)" != "$h" ]; then
+        echo "building $IMAGE (once; ~1 min) ..."
+        docker build -q --label "wbre.hash=$h" --build-arg HOST_HOME="$HOME" -t "$IMAGE" "$ROOT/sandbox" >/dev/null
+    fi
+}
+
+agent_cmd() {
+    case "$1" in
+    claude) echo "claude --dangerously-skip-permissions" ;;
+    omp) echo omp ;;
+    pi) echo pi ;;
+    shell) echo bash ;;
+    *) die "unknown agent '$1' (claude|omp|pi|shell)" ;;
+    esac
+}
+
+workspace() {
+    local ws="$SBHOME/$1" repo="$SBHOME/$1/warband-re"
+    [ -d "$FORGE" ] || git init -q --bare "$FORGE"
+    mkdir -p "$ws/tmp" "$ROOT/build/mergeq/status"
+    if [ ! -d "$repo/.git" ]; then
+        git clone -q "$ROOT" "$repo"
+        git -C "$repo" remote set-url origin /upstream
+        git -C "$repo" remote add forge /forge
+        git -C "$repo" config user.name "wbre-agent $1"
+        git -C "$repo" config user.email "agent-$1@wbre.local"
+        [ -f "$ROOT/config/local.toml" ] && cp "$ROOT/config/local.toml" "$repo/config/"
+        mkdir -p "$repo/build"
+        for f in units.json symbols.db; do [ -f "$ROOT/build/$f" ] && cp "$ROOT/build/$f" "$repo/build/"; done
+        echo "new workspace $repo (from master $(git -C "$ROOT" rev-parse --short master))"
+    fi
+}
+
+game_dir() {
+    (cd "$ROOT" && uv run -q python -c \
+        'import sys; sys.path.insert(0, "tools"); import wbre_config; print(wbre_config.require_target(wbre_config.load()).parent)')
+}
+
+start() {
+    local name="$1" agent="${2:-claude}" ws="$SBHOME/$1" gd
+    [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || die "bad name '$name'"
+    if running "$name"; then
+        [ -n "${2:-}" ] && echo "note: $name already running; agent choice ignored (stop it to change)"
+    else
+        build
+        workspace "$name"
+        gd="$(game_dir)"
+        local m=(
+            -v "$ws:/work" -v "$ws:/opt/gcc54/work"
+            -v "$ws/tmp:/tmp" -v "$ws/tmp:/opt/gcc54/tmp" -v /dev/null:/opt/gcc54/dev/null
+            -v "$ROOT:/upstream:ro" -v "$FORGE:/forge" -v "$ROOT/build/mergeq/status:/mergeq:ro"
+            -v "$gd:$gd:ro"
+        )
+        # Host configs (shared, read-write) and agent installs (read-only), same paths.
+        local p
+        for p in .omp .pi .claude .claude.json .cache/uv .local/share/uv; do
+            [ -e "$HOME/$p" ] && m+=(-v "$HOME/$p:$HOME/$p")
+        done
+        for p in .bun/bin .npm-packages .local/share/claude .local/bin/claude; do
+            [ -e "$HOME/$p" ] && m+=(-v "$HOME/$p:$HOME/$p:ro")
+        done
+        docker rm -f "$(ctr "$name")" >/dev/null 2>&1 || true
+        docker run -d --name "$(ctr "$name")" --hostname "sb-$name" --network host --init \
+            -e SANDBOX="$name" -e WBRE_AGENT_CMD="$(agent_cmd "$agent")" \
+            "${m[@]}" "$IMAGE" >/dev/null
+        for _ in $(seq 50); do
+            docker exec "$(ctr "$name")" tmux has-session -t "$name" 2>/dev/null && break
+            sleep 0.1
+        done
+    fi
+    ensure_mergeq
+    if [ -n "${TMUX:-}" ]; then
+        if tmux list-windows -F '#{window_name}' | grep -qx "sb-$name"; then
+            tmux select-window -t "sb-$name"
+        else
+            tmux new-window -n "sb-$name" "docker exec -it $(ctr "$name") tmux attach -t $name"
+        fi
+    else
+        attach "$name"
+    fi
+}
+
+attach() { need_running "$1"; exec docker exec -it "$(ctr "$1")" tmux attach -t "$1"; }
+
+ensure_mergeq() {
+    pgrep -f "tools/mergeq.py" >/dev/null && return
+    if [ -n "${TMUX:-}" ]; then
+        tmux new-window -d -n mergeq -c "$ROOT" "uv run tools/mergeq.py; echo 'mergeq exited'; read -r"
+        echo "started merge queue in tmux window 'mergeq'"
+    else
+        echo "merge queue not running: start it with 'uv run tools/mergeq.py' in $ROOT"
+    fi
+}
+
+cmd="${1:-}"
+case "$cmd" in
+"" | -h | --help) sed -n '2,19p' "$0" ;;
+build) build force ;;
+ls) docker ps -a --filter name=wbre-sb- --format 'table {{.Names}}\t{{.Status}}' ;;
+attach) attach "${2:?name}" ;;
+send)
+    name="${2:?name}"; shift 2; need_running "$name"
+    docker exec "$(ctr "$name")" tmux send-keys -t "$name:agent" -l -- "$*"
+    sleep 0.2  # let TUIs take the paste before Enter
+    docker exec "$(ctr "$name")" tmux send-keys -t "$name:agent" Enter
+    ;;
+peek)
+    need_running "${2:?name}"
+    docker exec "$(ctr "$2")" tmux capture-pane -p -J -t "$2:agent" -S "-${3:-40}" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' | tail -n "${3:-40}"
+    ;;
+sh)
+    name="${2:?name}"; shift 2; need_running "$name"
+    if [ $# -gt 0 ]; then exec docker exec -it "$(ctr "$name")" bash -lc "$*"; fi
+    exec docker exec -it "$(ctr "$name")" bash -l
+    ;;
+stop) docker rm -f "$(ctr "${2:?name}")" >/dev/null && echo "stopped $2 (workspace kept)" ;;
+rm)
+    name="${2:?name}"
+    read -r -p "delete sandbox $name and its workspace $SBHOME/$name (unpushed work is lost)? [y/N] " yn
+    [ "$yn" = y ] || exit 1
+    docker rm -f "$(ctr "$name")" >/dev/null 2>&1 || true
+    rm -rf "${SBHOME:?}/$name"
+    ;;
+mergeq) ensure_mergeq ;;
+*) start "$@" ;;
+esac

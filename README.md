@@ -39,9 +39,21 @@ tools/bin/wbre-g++ <flags> -c foo.cpp -o build/foo.o
 uv run tools/compare.py build/foo.o _Z3foov      # MATCH / MISMATCH + diff, exit 0 / 1
 ```
 
-The right flags differ per source file in the original and are settled by
-unit I4. `-O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2` is only the
-fixture baseline; e.g. the rgl/mbnet code also needs `-fno-optimize-sibling-calls`.
+Match-build flags come from `config/build.toml` (`[flags].src` plus any
+`[tu_flags]`), settled by unit I4: `-O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2`.
+
+## Flag discovery (I4)
+
+```
+uv run tools/flags.py                       # every src/ file under a 96-set flag matrix (~15 s)
+uv run tools/flags.py src/rgl/rgl_io.cpp --show   # one file, diffs for the first set
+uv run pytest tests/test_i4_flags.py        # every src/ function MATCHes with the configured flags
+```
+
+Per file it prints the flag values that all matching sets allow (`@O2:` marks
+dimensions read among the -O2 sets only). When a new function only matches
+with something else, first look for a source-level cause (e.g. a narrower
+return type blocks a tail call) before adding a `[tu_flags]` entry.
 
 `assert()` tolerance: at `__assert_fail` calls the line number and `__FILE__`
 path may differ from the original (result `MATCH [ASSERT_LINE ASSERT_FILE]`);
@@ -96,3 +108,30 @@ WBRE_E2E=1 uv run pytest tests/test_i7_e2e.py   # I7 acceptance on the game (~2 
 
 Output goes to `build/e2e/runs/<id>/` (`result.json`, `stdout.txt`, the
 game's `rgl_log.txt`, hits, crash report).
+
+## Agent sandboxes and the merge queue
+
+```
+tools/sandbox.sh NAME [claude|omp|pi|shell]   # container + new tmux window (inner prefix C-a)
+tools/sandbox.sh send NAME "do X"             # type into the agent's pane
+tools/sandbox.sh peek NAME 60                 # read it
+tools/sandbox.sh sh NAME                      # shell inside; also: attach, ls, stop, rm, build
+uv run tools/mergeq.py                        # the gate (sandbox.sh starts it in tmux window "mergeq")
+```
+
+Image `wbre-sandbox` (`sandbox/Dockerfile`, built on first use, ~15 s) starts in
+under a second. omp, pi and claude are your host installs mounted read-only;
+`~/.omp`, `~/.pi`, `~/.claude` are shared read-write at the same paths; host
+networking, so local model endpoints work. GCC 5.4 is the `wbre-gcc54` rootfs
+run by chroot (`WBRE_TOOLCHAIN_CHROOT`), so there is no docker socket inside.
+Each sandbox gets its own clone (`~/.local/share/wbre-sandbox/NAME`), with
+this repo read-only as `origin`. No E2E inside (no GPU or gamescope).
+
+Agents follow `AGENTS.md` and submit with `wbre-pr`, which pushes to a local
+forge. `tools/mergeq.py` fetches each PR. It rejects changes outside
+`src/`/`include/`, rebases, runs `build_wbre` + `check.py` (all `src/`
+functions MATCH, strict `lint_src`) and checks that no reconstructed function
+was lost. Then it fast-forwards `master`. If `master` is checked out, it uses
+`merge --ff-only`, so overlapping uncommitted edits make it wait. PR code is
+only compiled and parsed on the host, never run. Results go to
+`build/mergeq/status/` (`wbre-pr status` inside).

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Run GCC 5.4.0 (image wbre-gcc54) on the host's files.
+# The repo and the current directory are mounted at their host paths, so
+# absolute paths, -I flags and output paths work unchanged.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+IMAGE="${WBRE_TOOLCHAIN_IMAGE:-wbre-gcc54}"
+tool="${WBRE_TOOL:-gcc}"
+mounts=(-v "$ROOT:$ROOT")
+case "$PWD/" in "$ROOT"/*) ;; *) mounts+=(-v "$PWD:$PWD") ;; esac
+user_args="$(cat "$ROOT/build/toolchain/user_args" 2>/dev/null || echo "-u $(id -u):$(id -g)")"
+# shellcheck disable=SC2086
+exec docker run --rm -i --network none $user_args \
+    "${mounts[@]}" -w "$PWD" "$IMAGE" "$tool" "$@"

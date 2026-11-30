@@ -11,6 +11,3 @@ ghidra_project = ""
 
 # Ghidra install root (contains support/analyzeHeadless).
 ghidra_install = "/opt/ghidra"
-
-# Root of the GCC 5.4.0 toolchain (filled in by unit I2).
-gcc54_root = ""

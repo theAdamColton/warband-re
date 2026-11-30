@@ -9,12 +9,21 @@ hook = ["-Wall", "-Wextra", "-Werror"]
 src = ["-Wall", "-Wextra"]
 
 [flags]
-# Match-build codegen flags for reconstructed code (unit I4 refines per TU).
+# Match-build codegen flags for reconstructed code. Settled by unit I4
+# (`uv run tools/flags.py`); every src/ function matches with exactly these.
+#   -O2                       rglString loops match only at -O2; nv_dds rules out -O3
+#   -fstack-protector-strong  binary survey: 876 canaried functions pass a local's
+#                             address; the 45 without only take a *parameter's* address
+#   -D_FORTIFY_SOURCE=2       __*_chk imports
+# Ruled out: -ffast-math (209 functions divide by .rodata constants),
+# -fno-optimize-sibling-calls (rgl, TinyXML and game code all tail-jump;
+# rglWidget_base::add_tooltip matches only with sibling calls on).
+# Undetermined: -fno-strict-aliasing (no function yet decides it; rglIO's
+# memcpy form matches either way). mbnet: no tail-call evidence either way.
 src = ["-O2", "-fstack-protector-strong", "-D_FORTIFY_SOURCE=2"]
 # Loader / glue code.
 hook = ["-O2", "-fvisibility=hidden"]
 
 [tu_flags]
 # Extra flags per source glob (relative to the repo root), applied in order.
-"src/rgl/**" = ["-fno-optimize-sibling-calls"]
-"src/mbnet/**" = ["-fno-optimize-sibling-calls"]
+# Empty: no TU needs anything beyond [flags].src so far.

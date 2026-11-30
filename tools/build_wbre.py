@@ -49,8 +49,8 @@ def tu_flags(cfg: dict, src: Path) -> list[str]:
     return out
 
 
-def defined_functions(obj: Path) -> dict[str, int]:
-    """Global function name -> size in the object."""
+def defined_functions(obj: Path, weak: bool = True) -> dict[str, int]:
+    """Global (and, unless weak=False, weak: inline/template) function name -> size."""
     with obj.open("rb") as f:
         symtab = ELFFile(f).get_section_by_name(".symtab")
         assert isinstance(symtab, SymbolTableSection)
@@ -58,7 +58,7 @@ def defined_functions(obj: Path) -> dict[str, int]:
             s.name: s["st_size"]
             for s in symtab.iter_symbols()
             if s["st_info"]["type"] == "STT_FUNC"
-            and s["st_info"]["bind"] in ("STB_GLOBAL", "STB_WEAK")
+            and s["st_info"]["bind"] in (("STB_GLOBAL", "STB_WEAK") if weak else ("STB_GLOBAL",))
             and s["st_shndx"] != "SHN_UNDEF"
         }
 
@@ -97,12 +97,17 @@ def gen_table(entries: list[dict]) -> str:
 def resolve(tgt: compare.Target, units: dict[str, dict] | None, symbols: dict[str, int]) -> list[dict]:
     names = demangle(list(symbols))
     entries, errors = [], []
+    seen: dict[int, str] = {}
     for sym in sorted(set(symbols)):
         loc = tgt.locate(sym)
         if loc is None:
             print(f"note: {sym} not named in target: built, not hooked", file=sys.stderr)
             continue
         addr, size = loc
+        if addr in seen:  # alias of a symbol already hooked (e.g. C1 = C2)
+            print(f"note: {sym} aliases {seen[addr]} at {addr:#x}: hooked once", file=sys.stderr)
+            continue
+        seen[addr] = sym
         if units is not None:
             u = units.get(sym)
             if u is None or int(u["addr"], 16) != addr:
@@ -145,7 +150,12 @@ def main(argv: list[str] | None = None) -> int:
     target = a.target or wbre_config.require_target(wbre_config.load())
     units = None
     if a.units != "none":
-        units = {u["symbol"]: u for u in json.loads(Path(a.units).read_text())["functions"] if u["symbol"]}
+        units = {}
+        for u in json.loads(Path(a.units).read_text())["functions"]:
+            # C1/C2 (D1/D2) constructor pairs share one body: index aliases too.
+            for name in [u["symbol"], *u.get("aliases", [])]:
+                if name:
+                    units[name] = u
 
     srcs = [] if a.src == "none" else sorted(Path(a.src).resolve().rglob("*.cpp"))
     hooks = sorted((ROOT / "hook").glob("*.cpp"))

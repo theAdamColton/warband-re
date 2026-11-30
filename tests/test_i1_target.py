@@ -1,5 +1,5 @@
 """I1 check: tools accept the pinned binary and reject anything else."""
-import os
+
 import shutil
 import sys
 import tempfile
@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
-import wbre_config  # noqa: E402
+import wbre_config
 
 
 class TestTargetPin(unittest.TestCase):

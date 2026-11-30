@@ -3,6 +3,7 @@
 Precedence: environment (WBRE_<SECTION>_<KEY>) > config/local.toml > defaults.
 Every tool calls `load()` then `require_target()` before touching the binary.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -56,7 +57,8 @@ def require_target(cfg: dict, which: str = "client") -> Path:
     if not game_dir:
         raise TargetMismatch(
             "paths.game_dir is not set: copy config/local.toml.example to "
-            "config/local.toml or set WBRE_PATHS_GAME_DIR")
+            "config/local.toml or set WBRE_PATHS_GAME_DIR"
+        )
     binary = Path(game_dir) / tgt["binary"]
     if not binary.is_file():
         raise TargetMismatch(f"binary not found: {binary}")
@@ -64,7 +66,8 @@ def require_target(cfg: dict, which: str = "client") -> Path:
     if actual != tgt["sha256"]:
         raise TargetMismatch(
             f"hash mismatch for {binary}\n  expected {tgt['sha256']}\n"
-            f"  actual   {actual}\nRefusing to run on an unpinned binary.")
+            f"  actual   {actual}\nRefusing to run on an unpinned binary."
+        )
     return binary
 
 

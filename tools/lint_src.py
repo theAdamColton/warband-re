@@ -22,7 +22,7 @@ from pathlib import Path
 
 import wbre_config
 
-DEFAULT_DIRS = ["src", "include", "tests/fixtures"]
+DEFAULT_DIRS = ["src", "include", "hook", "e2e", "tests/fixtures"]
 SUFFIXES = {".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".inl"}
 
 RULES = [

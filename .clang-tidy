@@ -1,0 +1,27 @@
+# Curated for reconstructed GCC 5.4 / C++98 code: real-bug checks only.
+# No modernize-*/readability-*: the code must stay C++98 and match the original.
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-reserved-identifier,
+  -bugprone-macro-parentheses,
+  -bugprone-branch-clone,
+  -bugprone-signed-bitwise,
+  performance-*,
+  -performance-enum-size,
+  -performance-no-int-to-ptr,
+  cert-err34-c,
+  cert-flp30-c,
+  cert-str34-c,
+  cert-dcl58-cpp,
+  cert-oop54-cpp,
+  cert-msc50-cpp,
+  cert-env33-c,
+  clang-analyzer-core.*,
+  clang-analyzer-cplusplus.*,
+  clang-analyzer-unix.*
+HeaderFilterRegex: '/(src|include|hook)/'
+WarningsAsErrors: ''

@@ -1,4 +1,6 @@
-"""Run every check: ruff, ruff format, ty, clang-format, lint_src, pytest.
+"""Run every check: ruff, ruff format, ty, clang-format, lint_src, clang-tidy, pytest.
+
+clang-tidy runs when build/wbre/compile_commands.json exists (tools/build_wbre.py).
 
 Usage:
   uv run tools/check.py          # check only; exit 1 if anything fails
@@ -44,6 +46,10 @@ def main(argv: list[str] | None = None) -> int:
     ]
     if cxx:
         steps.insert(3, ("clang-format", ["clang-format", "--dry-run", "--Werror", *cxx]))
+    if (ROOT / "build" / "wbre" / "compile_commands.json").exists():
+        steps.append(("clang-tidy", [sys.executable, str(ROOT / "tools" / "tidy.py")]))
+    else:
+        print("skip clang-tidy     (run tools/build_wbre.py first)")
     if not a.fast:
         steps.append(("pytest", [sys.executable, "-m", "pytest", "-q"]))
 

@@ -14,7 +14,7 @@ All Python runs through uv.
 ```
 uv run tools/wbre_config.py     # verify the pinned binary
 uv run tools/symbols.py         # I3: build/symbols.db + build/units.json (~4 s; rerun when binary/script changes)
-uv run tools/check.py           # everything: ruff, ruff format, ty, clang-format, lint_src, pytest
+uv run tools/check.py           # everything: ruff, ruff format, ty, clang-format, lint_src, clang-tidy, pytest
 uv run tools/check.py --fix     # apply ruff/clang-format fixes first (--fast skips pytest)
 uv run pytest                   # unit checks only
 uv add <pkg>                    # add a dependency (updates pyproject.toml + uv.lock)
@@ -55,4 +55,44 @@ Compiler-split pieces of a function (`.part.N`, `.isra.N`, `.constprop.N`,
 - `tools/lint_src.py`: bans inline asm, `#pragma GCC optimize/push_options/target`
   and `__attribute__((optimize/target))` in reconstructed code (no per-function cheating).
 - GCC warning flags in `config/build.toml` (hook code `-Werror`, game code warnings only).
-- clang-tidy arrives with I7.
+- `tools/tidy.py`: clang-tidy (pinned in uv, checks in `.clang-tidy`: curated
+  `bugprone-*`, `performance-*`, a few `cert-*`/analyzer; no `modernize-*`)
+  over `build/wbre/compile_commands.json`, parsed against GCC 5.4's own headers
+  (copied once from the image into `build/toolchain/sysroot`). Findings in
+  `hook/` fail; findings in `src/` are only reported. `check.py` runs it once
+  the compile db exists.
+
+## Hook loader (I7)
+
+```
+uv run tools/build_wbre.py                 # src/ -> build/wbre/libwbre.so (+ compile_commands.json)
+uv run tools/build_wbre.py --src none --out build/wbre_empty    # empty table
+```
+
+Each function defined in `src/` replaces the original at the same symbol:
+the entry gets a jump to a trampoline that counts hits and jumps to the
+replacement. Original bytes are checked before patching. Runtime env:
+
+| Variable | Effect |
+|---|---|
+| `WBRE_ENABLE` / `WBRE_DISABLE` | comma lists: hex address, `lo-hi` range, mangled or demangled name |
+| `WBRE_HITS` | file for `addr hits symbol` lines (written at exit and on SIGTERM) |
+| `WBRE_CRASH` | crash report file (backtrace + `[wbre] attribution: <fn>`) |
+| `WBRE_QUIET` | no banner |
+
+The loader does nothing in processes that aren't the game.
+
+## E2E (I7 minimal, grows in I8a)
+
+Needs `gamescope`, `libcurl-gnutls` (Arch: `pacman -S libcurl-gnutls`) and a
+`Modules/Native`. Steam is not needed: a test-only shim stands in (see PLAN).
+
+```
+uv run tools/e2e.py e1 --wbre none          # original game -> main menu (~26 s)
+uv run tools/e2e.py e1                      # with build/wbre/libwbre.so; prints hits
+uv run tools/e2e.py e1 --env WBRE_DISABLE=_Z17rgl_get_thread_idv
+WBRE_E2E=1 uv run pytest tests/test_i7_e2e.py   # I7 acceptance on the game (~2 min)
+```
+
+Output goes to `build/e2e/runs/<id>/` (`result.json`, `stdout.txt`, the
+game's `rgl_log.txt`, hits, crash report).

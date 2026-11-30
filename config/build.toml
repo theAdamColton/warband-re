@@ -7,3 +7,14 @@ hook = ["-Wall", "-Wextra", "-Werror"]
 # Reconstructed game code: warnings shown, never fatal (the original code had
 # its own; fixing them could change codegen).
 src = ["-Wall", "-Wextra"]
+
+[flags]
+# Match-build codegen flags for reconstructed code (unit I4 refines per TU).
+src = ["-O2", "-fstack-protector-strong", "-D_FORTIFY_SOURCE=2"]
+# Loader / glue code.
+hook = ["-O2", "-fvisibility=hidden"]
+
+[tu_flags]
+# Extra flags per source glob (relative to the repo root), applied in order.
+"src/rgl/**" = ["-fno-optimize-sibling-calls"]
+"src/mbnet/**" = ["-fno-optimize-sibling-calls"]

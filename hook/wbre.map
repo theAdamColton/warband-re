@@ -1,0 +1,6 @@
+/* Nothing in libwbre.so is exported: a reconstructed function never
+   interposes on the exe's symbol of the same name, and our calls to it bind
+   to our copy. */
+{
+  local: *;
+};

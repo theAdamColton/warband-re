@@ -142,13 +142,22 @@ Verified preconditions on this binary: non-PIE (fixed addresses),
 
 ### Environment for end-to-end runs
 
-- The test machine runs the Steam client, logged in to the owning account.
-  The game is launched normally; nothing about Steam is bypassed or stubbed.
-- The game directory is a read-only copy of the pinned install (`I1`), with
-  a separate writable config/save directory per run, so runs can't
-  contaminate each other.
-- Runs use a real GPU locally. Headless CI uses Xvfb + Mesa llvmpipe. Frame
-  hashes are only compared within one renderer.
+- **Steam (owner's decision, I7):** automated runs do not use the Steam
+  client. A test-only shim (`e2e/nosteam_shim.c`, preloaded ahead of the
+  shipped `libsteam_api.so`) reports Steam as running and returns empty
+  results. That saves memory and CI setup. It exists only in the test harness,
+  is never shipped and never touches the install. Scenarios that need real
+  Steam behaviour (e.g. `E3b`) run with the real client. Interactive play
+  still goes through Steam (launch options above).
+- Each run gets `build/e2e/runs/<id>/`. `game/` symlinks the pinned install
+  plus a hard link of the exe, so the game's `rgl_log.txt` lands in the run
+  dir. `home/` is a private `HOME` with `.mbwarband/` built from
+  `config/e2e/rgl_config.txt` (640x480 windowed, no music, `first_time=0`).
+  Runs can't contaminate each other or the install.
+- Module: real Native (the owner moved their mod out of `Modules/Native`).
+- Display: `gamescope --backend headless` on the real GPU (no window, little
+  VRAM). Frame hashes are only compared within one renderer.
+- Host dependency: `libcurl-gnutls.so.4` (not shipped with the game).
 - Every run has a watchdog timeout. A hang counts as a failure.
 
 ### Dedicated server
@@ -197,7 +206,7 @@ crashes it in the smoke suite.
 
 | ID | Scenario | Pass condition |
 |---|---|---|
-| `E1` | Launch → main menu → scripted quit | Reaches the menu within the timeout. Clean exit code. No crash. |
+| `E1` | Launch → main menu → quit | `rgl_log.txt` reports `Finished All` (menu loaded) within the timeout, then SIGTERM. Exit 0/143, no crash. ~26 s, about half of it GPU-sync waits. |
 | `E2` | Load Native, start a custom battle, run N seconds, quit | Same, plus the battle loads and ticks. |
 | `E3` | Multiplayer → **Host a Game** (`ui_host_game`, `Network_manager::start_server`) with bots, run N seconds, quit | The hosted server starts, the map loads, bots spawn and the round ticks. Server and client code run in one process. |
 | `E3b` | *(blocked until verified)* A second client joins | Run it against the pinned dedicated server, or from a second machine/account. Two clients on one machine and one Steam account is unverified (single-instance lock, duplicate player ID, port clash). Spike it before relying on it. |

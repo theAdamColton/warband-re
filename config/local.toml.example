@@ -1,0 +1,16 @@
+# Machine-specific settings. Copy to config/local.toml (git-ignored) and edit.
+# Any key can be overridden by an environment variable: WBRE_<SECTION>_<KEY>,
+# e.g. WBRE_PATHS_GAME_DIR=/other/path
+
+[paths]
+# Folder containing mb_warband_linux (your own Steam install, or a read-only copy of it).
+game_dir = "~/.local/share/Steam/steamapps/common/MountBlade Warband"
+
+# Existing Ghidra project (.gpr) with the binary already analysed.
+ghidra_project = ""
+
+# Ghidra install root (contains support/analyzeHeadless).
+ghidra_install = "/opt/ghidra"
+
+# Root of the GCC 5.4.0 toolchain (filled in by unit I2).
+gcc54_root = ""

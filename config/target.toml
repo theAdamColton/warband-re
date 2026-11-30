@@ -1,0 +1,5 @@
+# Pinned target. Committed. Every tool refuses to run on any other binary.
+[client]
+binary  = "mb_warband_linux"
+version = "1.174"
+sha256  = "ed567634aa6d1ed293e74917d9a23beac7d13e810cb7902e13d8f4fb9ae1849c"

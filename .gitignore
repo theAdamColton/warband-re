@@ -1,0 +1,16 @@
+# Machine-specific config
+config/local.toml
+
+# Generated output (rebuilt from the user's own binary; never committed)
+build/
+*.o
+*.so
+__pycache__/
+
+# Never commit game files
+*.brf
+*.dds
+mb_warband_linux*
+
+# uv
+.venv/

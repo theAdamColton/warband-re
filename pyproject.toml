@@ -10,6 +10,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "clang-format==23.1.5",  # pinned: output changes between versions
     "pytest>=8",
     "ruff>=0.17.6",
     "ty>=0.0.115",
@@ -35,4 +36,4 @@ python-version = "3.11"
 extra-paths = ["tools"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["wbre_config", "symbols", "elfimage", "compare"]
+known-first-party = ["wbre_config", "symbols", "elfimage", "compare", "lint_src"]

@@ -204,3 +204,51 @@ def test_sized_object_compared_whole(built, tmp_path):
     bad.write_bytes(blob)
     res = compare.compare(fn, compare.Target(bad), addr, size)
     assert res.status == "MISMATCH", compare.render(res)
+
+
+# ----------------------------------------------------------- assert tolerance
+ASSERT_SRC = SRC.with_name("asserts.cpp")
+ASSERT_SYM = "_Z7checkedi"
+
+
+@pytest.fixture(scope="module")
+def asserts(tmp_path_factory):
+    d = tmp_path_factory.mktemp("i5_assert")
+
+    def cc(name, *defines):
+        subprocess.run([GXX, *FLAGS, *defines, "-c", str(ASSERT_SRC), "-o", f"{name}.o"], cwd=d, check=True)
+        return d / f"{name}.o"
+
+    subprocess.run([GXX, "-rdynamic", cc("base").name, "-o", "target"], cwd=d, check=True)
+    objs = {v: cc(v, f"-D{v}") for v in ("SHIFT", "FILE_ALT", "ALT_EXPR")}
+    objs["base"] = d / "base.o"
+    return objs, compare.Target(d / "target")
+
+
+def _cmp(asserts, variant, strict=False):
+    objs, tgt = asserts
+    loc = tgt.locate(ASSERT_SYM)
+    assert loc
+    return compare.compare(compare.ObjFile(objs[variant]).func(ASSERT_SYM), tgt, *loc, strict=strict)
+
+
+@pytest.mark.parametrize(
+    ("variant", "flags"),
+    [("base", []), ("SHIFT", ["ASSERT_LINE"]), ("FILE_ALT", ["ASSERT_FILE"])],
+)
+def test_assert_tolerated(asserts, variant, flags):
+    res = _cmp(asserts, variant)
+    assert res.status == "MATCH", compare.render(res)
+    assert res.flags == flags
+
+
+@pytest.mark.parametrize("variant", ["SHIFT", "FILE_ALT"])
+def test_assert_strict_rejects(asserts, variant):
+    res = _cmp(asserts, variant, strict=True)
+    assert res.status == "MISMATCH" and not res.flags
+
+
+def test_assert_expr_must_match(asserts):
+    res = _cmp(asserts, "ALT_EXPR")
+    assert res.status == "MISMATCH"
+    assert any("string at .rodata" in p for p in res.problems), compare.render(res)

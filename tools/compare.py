@@ -9,15 +9,22 @@ in a linked target executable (by default the pinned game binary).
   without resolving is never done, so a call to the wrong function fails.
     named symbol      -> target address of that name (symtab/dynsym/PLT)
     own function/section -> same offset inside the target function
+    compiler clone    -> a .part/.isra/.constprop/.cold piece split off this
+                         function (e.g. the assert path in .text.unlikely) is
+                         compared recursively at the address the target calls
     .rodata / .data   -> referenced content compared (strings to NUL, merge
                          constants by entsize, otherwise up to the next anchor)
     static / .bss     -> can't be named in a stripped target: checked for
                          consistency (one .o entity <-> one target address),
                          reported as an assumption
+- assert() tolerance (off with --strict): at __assert_fail call sites the
+  line number (edx immediate) and the __FILE__ string (esi) may differ; the
+  result is still MATCH but carries flag ASSERT_LINE / ASSERT_FILE. The
+  expression and function-name strings must match exactly.
 - Output: a deterministic text diff (or --json) and exit code 0 = MATCH.
 
 Usage:
-  uv run tools/compare.py OBJ SYMBOL [--target EXE] [--addr 0x... --size N] [--json]
+  uv run tools/compare.py OBJ SYMBOL [--target EXE] [--addr 0x... --size N] [--strict] [--json]
 """
 
 from __future__ import annotations
@@ -39,8 +46,11 @@ from elfimage import Image, plt_names
 
 PC_RELATIVE = {"R_X86_64_PC32", "R_X86_64_PLT32"}
 ABSOLUTE = {"R_X86_64_32": 4, "R_X86_64_32S": 4, "R_X86_64_64": 8}
-SHF_WRITE, SHF_MERGE, SHF_STRINGS = 0x1, 0x10, 0x20
+SHF_WRITE, SHF_EXECINSTR, SHF_MERGE, SHF_STRINGS = 0x1, 0x4, 0x10, 0x20
 ANCHOR_CAP = 64  # max bytes compared for an unsized .rodata reference
+ASSERT_FN = "__assert_fail"  # (expr=edi, file=esi, line=edx, func=rcx)
+MOV_EDX_IMM32, MOV_ESI_IMM32 = 0xBA, 0xBE
+ASSERT_SCAN = 8  # instructions searched back from the call for the arguments
 CS = Cs(CS_ARCH_X86, CS_MODE_64)
 
 
@@ -135,16 +145,21 @@ class ObjFile:
     def func(self, name: str) -> ObjFunc:
         for s in self.syms:
             if s.name == name and s["st_info"]["type"] == "STT_FUNC" and s["st_shndx"] != "SHN_UNDEF":
-                shndx = s["st_shndx"]
-                sec = self.secs[shndx]
-                lo, hi = s["st_value"], s["st_value"] + s["st_size"]
-                rel = [
-                    dict(r, offset=r["offset"] - lo)
-                    for r in self.relocs.get(shndx, [])
-                    if lo <= r["offset"] < hi
-                ]
-                return ObjFunc(name, sec.name, shndx, lo, sec.data()[lo:hi], rel, self)
+                return self._func(s)
         raise SystemExit(f"symbol {name!r} not defined as a function in the object")
+
+    def func_at(self, shndx: int, off: int) -> ObjFunc | None:
+        for s in self.syms:
+            if s["st_info"]["type"] == "STT_FUNC" and s["st_shndx"] == shndx and s["st_value"] == off:
+                return self._func(s)
+        return None
+
+    def _func(self, s) -> ObjFunc:
+        shndx = s["st_shndx"]
+        sec = self.secs[shndx]
+        lo, hi = s["st_value"], s["st_value"] + s["st_size"]
+        rel = [dict(r, offset=r["offset"] - lo) for r in self.relocs.get(shndx, []) if lo <= r["offset"] < hi]
+        return ObjFunc(s.name, sec.name, shndx, lo, sec.data()[lo:hi], rel, self)
 
     def object_end(self, shndx: int, off: int) -> int | None:
         """End offset of the sized data symbol in shndx that contains off."""
@@ -191,10 +206,34 @@ class Result:
     problems: list[str] = field(default_factory=list)
     assumptions: list[str] = field(default_factory=list)
     diff: list[str] = field(default_factory=list)
+    flags: list[str] = field(default_factory=list)  # tolerated differences (still MATCH)
+
+    def flag(self, name: str) -> None:
+        if name not in self.flags:
+            self.flags.append(name)
+            self.flags.sort()
 
     def fail(self, msg: str) -> None:
         self.status = "MISMATCH"
         self.problems.append(msg)
+
+
+@dataclass
+class _Ctx:
+    """State shared by one compare(): the function pair and the consistency maps."""
+
+    res: Result
+    fn: ObjFunc
+    tgt: Target
+    addr: int
+    strict: bool
+    visited: set[str]
+    fwd: dict[tuple, int] = field(default_factory=dict)
+    rev: dict[int, tuple] = field(default_factory=dict)
+
+
+def _is_clone(name: str) -> bool:
+    return any(t in name for t in (".part.", ".isra.", ".constprop.", ".cold"))
 
 
 def _insn_ends(code: bytes, base: int) -> list[tuple[int, int]]:
@@ -206,18 +245,58 @@ def _containing(insns: list[tuple[int, int]], starts: list[int], off: int) -> tu
     return insns[i] if i >= 0 and off < insns[i][1] else None
 
 
-def compare(fn: ObjFunc, tgt: Target, addr: int, size: int) -> Result:
+def _assert_args(fn: ObjFunc) -> tuple[set[int], set[int]]:
+    """Line-immediate byte offsets and __FILE__ relocation offsets at assert calls.
+
+    GCC (non-PIC) loads the four arguments with `mov r32, imm32` just before
+    `call __assert_fail`; the nearest `mov edx, imm32` / `mov esi, imm32`
+    within ASSERT_SCAN instructions (not crossing a branch) are the line and
+    the file. esi must carry a relocation, i.e. really be a string address.
+    """
+    calls = [r["offset"] - 1 for r in fn.relocs if r["sym"].name == ASSERT_FN]
+    if not calls:
+        return set(), set()
+    insns = [(a, n, m) for a, n, m, _ in CS.disasm_lite(fn.code, 0)]
+    index = {a: i for i, (a, _, _) in enumerate(insns)}
+    reloc_at = {r["offset"] for r in fn.relocs}
+    line: set[int] = set()
+    file: set[int] = set()
+    for call in calls:
+        i = index.get(call)
+        if i is None:
+            continue
+        found_edx = found_esi = False
+        for a, n, m in reversed(insns[max(0, i - ASSERT_SCAN) : i]):
+            if m.startswith(("call", "j", "ret")):
+                break
+            op = fn.code[a]
+            if n == 5 and op == MOV_EDX_IMM32 and not found_edx:
+                found_edx = True
+                if a + 1 not in reloc_at:
+                    line.update(range(a + 1, a + 5))
+            elif n == 5 and op == MOV_ESI_IMM32 and not found_esi:
+                found_esi = True
+                if a + 1 in reloc_at:
+                    file.add(a + 1)
+    return line, file
+
+
+def compare(
+    fn: ObjFunc, tgt: Target, addr: int, size: int, strict: bool = False, _visited: set[str] | None = None
+) -> Result:
     res = Result(fn.name, addr)
+    c = _Ctx(res, fn, tgt, addr, strict, (_visited or set()) | {fn.name})
     orig = tgt.img.read(addr, size)
     if len(fn.code) != size:
         res.fail(f"size: ours {len(fn.code)} vs target {size}")
     insns = _insn_ends(fn.code, 0)
     starts = [a for a, _ in insns]
-    seen_fwd: dict[tuple, int] = {}
-    seen_rev: dict[int, tuple] = {}
 
+    line_bytes, file_relocs = (set(), set()) if strict else _assert_args(fn)
+    if any(fn.code[i : i + 1] != orig[i : i + 1] for i in line_bytes):
+        res.flag("ASSERT_LINE")
     widths = {r["offset"]: 4 if r["type"] in PC_RELATIVE else ABSOLUTE.get(r["type"]) for r in fn.relocs}
-    masked = {i for off, w in widths.items() if w for i in range(off, off + w)}
+    masked = {i for off, w in widths.items() if w for i in range(off, off + w)} | line_bytes
     differs = {
         i
         for i in range(max(len(fn.code), len(orig)))
@@ -244,7 +323,7 @@ def compare(fn: ObjFunc, tgt: Target, addr: int, size: int) -> Result:
             k = add + tail  # offset from the .o symbol to the referenced point
         else:
             ea, k = val, add
-        _check_ref(res, fn, tgt, addr, off, sym, k, ea, seen_fwd, seen_rev)
+        _check_ref(c, off, sym, k, ea, tolerant=off in file_relocs)
     if unresolved:
         res.problems.append(f"{unresolved} relocation(s) not resolved: their instruction differs")
 
@@ -252,19 +331,27 @@ def compare(fn: ObjFunc, tgt: Target, addr: int, size: int) -> Result:
     return res
 
 
-def _check_ref(res, fn, tgt, addr, off, sym, k, ea, seen_fwd, seen_rev, where=None) -> None:
+def _check_ref(c: _Ctx, off, sym, k, ea, where=None, tolerant=False) -> None:
+    res, fn, tgt, addr = c.res, c.fn, c.tgt, c.addr
     where = where or f"+{off:#x}"
     stype, shndx = sym["st_info"]["type"], sym["st_shndx"]
     if stype == "STT_SECTION" or (sym["st_info"]["bind"] == "STB_LOCAL" and stype != "STT_FUNC"):
         osec = fn.obj.secs[shndx]
         o_off = sym["st_value"] + k
+        if shndx != fn.shndx and osec["sh_flags"] & SHF_EXECINSTR:
+            clone = fn.obj.func_at(shndx, o_off)
+            if clone is None:
+                res.fail(f"{where}: ref into code {osec.name}+{o_off:#x} that is no function start")
+            else:
+                _check_clone(c, where, clone, ea)
+            return
         if shndx == fn.shndx:  # label in our own function (jump target, jump table)
             want = addr + (o_off - fn.offset)
             if ea != want:
                 res.fail(f"{where}: own-section ref {osec.name}+{o_off:#x}: target {ea:#x} != {want:#x}")
             return
-        _check_content(res, fn, tgt, addr, where, shndx, osec, o_off, ea, seen_fwd, seen_rev)
-        _consistent(res, where, (osec.name, o_off), ea, seen_fwd, seen_rev)
+        _check_content(c, where, shndx, osec, o_off, ea, tolerant)
+        _consistent(c, where, (osec.name, o_off), ea)
         return
     name = sym.name or f"<unnamed local #{sym['st_value']:#x}>"
     if name == fn.name:
@@ -275,22 +362,52 @@ def _check_ref(res, fn, tgt, addr, off, sym, k, ea, seen_fwd, seen_rev, where=No
         if ea not in want:
             res.fail(f"{where}: ours {name}{k:+#x}, target {tgt.name_at(ea)} ({ea:#x})")
         return
+    if stype == "STT_FUNC" and _is_clone(name) and shndx != "SHN_UNDEF":
+        _check_clone(c, where, fn.obj.func(name), ea - k)
+        return
     # Named in the .o but not in the target (stripped static): consistency only.
     if stype == "STT_FUNC" and tgt.func_starts and ea - k not in tgt.func_starts:
         res.fail(f"{where}: {name} (static) -> {ea:#x} is not a known function start")
         return
     res.assumptions.append(f"{where}: {name}{k:+#x} assumed at {ea:#x} (not named in target)")
-    _consistent(res, where, (name, k), ea, seen_fwd, seen_rev)
+    _consistent(c, where, (name, k), ea)
 
 
-def _consistent(res, where, key, ea, fwd, rev) -> None:
+def _check_clone(c: _Ctx, where: str, clone: ObjFunc, ea: int) -> None:
+    """Compiler-split piece of this function: compare it where the target calls."""
+    res = c.res
+    if clone.name in c.visited:
+        return
+    starts = c.tgt.func_starts
+    if starts and ea not in starts:
+        res.fail(f"{where}: {clone.name} -> {ea:#x} is not a known function start")
+        return
+    sub = compare(clone, c.tgt, ea, len(clone.code), c.strict, c.visited)
+    c.visited.add(clone.name)
+    if not starts:
+        res.assumptions.append(f"{where}: {clone.name} assumed at {ea:#x} (not named in target)")
+    for f in sub.flags:
+        res.flag(f)
+    res.assumptions += [f"{clone.name}: {a}" for a in sub.assumptions]
+    for p in sub.problems:
+        if sub.status == "MISMATCH":
+            res.fail(f"{clone.name} @ {ea:#x}: {p}")
+        else:
+            res.problems.append(f"{clone.name} @ {ea:#x}: {p}")
+    if sub.diff:
+        res.diff += [f"  [{clone.name} @ {ea:#x}]", *sub.diff]
+
+
+def _consistent(c: _Ctx, where, key, ea) -> None:
+    res, fwd, rev = c.res, c.fwd, c.rev
     if fwd.setdefault(key, ea) != ea:
         res.fail(f"{where}: {key[0]}+{key[1]:#x} maps to {ea:#x} here but {fwd[key]:#x} earlier")
     if rev.setdefault(ea, key) != key:
         res.fail(f"{where}: {ea:#x} is both {key[0]}+{key[1]:#x} and {rev[ea][0]}+{rev[ea][1]:#x}")
 
 
-def _check_content(res, fn, tgt, addr, where, shndx, osec, o_off, ea, fwd, rev) -> None:
+def _check_content(c: _Ctx, where, shndx, osec, o_off, ea, tolerant=False) -> None:
+    res, fn, tgt = c.res, c.fn, c.tgt
     flags = osec["sh_flags"]
     if osec["sh_type"] == "SHT_NOBITS":
         res.assumptions.append(f"{where}: {osec.name}+{o_off:#x} (bss) assumed at {ea:#x}")
@@ -336,11 +453,11 @@ def _check_content(res, fn, tgt, addr, where, shndx, osec, o_off, ea, fwd, rev) 
             continue
         skip.update(range(rel, rel + width))
         word = int.from_bytes(theirs[rel : rel + width], "little", signed=r["type"] == "R_X86_64_32S")
-        _check_ref(
-            res, fn, tgt, addr, rel, r["sym"], r["addend"], word, fwd, rev, where=f"{where} data+{rel:#x}"
-        )
+        _check_ref(c, rel, r["sym"], r["addend"], word, where=f"{where} data+{rel:#x}")
     bad = [i for i in range(len(ours)) if i not in skip and (i >= len(theirs) or ours[i] != theirs[i])]
-    if bad:
+    if bad and tolerant and flags & SHF_STRINGS:
+        res.flag("ASSERT_FILE")  # __FILE__ of an assert: build path may differ
+    elif bad:
         kind = "string" if flags & SHF_STRINGS else "data"
         res.fail(
             f"{where}: {kind} at {osec.name}+{o_off:#x} differs from target {ea:#x}: "
@@ -374,6 +491,8 @@ def _lite(code: bytes, base: int):
 
 def render(res: Result) -> str:
     lines = [f"{res.status} {res.symbol} @ {res.target_addr:#x}"]
+    if res.flags:
+        lines[0] += f"  [{' '.join(res.flags)}]"
     lines += [f"  problem: {p}" for p in res.problems]
     lines += [f"  assumed: {a}" for a in res.assumptions]
     if res.diff:
@@ -391,6 +510,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--units", type=Path, default=wbre_config.ROOT / "build" / "units.json")
     ap.add_argument("--addr", type=lambda s: int(s, 0), help="target address (default: by symbol name)")
     ap.add_argument("--size", type=int, help="target size (default: symbol size or units.json)")
+    ap.add_argument("--strict", action="store_true", help="no assert line/__FILE__ tolerance")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
 
@@ -406,7 +526,7 @@ def main(argv: list[str] | None = None) -> int:
         addr, size = loc
     if not size:
         raise SystemExit(f"size unknown for {addr:#x}; pass --size")
-    res = compare(fn, tgt, addr, size)
+    res = compare(fn, tgt, addr, size, strict=a.strict)
     if a.json:
         print(json.dumps(res.__dict__, indent=1))
     else:

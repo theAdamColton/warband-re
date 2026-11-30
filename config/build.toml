@@ -1,0 +1,9 @@
+# Build settings shared by the match build and libwbre.so (consumed from I7 on).
+# Warning flags never change generated code, so they are safe on match builds.
+
+[warnings]
+# Hook loader / glue code we write from scratch: warnings are errors.
+hook = ["-Wall", "-Wextra", "-Werror"]
+# Reconstructed game code: warnings shown, never fatal (the original code had
+# its own; fixing them could change codegen).
+src = ["-Wall", "-Wextra"]

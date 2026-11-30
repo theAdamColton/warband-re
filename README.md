@@ -14,9 +14,9 @@ All Python runs through uv.
 ```
 uv run tools/wbre_config.py     # verify the pinned binary
 uv run tools/symbols.py         # I3: build/symbols.db + build/units.json (~4 s; rerun when binary/script changes)
-uv run pytest                   # all unit checks
-uv run ruff check . && uv run ruff format --check .   # lint (incl. PLC0415: imports at top level only) + format
-uv run ty check                 # type check
+uv run tools/check.py           # everything: ruff, ruff format, ty, clang-format, lint_src, pytest
+uv run tools/check.py --fix     # apply ruff/clang-format fixes first (--fast skips pytest)
+uv run pytest                   # unit checks only
 uv add <pkg>                    # add a dependency (updates pyproject.toml + uv.lock)
 ```
 
@@ -42,3 +42,17 @@ uv run tools/compare.py build/foo.o _Z3foov      # MATCH / MISMATCH + diff, exit
 The right flags differ per source file in the original and are settled by
 unit I4. `-O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2` is only the
 fixture baseline; e.g. the rgl/mbnet code also needs `-fno-optimize-sibling-calls`.
+
+`assert()` tolerance: at `__assert_fail` calls the line number and `__FILE__`
+path may differ from the original (result `MATCH [ASSERT_LINE ASSERT_FILE]`);
+the expression and function strings must match. `--strict` disables this.
+Compiler-split pieces of a function (`.part.N`, `.isra.N`, `.constprop.N`,
+`.cold`, e.g. the assert path in `.text.unlikely`) are compared recursively.
+
+## C++ lint
+
+- `clang-format` (pinned in uv): light C++03 style in `.clang-format`; whitespace/braces only.
+- `tools/lint_src.py`: bans inline asm, `#pragma GCC optimize/push_options/target`
+  and `__attribute__((optimize/target))` in reconstructed code (no per-function cheating).
+- GCC warning flags in `config/build.toml` (hook code `-Werror`, game code warnings only).
+- clang-tidy arrives with I7.

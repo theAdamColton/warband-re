@@ -1,0 +1,13 @@
+# C++98 sources built with GCC 5.4 (-std=gnu++98).
+# Light style: whitespace, indentation and braces only. Never reorders
+# includes or rewraps comments. Codegen-neutral; the __LINE__ shifts it causes
+# in assert() are tolerated by the comparator (flag ASSERT_LINE).
+BasedOnStyle: LLVM
+Standard: c++03            # e.g. keeps `> >` in nested templates
+IndentWidth: 4
+ColumnLimit: 110
+BreakBeforeBraces: Allman
+SortIncludes: Never
+ReflowComments: false
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: Never

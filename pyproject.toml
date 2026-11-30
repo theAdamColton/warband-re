@@ -35,4 +35,4 @@ python-version = "3.11"
 extra-paths = ["tools"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["wbre_config", "symbols"]
+known-first-party = ["wbre_config", "symbols", "elfimage", "compare"]

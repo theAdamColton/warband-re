@@ -31,3 +31,14 @@ tools/bin/wbre-g++ -O2 -c foo.cpp -o foo.o
 ```
 
 GCC 5 defaults to C++98 (`-std=gnu++98`).
+
+## Comparator (I5)
+
+```
+tools/bin/wbre-g++ <flags> -c foo.cpp -o build/foo.o
+uv run tools/compare.py build/foo.o _Z3foov      # MATCH / MISMATCH + diff, exit 0 / 1
+```
+
+The right flags differ per source file in the original and are settled by
+unit I4. `-O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2` is only the
+fixture baseline; e.g. the rgl/mbnet code also needs `-fno-optimize-sibling-calls`.

@@ -31,54 +31,16 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from capstone import CS_ARCH_X86, CS_MODE_64, Cs
-from elftools.elf.elffile import ELFFile
-from elftools.elf.relocation import RelocationSection
 from elftools.elf.sections import SymbolTableSection
 
 import wbre_config
+from elfimage import Image, plt_names
 
 SCHEMA_VERSION = 1
 PATCH_WINDOW = 5  # bytes overwritten by a jmp rel32
 CATEGORIES = ("game", "havok", "std", "static_init", "crt", "plt", "unknown")
 NOP_MNEMONICS = {"nop", "int3", "xchg"}  # xchg r, r (e.g. 66 90) only
 BRANCH_RE = re.compile(r"^(j[a-z]+|call|loop[a-z]*)$")
-
-
-# ----------------------------------------------------------------- ELF access
-class Image:
-    def __init__(self, path: Path):
-        self.f = path.open("rb")
-        self.elf = ELFFile(self.f)
-        self.section_list = list(self.elf.iter_sections())
-        self.sections = {s.name: s for s in self.section_list}
-        self.exec_sections = [
-            s for s in self.section_list if s["sh_flags"] & 0x4 and s["sh_type"] == "SHT_PROGBITS"
-        ]
-        self._ranges = sorted(
-            (s["sh_addr"], s["sh_addr"] + s["sh_size"], s)
-            for s in self.section_list
-            if s["sh_addr"] and s["sh_type"] != "SHT_NOBITS"
-        )
-        self._range_starts = [r[0] for r in self._ranges]
-        self._data = {}
-
-    def data(self, name: str) -> bytes:
-        if name not in self._data:
-            self._data[name] = self.sections[name].data()
-        return self._data[name]
-
-    def section_of(self, addr: int):
-        i = bisect_right(self._range_starts, addr) - 1
-        if i >= 0 and addr < self._ranges[i][1]:
-            return self._ranges[i][2]
-        return None
-
-    def read(self, addr: int, n: int) -> bytes:
-        s = self.section_of(addr)
-        if s is None:
-            return b""
-        off = addr - s["sh_addr"]
-        return self.data(s.name)[off : off + n]
 
 
 # --------------------------------------------------------------- .eh_frame
@@ -174,22 +136,6 @@ def demangle_all(names: list[str]) -> dict[str, str]:
     )
     out = res.stdout.split("\n")[: len(uniq)]
     return dict(zip(uniq, out, strict=True))
-
-
-def plt_names(img: Image) -> dict[int, str]:
-    """PLT slot i+1 corresponds to .rela.plt entry i (lazy-binding layout)."""
-    rela = img.sections.get(".rela.plt")
-    plt = img.sections.get(".plt")
-    if not isinstance(rela, RelocationSection) or plt is None:
-        return {}
-    symtab = img.elf.get_section(rela["sh_link"])
-    if not isinstance(symtab, SymbolTableSection):
-        return {}
-    names = {}
-    for i, r in enumerate(rela.iter_relocations()):
-        sym = symtab.get_symbol(r["r_info_sym"])
-        names[plt["sh_addr"] + 16 * (i + 1)] = sym.name
-    return names
 
 
 # ------------------------------------------------------------ classification

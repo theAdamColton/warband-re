@@ -337,6 +337,52 @@ class rglIO_text_stream : public rglIO_Stream
     rglIO_text_stream &operator>>(rglIO_Stream &);
 };
 
+// Input binary file stream with caching. operator<< operations are no-ops
+// (cannot write to an input stream).
+class rglInput_binary_file_stream : public rglIO_binary_stream
+{
+  public:
+    rglInput_binary_file_stream &operator<<(rglStream_manip const &)
+    {
+        return *this;
+    }
+
+    rglInput_binary_file_stream &operator<<(rglString const &)
+    {
+        return *this;
+    }
+
+    rglInput_binary_file_stream &operator<<(int const &)
+    {
+        return *this;
+    }
+
+    rglInput_binary_file_stream &operator<<(unsigned int const &)
+    {
+        return *this;
+    }
+
+    rglInput_binary_file_stream &operator<<(long long const &)
+    {
+        return *this;
+    }
+
+    rglInput_binary_file_stream &operator<<(unsigned long long const &)
+    {
+        return *this;
+    }
+
+    rglInput_binary_file_stream &operator<<(bool const &)
+    {
+        return *this;
+    }
+
+    rglInput_binary_file_stream &operator<<(float const &)
+    {
+        return *this;
+    }
+};
+
 // Text stream written to a file: flush() writes the not yet written tail of
 // the buffer. 0x158 bytes.
 class rglIO_Output_text_file_stream : public rglIO_text_stream

@@ -14,15 +14,6 @@ const TiXmlElement *TiXmlNode::FirstChildElement() const
     return 0;
 }
 
-const TiXmlAttribute *TiXmlAttribute::Next() const
-{
-    // We are using knowledge of the sentinel. The sentinel
-    // have a value or name.
-    if (next->value.empty() && next->name.empty())
-        return 0;
-    return next;
-}
-
 const TiXmlAttribute *TiXmlAttribute::Previous() const
 {
     if (prev->value.empty() && prev->name.empty())

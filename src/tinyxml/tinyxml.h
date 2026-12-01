@@ -4,6 +4,7 @@
 #define WBRE_TINYXML_H
 
 #include <cstdio>
+#include <cstring>
 
 class TiXmlDocument;
 class TiXmlElement;
@@ -23,6 +24,24 @@ enum TiXmlEncoding
     TIXML_ENCODING_LEGACY
 };
 
+enum XMLError
+{
+    TIXML_NO_ERROR = 0,
+    TIXML_ERROR,
+    TIXML_ERROR_ID_TAG,
+    TIXML_ERROR_ID_ATTRIBUTE,
+    TIXML_ERROR_ID_TEXT,
+    TIXML_ERROR_ID_COMMENT,
+    TIXML_ERROR_ID_DECLARATION,
+    TIXML_ERROR_ID_UNKNOWN,
+    TIXML_ERROR_PARSING_ELEMENT,
+    TIXML_ERROR_PARSING_UNKNOWN,
+    TIXML_ERROR_PARSING_COMMENT,
+    TIXML_ERROR_PARSING_DECLARATION,
+    TIXML_ERROR_PARSING_TEXT,
+    TIXML_ERROR_PARSING_ATTRIBUTE
+};
+
 class TiXmlString
 {
   public:
@@ -31,14 +50,41 @@ class TiXmlString
     {
         return rep_->size == 0;
     }
+    unsigned long size() const
+    {
+        return rep_->size;
+    }
     const char *c_str() const
     {
         return rep_->str;
     }
+    TiXmlString &operator=(const char *copy)
+    {
+        assign(copy, strlen(copy));
+        return *this;
+    }
+    TiXmlString &operator+=(const TiXmlString &other)
+    {
+        append(other.c_str(), other.size());
+        return *this;
+    }
+    TiXmlString &operator+=(const char *s)
+    {
+        append(s, strlen(s));
+        return *this;
+    }
+    TiXmlString &operator+=(char c)
+    {
+        append(&c, 1);
+        return *this;
+    }
+    void assign(const char *copy, unsigned long len);
+    void append(const char *str, unsigned long len);
+    void reserve(unsigned long newCap);
     ~TiXmlString()
     {
         if (rep_ && rep_ != &nullrep_)
-            delete[] rep_;
+            delete[] rep_->str;
     }
 
   private:
@@ -51,6 +97,12 @@ class TiXmlString
     Rep *rep_;
 };
 
+struct TiXmlCursor
+{
+    int row;
+    int col;
+};
+
 class TiXmlBase
 {
   public:
@@ -59,10 +111,28 @@ class TiXmlBase
     virtual const char *Parse(const char *p, TiXmlParsingData *data, TiXmlEncoding encoding) = 0;
     static int IsAlpha(unsigned char anyByte, TiXmlEncoding encoding);
     static int IsAlphaNum(unsigned char anyByte, TiXmlEncoding encoding);
+    static const char *SkipWhiteSpace(const char *p, TiXmlEncoding encoding);
+    static bool StringEqual(const char *p, const char *tag, bool ignoreCase, TiXmlEncoding encoding);
+    static void EncodeString(const TiXmlString &str, TiXmlString *out);
+    static bool GetEntity(const char *p, char *rep, int *len, TiXmlEncoding encoding);
 
   protected:
-    int row_, col_; // TiXmlCursor location
+    TiXmlCursor cursor;
     void *userData;
+};
+
+class TiXmlParsingData
+{
+  public:
+    TiXmlParsingData()
+    {
+        cursor.row = -1;
+        cursor.col = -1;
+    }
+    void Stamp(const char *p, TiXmlEncoding encoding);
+
+    TiXmlCursor cursor;
+    const char *p;
 };
 
 class TiXmlNode : public TiXmlBase
@@ -120,11 +190,24 @@ class TiXmlNode : public TiXmlBase
     {
         return firstChild;
     }
+    const TiXmlNode *LastChild() const
+    {
+        return lastChild;
+    }
     const TiXmlNode *NextSibling() const
     {
         return next;
     }
+    const TiXmlNode *PreviousSibling() const
+    {
+        return prev;
+    }
+    const char *Value() const
+    {
+        return value.c_str();
+    }
     const TiXmlElement *FirstChildElement() const;
+    TiXmlDocument *GetDocument() const;
     virtual ~TiXmlNode();
 
   protected:
@@ -226,6 +309,7 @@ class TiXmlDocument : public TiXmlNode
     bool SaveFile() const;
     bool SaveFile(const char *filename) const;
     bool SaveFile(FILE *file) const;
+    void SetError(int err, const char *p, TiXmlParsingData *data, TiXmlEncoding encoding);
     ~TiXmlDocument();
 };
 
@@ -240,6 +324,8 @@ class TiXmlComment : public TiXmlNode
     {
         return this;
     }
+    virtual void Print(FILE *cfile, int depth) const;
+    virtual const char *Parse(const char *p, TiXmlParsingData *data, TiXmlEncoding encoding);
     bool Accept(TiXmlVisitor *visitor) const;
     ~TiXmlComment() {}
 };
@@ -255,7 +341,9 @@ class TiXmlText : public TiXmlNode
     {
         return this;
     }
+    virtual void Print(FILE *cfile, int depth) const;
     bool Accept(TiXmlVisitor *visitor) const;
+    bool isBlank; // 0x50
     ~TiXmlText() {}
 };
 
@@ -270,6 +358,8 @@ class TiXmlUnknown : public TiXmlNode
     {
         return this;
     }
+    virtual const char *Parse(const char *p, TiXmlParsingData *data, TiXmlEncoding encoding);
+    ~TiXmlUnknown() {}
 };
 
 class TiXmlDeclaration : public TiXmlNode
@@ -283,6 +373,27 @@ class TiXmlDeclaration : public TiXmlNode
     {
         return this;
     }
+};
+
+class TiXmlPrinter : public TiXmlVisitor
+{
+  public:
+    bool VisitEnter(const TiXmlDocument &doc);
+    bool VisitExit(const TiXmlDocument &doc);
+    bool VisitEnter(const TiXmlElement &element, TiXmlAttribute const *firstAttribute);
+    bool VisitExit(const TiXmlElement &element);
+    bool Visit(const TiXmlDeclaration &declaration);
+    bool Visit(const TiXmlText &text);
+    bool Visit(const TiXmlComment &comment);
+    bool Visit(const TiXmlUnknown &unknown);
+    ~TiXmlPrinter();
+
+  private:
+    int depth; // 0x8
+    bool firstIndent;
+    TiXmlString str;
+    TiXmlString indent;
+    TiXmlString lineBreak;
 };
 
 #endif

@@ -2,23 +2,12 @@
 
 #include "../../include/rgl_math.h"
 
-#include <vector>
-
 class MPL_event
 {
   public:
     MPL_event();
     char pad[0x228];
 };
-
-struct Basic_game
-{
-    char pad_0[0x7e30];
-    int mode; // 0x7e30
-    char pad_7e34[0x829c - 0x7e34];
-    int table_sizes[64]; // 0x829c
-};
-extern Basic_game basic_game;
 
 struct Multiplayer_data
 {
@@ -34,6 +23,10 @@ class Network_player
 };
 extern Network_player network_players[251];
 
+extern void *cur_game;
+
+extern void item_use_action(const int &x);
+
 class Server_network
 {
   public:
@@ -44,6 +37,7 @@ class Server_network
     void broadcast_event_to_players_on_map(const MPL_event &event);
     float get_network_player_priority_multiplier(const int &a, const int &b) const;
     void process_viewing_presentation_event(const int &player_idx, const unsigned int &value);
+    void item_use_approved(const int &param);
 
   private:
     int table_data;
@@ -124,4 +118,11 @@ float Server_network::get_network_player_priority_multiplier(const int &a, const
 void Server_network::process_viewing_presentation_event(const int &player_idx, const unsigned int &value)
 {
     PCHAR(player_idx, 0x158 + 0xf558) = (value != 0);
+}
+
+void Server_network::item_use_approved(const int &param)
+{
+    if (*(char *)((char *)cur_game + 0x768) == 0)
+        return;
+    item_use_action(param);
 }

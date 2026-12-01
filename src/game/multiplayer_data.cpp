@@ -42,30 +42,6 @@ class rglCritical_section
     void leave(bool nested);
 };
 
-class Network_manager
-{
-    char pad_0[0x59];
-    bool connected;
-    char pad_5a[0x60 - 0x5a];
-
-  public:
-    rglCritical_section cs; // 0x60
-    void ensure_server_table_size(const int &map_index, const int &size);
-    void get_server_kick_event(MPL_event &event);
-    void get_server_settings_event(MPL_event &event, const int &a, const int &b, const int &c);
-    void get_notify_change_troop_event(MPL_event &event, const int &a, const int &b);
-    void get_notify_change_team_event(MPL_event &event, const int &a, const int &b);
-    void disconnect();
-};
-
-struct Basic_game
-{
-    char pad_0[0x7e30];
-    int mode; // 0x7e30
-    char pad_7e34[0x829c - 0x7e34];
-    int table_sizes[64]; // 0x829c
-};
-
 class Multiplayer_data
 {
     char pad[0xfdb5c4];
@@ -76,8 +52,6 @@ class Multiplayer_data
 };
 
 extern Multiplayer_data multiplayer_data;
-extern Network_manager network_manager;
-extern Basic_game basic_game;
 extern unsigned long rgl_cur_msec[5];
 extern unsigned int vc_rand_seed;
 

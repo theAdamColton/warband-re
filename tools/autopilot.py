@@ -1,0 +1,547 @@
+"""Deterministic small-batch decompilation loop for local models (pi).
+
+Runs inside a normal sandbox container (/work/warband-re) with zero symlinks or
+worktrees. Each iteration:
+  1. Syncs clean to origin/master and computes truly unmatched functions via gate.py.
+  2. Picks one cohesive class batch (smallest functions first, tiered by size).
+  3. Pre-renders annotated disassembly + Ghidra pseudo-C + existing file hints.
+  4. Runs `pi -p --no-extensions --thinking low` with a strict wall-clock cap.
+  5. Auto-salvages/submits via `wbre-pr`, handles concurrent master advances via
+     `wbre-pr sync`, waits for mergeq PASS/FAIL, records skipped functions, and loops.
+
+Usage:
+  uv run tools/autopilot.py --areas rgl,d3d,tinyxml,nv_dds
+  uv run tools/autopilot.py --areas game --thinking low --timeout 600
+  uv run tools/autopilot.py --once --dry-run
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from collections import defaultdict
+from pathlib import Path
+
+import inspect_fn
+
+import wbre_config
+
+ROOT = wbre_config.ROOT
+DEFAULT_STATE = (
+    Path("/work/autopilot_state.json") if Path("/work").exists() else ROOT / "build" / "autopilot_state.json"
+)
+DEFAULT_SESSIONS = Path("/work/pi-sessions") if Path("/work").exists() else ROOT / "build" / "pi-sessions"
+
+
+def sh(
+    cmd: list[str],
+    *,
+    cwd: Path = ROOT,
+    timeout: int | None = None,
+    check: bool = False,
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(cmd, cwd=cwd, text=True, capture_output=True, timeout=timeout, check=check)
+
+
+def log(msg: str) -> None:
+    ts = time.strftime("%H:%M:%S")
+    print(f"[{ts}] {msg}", flush=True)
+
+
+def load_state(path: Path) -> dict:
+    if path.exists():
+        try:
+            d = json.loads(path.read_text())
+            d.setdefault("skipped", {})
+            d.setdefault("stats", {"batches": 0, "merged_prs": 0, "added_funcs": 0})
+            return d
+        except (OSError, json.JSONDecodeError) as e:
+            log(f"warning: resetting unreadable state {path}: {e}")
+    return {"skipped": {}, "stats": {"batches": 0, "merged_prs": 0, "added_funcs": 0}}
+
+
+def save_state(path: Path, st: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(st, indent=2) + "\n")
+
+
+def reset_to_master() -> str:
+    """Fetch origin/master and hard-reset working tree cleanly (preserving build/ and .venv/)."""
+    sh(["git", "rebase", "--abort"])
+    sh(["git", "fetch", "-q", "origin", "master"], check=True)
+    sh(["git", "checkout", "-q", "-f", "-B", "master", "origin/master"], check=True)
+    sh(["git", "clean", "-qfdx", "-e", ".venv", "-e", "build/"])
+    # Prune old local autopilot branches to avoid clutter
+    brs = sh(["git", "branch", "--list", "ap-*"]).stdout.splitlines()
+    for b in brs:
+        b = b.strip().lstrip("* ")
+        if b:
+            sh(["git", "branch", "-D", b])
+    return sh(["git", "rev-parse", "--short", "HEAD"], check=True).stdout.strip()
+
+
+def run_full_gate(fix: bool = False) -> tuple[bool, set[str], set[str], str]:
+    with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tf:
+        out = Path(tf.name)
+    try:
+        cmd = ["uv", "run", "-q", "tools/gate.py", "--json", str(out)]
+        if fix:
+            cmd.append("--fix")
+        r = sh(cmd)
+        if out.exists() and out.stat().st_size > 0:
+            d = json.loads(out.read_text())
+            return (
+                r.returncode == 0 and bool(d.get("ok")),
+                set(d.get("funcs", [])),
+                set(d.get("wip", [])),
+                (r.stdout + "\n" + r.stderr).strip(),
+            )
+        return False, set(), set(), (r.stdout + "\n" + r.stderr).strip()
+    finally:
+        out.unlink(missing_ok=True)
+
+
+def find_existing_files(cls: str, area: str) -> list[str]:
+    """Find existing src/ and include/ files likely relevant to `cls`."""
+    if cls == "<free>":
+        return []
+    base_cls = cls.split("<", 1)[0].split("::", 1)[0]
+    if len(base_cls) < 3:
+        return []
+    r = sh(["rg", "-l", "--fixed-strings", base_cls, "src", "include"])
+    files = sorted(line.strip() for line in r.stdout.splitlines() if line.strip())
+    if files:
+        return files[:8]
+    # Fallback: show files in the area's directory so worker knows naming convention
+    area_dir = ROOT / "src" / area
+    if area_dir.is_dir():
+        return sorted(str(p.relative_to(ROOT)) for p in area_dir.iterdir() if p.is_file())[:8]
+    return []
+
+
+def slot_matches(key: str, slot: tuple[int, int] | None) -> bool:
+    if slot is None:
+        return True
+    idx, total = slot
+    h = int(hashlib.blake2b(key.encode(), digest_size=4).hexdigest(), 16)
+    return (h % total) == idx
+
+
+def pick_batch(
+    units: list[dict],
+    matched: set[str],
+    wip: set[str],
+    *,
+    areas: set[str] | None,
+    tiers: list[int],
+    skipped_by_tier: dict[str, list[str]],
+    batch_size: int | None,
+    slot: tuple[int, int] | None,
+    prefer_existing: bool = True,
+) -> tuple[int, str, str, list[dict], list[str]] | None:
+    """Return (tier_max_size, area, cls, funcs, existing_files) or None if queue is empty."""
+    for max_sz in tiers:
+        skip = set(skipped_by_tier.get(str(max_sz), []))
+        pend = [
+            u
+            for u in inspect_fn.pending_functions(units, matched, wip, areas=areas, max_size=max_sz)
+            if u["symbol"] not in skip
+        ]
+        if not pend:
+            continue
+        by_cls: dict[tuple[str, str], list[dict]] = defaultdict(list)
+        for u in pend:
+            dem = u.get("demangled") or u["symbol"]
+            ar = inspect_fn.area_of(dem, u["symbol"])
+            cl = inspect_fn.class_of(dem, u["symbol"])
+            if not slot_matches(f"{ar}:{cl}", slot):
+                continue
+            by_cls[(ar, cl)].append(u)
+        if not by_cls:
+            continue
+
+        # Adaptive batch size by tier if not explicitly overridden
+        bsz = batch_size or (10 if max_sz <= 60 else (8 if max_sz <= 150 else 5))
+
+        scored = []
+        for (ar, cl), fns in by_cls.items():
+            fns.sort(key=lambda u: (u["size"], int(u["addr"], 16)))
+            existing = find_existing_files(cl, ar)
+            has_exact = (
+                bool(existing)
+                and cl != "<free>"
+                and any(
+                    cl.split("<", 1)[0].split("::", 1)[0].lower().replace("_", "")
+                    in Path(p).stem.lower().replace("_", "")
+                    for p in existing
+                )
+            )
+            # Priority:
+            #   0. non-<free> before <free>
+            #   1. classes with existing source files first (when prefer_existing)
+            #   2. multi-function clusters (>=4) before tiny 1-3 function stragglers
+            #   3. smaller median function size
+            #   4. larger cluster count (more bang per header/layout setup)
+            is_free = 1 if cl == "<free>" else 0
+            exist_rank = (
+                0 if (prefer_existing and has_exact) else (1 if (prefer_existing and existing) else 2)
+            )
+            sample = fns[:bsz]
+            med_sz = sample[len(sample) // 2]["size"]
+            is_tiny = 0 if len(sample) >= 4 else 1
+            scored.append(
+                ((is_free, exist_rank, is_tiny, med_sz, -len(sample), cl), ar, cl, sample, existing)
+            )
+
+        scored.sort(key=lambda x: x[0])
+        _, ar, cl, sample, existing = scored[0]
+        # If the chosen class is tiny (<4 funcs), pack additional small classes from the same area
+        # up to bsz so we don't spend a whole PR cycle on a single 2-byte function.
+        if len(sample) < 4 and cl != "<free>":
+            classes = [cl]
+            seen_files = set(existing)
+            all_existing = list(existing)
+            for _, ar2, cl2, sample2, existing2 in scored[1:]:
+                if ar2 != ar or cl2 == "<free>" or len(sample) + len(sample2) > bsz:
+                    continue
+                if len(sample2) > 4:
+                    continue
+                sample.extend(sample2)
+                classes.append(cl2)
+                for p in existing2:
+                    if p not in seen_files:
+                        seen_files.add(p)
+                        all_existing.append(p)
+                if len(sample) >= bsz - 1:
+                    break
+            cl = "+".join(classes[:3]) + (f"+{len(classes) - 3}more" if len(classes) > 3 else "")
+            existing = all_existing[:10]
+        return max_sz, ar, cl, sample, existing
+    return None
+
+
+def build_prompt(
+    *,
+    branch: str,
+    tier: int,
+    area: str,
+    cls: str,
+    funcs: list[dict],
+    existing_files: list[str],
+    packet: str,
+) -> str:
+    file_hint = (
+        "Existing related files (read these FIRST to reuse class layouts and conventions):\n"
+        + "\n".join(f"  - {p}" for p in existing_files)
+        if existing_files
+        else f"No existing file found for `{cls}`; place new files in `src/{area}/` (or `include/` for shared game headers) following existing repo conventions."
+    )
+    fn_list = "\n".join(
+        f"  {i + 1}. `{u.get('demangled') or u['symbol']}` ({u['size']}B, {u.get('binding')}, {u['addr']})"
+        for i, u in enumerate(funcs)
+    )
+    return f"""You are a fast, focused decompilation worker on branch `{branch}` (already created from latest `master`).
+
+## Target batch: `{cls}` (area `{area}`, tier <= {tier}B, {len(funcs)} functions)
+{fn_list}
+
+{file_hint}
+
+## Hard Rules (follow strictly for maximum speed)
+1. **Work smallest-first.** Read existing files for `{cls}` first so you don't break any already-MATCHing function or class layout.
+2. **Binding rule:** `weak` -> inline in a header (headers compile standalone: include what you use); `global` -> out-of-line in a `.cpp`.
+3. **Inner loop:** Run `uv run tools/gate.py --fix <changed_files>` after every edit (auto-formats + compiles + diffs in <1s).
+4. **3-STRIKE RULE (critical):** If a function does not `MATCH` after **3** edit-gate iterations, STOP fighting it immediately — remove its body (leave declared-only if needed) and move to the next function. Never burn turns writing brute-force scripts or inspecting compiler internals.
+5. **No `WBRE_WIP`** unless a function is needed by a matching caller in the same TU and is ~99% done. Default for non-matching functions: leave declared-only / omitted.
+6. **Need to inspect a callee or another symbol?** Run `uv run tools/inspect_fn.py <name_or_0xaddr> --limit 3` — do NOT write ad-hoc python/objdump scripts.
+7. **Ship early & clean:** Once all functions above are either `MATCH` or skipped, run the full `uv run tools/gate.py`. If exit 0 and you added >=1 new MATCH:
+   - `git add src/ include/`
+   - `git commit -m "{area}: match {cls} (<count> funcs)"`
+   - `wbre-pr`
+   Then stop and print a 3-line summary (matched list, skipped list, PR branch). Do NOT wait/poll in a loop for mergeq; the driver handles that.
+
+## Ground-Truth Function Packet (annotated disassembly + Ghidra reading aid)
+{packet}
+"""
+
+
+def wait_for_mergeq(branch: str, timeout_s: int = 75) -> tuple[str, str]:
+    """Poll `wbre-pr status <branch>` until PASS/FAIL/MERGED or timeout."""
+    deadline = time.time() + timeout_s
+    last = ""
+    while time.time() < deadline:
+        r = sh(["wbre-pr", "status", branch])
+        txt = (r.stdout or "").strip()
+        if txt and not txt.startswith("no result yet"):
+            first = txt.splitlines()[0]
+            if first.startswith("PASS"):
+                return "PASS", first
+            if first.startswith("MERGED"):
+                return "MERGED", first
+            if first.startswith("FAIL"):
+                return "FAIL", txt[:400]
+            if first.startswith("BLOCKED"):
+                last = first
+        time.sleep(2)
+    return "TIMEOUT", last or "no result from mergeq within timeout"
+
+
+def try_submit_pr(branch: str, commit_msg: str) -> tuple[bool, str]:
+    """Ensure changes are committed, synced if master moved, and pushed via `wbre-pr`."""
+    # Check if there are uncommitted edits in src/ or include/
+    dirty = sh(["git", "status", "--porcelain", "--", "src", "include"]).stdout.strip()
+    if dirty:
+        sh(["git", "add", "--", "src", "include"])
+        r = sh(["git", "commit", "-m", commit_msg])
+        if r.returncode != 0:
+            return False, f"git commit failed: {r.stderr.strip()}"
+
+    # Check if branch is ahead of origin/master
+    ahead = sh(["git", "rev-list", "--count", "origin/master..HEAD"]).stdout.strip()
+    if not ahead or int(ahead) == 0:
+        return False, "no commits ahead of origin/master"
+
+    for attempt in range(3):
+        r = sh(["wbre-pr"])
+        if r.returncode == 0:
+            return True, r.stdout.strip().splitlines()[0]
+        err = (r.stderr + "\n" + r.stdout).strip()
+        if "master moved" in err and attempt < 2:
+            log("  master moved during batch; running wbre-pr sync + gate re-check...")
+            rs = sh(["wbre-pr", "sync"])
+            if rs.returncode != 0:
+                sh(["git", "rebase", "--abort"])
+                return False, f"rebase conflict on sync: {rs.stderr.strip()[:200]}"
+            ok, _, _, g_out = run_full_gate(fix=True)
+            if not ok:
+                return False, f"gate failed after sync: {g_out[-200:]}"
+            # If --fix formatted anything, amend
+            if sh(["git", "status", "--porcelain", "--", "src", "include"]).stdout.strip():
+                sh(["git", "add", "--", "src", "include"])
+                sh(["git", "commit", "--amend", "--no-edit"])
+            continue
+        return False, err[:300]
+    return False, "failed to submit after retries"
+
+
+def slugify(s: str) -> str:
+    s = re.sub(r"[^A-Za-z0-9]+", "-", s).strip("-").lower()
+    return s[:28] or "batch"
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--areas", default="rgl,d3d,tinyxml,nv_dds,game", help="comma-separated areas to work")
+    ap.add_argument("--tiers", default="60,150,300", help="size tiers in bytes, processed in order")
+    ap.add_argument("--batch-size", type=int, default=None, help="override functions per batch")
+    ap.add_argument("--slot", help="optional shard K/N (0-indexed, e.g. 0/2 or 1/2) by class hash")
+    ap.add_argument("--model", default="local/qwen3.8-27b", help="pi --model value")
+    ap.add_argument("--thinking", default="low", help="pi --thinking level (off|minimal|low|medium|high)")
+    ap.add_argument(
+        "--timeout", type=int, default=600, help="hard timeout per batch in seconds (default 600)"
+    )
+    ap.add_argument("--max-batches", type=int, default=0, help="stop after N batches (0 = run until drained)")
+    ap.add_argument("--state", type=Path, default=DEFAULT_STATE)
+    ap.add_argument("--session-dir", type=Path, default=DEFAULT_SESSIONS)
+    ap.add_argument("--once", action="store_true", help="run exactly 1 batch and exit")
+    ap.add_argument("--dry-run", action="store_true", help="show next batch and exit without running pi")
+    ap.add_argument("--reset-skips", action="store_true", help="clear skipped list before starting")
+    a = ap.parse_args(argv)
+
+    areas = {x.strip() for x in a.areas.split(",") if x.strip()}
+    tiers = [int(x.strip()) for x in a.tiers.split(",") if x.strip()]
+    slot: tuple[int, int] | None = None
+    if a.slot:
+        k_s, n_s = a.slot.split("/", 1)
+        slot = (int(k_s), int(n_s))
+
+    st = load_state(a.state)
+    if a.reset_skips:
+        st["skipped"] = {}
+        save_state(a.state, st)
+
+    a.session_dir.mkdir(parents=True, exist_ok=True)
+    insp = inspect_fn.Inspector()
+    t_start = time.time()
+    max_batches = 1 if a.once else a.max_batches
+
+    log(
+        f"autopilot start: sandbox={os.environ.get('SANDBOX', 'host')} areas={sorted(areas)} "
+        f"tiers={tiers} model={a.model} thinking={a.thinking} timeout={a.timeout}s slot={slot}"
+    )
+
+    batches_this_run = 0
+    added_this_run = 0
+    while max_batches == 0 or batches_this_run < max_batches:
+        head = (
+            sh(["git", "rev-parse", "--short", "HEAD"], check=True).stdout.strip()
+            if a.dry_run
+            else reset_to_master()
+        )
+        ok, base_funcs, base_wip, g_out = run_full_gate(fix=False)
+        if not ok:
+            log(f"ERROR: master {head} fails gate; sleeping 30s before retry...\n{g_out[-400:]}")
+            if a.once or a.dry_run:
+                return 1
+            time.sleep(30)
+            continue
+
+        choice = pick_batch(
+            insp.units,
+            base_funcs,
+            base_wip,
+            areas=areas,
+            tiers=tiers,
+            skipped_by_tier=st["skipped"],
+            batch_size=a.batch_size,
+            slot=slot,
+        )
+        if choice is None:
+            log(
+                f"DONE: all tiers {tiers} in areas {sorted(areas)} drained! (master has {len(base_funcs)} MATCH)"
+            )
+            return 0
+
+        tier, area, cls, funcs, existing_files = choice
+        sizes = [u["size"] for u in funcs]
+        log(
+            f"batch #{st['stats']['batches'] + 1} [master {head}, {len(base_funcs)} MATCH]: "
+            f"{area}/{cls} ({len(funcs)} funcs, {min(sizes)}..{max(sizes)}B, tier<={tier}B)"
+        )
+
+        packet = "\n\n".join(insp.render_function(u, show_ghidra=True, max_ghidra_lines=40) for u in funcs)
+        branch = f"ap-{slugify(cls)}-{st['stats']['batches'] + 1}"
+        prompt = build_prompt(
+            branch=branch,
+            tier=tier,
+            area=area,
+            cls=cls,
+            funcs=funcs,
+            existing_files=existing_files,
+            packet=packet,
+        )
+
+        if a.dry_run:
+            print("--- DRY RUN PROMPT (first 2500 chars) ---")
+            print(prompt[:2500])
+            print(f"--- total prompt chars: {len(prompt)} ---")
+            return 0
+
+        r_start = sh(["wbre-pr", "start", branch])
+        if r_start.returncode != 0:
+            log(f"ERROR: wbre-pr start {branch} failed: {r_start.stderr.strip()}")
+            time.sleep(10)
+            continue
+
+        b_t0 = time.time()
+        pi_cmd = [
+            "pi",
+            "-p",
+            "--no-extensions",
+            "--model",
+            a.model,
+            "--thinking",
+            a.thinking,
+            "--session-dir",
+            str(a.session_dir),
+            prompt,
+        ]
+        timed_out = False
+        pi_rc = -1
+        try:
+            proc = subprocess.run(
+                pi_cmd,
+                cwd=ROOT,
+                text=True,
+                capture_output=True,
+                timeout=a.timeout,
+                check=False,
+            )
+            pi_rc = proc.returncode
+            pi_tail = (proc.stdout or proc.stderr or "").strip().splitlines()[-3:]
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            pi_tail = [f"TIMEOUT after {a.timeout}s"]
+
+        dur = time.time() - b_t0
+        log(f"  pi finished in {dur:.0f}s (rc={pi_rc}, timeout={timed_out}): {' | '.join(pi_tail)[:180]}")
+
+        # Inspect current tree & gate status
+        # First check if pi already submitted and mergeq already merged!
+        pre_st, pre_msg = wait_for_mergeq(branch, timeout_s=4)
+        merged = False
+        added = 0
+
+        if pre_st in ("PASS", "MERGED"):
+            merged = True
+            m_plus = re.search(r"\+(\d+)", pre_msg)
+            added = int(m_plus.group(1)) if m_plus else 0
+            log(f"  MERGED (by pi): {pre_msg}")
+        else:
+            # Verify full gate locally (with --fix to clean any clang-format slips)
+            g_ok, new_funcs, _, g_err = run_full_gate(fix=True)
+            new_matches = new_funcs - base_funcs
+            regressions = base_funcs - new_funcs
+            if g_ok and new_matches and not regressions:
+                sub_ok, sub_msg = try_submit_pr(branch, f"{area}: match {cls} (+{len(new_matches)} funcs)")
+                if sub_ok:
+                    log(f"  submitted {branch} (+{len(new_matches)} local): {sub_msg}")
+                    mq_st, mq_msg = wait_for_mergeq(branch, timeout_s=75)
+                    if mq_st in ("PASS", "MERGED"):
+                        merged = True
+                        m_plus = re.search(r"\+(\d+)", mq_msg)
+                        added = int(m_plus.group(1)) if m_plus else len(new_matches)
+                        log(f"  MERGED: {mq_msg}")
+                    elif mq_st == "FAIL" and "does not rebase cleanly" not in mq_msg:
+                        log(f"  MERGED FAILED: {mq_msg}")
+                    else:
+                        log(f"  MERGED {mq_st}: {mq_msg}")
+                else:
+                    log(f"  submit skipped/failed: {sub_msg}")
+            else:
+                reason = (
+                    "no new matches"
+                    if g_ok and not new_matches
+                    else (f"regressions: {len(regressions)}" if regressions else g_err.splitlines()[-1][:140])
+                )
+                log(f"  no shippable result ({reason}); discarding batch edits")
+
+        # Refresh master to see exact remaining unmatched functions from this batch
+        reset_to_master()
+        _, after_funcs, after_wip, _ = run_full_gate(fix=False)
+        still_unmatched = [
+            u["symbol"] for u in funcs if u["symbol"] not in after_funcs and u["symbol"] not in after_wip
+        ]
+        # Mark every function in this batch that didn't match as skipped for this tier
+        # so we move cleanly through the entire queue without getting stuck in loops.
+        tier_skips = set(st["skipped"].get(str(tier), []))
+        tier_skips.update(still_unmatched)
+        st["skipped"][str(tier)] = sorted(tier_skips)
+
+        st["stats"]["batches"] += 1
+        if merged:
+            st["stats"]["merged_prs"] += 1
+            st["stats"]["added_funcs"] += added
+            added_this_run += added
+        save_state(a.state, st)
+
+        batches_this_run += 1
+        elapsed_hr = max(1e-3, (time.time() - t_start) / 3600.0)
+        log(
+            f"  totals: batches={batches_this_run} merged_prs={st['stats']['merged_prs']} "
+            f"+{added_this_run} this run ({added_this_run / elapsed_hr:.1f} funcs/hr) | "
+            f"master={len(after_funcs)} MATCH | skipped_in_batch={len(still_unmatched)}/{len(funcs)}"
+        )
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

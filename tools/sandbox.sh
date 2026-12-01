@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Agent sandboxes for warband-re (image: sandbox/Dockerfile; gate: tools/mergeq.py).
 #
-#   tools/sandbox.sh NAME [claude|omp|pi|shell]  start sandbox NAME (default agent: claude) and
-#                                                open it in a new tmux window (or attach here)
+#   tools/sandbox.sh NAME [claude|omp|pi|autopilot|shell] [ARGS...]
+#                                                start sandbox NAME (default agent: claude) and
+#                                                open it in a new tmux window (or attach here;
+#                                                set WBRE_DETACH=1 to leave detached)
 #   tools/sandbox.sh attach NAME                 attach in this terminal
 #   tools/sandbox.sh send NAME TEXT...           type TEXT + Enter into NAME's agent pane
 #   tools/sandbox.sh peek NAME [LINES]           print the last LINES of NAME's agent pane
@@ -41,8 +43,9 @@ agent_cmd() {
     claude) echo "claude --dangerously-skip-permissions" ;;
     omp) echo omp ;;
     pi) echo pi ;;
+    autopilot) shift; echo "uv run tools/autopilot.py $*" ;;
     shell) echo bash ;;
-    *) die "unknown agent '$1' (claude|omp|pi|shell)" ;;
+    *) die "unknown agent '$1' (claude|omp|pi|autopilot|shell)" ;;
     esac
 }
 
@@ -82,9 +85,10 @@ game_dir() {
 
 start() {
     local name="$1" agent="${2:-claude}" ws="$SBHOME/$1" gd
+    shift $(( $# >= 2 ? 2 : 1 ))
     [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || die "bad name '$name'"
     if running "$name"; then
-        [ -n "${2:-}" ] && echo "note: $name already running; agent choice ignored (stop it to change)"
+        [ -n "$agent" ] && echo "note: $name already running; agent choice ignored (stop it to change)"
     else
         build
         workspace "$name"
@@ -110,7 +114,7 @@ start() {
         done
         docker rm -f "$(ctr "$name")" >/dev/null 2>&1 || true
         docker run -d --name "$(ctr "$name")" --hostname "sb-$name" --network host --init \
-            -e SANDBOX="$name" -e WBRE_AGENT_CMD="$(agent_cmd "$agent")" \
+            -e SANDBOX="$name" -e WBRE_AGENT_CMD="$(agent_cmd "$agent" "$@")" \
             -e WBRE_DATA=/upstream/build -e WBRE_PATHS_GAME_DIR="$gd" \
             "${m[@]}" "$IMAGE" >/dev/null
         for _ in $(seq 50); do
@@ -119,6 +123,7 @@ start() {
         done
     fi
     ensure_mergeq
+    [ "${WBRE_DETACH:-0}" = 1 ] && return 0
     if [ -n "${TMUX:-}" ]; then
         if tmux list-windows -F '#{window_name}' | grep -qx "sb-$name"; then
             tmux select-window -t "sb-$name"

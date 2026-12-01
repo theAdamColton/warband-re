@@ -1,6 +1,7 @@
 // Agent methods (see include/agent.h for the class layout).
 
 #include "../../include/agent.h"
+#include "../../include/item.h"
 #include "../../include/mission.h"
 #include "../../include/rgl_random.h"
 
@@ -23,12 +24,12 @@ extern Basic_game basic_game;
 
 struct Module_ini_options
 {
-    char pad_0[0x194];
+    char pad_0[0x188];
+    int field_188; // 0x188
+    char pad_18c[0x194 - 0x18c];
     int field_194; // 0x194
 };
 extern Module_ini_options module_ini_options;
-
-extern char item_kinds[]; // item_kinds[id * 0xd28 + 0xcb0] == 9 marks the class
 
 class Multiplayer_data
 {
@@ -108,8 +109,7 @@ int Agent::set_action_channel(const int &hand, const int &channel)
                 int s = action_slot[1].state;
                 if ((unsigned)(s - 0x1d9) < 2 || s == 0xc4)
                 {
-                    if (hand_index >= 0 &&
-                        item_kinds[(long)item_slot[hand_index].item_id * 0xd28 + 0xcb0] == 9)
+                    if (hand_index >= 0 && item_kinds[item_slot[hand_index].item_id].type == 9)
                     {
                         if (s == 0x1d9)
                         {
@@ -481,5 +481,54 @@ int Agent::get_death_animation(const int &attacker_agent_no)
         return 0x1b4;
     default:
         return 0x1b2;
+    }
+}
+
+// WBRE_WIP _ZN5Agent17get_reload_actionERK9Item_kind: logic matches; the shared hand-slot block and case 0x8 are laid out in a different order
+void Agent::get_reload_action(const Item_kind &kind)
+{
+    reload_action = -1;
+    if (horse_agent_no == -1)
+    {
+        if (!module_ini_options.field_188)
+        {
+            reload_action = 0xb8;
+            goto by_kind;
+        }
+    }
+    else
+    {
+        if (kind.flags_cb2 & 0x10)
+            goto by_kind;
+        if (!module_ini_options.field_188)
+        {
+            reload_action = 0xb9;
+            goto by_kind;
+        }
+    }
+    if (hand_index >= 0)
+        reload_action = ((item_slot[hand_index].flags & 0xf00) >> 8) + 0x1d9;
+by_kind:
+    unsigned long long reload_kind = kind.properties & 0xf000000000ULL;
+    if (!reload_kind)
+        return;
+    switch (reload_kind)
+    {
+    case 0x7000000000ULL:
+        if (!module_ini_options.field_194)
+            reload_action = 0xc4;
+        else if (hand_index >= 0)
+        {
+            reload_action = 0xc4;
+            if (item_slot[hand_index].flags & 0xf00)
+                reload_action = 0x1e3;
+        }
+        break;
+    case 0x8000000000ULL:
+        if (!module_ini_options.field_194)
+            reload_action = 0xc7;
+        else if (hand_index >= 0)
+            reload_action = ((item_slot[hand_index].flags & 0xf00) >> 8) + 0x1d9;
+        break;
     }
 }

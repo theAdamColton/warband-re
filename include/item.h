@@ -17,7 +17,13 @@
 // their absolute offsets; the rest is opaque padding.
 struct Item_kind
 {
-    char pad_a[0xce8];
+    char pad_a[0xcb0];
+    unsigned char type; // 0xcb0 (9 marks the class read by set_action_channel)
+    unsigned char pad_cb1;
+    unsigned char flags_cb2; // 0xcb2 (0x10: reload while mounted is unrestricted)
+    char pad_cb3[0xcb8 - 0xcb3];
+    unsigned long long properties; // 0xcb8 (bits 36..39: ranged reload kind)
+    char pad_ce0[0xce8 - 0xcc0];
     int accuracy_val; // 0xce8
     char pad_b[0xcf0 - 0xcec];
     int missile_len; // 0xcf0 (Missile::missile_length casts this int to float)

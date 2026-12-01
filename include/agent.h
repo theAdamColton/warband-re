@@ -10,6 +10,8 @@
 
 #include "rgl_math.h"
 
+struct Item_kind;
+
 // One entry of the shared `actions` table; 0x148 bytes. The fields the
 // reconstructed code reads sit at 0xa5 (a behaviour flag) and 0x144 (the
 // action id / priority word).
@@ -43,8 +45,8 @@ struct Agent_action_slot
 // Per-hand equipped-item record, 8 bytes each, at offset 0x9a4.
 struct Agent_item_slot
 {
-    int item_id; // 0x00
-    int flags;   // 0x04
+    int item_id;        // 0x00
+    unsigned int flags; // 0x04 bits 8..11: reload progress
 };
 
 // Two levels of pointers under the agent's input pointer (0xa38): the inner
@@ -70,6 +72,7 @@ class Agent
     void handle_couched_lance_readiness(const float &dt);
     void reduce_couched_lance_readiness(const float &max);
     int get_death_animation(const int &attacker_agent_no);
+    void get_reload_action(const Item_kind &kind);
     bool is_enemy(const Agent &other) const;
     bool is_friend(const Agent &other) const;
 
@@ -127,7 +130,9 @@ class Agent
     Agent_input_subobj *input;        // 0x0a38
     char pad_a40[0x909c - 0xa40];     // 0x0a40
     int agent_class;                  // 0x909c
-    char pad_90a0[0x9170 - 0x90a0];   // 0x90a0
+    char pad_90a0[0x90e4 - 0x90a0];   // 0x90a0
+    int reload_action;                // 0x90e4
+    char pad_90e8[0x9170 - 0x90e8];   // 0x90e8
     rglVec3 last_blow_dir;            // 0x9170
     int last_blow_bone;               // 0x9180 0 abdomen, 7 spine, 9 head
     char pad_9184[0x91a8 - 0x9184];   // 0x9184

@@ -5,6 +5,8 @@
 
 #include <math.h>
 
+#include "../rgl/rgl_gl_common.h"
+
 // External game state and helper classes touched by set_action_channel; the
 // originals live in other translation units. Minimal layouts here are enough
 // for the offsets and calls this file uses.
@@ -177,10 +179,10 @@ after_speed:
         action_slot[hand].speed *= field_91f8;
 
     const float pi = 3.1415927f;
-    if (ch == 0x8d && party_instance_id > -1)
+    if (ch == 0x8d && horse_agent_no > -1)
     {
-        void *group = cur_mission->agents.chunks[party_instance_id >> 4];
-        char *elem = (char *)group + (party_instance_id & 0xf) * 0x94c0;
+        void *group = cur_mission->agents.chunks[horse_agent_no >> 4];
+        char *elem = (char *)group + (horse_agent_no & 0xf) * 0x94c0;
         float a = *(float *)(elem + 0x24);
         face_angle = a;
         if (a < -pi)
@@ -379,4 +381,52 @@ bool Agent::is_friend(const Agent &other) const
     if ((unsigned int)my_team < 8 && (unsigned int)other_team < 8)
         return cur_mission->team_relations[my_team][other_team] == 1;
     return false;
+}
+
+// Cap the couched-lance readiness at max.
+void Agent::reduce_couched_lance_readiness(const float &max)
+{
+    if (max < couched_lance_readiness)
+        couched_lance_readiness = max;
+}
+
+// Lance couching: readiness builds up while riding and drains while the lance
+// is held couched (the rider's second action channel). AI agents, and single
+// player on difficulty setting 0, only build it up at a fixed rate. Otherwise
+// galloping (the horse's first action channel) first drops it to zero, and
+// single player on setting 1 builds up twice as fast and drains at half speed.
+void Agent::handle_couched_lance_readiness(const float &dt)
+{
+    if (controller == 1 || (basic_game.mode == 0 && rgl_config.lance_difficulty == 0))
+    {
+        couched_lance_readiness += dt * 0.15f;
+        if (couched_lance_readiness < 0.0f)
+            couched_lance_readiness = 0.0f;
+        else if (couched_lance_readiness > 1.0f)
+            couched_lance_readiness = 1.0f;
+        if (couched_lance_readiness > 0.9f)
+            couched_lance_ready = 1;
+    }
+    else
+    {
+        float factor = 1.0f;
+        if (basic_game.mode == 0 && rgl_config.lance_difficulty == 1)
+            factor = 2.0f;
+        if (cur_mission->agents[horse_agent_no].action_slot[0].state == 0x230 ||
+            cur_mission->agents[horse_agent_no].action_slot[0].state == 0x231)
+            reduce_couched_lance_readiness(0.0f);
+        int action = action_slot[1].state;
+        if (action != 0x84 && action != 0x85)
+            couched_lance_readiness += dt * 0.15f * factor;
+        else if (couched_lance_readiness > 0.9f)
+            couched_lance_readiness -= 0.11f / factor;
+        else
+            couched_lance_readiness -= dt * 0.23f / factor;
+        if (couched_lance_readiness < 0.0f)
+            couched_lance_readiness = 0.0f;
+        else if (couched_lance_readiness > 1.0f)
+            couched_lance_readiness = 1.0f;
+    }
+    if (basic_game.mode != 1 && couched_lance_readiness < 0.01f)
+        couched_lance_ready = 0;
 }

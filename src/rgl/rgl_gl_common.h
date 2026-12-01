@@ -59,6 +59,9 @@ class rglConfig
 {
   public:
     bool use_ondemand_textures() const;
+
+    char pad_0[0x80];
+    int lance_difficulty; // 0x80 options-window difficulty setting (0: easiest)
 };
 
 // Critical section (only the enter/leave entry points are referenced here; the

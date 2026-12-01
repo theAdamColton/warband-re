@@ -67,6 +67,8 @@ class Agent
     int get_weapon_item(int hand) const;
     float get_weapon_speed(int hand, bool mounted) const;
     int set_action_channel(const int &hand, const int &channel);
+    void handle_couched_lance_readiness(const float &dt);
+    void reduce_couched_lance_readiness(const float &max);
     bool is_enemy(const Agent &other) const;
     bool is_friend(const Agent &other) const;
 
@@ -94,13 +96,18 @@ class Agent
     char pad_54[0x74 - 0x54];         // 0x0054
     float face_heading;               // 0x0074
     char pad_78[0x120 - 0x78];        // 0x0078
-    int party_instance_id;            // 0x0120
+    int horse_agent_no;               // 0x0120 mount (riders)
     int rider_agent_no;               // 0x0124 (horses)
     char pad_128[0x188 - 0x128];      // 0x0128
     bool has_relation_overrides;      // 0x0188
     std::vector<int> relation_agents; // 0x0190 agents with an overridden relation
     std::vector<int> relations;       // 0x01a8 their relation (-1 enemy, 0 neutral, 1 friend)
-    char pad_1c0[0x7f8 - 0x1c0];      // 0x01c0
+    char pad_1c0[0x2a8 - 0x1c0];      // 0x01c0
+    int controller;                   // 0x02a8 1: AI
+    char pad_2ac[0x364 - 0x2ac];      // 0x02ac
+    float couched_lance_readiness;    // 0x0364 0..1
+    int couched_lance_ready;          // 0x0368 set above 0.9 readiness, cleared below 0.01
+    char pad_36c[0x7f8 - 0x36c];      // 0x036c
     Agent_action_slot action_slot[2]; // 0x07f8 (48 bytes each)
     Action_table *actions_table;      // 0x0858
     char pad_860[0x870 - 0x860];      // 0x0860

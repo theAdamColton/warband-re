@@ -26,7 +26,8 @@ struct Item_kind
     int hit_points; // 0xcd0
     char pad_cd4[0xcd8 - 0xcd4];
     int speed_rating; // 0xcd8
-    char pad_cdc[0xce8 - 0xcdc];
+    int horse_speed;  // 0xcdc
+    char pad_ce0[0xce8 - 0xce0];
     int accuracy_val; // 0xce8
     char pad_b[0xcf0 - 0xcec];
     int missile_len; // 0xcf0 (Missile::missile_length casts this int to float)

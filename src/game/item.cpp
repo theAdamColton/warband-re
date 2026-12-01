@@ -6,6 +6,15 @@
 
 #include "../../include/item.h"
 
+// The module.ini settings read here; only the named fields are pinned.
+struct Module_ini_options
+{
+    char pad_0[0x290];
+    int horse_speed_bonus_champion; // 0x290 modifier 34
+    int horse_speed_bonus_heavy;    // 0x294 modifier 33
+};
+extern Module_ini_options module_ini_options;
+
 int Item::accuracy() const
 {
     if (item_id < 0)
@@ -48,5 +57,40 @@ int Item::speed_rating() const
     case 17:
         return speed + 1;
     }
+    return speed;
+}
+
+// Horse speed adjusted by the modifier (the high byte of cur_ammo), at least
+// 1; 0 without an item or for a kind with no speed.
+int Item::horse_speed() const
+{
+    if (item_id < 0)
+        return 0;
+    int speed = item_kinds[item_id].horse_speed;
+    if (speed == 0)
+        return 0;
+    switch ((unsigned)cur_ammo >> 24)
+    {
+    case 30:
+        speed -= 10;
+        break;
+    case 31:
+        speed -= 4;
+        break;
+    case 33:
+        speed += module_ini_options.horse_speed_bonus_heavy;
+        break;
+    case 34:
+        speed += module_ini_options.horse_speed_bonus_champion;
+        break;
+    case 35:
+        speed += 2;
+        break;
+    case 36:
+        speed += 4;
+        break;
+    }
+    if (speed < 1)
+        speed = 1;
     return speed;
 }

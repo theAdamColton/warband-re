@@ -23,7 +23,7 @@ struct Troop_kind
     char pad_c[0x2d8 - 0x2a4];
     float health; // 0x2d8 hero hit points (percent)
     char pad_2dc[0x2e8 - 0x2dc];
-    int f2e8; // 0x2e8
+    int level; // 0x2e8
     char pad_d[0x1070 - 0x2ec];
 };
 

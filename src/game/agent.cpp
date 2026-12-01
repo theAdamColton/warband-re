@@ -1,6 +1,7 @@
 // Agent methods (see include/agent.h for the class layout).
 
 #include "../../include/agent.h"
+#include "../../include/game.h"
 #include "../../include/item.h"
 #include "../../include/mission.h"
 #include "../../include/rgl_random.h"
@@ -31,11 +32,22 @@ struct Module_ini_options
 };
 extern Module_ini_options module_ini_options;
 
+class Network_player
+{
+  public:
+    char pad_0[0xf512];
+    short score; // 0xf512
+    char pad_f514[0x103c8 - 0xf514];
+};
+
 class Multiplayer_data
 {
   public:
     void set_server_value(const int &, const int &, const int &, const int &, const bool &);
     void edit_server_value_without_update(const int &, const int &, const int &, const int &);
+
+    char pad_0[0x158];
+    Network_player players[250]; // 0x158
 };
 extern Multiplayer_data multiplayer_data;
 
@@ -613,4 +625,53 @@ void Agent::readjust_position_delta(const float &dt)
         else
             v = 0.0f;
     }
+}
+
+// A group's leader: the agent with the highest score in multiplayer, else the
+// highest level (heroes +50); agents not under AI control (players) always win.
+class Agent_group_class
+{
+  public:
+    bool is_new_leader_better(const int &agent_no) const;
+
+    int leader_agent_no; // 0x00
+};
+
+bool Agent_group_class::is_new_leader_better(const int &agent_no) const
+{
+    if (!cur_mission->agents.is_valid(leader_agent_no) || !cur_mission->agents[leader_agent_no].is_alive())
+        return true;
+    const Agent &candidate = cur_mission->agents[agent_no];
+    const Agent &leader = cur_mission->agents[leader_agent_no];
+    if (!basic_game.mode)
+    {
+        int candidate_score = 0;
+        if (candidate.troop_no >= 0)
+        {
+            const Troop_kind &t = cur_game->troop_kinds[candidate.troop_no];
+            candidate_score = t.level;
+            if (t.flag_268 & 0x10)
+                candidate_score += 50;
+        }
+        if (candidate.controller != 1)
+            candidate_score += 1000;
+        int leader_score = 0;
+        if (leader.troop_no >= 0)
+        {
+            const Troop_kind &t = cur_game->troop_kinds[leader.troop_no];
+            leader_score = t.level;
+            if (t.flag_268 & 0x10)
+                leader_score += 50;
+        }
+        if (leader.controller != 1)
+            leader_score += 1000;
+        return leader_score + 10 < candidate_score;
+    }
+    int candidate_score = candidate.controller == 1 ? 0 : 1000;
+    int leader_score = leader.controller == 1 ? 0 : 1000;
+    if (candidate.player_no >= 0)
+        candidate_score = multiplayer_data.players[candidate.player_no].score;
+    if (leader.player_no >= 0)
+        leader_score = multiplayer_data.players[leader.player_no].score;
+    return leader_score + 5 < candidate_score;
 }

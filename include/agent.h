@@ -78,6 +78,8 @@ class Agent
     }
 
   private:
+    friend class Agent_group_class;
+
     char pad_0[0x08]; // 0x0000 (vtable)
 
   public:
@@ -92,7 +94,9 @@ class Agent
     int type;                 // 0x002c agent_type_human / agent_type_horse
     char pad_30[0x34 - 0x30]; // 0x0030
     int status;               // 0x0034 1 while alive
-    char pad_38[0x44 - 0x38]; // 0x0038
+    char pad_38[0x3c - 0x38]; // 0x0038
+    int player_no;            // 0x003c multiplayer player controlling the agent (-1: none)
+    char pad_40[0x44 - 0x40]; // 0x0040
 
   public:
     rglVec3 position; // 0x0044 (read by the script interpreter's try_for_agents)
@@ -111,7 +115,9 @@ class Agent
     std::vector<int> relations;       // 0x01a8 their relation (-1 enemy, 0 neutral, 1 friend)
     char pad_1c0[0x2a8 - 0x1c0];      // 0x01c0
     int controller;                   // 0x02a8 1: AI
-    char pad_2ac[0x2e4 - 0x2ac];      // 0x02ac
+    char pad_2ac[0x2d0 - 0x2ac];      // 0x02ac
+    int troop_no;                     // 0x02d0
+    char pad_2d4[0x2e4 - 0x2d4];      // 0x02d4
     float position_delta[3];          // 0x02e4 eased back towards 0 by readjust_position_delta
     char pad_2f0[0x364 - 0x2f0];      // 0x02f0
     float couched_lance_readiness;    // 0x0364 0..1

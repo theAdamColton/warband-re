@@ -1,5 +1,6 @@
 // Server_network (multiplayer server).
 
+#include "../../include/mission.h"
 #include "../../include/rgl_math.h"
 
 class MPL_event
@@ -9,18 +10,28 @@ class MPL_event
     char pad[0x228];
 };
 
-struct Multiplayer_data
-{
-    char pad[0xfdb5c4];
-};
-extern Multiplayer_data multiplayer_data;
-
 class Network_player
 {
   public:
     void add_event_to_send(const MPL_event &e);
-    char pad_[0x103c8];
+
+    int status;                      // 0x00000 (2 = active)
+    char pad_4[0xf384 - 0x04];       // 0x00004
+    int agent_no;                    // 0x0f384
+    char pad_f388[0xf38c - 0xf388];  // 0x0f388
+    int team_no;                     // 0x0f38c
+    char pad_f390[0xf398 - 0xf390];  // 0x0f390
+    int team_chat_state;             // 0x0f398
+    char pad_f39c[0x103c8 - 0xf39c]; // 0x0f39c
 };
+
+struct Multiplayer_data
+{
+    char pad_0[0x158];           // 0x000
+    Network_player players[250]; // 0x158
+    char pad_tail[0xfdb5c4 - 0xfdb1a8];
+};
+extern Multiplayer_data multiplayer_data;
 extern Network_player network_players[251];
 
 extern void *cur_game;
@@ -38,6 +49,7 @@ class Server_network
     float get_network_player_priority_multiplier(const int &a, const int &b) const;
     void process_viewing_presentation_event(const int &player_idx, const unsigned int &value);
     void item_use_approved(const int &param);
+    bool can_view_team_message(const int &sender, const int &receiver);
 
   private:
     int table_data;
@@ -125,4 +137,23 @@ void Server_network::item_use_approved(const int &param)
     if (*(char *)((char *)cur_game + 0x768) == 0)
         return;
     item_use_action(param);
+}
+
+// Living players see team messages from living teammates only; dead players
+// (and spectators) see them only from other players without a living agent.
+// WBRE_WIP _ZN14Server_network21can_view_team_messageERKiS1_: receiver base add not sunk past the status test, rdi/rsi swapped, last valid-check branch inverted (316 vs 326 bytes)
+bool Server_network::can_view_team_message(const int &sender, const int &receiver)
+{
+    Network_player &s = multiplayer_data.players[sender];
+    if (cur_mission->agents.is_valid(s.agent_no) && cur_mission->agents[s.agent_no].is_alive())
+    {
+        Network_player &r = multiplayer_data.players[receiver];
+        return r.status == 2 && r.team_chat_state == 1 && r.team_no == s.team_no &&
+               cur_mission->team_relations[r.team_no][r.team_no] == 1;
+    }
+    Network_player &r = multiplayer_data.players[receiver];
+    if (r.status == 2 && r.team_chat_state == 1 && r.team_no == s.team_no &&
+        cur_mission->team_relations[r.team_no][r.team_no] == 1)
+        return !(cur_mission->agents.is_valid(r.agent_no) && cur_mission->agents[r.agent_no].is_alive());
+    return false;
 }

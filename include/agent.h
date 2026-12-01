@@ -71,6 +71,11 @@ class Agent
     bool is_enemy(const Agent &other) const;
     bool is_friend(const Agent &other) const;
 
+    bool is_alive() const
+    {
+        return status == 1;
+    }
+
   private:
     char pad_0[0x08]; // 0x0000 (vtable)
 

@@ -13,6 +13,7 @@ class rglScene
 {
   public:
     void add_existing_entity(rglEntity *entity);
+    void remove_entity_without_delete(rglEntity *entity);
     // Entity with scene index index: the first static one, else the last dynamic one (null if none).
     inline rglEntity *get_entity_with_index(int index) const;
 

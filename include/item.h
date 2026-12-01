@@ -30,9 +30,10 @@ struct Item_kind
     char pad_ce0[0xce8 - 0xce0];
     int accuracy_val; // 0xce8
     char pad_b[0xcf0 - 0xcec];
-    int missile_len; // 0xcf0 (Missile::missile_length casts this int to float)
-    int max_ammo;    // 0xcf4
-    char pad_c[0xd28 - 0xcf8];
+    int missile_len;            // 0xcf0 (Missile::missile_length casts this int to float)
+    int max_ammo;               // 0xcf4
+    unsigned char horse_charge; // 0xcf8
+    char pad_c[0xd28 - 0xcf9];
     int get_meta_mesh_for_modifier(int kind);
 };
 

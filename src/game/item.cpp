@@ -60,6 +60,31 @@ int Item::speed_rating() const
     return speed;
 }
 
+// WBRE_WIP _ZNK4Item12horse_chargeEv: charge stays a byte (test dl / movzx eax, dl; target: int) and the case blocks are ordered differently; as int, GCC precomputes charge + n and uses cmov
+// Horse charge adjusted by the modifier (the high byte of cur_ammo); 0
+// without an item.
+int Item::horse_charge() const
+{
+    if (item_id < 0)
+        return 0;
+    unsigned char charge = item_kinds[item_id].horse_charge;
+    int result = 0;
+    if (charge != 0)
+    {
+        switch ((unsigned)cur_ammo >> 24)
+        {
+        case 35:
+            return charge + 1;
+        case 36:
+            return charge + 2;
+        case 18:
+            return charge + 4;
+        }
+        result = charge;
+    }
+    return result;
+}
+
 // Horse speed adjusted by the modifier (the high byte of cur_ammo), at least
 // 1; 0 without an item or for a kind with no speed.
 int Item::horse_speed() const

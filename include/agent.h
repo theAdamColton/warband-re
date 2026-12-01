@@ -59,7 +59,7 @@ class Agent
 {
   public:
     int get_currently_being_used_item_id() const;
-    int get_weapon_item(int hand) const;
+    Item get_weapon_item(int hand) const;
     float get_weapon_speed(int hand, bool mounted) const;
     int set_action_channel(const int &hand, const int &channel);
     void handle_couched_lance_readiness(const float &dt);
@@ -144,10 +144,11 @@ class Agent
     char pad_984[0x9a4 - 0x984];      // 0x0984
     Item item_slot[4];                // 0x09a4 weapon slots (cur_ammo bits 8..11: reload progress)
     char pad_9c4[0xa00 - 0x9c4];      // 0x09c4
-    int hand_index;                   // 0x0a00
-    char pad_a04[0xa10 - 0xa04];      // 0x0a04
-    int field_a10;                    // 0x0a10
-    char pad_a14[0xa38 - 0xa14];      // 0x0a14
+    int wielded[2];                   // 0x0a00 item slot held in each hand (-1 none)
+    char pad_a08[0xa10 - 0xa08];      // 0x0a08
+    int field_a10;                    // 0x0a10 nonzero: the off hand holds nothing usable
+    int alternate_mode[4];            // 0x0a14 per slot: use the item's alternative (next) kind
+    char pad_a24[0xa38 - 0xa24];      // 0x0a24
     Agent_input_subobj *input;        // 0x0a38
     char pad_a40[0x909c - 0xa40];     // 0x0a40
     int agent_class;                  // 0x909c

@@ -121,27 +121,27 @@ int Agent::set_action_channel(const int &hand, const int &channel)
                 int s = action_slot[1].state;
                 if ((unsigned)(s - 0x1d9) < 2 || s == 0xc4)
                 {
-                    if (hand_index >= 0 && (item_kinds[item_slot[hand_index].item_id].properties & 0xff) == 9)
+                    if (wielded[0] >= 0 && (item_kinds[item_slot[wielded[0]].item_id].properties & 0xff) == 9)
                     {
                         if (s == 0x1d9)
                         {
                             if (action_slot[1].speed > 0.8f)
-                                item_slot[hand_index].cur_ammo =
-                                    (item_slot[hand_index].cur_ammo & 0xfffff0ff) | 0x200;
+                                item_slot[wielded[0]].cur_ammo =
+                                    (item_slot[wielded[0]].cur_ammo & 0xfffff0ff) | 0x200;
                             else if (action_slot[1].speed > 0.33f)
-                                item_slot[hand_index].cur_ammo =
-                                    (item_slot[hand_index].cur_ammo & 0xfffff0ff) | 0x100;
+                                item_slot[wielded[0]].cur_ammo =
+                                    (item_slot[wielded[0]].cur_ammo & 0xfffff0ff) | 0x100;
                         }
                         else if (s == 0x1da)
                         {
                             if (action_slot[1].speed > 0.7f)
-                                item_slot[hand_index].cur_ammo =
-                                    (item_slot[hand_index].cur_ammo & 0xfffff0ff) | 0x200;
+                                item_slot[wielded[0]].cur_ammo =
+                                    (item_slot[wielded[0]].cur_ammo & 0xfffff0ff) | 0x200;
                         }
                         else if (s == 0xc4 && action_slot[1].speed > 0.5f)
                         {
-                            item_slot[hand_index].cur_ammo =
-                                (item_slot[hand_index].cur_ammo & 0xfffff0ff) | 0x100;
+                            item_slot[wielded[0]].cur_ammo =
+                                (item_slot[wielded[0]].cur_ammo & 0xfffff0ff) | 0x100;
                         }
                     }
                 }
@@ -169,7 +169,7 @@ int Agent::set_action_channel(const int &hand, const int &channel)
         if (flags & 0x400000)
         {
             speed_s = get_weapon_speed(0, false);
-            if (field_a10 == 0 && get_weapon_item(1) >= 0)
+            if (field_a10 == 0 && get_weapon_item(1).item_id >= 0)
             {
                 weapon = 1;
                 goto shared_speed;
@@ -258,9 +258,9 @@ after_speed:
 
     if (ch < 0 || hand != 0)
     {
-        if (hand == 1 && get_weapon_item(0) >= 0)
+        if (hand == 1 && get_weapon_item(0).item_id >= 0)
         {
-            void *ent = entity_ptrs[hand_index + 9];
+            void *ent = entity_ptrs[wielded[0] + 9];
             if (ent != 0 || basic_game.mode != 1)
             {
                 if (flags & 0x10000000)
@@ -519,8 +519,8 @@ void Agent::get_reload_action(const Item_kind &kind)
             goto by_kind;
         }
     }
-    if (hand_index >= 0)
-        reload_action = ((item_slot[hand_index].cur_ammo & 0xf00) >> 8) + 0x1d9;
+    if (wielded[0] >= 0)
+        reload_action = ((item_slot[wielded[0]].cur_ammo & 0xf00) >> 8) + 0x1d9;
 by_kind:
     unsigned long long reload_kind = kind.capabilities & 0xf000000000ULL;
     if (!reload_kind)
@@ -530,18 +530,18 @@ by_kind:
     case 0x7000000000ULL:
         if (!module_ini_options.field_194)
             reload_action = 0xc4;
-        else if (hand_index >= 0)
+        else if (wielded[0] >= 0)
         {
             reload_action = 0xc4;
-            if (item_slot[hand_index].cur_ammo & 0xf00)
+            if (item_slot[wielded[0]].cur_ammo & 0xf00)
                 reload_action = 0x1e3;
         }
         break;
     case 0x8000000000ULL:
         if (!module_ini_options.field_194)
             reload_action = 0xc7;
-        else if (hand_index >= 0)
-            reload_action = ((item_slot[hand_index].cur_ammo & 0xf00) >> 8) + 0x1d9;
+        else if (wielded[0] >= 0)
+            reload_action = ((item_slot[wielded[0]].cur_ammo & 0xf00) >> 8) + 0x1d9;
         break;
     }
 }
@@ -599,6 +599,25 @@ void Agent::refill_ammo(int)
 
 // WBRE_WIP _ZN5Agent14get_total_ammoEv: loop pointer should be based at cur_ammo, and a zero (not n) reaches the sum when max_ammo is 0, 212 vs 207 bytes
 // Ammo left in the ranged-ammo slots (types 5, 6, 10, 18).
+// The item in a hand; for a slot in alternate mode, the item's alternative
+// kind (the next item kind). item_id is -1 when the hand is empty.
+// WBRE_WIP _ZNK5Agent15get_weapon_itemEi: the slot copy is one 64-bit load (target: two 32-bit loads, -1 set before the slot test)
+// The item in a hand; for a slot in alternate mode, the item's alternative
+// kind (the next item kind). item_id is -1 when the hand is empty.
+Item Agent::get_weapon_item(int hand) const
+{
+    Item item;
+    item.item_id = -1;
+    int slot = wielded[hand];
+    if (slot >= 0 && item_slot[slot].item_id >= 0 && (hand == 0 || field_a10 == 0))
+    {
+        item = item_slot[slot];
+        if (item.item_id >= 0 && alternate_mode[slot] && (item_kinds[item.item_id].properties & 0x20000000))
+            item.item_id = item.item_id + 1;
+    }
+    return item;
+}
+
 int Agent::get_total_ammo()
 {
     int total = 0;

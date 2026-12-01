@@ -15,3 +15,13 @@ int Item::accuracy() const
         v = 99;
     return v;
 }
+
+// WBRE_WIP _ZN4Item12set_modifierEi: inlined max_hitpoints should use a jump table only on the hp=100 path (if-chain otherwise); item_id > 0 is retested
+void Item::set_modifier(int modifier)
+{
+    if ((unsigned)modifier > 42)
+        return;
+    cur_ammo = (modifier << 24) | (cur_ammo & 0xffffff);
+    if (item_id >= 0 && !(item_kinds[item_id].properties & (1ULL << 34)))
+        refill(0);
+}

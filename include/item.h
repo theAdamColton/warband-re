@@ -44,6 +44,7 @@ class Item
     // global (out-of-line) methods
     int accuracy() const;
     void assign_item_kind(int kind);
+    void set_modifier(int modifier);
     int strike_damage(int hand) const;
     int speed_rating() const;
     int horse_charge() const;
@@ -84,11 +85,11 @@ inline int Item::max_hitpoints() const
         return 1;
     const Item_kind &k = item_kinds[item_id];
     int hp = k.hit_points;
-    if (hp == 0 && (k.properties & 0xff) == 1)
+    if ((k.properties & 0xff) == 1 && hp == 0)
         hp = 100;
     else if (hp == 0)
         return 0;
-    switch (kind)
+    switch ((unsigned)cur_ammo >> 24)
     {
     case 1:
         hp -= 56;

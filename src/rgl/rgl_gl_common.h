@@ -1,0 +1,142 @@
+// Shared declarations for the reconstructed rgl OpenGL graphics classes:
+// GLEW procedure pointers, OpenGL entry points, engine helper functions and the
+// global objects those functions reference. Everything here is only declared;
+// the definitions live in the target (GL via its PLT, the rest in other units).
+
+#ifndef WBRE_RGL_GL_COMMON_H
+#define WBRE_RGL_GL_COMMON_H
+
+#include <cstdarg>
+#include <vector>
+
+#include "rgl_string.h"
+
+class rglGraphics_context;
+
+// GLEW installs the real GL entry points into these procedure pointers; the
+// rgl code calls through them. Declared as function pointers so that a call
+// lowers to the same indirect call the original emits.
+extern void (*__glewGetShaderiv)(unsigned int, unsigned int, int *);
+extern void (*__glewGetProgramiv)(unsigned int, unsigned int, int *);
+extern void (*__glewGetShaderInfoLog)(unsigned int, int, int *, char *);
+extern void (*__glewGetProgramInfoLog)(unsigned int, int, int *, char *);
+extern void (*__glewBlendEquation)(unsigned int);
+extern void (*__glewBlendFunc)(unsigned int, unsigned int);
+
+// Direct OpenGL entry points (linked from libGL through the target's PLT).
+extern "C"
+{
+    void glScissor(unsigned int x, unsigned int y, unsigned int w, unsigned int h);
+    void glEnable(unsigned int cap);
+    void glDisable(unsigned int cap);
+    void glTexEnvi(unsigned int target, unsigned int pname, int params);
+    void glDeleteTextures(unsigned int n, const unsigned int *);
+    void glDeleteBuffers(unsigned int n, const unsigned int *);
+    void glDeleteRenderbuffers(unsigned int n, const unsigned int *);
+    void glDeleteShader(unsigned int shader);
+    void glDeleteProgram(unsigned int program);
+}
+
+// Case-insensitive fopen (engine wrapper).
+extern "C" _IO_FILE *fcaseopen(const char *name, const char *mode);
+
+// Engine diagnostics.
+void rgl_warning(const char *fmt, ...);
+void rgl_error(const char *fmt, ...);
+void failedAssert(const char *file, int line, const char *msg);
+
+// The engine's own config singleton (use_ondemand_textures and friends).
+class rglConfig
+{
+  public:
+    bool use_ondemand_textures() const;
+};
+
+// Critical section (only the enter/leave entry points are referenced here; the
+// bodies live elsewhere).
+class rglCritical_section
+{
+  public:
+    void enter(bool nested);
+    void leave(bool nested);
+};
+
+// A unit of deferred DirectX-thread work queued through directx_calls: an opcode
+// in code, a source name (the caller default-constructs it), and up to a target
+// pointer / integer payload. The layout is pinned by the out-of-line
+// std::vector<directx_thread_call>::emplace_back in the target.
+struct directx_thread_call
+{
+    int code;        // 0x00
+    rglString name;  // 0x08
+    char pad_[0x68]; // 0x38
+    int a;           // 0xa0
+    void *target;    // 0xa8
+    int param;       // 0xb0
+};
+
+// Window-manager RECT and the D3D bridge types the graphics context still
+// carries in its D3D->GL translation helpers.
+struct tagRECT
+{
+    int left;
+    int top;
+    int right;
+    int bottom;
+};
+
+struct SamplerState
+{
+    char pad[0x28];
+};
+
+enum rglAlpha_blend_mode
+{
+    rglAlpha_blend_opaque = 0,
+    rglAlpha_blend_normal,
+    rglAlpha_blend_additive,
+};
+
+// The D3D blend-state table entry the blend-mode setter walks.
+struct rglBlendState
+{
+    bool enabled;      // 0x00
+    char pad_[3];      // 0x01
+    int d3d_blend;     // 0x04
+    int d3d_blend_sep; // 0x08
+    int d3d_blend_op;  // 0x0c
+};
+
+// Direct3D enums the D3D->GL translation layer still spells out by name (kept
+// as enums so their Itanium mangling matches the target symbols).
+enum _D3DFORMAT
+{
+    _D3DFMT_none = 0
+};
+enum _D3DMULTISAMPLE_TYPE
+{
+    _D3DMultisample_none = 0
+};
+
+// D3D enum -> GL enum bridges (defined by the D3D translation unit).
+unsigned int d3d_blend_to_gl_blend(int);
+unsigned int d3d_blend_op_to_gl_blend_op(int);
+
+// Reads the windowed/fullscreen and backbuffer-format application settings.
+void application_get_settings(bool *, _D3DFORMAT *);
+
+// Window manager singleton; the scissor setter reads its client height.
+struct rglWindow_manager
+{
+    char pad_[0xc3c];    // 0x00
+    int m_client_height; // 0xc3c
+};
+
+// Global objects referenced by the graphics/texture code.
+extern rglConfig rgl_config;
+extern rglGraphics_context rgl_gc;
+extern rglCritical_section using_call_vectors_cs;
+extern std::vector<directx_thread_call> directx_calls;
+extern rglWindow_manager rgl_window_manager;
+
+#endif

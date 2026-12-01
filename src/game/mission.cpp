@@ -2,6 +2,8 @@
 
 #include "../../include/mission.h"
 #include "../../include/game_keys.h"
+#include "../rgl/rgl_entity.h"
+#include "../rgl/rgl_scene.h"
 
 // An agent counts as an enemy of a missing one.
 bool Mission::is_enemy(const int &a, const int &b) const
@@ -29,4 +31,22 @@ void Mission::store_last_key_press()
         last_key_press = 2;
     else if (game_keys.clicked(3))
         last_key_press = 3;
+}
+
+// Physics body of the battle scene's terrain/borders (set up by setup_battle_scene).
+static void *battle_scene_body;
+
+void Mission::clear_mission_physics()
+{
+    for (int i = agents.first(); i < agents.num; agents.next(i))
+        agents[i].physics_entity = 0;
+    if (scene)
+    {
+        for (std::vector<rglEntity *>::iterator it = scene->m_static_entities.begin();
+             it < scene->m_static_entities.end(); ++it)
+            if (*it && (*it)->physics_entity)
+                (*it)->physics_entity = 0;
+    }
+    if (battle_scene_body)
+        battle_scene_body = 0;
 }

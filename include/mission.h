@@ -8,6 +8,8 @@
 #include "agent.h"
 #include "rgl_containers.h"
 
+class rglScene;
+
 // A scene-prop instance placed in the mission; 0x2b8 bytes.
 class Mission_object
 {
@@ -23,7 +25,7 @@ class Mission_object
 class Mission
 {
   public:
-    char pad_0[0x08];                                 // 0x0000
+    rglScene *scene;                                  // 0x0000
     rglStable_vector<Agent> agents;                   // 0x0008
     char pad_40[0xd0 - 0x40];                         // 0x0040
     int player_agent_no;                              // 0x00d0
@@ -37,6 +39,7 @@ class Mission
     bool is_enemy(const int &a, const int &b) const;
     bool is_friend(const int &a, const int &b) const;
     void store_last_key_press();
+    void clear_mission_physics();
 
     void add_new_player_animation_record(int, const int &, const int &);
 };

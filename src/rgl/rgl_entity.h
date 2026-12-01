@@ -108,7 +108,9 @@ class rglEntity
     char pad_a8[0x108 - 0xa8];
     std::vector<rglMeta_mesh *> meta_meshes; // 0x108
     std::vector<rglMesh *> meshes;           // 0x120
-    char pad_138[0x174 - 0x138];
+    char pad_138[0x150 - 0x138];
+    void *physics_entity; // 0x150
+    char pad_158[0x174 - 0x158];
     float lod_quality; // 0x174
     int flags;         // 0x178 bits 4..7: fixed level of detail + 1 (0: by distance)
     char pad_17c[0x338 - 0x17c];

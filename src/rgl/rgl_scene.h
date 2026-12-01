@@ -15,7 +15,12 @@ class rglScene
     void add_existing_entity(rglEntity *entity);
 
   private:
-    char pad_a_[0xf8];                   // 0x00
+    char pad_a_[0xe0]; // 0x00
+
+  public:
+    std::vector<rglEntity *> m_static_entities; // 0xe0
+
+  private:
     std::vector<rglEntity *> m_entities; // 0xf8
     char pad_b_[0x18];                   // 0x110
     int m_entity_count;                  // 0x128

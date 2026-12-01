@@ -115,7 +115,12 @@ class Agent
     char pad_2f0[0x364 - 0x2f0];      // 0x02f0
     float couched_lance_readiness;    // 0x0364 0..1
     int couched_lance_ready;          // 0x0368 set above 0.9 readiness, cleared below 0.01
-    char pad_36c[0x7f8 - 0x36c];      // 0x036c
+    char pad_36c[0x7f0 - 0x36c];      // 0x036c
+
+  public:
+    void *physics_entity; // 0x07f0
+
+  private:
     Agent_action_slot action_slot[2]; // 0x07f8 (48 bytes each)
     Action_table *actions_table;      // 0x0858
     char pad_860[0x870 - 0x860];      // 0x0860

@@ -31,11 +31,27 @@ template <class T> class rglStable_vector
     // Advance id to the next slot in use (or to num when there is none).
     void next(int &id);
 
+    // Id of the first slot in use (num when there is none).
+    int first()
+    {
+        int id = 0;
+        while (id < num && !(*this)[id].valid)
+            id++;
+        return id;
+    }
+
     int num;                   // 0x00 one past the highest id handed out
     int num_allocated;         // 0x04 slots backed by chunks
     std::vector<int> free_ids; // 0x08
     std::vector<T *> chunks;   // 0x20 16 elements each
 };
+
+template <class T> void rglStable_vector<T>::next(int &id)
+{
+    id++;
+    while (id < num && !(*this)[id].valid)
+        id++;
+}
 
 // Id-addressed vector: a hash table from id to slot in front of the slot
 // storage. Element ids are handed out by the vector; end_id is the id one past

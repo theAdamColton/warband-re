@@ -23,14 +23,27 @@ struct rglVec3
     void rotate_around_z(float a);
 };
 
-// 3x3 float matrix (rows at 0x10), e.g. an orientation or scale basis.
+// 3-row basis matrix, each row padded to 0x10 (row stride 0x10, a fourth
+// column the accessors never touch), e.g. an orientation or scale basis.
 struct rglMat3
 {
-    float m[3][3]; // 0x00
+    float m[3][4]; // 0x00
 
     // Scales each row in place by the matching component of s
     // (row 0 by s.x, row 1 by s.y, row 2 by s.z).
-    void apply_scale_local(const rglVec3 &s);
+    void apply_scale_local(const rglVec3 &s)
+    {
+        const float *sf = &s.x;
+        m[0][0] *= sf[0];
+        m[0][1] *= sf[0];
+        m[0][2] *= sf[0];
+        m[1][0] *= sf[1];
+        m[1][1] *= sf[1];
+        m[1][2] *= sf[1];
+        m[2][0] *= sf[2];
+        m[2][1] *= sf[2];
+        m[2][2] *= sf[2];
+    }
 };
 
 // Position/orientation frame (a script "position"): three rotation axes and

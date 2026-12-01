@@ -66,6 +66,7 @@ class Agent
     int get_death_animation(const int &attacker_agent_no);
     void get_reload_action(const Item_kind &kind);
     void refill_ammo(int);
+    void readjust_position_delta(const float &dt);
     bool is_enemy(const Agent &other) const;
     bool is_friend(const Agent &other) const;
 
@@ -103,7 +104,9 @@ class Agent
     std::vector<int> relations;       // 0x01a8 their relation (-1 enemy, 0 neutral, 1 friend)
     char pad_1c0[0x2a8 - 0x1c0];      // 0x01c0
     int controller;                   // 0x02a8 1: AI
-    char pad_2ac[0x364 - 0x2ac];      // 0x02ac
+    char pad_2ac[0x2e4 - 0x2ac];      // 0x02ac
+    float position_delta[3];          // 0x02e4 eased back towards 0 by readjust_position_delta
+    char pad_2f0[0x364 - 0x2f0];      // 0x02f0
     float couched_lance_readiness;    // 0x0364 0..1
     int couched_lance_ready;          // 0x0368 set above 0.9 readiness, cleared below 0.01
     char pad_36c[0x7f8 - 0x36c];      // 0x036c

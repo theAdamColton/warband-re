@@ -549,3 +549,33 @@ void Agent::refill_ammo(int)
         }
     }
 }
+
+void Agent::readjust_position_delta(const float &dt)
+{
+    float *p = position_delta;
+    for (int i = 0; i < 3; i++, p++)
+    {
+        float &v = *p;
+        if (v < -0.3f)
+            v = -0.3f;
+        else if (v > 0.3f)
+            v = 0.3f;
+        if (v < -0.001f)
+        {
+            if (i == 2)
+                v *= (v - 0.7f) * 5.0f * dt + 1.0f;
+            else
+                v += (1.0f - v) * dt;
+            if (v > 0.0f)
+                v = 0.0f;
+        }
+        else if (v > 0.001f)
+        {
+            v -= (v + 1.0f) * dt;
+            if (v < 0.0f)
+                v = 0.0f;
+        }
+        else
+            v = 0.0f;
+    }
+}

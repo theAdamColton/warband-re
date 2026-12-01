@@ -482,6 +482,52 @@ class rglOutput_binary_file_stream_auto_flush : public rglIO_binary_stream
     unsigned long long m_bytes_written; // 0x158
 };
 
+// Input text file stream. operator<< operations are no-ops
+// (cannot write to an input stream).
+class rglInput_text_file_stream : public rglIO_text_stream
+{
+  public:
+    rglInput_text_file_stream &operator<<(rglStream_manip const &)
+    {
+        return *this;
+    }
+
+    rglInput_text_file_stream &operator<<(rglString const &)
+    {
+        return *this;
+    }
+
+    rglInput_text_file_stream &operator<<(int const &)
+    {
+        return *this;
+    }
+
+    rglInput_text_file_stream &operator<<(unsigned int const &)
+    {
+        return *this;
+    }
+
+    rglInput_text_file_stream &operator<<(long long const &)
+    {
+        return *this;
+    }
+
+    rglInput_text_file_stream &operator<<(unsigned long long const &)
+    {
+        return *this;
+    }
+
+    rglInput_text_file_stream &operator<<(bool const &)
+    {
+        return *this;
+    }
+
+    rglInput_text_file_stream &operator<<(float const &)
+    {
+        return *this;
+    }
+};
+
 // The engine log (rgl_log.txt).
 extern rglIO_Output_text_file_stream rgl_log;
 

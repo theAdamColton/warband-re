@@ -1,5 +1,6 @@
 // Server_network (multiplayer server).
 
+#include "../../include/basic_game.h"
 #include "../../include/mission.h"
 #include "../../include/rgl_math.h"
 
@@ -7,7 +8,7 @@ class MPL_event
 {
   public:
     MPL_event();
-    char pad[0x228];
+    long long pad[0x228 / 8];
 };
 
 class Network_player
@@ -16,13 +17,17 @@ class Network_player
     void add_event_to_send(const MPL_event &e);
 
     int status;                      // 0x00000 (2 = active)
-    char pad_4[0xf384 - 0x04];       // 0x00004
+    char pad_4[0x20 - 0x04];         // 0x00004
+    bool disconnecting;              // 0x00020
+    char pad_21[0xf384 - 0x21];      // 0x00021
     int agent_no;                    // 0x0f384
     char pad_f388[0xf38c - 0xf388];  // 0x0f388
     int team_no;                     // 0x0f38c
     char pad_f390[0xf398 - 0xf390];  // 0x0f390
     int team_chat_state;             // 0x0f398
-    char pad_f39c[0x103c8 - 0xf39c]; // 0x0f39c
+    char pad_f39c[0xf408 - 0xf39c];  // 0x0f39c
+    std::vector<MPL_event> events;   // 0x0f408 queued for sending
+    char pad_f420[0x103c8 - 0xf420]; // 0x0f420
 };
 
 struct Multiplayer_data
@@ -46,6 +51,7 @@ class Server_network
     void add_auth_code(const int &code);
     bool is_auth_code_valid(const int &code);
     void broadcast_event_to_players_on_map(const MPL_event &event);
+    void broadcast_event_to_all_players(const MPL_event &event);
     float get_network_player_priority_multiplier(const int &a, const int &b) const;
     void process_viewing_presentation_event(const int &player_idx, const unsigned int &value);
     void item_use_approved(const int &param);
@@ -172,4 +178,16 @@ bool Server_network::can_view_message(const int &sender, const int &receiver)
     if (r.status == 2 && r.team_chat_state == 1)
         return !(cur_mission->agents.is_valid(r.agent_no) && cur_mission->agents[r.agent_no].is_alive());
     return false;
+}
+
+// Queue an event for every player slot but the server's own (0), skipping
+// disconnecting players and, off a hosting server, inactive ones.
+void Server_network::broadcast_event_to_all_players(const MPL_event &event)
+{
+    for (int i = 1; i < 250; i++)
+    {
+        Network_player &p = multiplayer_data.players[i];
+        if (!p.disconnecting && (basic_game.mode == 1 || p.status != 0))
+            p.events.push_back(event);
+    }
 }

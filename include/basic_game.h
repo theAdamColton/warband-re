@@ -41,6 +41,8 @@ class Basic_game
     Custom_data global_variables; // 0x08a8
     long long registers[128];     // 0x08c0 reg0..reg127
     rglMatrix_frame position_registers[128]; // 0x0cc0 pos0..pos127
+    char pad_regs_end[0x7e30 - 0xcc0 - 128 * sizeof(rglMatrix_frame)];
+    int mode; // 0x7e30 1 = dedicated/listen server hosting (all players get events)
 };
 
 extern Basic_game basic_game;

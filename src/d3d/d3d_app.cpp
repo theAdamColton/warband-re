@@ -1,4 +1,5 @@
 // Warband's D3D9-on-OpenGL layer (CD3DApplication etc.).
+#include "../../include/d3d_app.h"
 
 enum _D3DMULTISAMPLE_TYPE
 {
@@ -52,11 +53,33 @@ const char *MultisampleTypeToString(_D3DMULTISAMPLE_TYPE type)
     }
 }
 
-class CD3DApplication
+void CD3DApplication::HandlePossibleSizeChange() {}
+
+void CD3DApplication::BuildPresentParamsFromSettings() {}
+
+void CD3DApplication::adjust_msaa_for_change() {}
+
+void CD3DApplication::release_d3d() {}
+
+bool CD3DApplication::Create1(void *)
 {
-  public:
-    int FindBestWindowedMode(bool, bool);
-};
+    return false;
+}
+
+bool CD3DApplication::ChooseInitialD3DSettings()
+{
+    return false;
+}
+
+bool CD3DApplication::HandlePossibleSizeChange_Imp()
+{
+    return false;
+}
+
+bool CD3DApplication::ToggleFullscreen()
+{
+    return false;
+}
 
 int CD3DApplication::FindBestWindowedMode(bool, bool)
 {

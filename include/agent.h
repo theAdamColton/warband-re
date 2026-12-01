@@ -77,6 +77,7 @@ class Agent
     int is_attack_parried_action(const int &action) const;
     int is_attack_blocked_action(const int &action) const;
     int get_default_class() const;
+    void clear_special_class();
     void refill_ammo(int);
     int get_total_ammo();
     void readjust_position_delta(const float &dt);
@@ -161,8 +162,11 @@ class Agent
     char pad_8c8[0x980 - 0x8c8];      // 0x08c8
     int team;                         // 0x0980
     int group_no_client;              // 0x0984 group index for client-side orders
-    int field_988;                    // 0x0988
-    char pad_98c[0x9a4 - 0x98c];      // 0x098c
+    int special_class;                // 0x0988 group override, -1 none
+    char pad_98c[0x990 - 0x98c];      // 0x098c
+    int timer_type;                   // 0x0990 rgl_cur_msec index
+    unsigned long class_change_msec;  // 0x0998 set_special_class time + 1500 s
+    char pad_9a0[0x9a4 - 0x9a0];      // 0x09a0
     Item item_slot[4];                // 0x09a4 weapon slots (cur_ammo bits 8..11: reload progress)
     char pad_9c4[0xa00 - 0x9c4];      // 0x09c4
     int wielded[2];                   // 0x0a00 item slot held in each hand (-1 none)

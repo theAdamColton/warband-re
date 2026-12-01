@@ -29,7 +29,9 @@ struct Group_orders
     int fire_order; // 0x10 0 fire at will, 1 hold fire (module option 0x184 set)
     char pad_14[0x58 - 0x14];
     int hold_fire; // 0x58 0 none, 1 hold, else release
-    char pad_5c[0x10c0 - 0x5c];
+    char pad_5c[0x98 - 0x5c];
+    int num_special; // 0x98 agents set to this group by set_special_class
+    char pad_9c[0x10c0 - 0x9c];
 };
 
 // One mission team; 0x20 bytes. Holds the orders of its 9 groups.

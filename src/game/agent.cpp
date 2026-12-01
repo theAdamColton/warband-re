@@ -616,6 +616,26 @@ int Agent::get_default_class() const
     return (cur_game->troop_kinds[troop_no].flags >> 26) & 1;
 }
 
+// WBRE_WIP _ZN5Agent19clear_special_classEv: team address should be ((team + 0x537) << 5) + 0x10 (as in Mission::get_hold_fire_order_from_group_class), not folded into one displacement
+// Drop the agent's special class, taking it out of its group's count. The
+// team index is clamped to 7 (single player) or 250 (multiplayer).
+void Agent::clear_special_class()
+{
+    if (special_class >= 0)
+    {
+        long t = group_no_client;
+        if (!basic_game.mode)
+        {
+            if ((unsigned)group_no_client > 7)
+                t = 7;
+        }
+        else if ((unsigned)group_no_client > 250)
+            t = 250;
+        cur_mission->teams[t].groups[special_class].num_special--;
+    }
+    special_class = -1;
+}
+
 // WBRE_WIP _ZN5Agent11refill_ammoEi: the inlined Item::refill type test becomes a bit test (target: range tests) and the max_hitpoints modifier switch is threaded differently
 void Agent::refill_ammo(int)
 {

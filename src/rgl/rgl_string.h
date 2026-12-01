@@ -6,6 +6,18 @@
 class rglString
 {
   public:
+    ~rglString();
+    void reset_cursor();
+    void clear();
+    char *char_p() const; // not reconstructed yet
+    char *buffer_p() const;
+    void ensure_length(unsigned int);         // not reconstructed yet
+    void ensure_length_discard(unsigned int); // not reconstructed yet
+    char *operator[](unsigned int);           // not reconstructed yet
+    char *operator[](unsigned int) const;     // not reconstructed yet
+    bool operator==(const rglString &other) const;
+    void capitalize_initial();
+
     void replace_underscores_with_spaces();
     void replace_spaces_with_underscores();
     void convert_to_uppercase();
@@ -16,10 +28,15 @@ class rglString
     rglString &operator=(const rglString &other); // not reconstructed yet
 
   private:
-    char pad_0[8];
-    char *data;   // 0x08
-    int capacity; // 0x10 (?)
-    int length;   // 0x14
+    void str_init();
+    void ensure_length_impl(unsigned int);
+    void ensure_length_discard_impl(unsigned int);
+
+    int cursor;               // 0x00
+    char *data;               // 0x08
+    int capacity;             // 0x10
+    int length;               // 0x14
+    char inline_storage[128]; // 0x18
 };
 
 #endif

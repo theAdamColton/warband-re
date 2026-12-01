@@ -13,6 +13,24 @@ struct rglVec3
     float y; // 0x04
     float z; // 0x08
     float w; // 0x0c
+
+    // Rescales the x/y/z part to unit length; a near-zero vector becomes the
+    // unit y axis. The target uses an explicit reciprocal (1.0f / len) plus
+    // three multiplies, with a libm sqrtf fallback for NaN inputs.
+    void normalize();
+
+    // Rotates the x/y part by a (radians, counter-clockwise) about z.
+    void rotate_around_z(float a);
+};
+
+// 3x3 float matrix (rows at 0x10), e.g. an orientation or scale basis.
+struct rglMat3
+{
+    float m[3][3]; // 0x00
+
+    // Scales each row in place by the matching component of s
+    // (row 0 by s.x, row 1 by s.y, row 2 by s.z).
+    void apply_scale_local(const rglVec3 &s);
 };
 
 // Position/orientation frame (a script "position"): three rotation axes and

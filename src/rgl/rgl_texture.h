@@ -1,17 +1,21 @@
-// Reconstructed rglTexture: a GPU texture resource. The leading qword is the
-// (polymorphic) vtable slot and the second member is the resource name. Only the
-// non-destructor member functions are reconstructed, so the vtable slot is kept
-// as a pad and the member layout is pinned to the disassembly.
+// Reconstructed rglTexture: a GPU texture resource. It inherits the vtable
+// slot and the resource name (m_name at 0x08) from rglResource; the rest of
+// the layout is pinned to the disassembly. The destructor runs _delete_Imp()
+// and then destroys the inherited name.
 
 #ifndef WBRE_RGL_TEXTURE_H
 #define WBRE_RGL_TEXTURE_H
 
-#include "rgl_string.h"
+#include "rgl_resource.h"
 
-class rglTexture
+class rglTexture : public rglResource
 {
   public:
-    int resource_type()
+    virtual ~rglTexture()
+    {
+        _delete_Imp();
+    }
+    virtual int resource_type()
     {
         return 2;
     }
@@ -22,11 +26,10 @@ class rglTexture
     unsigned int get_cur_handle0();
     void is_ondemand_texture_calc();
     void delete_full();
+    void _delete_Imp();
 
   private:
-    char pad0_[0x08];             // 0x00 vtable slot
-    rglString m_name;             // 0x08
-    char pad1_[0x0c];             // 0xa0
+    char pad1_[0x0c];             // 0xa0 end of the rglResource base
     unsigned char m_loaded;       // 0xac
     char pad2_[0x07];             // 0xad
     unsigned int m_level;         // 0xb4

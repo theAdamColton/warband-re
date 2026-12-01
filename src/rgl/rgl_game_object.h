@@ -1,0 +1,14 @@
+// rglGame_object: a game object with virtual construction/destruction hooks.
+
+#ifndef WBRE_RGL_GAME_OBJECT_H
+#define WBRE_RGL_GAME_OBJECT_H
+
+class rglGame_object
+{
+  public:
+    virtual ~rglGame_object() {}
+    virtual void destruct_obj() {}
+    void _rgl_construct_obj() {}
+};
+
+#endif

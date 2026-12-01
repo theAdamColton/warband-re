@@ -1,6 +1,7 @@
 // Reconstructed rglResource_manager member functions.
 
 #include <cstddef>
+#include <ctype.h>
 #include <utility>
 
 #include "rgl_gl_common.h"
@@ -8,6 +9,15 @@
 #include "rgl_resource_manager.h"
 #include "rgl_string.h"
 #include "rgl_texture.h"
+
+// Local definition matching the global module_ini_options; only the flag at
+// 0x240 is needed by this TU.
+struct Module_ini_options
+{
+    char pad_[0x240];
+    int m_at_0x240; // 0x240 case-fold flag
+};
+extern Module_ini_options module_ini_options;
 
 // Forward declaration of the free function in rgl_util.cpp.
 void set_rgl_need_to_reset_device(bool b);
@@ -62,4 +72,25 @@ rglTexture *rglResource_manager::get_free_depth_stencil_surface(int w, int h, _D
                                                                 _D3DMULTISAMPLE_TYPE ms)
 {
     return get_free_render_target_texture(w, h, fmt, 2, 0, ms);
+}
+
+int rglResource_manager::get_first_mesh_index_in_order(char const &c)
+{
+    char ch = c;
+    if (module_ini_options.m_at_0x240)
+        ch = tolower(ch);
+    return m_mesh_index_in_order[ch];
+}
+
+void rglResource_manager::init_shaders()
+{
+    auto it = m_shader_objects.begin();
+    auto end = m_shader_objects.end();
+    while (it != end)
+    {
+        char *obj = (char *)*it;
+        if (obj[0x380] == 0)
+            obj[0x380] = 1;
+        it++;
+    }
 }

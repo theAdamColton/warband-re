@@ -6,6 +6,7 @@
 class rglString
 {
   public:
+    rglString();
     ~rglString();
     void reset_cursor();
     void clear();

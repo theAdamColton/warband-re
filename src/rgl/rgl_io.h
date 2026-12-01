@@ -235,14 +235,24 @@ class rglIO_text_stream : public rglIO_Stream
 
     rglIO_text_stream &operator<<(rglString const &);
 
-    // Append s and a separating space; flush if auto-flush is on.
-    rglIO_text_stream &operator<<(char const *s)
+    // Append s and a separating space; flush if auto-flush is on. Kept out of
+    // line; the one hot caller (Statement_block::run_aux) uses write(), the
+    // same body, which is inlined there.
+    __attribute__((noinline)) rglIO_text_stream &operator<<(char const *s)
     {
         m_b.append(rglString(s));
         m_b.append(rglString(" "));
         if (m_auto_flush)
             flush();
         return *this;
+    }
+
+    void write(char const *s)
+    {
+        m_b.append(rglString(s));
+        m_b.append(rglString(" "));
+        if (m_auto_flush)
+            flush();
     }
 
     rglIO_text_stream &operator<<(unsigned char const &);

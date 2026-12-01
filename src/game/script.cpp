@@ -240,9 +240,9 @@ void Statement_block::do_end_try(long long *local_variables, Try_stack &stack, i
     }
 }
 
-// WBRE_WIP _ZN15Statement_block7run_auxEiiRKiPKxi: rgl_log << buf is inlined at all three sites; in the original
-// only the loop-bottom one is (the TU's inline-unit-growth budget, spent by Operation::run, leaves the other two
-// out of line). Block placement also still differs.
+// WBRE_WIP _ZN15Statement_block7run_auxEiiRKiPKxi: the log-call split now matches (out of line twice, inlined
+// at the loop bottom), but register allocation differs (original keeps cur_op in ebx and the operation pointer
+// in r8; ours uses edx/rdi), and the store_script_param/props/players blocks are placed differently (3465 vs 3482 bytes).
 bool Statement_block::run_aux(int context, int depth, const int &num_params, const long long *params,
                               int trace)
 {
@@ -268,8 +268,9 @@ bool Statement_block::run_aux(int context, int depth, const int &num_params, con
     {
         current_operation_no = cur_op;
         int opcode = operations[cur_op].opcode;
-        current_opcode = opcode & 0xfffffff;
-        if (current_opcode <= 20 && current_opcode != call_script)
+        int masked = opcode & 0xfffffff;
+        current_opcode = masked;
+        if (masked <= 20 && masked != call_script)
         {
             if (opcode == try_end)
                 do_end_try(local_variables, stack, cur_op);
@@ -296,9 +297,9 @@ bool Statement_block::run_aux(int context, int depth, const int &num_params, con
                     value = (int)operations[cur_op].evaluate_param(local_variables, 2, param_type) - 1;
                 else if (opcode == try_for_agents)
                 {
-                    for (value = 0; value < cur_mission->agents.num; value++)
-                        if (cur_mission->agents[value].valid)
-                            break;
+                    value = 0;
+                    while (value < cur_mission->agents.num && !cur_mission->agents[value].valid)
+                        value++;
                     if (operations[cur_op].num_params > 1)
                     {
                         int pos_no = (int)operations[cur_op].evaluate_param(local_variables, 1, param_type);
@@ -375,21 +376,21 @@ bool Statement_block::run_aux(int context, int depth, const int &num_params, con
         {
             if (current_opcode < 30)
             {
-                int param_type;
                 if (current_opcode == call_script)
                 {
+                    int param_type;
                     int script_no = (int)operations[cur_op].evaluate_param(local_variables, 0, param_type);
                     if (script_no >= 0 && script_no < script_manager.num_scripts && depth < 256)
                     {
                         long long args[16];
                         for (int i = 1; i < operations[cur_op].num_params; i++)
                             args[i - 1] = operations[cur_op].evaluate_param(local_variables, i, param_type);
-                        int script_trace = -1;
-                        if (cur_game->trace_scripts &&
-                            script_manager.scripts[script_no].name.same_as(cur_game->trace_script_name))
-                            script_trace = (script_no << 16) | cur_game->trace_flags;
                         result = script_manager.scripts[script_no].statement_block.run_aux(
-                            context, depth + 1, operations[cur_op].num_params - 1, args, script_trace);
+                            context, depth + 1, operations[cur_op].num_params - 1, args,
+                            cur_game->trace_scripts && script_manager.scripts[script_no].name.same_as(
+                                                           cur_game->trace_script_name)
+                                ? (script_no << 16) | cur_game->trace_flags
+                                : -1);
                     }
                     else
                         result = false;
@@ -408,6 +409,7 @@ bool Statement_block::run_aux(int context, int depth, const int &num_params, con
                     }
                     else if (current_opcode == store_script_param)
                     {
+                        int param_type;
                         int param_no =
                             (int)operations[cur_op].evaluate_param(local_variables, 1, param_type) - 1;
                         if (check_script_param_no(param_no, num_params))
@@ -442,7 +444,7 @@ bool Statement_block::run_aux(int context, int depth, const int &num_params, con
         {
             snprintf(buf, sizeof buf, "At %s.", name.char_p());
             rgl_window_manager.post_message_line(rglString(buf), 0xffff5555, false);
-            rgl_log << buf;
+            rgl_log.write(buf);
         }
         if (!result)
             break;

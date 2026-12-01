@@ -12,6 +12,8 @@
 #include "rgl_texture.h"
 
 class rglIO_Stream;
+class rglRender_context;
+struct rglRender_prerequisites;
 
 class rglShader
 {
@@ -143,6 +145,7 @@ class rglEntity
     {
         return &m_position;
     }
+    virtual void render(rglRender_context *ctx, rglRender_prerequisites &prereqs);
     virtual rglVec3 *box_max()
     {
         return &m_box_max;
@@ -155,6 +158,10 @@ class rglEntity
     virtual void set_shadow(int shadow)
     {
         flags = shadow | (flags & 0xfffffffc);
+    }
+    virtual bool frame_changed()
+    {
+        return f_171 || f_172 || f_158;
     }
 
     void calculate_current_lod_quality(const rglVec3 &camera);
@@ -176,10 +183,14 @@ class rglEntity
     void *f_138;                             // 0x138
     char pad_140[0x150 - 0x140];
     void *physics_entity; // 0x150
-    char pad_158[0x160 - 0x158];
-    void *f_160; // 0x160 polymorphic
-    void *f_168; // 0x168 polymorphic
-    char pad_170[0x174 - 0x170];
+    bool f_158;           // 0x158
+    char pad_159[0x160 - 0x159];
+    void *f_160;       // 0x160 polymorphic
+    void *f_168;       // 0x168 polymorphic
+    bool f_170;        // 0x170
+    bool f_171;        // 0x171
+    bool f_172;        // 0x172
+    char pad_173;      // 0x173
     float lod_quality; // 0x174
     int flags;         // 0x178 bits 4..7: fixed level of detail + 1 (0: by distance)
     char pad_17c[0x338 - 0x17c];

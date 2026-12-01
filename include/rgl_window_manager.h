@@ -11,9 +11,14 @@ struct rglWindow_manager
 {
     // Add a line to the on-screen message log.
     void post_message_line(const rglString &text, const int &color, const bool &flag);
+    void set_mouse_visible(bool visible);
+    void restore_mouse_visible();
+    void build_debug_objects_mesh();
 
-    char pad_[0xc3c];    // 0x00
-    int m_client_height; // 0xc3c
+    char pad_[0xc3c];            // 0x00
+    int m_client_height;         // 0xc3c
+    char pad_c40[0xc48 - 0xc40]; // 0xc40
+    bool m_mouse_visible;        // 0xc48
 };
 
 extern rglWindow_manager rgl_window_manager;

@@ -7,9 +7,17 @@
 class rglKeys
 {
   public:
-    int down[0x100];     // 0x000 key held this frame
-    int was_down[0x100]; // 0x400 key held last frame
-    char pad_800[0xc78 - 0x800];
+    ~rglKeys()
+    {
+        if (m_at_0xc38)
+            delete m_at_0xc38;
+    }
+
+    int down[0x100];             // 0x000 key held this frame
+    int was_down[0x100];         // 0x400 key held last frame
+    char pad_800[0xc38 - 0x800]; // 0x800
+    void *m_at_0xc38;            // 0xc38
+    char pad_c40[0xc78 - 0xc40]; // 0xc40
 
     int shorts_to_int(short &a, short &b);
     void int_to_shorts(int &a, short &b, short &c);

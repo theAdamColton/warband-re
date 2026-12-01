@@ -64,6 +64,8 @@ class rglConfig
     int lance_difficulty; // 0x80 options-window difficulty setting (0: easiest)
     char pad_84[0xc4 - 0x84];
     int edit_mode; // 0xc4
+    char pad_c8[0xe8 - 0xc8];
+    int m_at_0xe8; // 0xe8
 };
 
 // Critical section (only the enter/leave entry points are referenced here; the

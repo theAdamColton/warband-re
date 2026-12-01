@@ -49,7 +49,7 @@ float rglSound::get_frequency() const
     return frequency;
 }
 
-// get_priority: 4.7.3 codegen (branch layout diverges under 5.4.0); left
+// get_priority: branch direction codegen differs from target under 5.4.0; left
 // undefined (declared in the class above).
 
 float rglSound::get_duration() const

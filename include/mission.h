@@ -41,6 +41,7 @@ class Mission
     void store_last_key_press();
     void clear_mission_physics();
     bool check_scene_prop_instance_has_someone_on_it(const int &instance_no);
+    bool check_scene_prop_instance_has_agent_on_it(const int &instance_no, const int &agent_no);
 
     void add_new_player_animation_record(int, const int &, const int &);
 };

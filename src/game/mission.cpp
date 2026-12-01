@@ -79,4 +79,20 @@ bool Mission::check_scene_prop_instance_has_someone_on_it(const int &instance_no
     return false;
 }
 
+// Whether the given agent is alive and stands on the given scene prop instance.
+// WBRE_WIP _ZN7Mission41check_scene_prop_instance_has_agent_on_itERKiS1_: entity search layout (static loop / duplicated dynamic-loop entry), 179 vs 227 bytes
+bool Mission::check_scene_prop_instance_has_agent_on_it(const int &instance_no, const int &agent_no)
+{
+    Agent &agent = agents[agent_no];
+    if (!agent.is_alive())
+        return false;
+    int entity_no = agent.ground_quad->entity_no;
+    if (entity_no < 0)
+        return false;
+    rglEntity *e = cur_mission->scene->get_entity_with_index(entity_no);
+    if (e && e->owner_type == 12)
+        return e->owner_no == instance_no;
+    return false;
+}
+
 template void rglStable_vector<Agent>::next(int &id);

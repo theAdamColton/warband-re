@@ -11,6 +11,8 @@ class rglString
     void convert_to_uppercase();
     void convert_to_lowercase();
     int rgl_find_last_of(char c) const;
+    int operator==(const char *other) const; // not reconstructed yet
+    int operator!=(const char *other) const;
     rglString &operator=(const rglString &other); // not reconstructed yet
 
   private:

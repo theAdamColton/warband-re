@@ -39,3 +39,8 @@ int rglString::rgl_find_last_of(char c) const
             r = i;
     return r;
 }
+
+int rglString::operator!=(const char *other) const
+{
+    return (*this == other) ^ 1;
+}

@@ -9,6 +9,8 @@
 
 #include <vector>
 
+class rglString;
+
 // Growable array of script values (global variables, slots); 0x18 bytes.
 class Custom_data
 {
@@ -45,6 +47,12 @@ class Basic_game
     struct Map_scene *map_scene; // 0x7ce8 campaign map
     char pad_7cf0[0x7e30 - 0x7cf0];
     int mode; // 0x7e30 1 = dedicated/listen server hosting (all players get events)
+
+    void subprocess_text_for_ru(rglString &s);
+    void subprocess_text_for_ru(char *s);
+    void fill_character_filename_old(char *buf, const int &i);
+    void fill_personal_characters_filename(char *buf, const int &i);
+    bool is_mission_object_meta_type_spawned_item(const int &i);
 };
 
 extern Basic_game basic_game;

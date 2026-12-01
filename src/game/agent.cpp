@@ -599,6 +599,23 @@ bool Agent::is_attack_ready_left_action(const int &action) const
     }
 }
 
+// Attack-ready actions for the right swing.
+bool Agent::is_attack_ready_right_action(const int &action) const
+{
+    switch (action)
+    {
+    case 200:
+    case 220:
+    case 255:
+    case 270:
+    case 280:
+    case 305:
+        return true;
+    default:
+        return false;
+    }
+}
+
 // Parried reaction actions. GCC folds the comparisons into three bit tests
 // and the value 128 test; the order of the comparisons is what reproduces the
 // target's placement of those tests.

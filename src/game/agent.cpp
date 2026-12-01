@@ -593,6 +593,17 @@ int Agent::is_attack_parried_action(const int &action) const
            action == 289 || action == 304;
 }
 
+// Blocked reaction actions, listed like is_attack_parried_action (each one
+// below the matching parried action).
+int Agent::is_attack_blocked_action(const int &action) const
+{
+    return action == 128 || action == 228 || action == 233 || action == 238 || action == 243 ||
+           action == 258 || action == 263 || action == 273 || action == 278 || action == 293 ||
+           action == 298 || action == 477 || action == 223 || action == 253 || action == 268 ||
+           action == 283 || action == 308 || action == 482 || action == 488 || action == 493 ||
+           action == 288 || action == 303;
+}
+
 // WBRE_WIP _ZN5Agent11refill_ammoEi: the inlined Item::refill type test becomes a bit test (target: range tests) and the max_hitpoints modifier switch is threaded differently
 void Agent::refill_ammo(int)
 {

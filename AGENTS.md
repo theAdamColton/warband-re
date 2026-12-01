@@ -46,5 +46,6 @@ sqlite3 $WBRE_DATA/symbols.db "select distinct printf('%x',src_func), demangled 
 ## Rules
 
 - Touch only `src/` and `include/`.
+- Don't rewrite functions that already MATCH.
 - No asm, `#pragma` (except `once`/`pack`), codegen/optimisation attributes, `NOLINT`, `clang-format off`, or dummy code to dodge optimisations.
 - No game binaries, assets, extracted bytes, or Havok (`hk*`).

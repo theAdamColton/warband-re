@@ -31,6 +31,12 @@ class Mission
     int team_relations[8][16];                        // 0xc64c -1 enemy, 0 neutral, 1 friend
     char pad_c84c[0xd990 - 0xc84c];                   // 0xc84c
     rglStable_vector<Mission_object> mission_objects; // 0xd990
+    char pad_d9c8[0x59d60 - 0xd9c8];                  // 0xd9c8
+    int last_key_press; // 0x59d60 0..3: the last of the four direction keys clicked
+
+    bool is_enemy(const int &a, const int &b) const;
+    bool is_friend(const int &a, const int &b) const;
+    void store_last_key_press();
 
     void add_new_player_animation_record(int, const int &, const int &);
 };

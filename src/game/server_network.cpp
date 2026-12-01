@@ -50,6 +50,7 @@ class Server_network
     void process_viewing_presentation_event(const int &player_idx, const unsigned int &value);
     void item_use_approved(const int &param);
     bool can_view_team_message(const int &sender, const int &receiver);
+    bool can_view_message(const int &sender, const int &receiver);
 
   private:
     int table_data;
@@ -154,6 +155,21 @@ bool Server_network::can_view_team_message(const int &sender, const int &receive
     Network_player &r = multiplayer_data.players[receiver];
     if (r.status == 2 && r.team_chat_state == 1 && r.team_no == s.team_no &&
         cur_mission->team_relations[r.team_no][r.team_no] == 1)
+        return !(cur_mission->agents.is_valid(r.agent_no) && cur_mission->agents[r.agent_no].is_alive());
+    return false;
+}
+
+// WBRE_WIP _ZN14Server_network16can_view_messageERKiS1_: receiver base add hoisted (target addresses the alive-path fields directly), 218 vs 204 bytes
+bool Server_network::can_view_message(const int &sender, const int &receiver)
+{
+    Network_player &s = multiplayer_data.players[sender];
+    if (cur_mission->agents.is_valid(s.agent_no) && cur_mission->agents[s.agent_no].is_alive())
+    {
+        Network_player &r = multiplayer_data.players[receiver];
+        return r.status == 2 && r.team_chat_state == 1;
+    }
+    Network_player &r = multiplayer_data.players[receiver];
+    if (r.status == 2 && r.team_chat_state == 1)
         return !(cur_mission->agents.is_valid(r.agent_no) && cur_mission->agents[r.agent_no].is_alive());
     return false;
 }

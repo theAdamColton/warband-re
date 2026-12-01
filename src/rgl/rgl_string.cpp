@@ -1,9 +1,24 @@
 // rglString: the engine's own string class.
+//
+// Only the members that byte-match the target's 5.4.0 objects are defined
+// here. The remaining members of the class live in 4.7.3 objects in the
+// target (their CMOV/branch/register idiom and 32-bit size_t do not
+// reproduce under the 5.4.0 match toolchain), so they stay declared in
+// rgl_string.h but undefined.
 
 #include <cstdlib>
 #include <cstring>
 
 #include "rgl_string.h"
+
+namespace
+{
+// The target inlines its assert-check thunks; reproduce a frameless single call.
+void rgl_string_bounds_fail()
+{
+    abort();
+}
+} // namespace
 
 void rglString::replace_underscores_with_spaces()
 {
@@ -92,4 +107,34 @@ void rglString::str_init()
     inline_storage[0] = 0;
     cursor = 0;
     data = inline_storage;
+}
+
+rglString::rglString()
+{
+    capacity = 128;
+    length = 0;
+    inline_storage[0] = 0;
+    cursor = 0;
+    data = inline_storage;
+}
+
+char *rglString::operator[](unsigned int i) const
+{
+    if (length <= i)
+        rgl_string_bounds_fail();
+    return data + i;
+}
+
+void rglString::push_back(const void *src, unsigned int count)
+{
+    int len = length;
+    int newlen = len + count;
+    if (newlen != 0)
+    {
+        ensure_length_impl(newlen);
+        len = length;
+    }
+    memcpy(data + len, src, count);
+    length = newlen;
+    data[newlen] = 0;
 }

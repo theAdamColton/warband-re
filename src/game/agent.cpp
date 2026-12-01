@@ -1,6 +1,7 @@
 // Agent methods (see include/agent.h for the class layout).
 
 #include "../../include/agent.h"
+#include "../../include/mission.h"
 
 #include <math.h>
 
@@ -25,16 +26,6 @@ struct Module_ini_options
 extern Module_ini_options module_ini_options;
 
 extern char item_kinds[]; // item_kinds[id * 0xd28 + 0xcb0] == 9 marks the class
-
-struct Mission
-{
-    char pad_0[0x28];   // 0x0000
-    void **player_data; // 0x0028 : per-group pointer table
-    char pad_30[0xd0 - 0x30];
-    int player_index; // 0x00d0
-    void add_new_player_animation_record(int, const int &, const int &);
-};
-extern Mission *cur_mission;
 
 class Multiplayer_data
 {
@@ -142,7 +133,7 @@ int Agent::set_action_channel(const int &hand, const int &channel)
         }
     }
 
-    if (player_index == cur_mission->player_index)
+    if (no == cur_mission->player_agent_no)
     {
         local_4c[2] = 0;
         if ((flags & 0x20000000) && basic_game.mode == 1)
@@ -188,7 +179,7 @@ after_speed:
     const float pi = 3.1415927f;
     if (ch == 0x8d && party_instance_id > -1)
     {
-        void *group = cur_mission->player_data[party_instance_id >> 4];
+        void *group = cur_mission->agents.chunks[party_instance_id >> 4];
         char *elem = (char *)group + (party_instance_id & 0xf) * 0x94c0;
         float a = *(float *)(elem + 0x24);
         face_angle = a;
@@ -232,14 +223,13 @@ after_speed:
             local_4d = true;
             local_4c[1] = 0;
             local_4c[2] = 5 - (unsigned)(hand == 0);
-            multiplayer_data.set_server_value(local_4c[1], player_index, local_4c[2], local_4c[0], local_4d);
+            multiplayer_data.set_server_value(local_4c[1], no, local_4c[2], local_4c[0], local_4d);
         }
         else
         {
             local_4c[1] = 0;
             local_4c[2] = 5 - (unsigned)(hand == 0);
-            multiplayer_data.edit_server_value_without_update(local_4c[1], player_index, local_4c[2],
-                                                              local_4c[0]);
+            multiplayer_data.edit_server_value_without_update(local_4c[1], no, local_4c[2], local_4c[0]);
         }
     }
 
@@ -298,15 +288,95 @@ after_speed:
             local_4d = true;
             local_4c[2] = 5;
             local_4c[1] = 0;
-            multiplayer_data.set_server_value(local_4c[1], player_index, local_4c[2], local_4c[0], local_4d);
+            multiplayer_data.set_server_value(local_4c[1], no, local_4c[2], local_4c[0], local_4d);
         }
         else
         {
             local_4c[2] = 5;
             local_4c[1] = 0;
-            multiplayer_data.edit_server_value_without_update(local_4c[1], player_index, local_4c[2],
-                                                              local_4c[0]);
+            multiplayer_data.edit_server_value_without_update(local_4c[1], no, local_4c[2], local_4c[0]);
         }
     }
     return 1;
+}
+
+// Relation between the two agents' sides: a horse counts as its rider (a
+// riderless horse, or one whose rider is dead, has no team). An agent may
+// override the relation towards individual agents; otherwise the mission's
+// team relation table decides.
+bool Agent::is_enemy(const Agent &other) const
+{
+    int agent_no = no;
+    int other_no = other.no;
+    int my_team = team;
+    if (type == 1)
+    {
+        my_team = -1;
+        if (cur_mission->agents.is_valid(rider_agent_no) && cur_mission->agents[rider_agent_no].status == 1)
+        {
+            agent_no = rider_agent_no;
+            my_team = cur_mission->agents[agent_no].team;
+        }
+    }
+
+    int other_team;
+    if (other.type == 1)
+    {
+        other_team = -1;
+        if (cur_mission->agents.is_valid(other.rider_agent_no))
+        {
+            other_no = other.rider_agent_no;
+            other_team = cur_mission->agents[other_no].team;
+        }
+    }
+    else
+        other_team = other.team;
+
+    const Agent &agent = cur_mission->agents[agent_no];
+    if (agent.has_relation_overrides)
+        for (int i = 0; i < agent.relation_agents.size(); i++)
+            if (agent.relation_agents[i] == other_no)
+                return agent.relations[i] == -1;
+    if ((unsigned int)my_team < 8 && (unsigned int)other_team < 8)
+        return cur_mission->team_relations[my_team][other_team] == -1;
+    return false;
+}
+
+// Same as is_enemy, testing for a friendly (1) relation.
+bool Agent::is_friend(const Agent &other) const
+{
+    int agent_no = no;
+    int other_no = other.no;
+    int my_team = team;
+    if (type == 1)
+    {
+        my_team = -1;
+        if (cur_mission->agents.is_valid(rider_agent_no) && cur_mission->agents[rider_agent_no].status == 1)
+        {
+            agent_no = rider_agent_no;
+            my_team = cur_mission->agents[agent_no].team;
+        }
+    }
+
+    int other_team;
+    if (other.type == 1)
+    {
+        other_team = -1;
+        if (cur_mission->agents.is_valid(other.rider_agent_no))
+        {
+            other_no = other.rider_agent_no;
+            other_team = cur_mission->agents[other_no].team;
+        }
+    }
+    else
+        other_team = other.team;
+
+    const Agent &agent = cur_mission->agents[agent_no];
+    if (agent.has_relation_overrides)
+        for (int i = 0; i < agent.relation_agents.size(); i++)
+            if (agent.relation_agents[i] == other_no)
+                return agent.relations[i] == 1;
+    if ((unsigned int)my_team < 8 && (unsigned int)other_team < 8)
+        return cur_mission->team_relations[my_team][other_team] == 1;
+    return false;
 }

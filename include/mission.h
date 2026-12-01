@@ -25,8 +25,14 @@ class Mission
   public:
     char pad_0[0x08];                                 // 0x0000
     rglStable_vector<Agent> agents;                   // 0x0008
-    char pad_40[0xd990 - 0x40];                       // 0x0040
+    char pad_40[0xd0 - 0x40];                         // 0x0040
+    int player_agent_no;                              // 0x00d0
+    char pad_d4[0xc64c - 0xd4];                       // 0x00d4
+    int team_relations[8][16];                        // 0xc64c -1 enemy, 0 neutral, 1 friend
+    char pad_c84c[0xd990 - 0xc84c];                   // 0xc84c
     rglStable_vector<Mission_object> mission_objects; // 0xd990
+
+    void add_new_player_animation_record(int, const int &, const int &);
 };
 
 extern Mission *cur_mission;

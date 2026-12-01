@@ -21,7 +21,11 @@ template <class T> class rglStable_vector
     // Whether id addresses an allocated slot that is in use.
     bool is_valid(int id)
     {
-        return id >= 0 && id < num_allocated && (*this)[id].valid;
+        if (id < 0 || id >= num_allocated)
+            return false;
+        if (!(*this)[id].valid)
+            return false;
+        return true;
     }
 
     // Advance id to the next slot in use (or to num when there is none).

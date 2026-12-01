@@ -6,6 +6,8 @@
 #ifndef WBRE_AGENT_H
 #define WBRE_AGENT_H
 
+#include <vector>
+
 #include "rgl_math.h"
 
 // One entry of the shared `actions` table; 0x148 bytes. The fields the
@@ -65,6 +67,8 @@ class Agent
     int get_weapon_item(int hand) const;
     float get_weapon_speed(int hand, bool mounted) const;
     int set_action_channel(const int &hand, const int &channel);
+    bool is_enemy(const Agent &other) const;
+    bool is_friend(const Agent &other) const;
 
   private:
     char pad_0[0x08]; // 0x0000 (vtable)
@@ -73,12 +77,15 @@ class Agent
     int valid; // 0x0008 slot in use (rglStable_vector)
 
   private:
-    int player_index;         // 0x000c
+    int no;                   // 0x000c id in cur_mission->agents
     char pad_10[0x14 - 0x10]; // 0x0010
     rglVec3 facing;           // 0x0014
     float face_angle;         // 0x0024
     int used_item_id;         // 0x0028
-    char pad_2c[0x44 - 0x2c]; // 0x002c
+    int type;                 // 0x002c agent_type_human / agent_type_horse
+    char pad_30[0x34 - 0x30]; // 0x0030
+    int status;               // 0x0034 1 while alive
+    char pad_38[0x44 - 0x38]; // 0x0038
 
   public:
     rglVec3 position; // 0x0044 (read by the script interpreter's try_for_agents)
@@ -88,12 +95,19 @@ class Agent
     float face_heading;               // 0x0074
     char pad_78[0x120 - 0x78];        // 0x0078
     int party_instance_id;            // 0x0120
-    char pad_124[0x7f8 - 0x124];      // 0x0124
+    int rider_agent_no;               // 0x0124 (horses)
+    char pad_128[0x188 - 0x128];      // 0x0128
+    bool has_relation_overrides;      // 0x0188
+    std::vector<int> relation_agents; // 0x0190 agents with an overridden relation
+    std::vector<int> relations;       // 0x01a8 their relation (-1 enemy, 0 neutral, 1 friend)
+    char pad_1c0[0x7f8 - 0x1c0];      // 0x01c0
     Agent_action_slot action_slot[2]; // 0x07f8 (48 bytes each)
     Action_table *actions_table;      // 0x0858
     char pad_860[0x870 - 0x860];      // 0x0860
     void *entity_ptrs[11];            // 0x0870 (entity pointer table)
-    char pad_8c8[0x9a4 - 0x8c8];      // 0x08c8
+    char pad_8c8[0x980 - 0x8c8];      // 0x08c8
+    int team;                         // 0x0980
+    char pad_984[0x9a4 - 0x984];      // 0x0984
     Agent_item_slot item_slot[2];     // 0x09a4 (8 bytes each)
     char pad_9b4[0xa00 - 0x9b4];      // 0x09b4
     int hand_index;                   // 0x0a00

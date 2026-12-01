@@ -149,7 +149,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--src", default=str(ROOT / "src"), help="reconstructed source dir, or 'none'")
     ap.add_argument("--target", type=Path, help="target executable (default: pinned game binary)")
-    ap.add_argument("--units", default=str(ROOT / "build" / "units.json"), help="units.json, or 'none'")
+    ap.add_argument("--units", default=str(wbre_config.DATA / "units.json"), help="units.json, or 'none'")
     ap.add_argument("--out", type=Path, default=ROOT / "build" / "wbre")
     ap.add_argument("-j", type=int, default=8)
     a = ap.parse_args(argv)

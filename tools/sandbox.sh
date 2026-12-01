@@ -29,7 +29,7 @@ need_running() { running "$1" || die "$1 is not running (tools/sandbox.sh $1)"; 
 build() {
     docker image inspect wbre-gcc54 >/dev/null 2>&1 || die "toolchain image missing: tools/compilers.sh build"
     local h
-    h="$( (cat "$ROOT"/sandbox/*; docker image inspect -f '{{.Id}}' wbre-gcc54; echo "$HOME") | sha256sum | cut -c1-16)"
+    h="$( (cat "$ROOT"/sandbox/Dockerfile; docker image inspect -f '{{.Id}}' wbre-gcc54; echo "$HOME") | sha256sum | cut -c1-16)"
     if [ "${1:-}" = force ] || [ "$(docker image inspect -f '{{index .Config.Labels "wbre.hash"}}' "$IMAGE" 2>/dev/null)" != "$h" ]; then
         echo "building $IMAGE (once; ~1 min) ..."
         docker build -q --label "wbre.hash=$h" --build-arg HOST_HOME="$HOME" -t "$IMAGE" "$ROOT/sandbox" >/dev/null
@@ -56,9 +56,6 @@ workspace() {
         git -C "$repo" remote add forge /forge
         git -C "$repo" config user.name "wbre-agent $1"
         git -C "$repo" config user.email "agent-$1@wbre.local"
-        [ -f "$ROOT/config/local.toml" ] && cp "$ROOT/config/local.toml" "$repo/config/"
-        mkdir -p "$repo/build"
-        for f in units.json symbols.db; do [ -f "$ROOT/build/$f" ] && cp "$ROOT/build/$f" "$repo/build/"; done
         echo "new workspace $repo (from master $(git -C "$ROOT" rev-parse --short master))"
     fi
 }
@@ -114,6 +111,7 @@ start() {
         docker rm -f "$(ctr "$name")" >/dev/null 2>&1 || true
         docker run -d --name "$(ctr "$name")" --hostname "sb-$name" --network host --init \
             -e SANDBOX="$name" -e WBRE_AGENT_CMD="$(agent_cmd "$agent")" \
+            -e WBRE_DATA=/upstream/build -e WBRE_PATHS_GAME_DIR="$gd" \
             "${m[@]}" "$IMAGE" >/dev/null
         for _ in $(seq 50); do
             docker exec "$(ctr "$name")" tmux has-session -t "$name" 2>/dev/null && break

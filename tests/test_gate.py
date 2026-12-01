@@ -12,7 +12,7 @@ import gate
 import wbre_config
 
 ROOT = wbre_config.ROOT
-UNITS = ROOT / "build" / "units.json"
+UNITS = wbre_config.DATA / "units.json"
 FLAGS = ["-O2", "-fstack-protector-strong", "-D_FORTIFY_SOURCE=2"]
 CLASS = """
 #include <cstring>

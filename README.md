@@ -89,7 +89,8 @@ uv run pytest tests/test_i6_ghidra.py
 
 Auto-analysis runs once (~7 min) and is cached in `build/ghidra/`; types take ~7 s and the export ~4.5 min (8 decompilers). The
 types stage reruns only when its version in `STAGES` changes.
-Sandboxes see the export read-only at `/upstream/build/ghidra/export/`.
+Generated data (`units.json`, `symbols.db`, `ghidra/`) lives in `build/`, or `$WBRE_DATA` if
+set: sandboxes and the merge queue read the host's copy (`/upstream/build` in a sandbox), never a copy.
 
 ## Hook loader (I7)
 
@@ -144,7 +145,8 @@ sessions/caches/history; the sandbox's own sessions stay in
 networking, so local model endpoints work. GCC 5.4 is the `wbre-gcc54` rootfs
 run by chroot (`WBRE_TOOLCHAIN_CHROOT`), so there is no docker socket inside.
 Each sandbox gets its own clone (`~/.local/share/wbre-sandbox/NAME`), with
-this repo read-only as `origin`. No E2E inside (no GPU or gamescope).
+this repo read-only as `origin` (mounted at `/upstream`; `wbre-pr` and the
+container's init scripts run live from `/upstream/sandbox`). No E2E inside (no GPU or gamescope).
 
 Agents follow `AGENTS.md` and submit with `wbre-pr`, which pushes to a local
 forge. `tools/mergeq.py` fetches each PR. It rejects changes outside

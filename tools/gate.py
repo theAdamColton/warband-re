@@ -233,7 +233,7 @@ def main(argv: list[str] | None = None) -> int:
             failures.append(f"lint_src: {f.relative_to(ROOT)}:{line}: {msg}")
 
     cfg = build_wbre.load_build_config()
-    units_path = ROOT / "build" / "units.json"
+    units_path = wbre_config.DATA / "units.json"
     salt = GATE_VERSION + b"\0" + (ROOT / "tools" / "compare.py").read_bytes()
     salt += b"\0" + hashlib.sha256(units_path.read_bytes()).digest()
     if a.files:

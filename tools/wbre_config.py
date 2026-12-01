@@ -16,6 +16,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_DIR = ROOT / "config"
+# Data generated from the binary on the host (units.json, symbols.db, ghidra/, toolchain/):
+# never in git. Sandboxes and the merge queue read the host's copy (WBRE_DATA=/upstream/build).
+DATA = Path(os.environ.get("WBRE_DATA") or ROOT / "build")
 
 
 class TargetMismatch(SystemExit):

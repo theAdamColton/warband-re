@@ -578,7 +578,7 @@ def write_db(path: Path, db: dict) -> None:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--out", default=str(wbre_config.ROOT / "build"))
+    ap.add_argument("--out", default=str(wbre_config.DATA))
     args = ap.parse_args(argv)
     cfg = wbre_config.load()
     binary = wbre_config.require_target(cfg)

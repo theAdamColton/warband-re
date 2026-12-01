@@ -12,7 +12,7 @@ from capstone import CS_ARCH_X86, CS_MODE_64, Cs
 import symbols
 import wbre_config
 
-BUILD = wbre_config.ROOT / "build"
+BUILD = wbre_config.DATA
 CATEGORIES = {"game", "havok", "std", "static_init", "crt", "plt", "unknown"}
 
 

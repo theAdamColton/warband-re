@@ -87,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     sources = a.sources or sorted((ROOT / "src").rglob("*.cpp"))
     sets = flag_sets()
-    tgt = compare.Target(wbre_config.require_target(wbre_config.load()), ROOT / "build" / "units.json")
+    tgt = compare.Target(wbre_config.require_target(wbre_config.load()), wbre_config.DATA / "units.json")
 
     with ThreadPoolExecutor(a.j) as ex:
         built = list(ex.map(compile_one, [(s, f) for s in sources for f in sets]))

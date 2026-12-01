@@ -16,13 +16,16 @@ run it whenever `wbre-pr` says master moved, then re-run the gate.
 
 ## Context
 
-- Pseudo-C (reading aid; disassembly is ground truth): `/upstream/build/ghidra/export/` (host: `build/ghidra/export/`), indexed by `index.tsv`.
-- `build/units.json`: address, size, symbol, `binding` per function.
-- `build/symbols.db`: call graph (`edges`), vtables, PLT names.
+Data generated from the binary is in `$WBRE_DATA` (`/upstream/build`, read-only;
+host: `build/`). Tools read it from there.
+
+- `ghidra/export/`: pseudo-C per function (reading aid; disassembly is ground truth), indexed by `index.tsv`.
+- `units.json`: address, size, symbol, `binding` per function.
+- `symbols.db`: call graph (`edges`), vtables, PLT names.
 
 ```
-grep -i rglstring /upstream/build/ghidra/export/index.tsv
-sqlite3 build/symbols.db "select distinct printf('%x',src_func), demangled from edges
+grep -i rglstring $WBRE_DATA/ghidra/export/index.tsv
+sqlite3 $WBRE_DATA/symbols.db "select distinct printf('%x',src_func), demangled from edges
   join functions on addr = src_func where target_func = 0xdeb710"
 ```
 

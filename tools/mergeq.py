@@ -88,26 +88,12 @@ def ensure_worktree() -> None:
     if not (WT / ".git").exists():
         git("worktree", "prune")
         git("worktree", "add", "-q", "--detach", str(WT), "master")
-    # Generated from the binary (same for every tree), the rootless-docker user mapping, and the
-    # gate's content-keyed cache (safe to share).
-    (ROOT / "build" / "gate" / "cache").mkdir(parents=True, exist_ok=True)
-    for n in ("units.json", "symbols.db", "toolchain/user_args", "gate/cache"):
-        if not (ROOT / "build" / n).exists():
-            continue
-        link = WT / "build" / n
-        link.parent.mkdir(parents=True, exist_ok=True)
-        if not link.is_symlink():
-            link.unlink(missing_ok=True)
-            link.symlink_to(ROOT / "build" / n)
-    local = ROOT / "config" / "local.toml"
-    if local.exists():
-        (WT / "config" / "local.toml").write_bytes(local.read_bytes())
 
 
 def checkout(rev: str) -> None:
     git("rebase", "--abort", cwd=WT, check=False)
     git("checkout", "-q", "-f", "--detach", rev, cwd=WT)
-    git("clean", "-qfdx", "-e", ".venv", "-e", "build/", "-e", "config/local.toml", cwd=WT)
+    git("clean", "-qfdx", "-e", ".venv", "-e", "build/", cwd=WT)
 
 
 def gate(log: list[str], base: str | None) -> tuple[bool, set[str]]:
@@ -115,6 +101,9 @@ def gate(log: list[str], base: str | None) -> tuple[bool, set[str]]:
     out = Q / "gate.json"
     out.unlink(missing_ok=True)
     env = {k: v for k, v in os.environ.items() if k not in ("WBRE_E2E", "VIRTUAL_ENV")}
+    # The host's generated data and paths (game dir) instead of copies in the worktree.
+    env["WBRE_DATA"] = str(wbre_config.DATA)
+    env |= {f"WBRE_PATHS_{k.upper()}": v for k, v in wbre_config.load()["paths"].items() if v}
     cmd = ["uv", "run", "-q", "tools/gate.py", "--json", str(out), *(["--base", base] if base else [])]
     r = subprocess.run(cmd, cwd=WT, capture_output=True, text=True, check=False, env=env)
     log += [f"$ {' '.join(cmd[3:5])}{' --base ' + base[:12] if base else ''}  (exit {r.returncode})"]

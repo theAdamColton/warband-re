@@ -549,7 +549,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("obj", type=Path)
     ap.add_argument("symbol", help="mangled function name in the object")
     ap.add_argument("--target", type=Path, help="linked executable (default: pinned game binary)")
-    ap.add_argument("--units", type=Path, default=wbre_config.ROOT / "build" / "units.json")
+    ap.add_argument("--units", type=Path, default=wbre_config.DATA / "units.json")
     ap.add_argument("--addr", type=lambda s: int(s, 0), help="target address (default: by symbol name)")
     ap.add_argument("--size", type=int, help="target size (default: symbol size or units.json)")
     ap.add_argument("--strict", action="store_true", help="no assert line/__FILE__ tolerance")

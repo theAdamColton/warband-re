@@ -36,7 +36,7 @@ import time
 import wbre_config
 
 ROOT = wbre_config.ROOT
-GH = ROOT / "build" / "ghidra"
+GH = wbre_config.DATA / "ghidra"
 OUT = GH / "export"
 PROG = "mb_warband_linux"
 STAMP = GH / "stages.json"
@@ -105,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
 
     target = wbre_config.require_target(wbre_config.load())
-    units = json.loads((ROOT / "build" / "units.json").read_text())["functions"]
+    units = json.loads((wbre_config.DATA / "units.json").read_text())["functions"]
     sha = hashlib.sha256(target.read_bytes()).hexdigest()
     os.environ.setdefault("GHIDRA_INSTALL_DIR", "/opt/ghidra")
 
@@ -126,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
         with pyghidra.program_context(project, prog_path) as program:
             for stage, fn in (
                 ("analyze", ghidra_stages.analyze),
-                ("types", lambda p: ghidra_stages.apply_types(p, ROOT / "build" / "symbols.db", units)),
+                ("types", lambda p: ghidra_stages.apply_types(p, wbre_config.DATA / "symbols.db", units)),
             ):
                 if stamp.get(stage) != STAGES[stage]:
                     log(f"stage {stage} ...")
@@ -151,7 +151,7 @@ def export(program, units: list[dict], a: argparse.Namespace, stages) -> None:
         scope = [u for u in scope if int(u["addr"], 16) in want]
     else:
         shutil.rmtree(OUT, ignore_errors=True)
-    db = sqlite3.connect(ROOT / "build" / "symbols.db")
+    db = sqlite3.connect(wbre_config.DATA / "symbols.db")
     names = {
         addr: dem or sym for addr, sym, dem in db.execute("select addr, symbol, demangled from functions")
     }

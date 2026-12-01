@@ -8,7 +8,7 @@ import pytest
 import ghidra_export
 import wbre_config
 
-BUILD = wbre_config.ROOT / "build"
+BUILD = wbre_config.DATA
 FUN_RE = re.compile(r"\bFUN_([0-9a-f]{8})\b")
 
 

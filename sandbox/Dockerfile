@@ -29,16 +29,14 @@ COPY --from=gcc54 / /opt/gcc54/
 # /work and /tmp are bind-mounted here too (same host dirs), /dev/null at run time.
 RUN mkdir -p /opt/gcc54/work /opt/gcc54/tmp /opt/gcc54/dev && rm -f /opt/gcc54/dev/null && touch /opt/gcc54/dev/null
 
-COPY tmux.conf /etc/tmux.conf
-COPY wbre-pr sandbox-init /usr/local/bin/
-
 RUN mkdir -p "${HOST_HOME}" /work
 ENV HOME=${HOST_HOME} \
-    PATH=${HOST_HOME}/.local/bin:${HOST_HOME}/.bun/bin:${HOST_HOME}/.npm-packages/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    PATH=/upstream/sandbox:${HOST_HOME}/.local/bin:${HOST_HOME}/.bun/bin:${HOST_HOME}/.npm-packages/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     WBRE_TOOLCHAIN_CHROOT=/opt/gcc54 \
     DISABLE_AUTOUPDATER=1 \
     IS_SANDBOX=1 \
     TERM=xterm-256color \
     LANG=C.UTF-8
 WORKDIR /work/warband-re
-CMD ["sandbox-init"]
+# wbre-pr, sandbox-init and tmux.conf run live from the host repo (/upstream/sandbox).
+CMD ["/upstream/sandbox/sandbox-init"]

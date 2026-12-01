@@ -15,7 +15,7 @@ if [ -n "${WBRE_TOOLCHAIN_CHROOT:-}" ]; then
 fi
 mounts=(-v "$ROOT:$ROOT")
 case "$PWD/" in "$ROOT"/*) ;; *) mounts+=(-v "$PWD:$PWD") ;; esac
-user_args="$(cat "$ROOT/build/toolchain/user_args" 2>/dev/null || echo "-u $(id -u):$(id -g)")"
+user_args="$(cat "${WBRE_DATA:-$ROOT/build}/toolchain/user_args" 2>/dev/null || echo "-u $(id -u):$(id -g)")"
 # shellcheck disable=SC2086
 exec docker run --rm -i --network none $user_args \
     "${mounts[@]}" -w "$PWD" "$IMAGE" "$tool" "$@"

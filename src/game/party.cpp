@@ -91,14 +91,14 @@ int Party::count_members_in_stack(int stack, int kind) const
     const Party_stack &s = stacks[stack];
     if ((kind & 0x20) && s.troop == cur_game->player_troop)
         return 0;
-    if (stack == 0 && (kind & 1) && (cur_game->troop_kinds[s.troop].flag_268 & 0x10))
+    if (stack == 0 && (kind & 1) && (cur_game->troop_kinds[s.troop].flags & 0x10))
         return 0;
-    if ((kind & 2) && (cur_game->troop_kinds[s.troop].flag_268 & 0x10))
+    if ((kind & 2) && (cur_game->troop_kinds[s.troop].flags & 0x10))
         return 0;
     if (kind & 4)
     {
         const Troop_kind &t = cur_game->troop_kinds[s.troop];
-        if (t.flag_268 & 0x10)
+        if (t.flags & 0x10)
         {
             float min = s.troop == cur_game->player_troop ? module_ini_options.min_player_health_to_fight
                                                           : module_ini_options.min_hero_health_to_fight;
@@ -106,12 +106,12 @@ int Party::count_members_in_stack(int stack, int kind) const
                 return 0;
         }
     }
-    if ((kind & 8) && !(cur_game->troop_kinds[s.troop].flag_268 & 0x10))
+    if ((kind & 8) && !(cur_game->troop_kinds[s.troop].flags & 0x10))
         return 0;
     if ((kind & 0x10) && (s.flags & 1))
         return 0;
     int n = s.cur;
-    if ((kind & 0x100) && !(cur_game->troop_kinds[s.troop].flag_268 & 0x10))
+    if ((kind & 0x100) && !(cur_game->troop_kinds[s.troop].flags & 0x10))
         n -= s.cap;
     if (n < 0)
         n = 0;
@@ -140,7 +140,7 @@ int Party::check_sanity()
         Party_stack &s = stacks[i];
         if (s.cur < 1)
             s.cur = 0;
-        if (!(cur_game->troop_kinds[s.troop].flag_268 & 0x10) && s.cap > s.cur)
+        if (!(cur_game->troop_kinds[s.troop].flags & 0x10) && s.cap > s.cur)
             s.cap = s.cur;
     }
     return 1;

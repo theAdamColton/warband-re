@@ -604,6 +604,17 @@ int Agent::is_attack_blocked_action(const int &action) const
            action == 288 || action == 303;
 }
 
+// Class a troop agent belongs to by default: 0 for no troop, 2 when mounted
+// (riding a horse), otherwise 1 if the troop has flag bit 26 set.
+int Agent::get_default_class() const
+{
+    if (troop_no < 0)
+        return 0;
+    if (horse_agent_no >= 0)
+        return 2;
+    return (cur_game->troop_kinds[troop_no].flags >> 26) & 1;
+}
+
 // WBRE_WIP _ZN5Agent11refill_ammoEi: the inlined Item::refill type test becomes a bit test (target: range tests) and the max_hitpoints modifier switch is threaded differently
 void Agent::refill_ammo(int)
 {
@@ -752,7 +763,7 @@ bool Agent_group_class::is_new_leader_better(const int &agent_no) const
         {
             const Troop_kind &t = cur_game->troop_kinds[candidate.troop_no];
             candidate_score = t.level;
-            if (t.flag_268 & 0x10)
+            if (t.flags & 0x10)
                 candidate_score += 50;
         }
         if (candidate.controller != 1)
@@ -762,7 +773,7 @@ bool Agent_group_class::is_new_leader_better(const int &agent_no) const
         {
             const Troop_kind &t = cur_game->troop_kinds[leader.troop_no];
             leader_score = t.level;
-            if (t.flag_268 & 0x10)
+            if (t.flags & 0x10)
                 leader_score += 50;
         }
         if (leader.controller != 1)

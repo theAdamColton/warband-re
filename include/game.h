@@ -16,8 +16,8 @@
 struct Troop_kind
 {
     char pad_0[0x268];
-    char flag_268; // 0x268 bit 0x10 is tested by check_sanity/sort_heroes
-    char pad_a[0x29c - 0x269];
+    unsigned long long flags; // 0x268 troop flags (0x10 hero)
+    char pad_a[0x29c - 0x270];
     int f29c; // 0x29c
     int f2a0; // 0x2a0
     char pad_c[0x2d8 - 0x2a4];

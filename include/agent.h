@@ -74,6 +74,7 @@ class Agent
     bool is_attack_ready_action(const int &action) const;
     int is_attack_parried_action(const int &action) const;
     int is_attack_blocked_action(const int &action) const;
+    int get_default_class() const;
     void refill_ammo(int);
     int get_total_ammo();
     void readjust_position_delta(const float &dt);

@@ -7,9 +7,9 @@ host repo (refs/wbre-pr/*) and, per new head, oldest first:
 1. paths: the PR may touch only src/ and include/. Flags, lint rules, tools,
    tests and docs are human-only. No file over 256 KiB.
 2. rebase onto master if needed (a conflict rejects the PR).
-3. in a persistent worktree (build/mergeq/wt): tools/build_wbre.py (hook
-   build + compile db), then tools/check.py: ruff, ty, clang-format, strict
-   lint_src, clang-tidy, pytest including every src/ function MATCHing.
+3. in a persistent worktree (build/mergeq/wt): tools/gate.py (clang-format,
+   strict lint_src, every src/ function MATCHes; cached per file, so a
+   typical PR takes about a second).
 4. no regression: every function master reconstructs must still be there.
 5. fast-forward master. If master is checked out, uses `git merge --ff-only`,
    which refuses if your uncommitted edits touch the same files; retried later.
@@ -35,8 +35,6 @@ import sys
 import time
 from pathlib import Path
 
-import build_wbre
-import compare
 import wbre_config
 
 ROOT = wbre_config.ROOT
@@ -90,8 +88,10 @@ def ensure_worktree() -> None:
     if not (WT / ".git").exists():
         git("worktree", "prune")
         git("worktree", "add", "-q", "--detach", str(WT), "master")
-    # Generated from the binary (same for every tree), and the rootless-docker user mapping.
-    for n in ("units.json", "symbols.db", "toolchain/user_args"):
+    # Generated from the binary (same for every tree), the rootless-docker user mapping, and the
+    # gate's content-keyed cache (safe to share).
+    (ROOT / "build" / "gate" / "cache").mkdir(parents=True, exist_ok=True)
+    for n in ("units.json", "symbols.db", "toolchain/user_args", "gate/cache"):
         if not (ROOT / "build" / n).exists():
             continue
         link = WT / "build" / n
@@ -110,27 +110,19 @@ def checkout(rev: str) -> None:
     git("clean", "-qfdx", "-e", ".venv", "-e", "build/", "-e", "config/local.toml", cwd=WT)
 
 
-def gate(log: list[str], tgt: compare.Target) -> tuple[bool, set[str]]:
-    """Run the checks in WT. Returns (passed, reconstructed functions)."""
-    objs = WT / "build" / "tests" / "i4"
-    for o in objs.glob("*.o"):
-        o.unlink()
+def gate(log: list[str], base: str | None) -> tuple[bool, set[str]]:
+    """Run tools/gate.py in WT. Returns (passed, matched functions)."""
+    out = Q / "gate.json"
+    out.unlink(missing_ok=True)
     env = {k: v for k, v in os.environ.items() if k not in ("WBRE_E2E", "VIRTUAL_ENV")}
-    ok = True
-    for cmd in (["uv", "run", "tools/build_wbre.py"], ["uv", "run", "tools/check.py"]):
-        r = subprocess.run(cmd, cwd=WT, capture_output=True, text=True, check=False, env=env)
-        log += [f"$ {' '.join(cmd)}  (exit {r.returncode})", r.stdout.rstrip(), r.stderr.rstrip()]
-        if r.returncode:
-            ok = False
-            break
-    funcs = {
-        n for o in objs.glob("*.o") for n in build_wbre.defined_functions(o, weak=False) if tgt.locate(n)
-    }
-    n_src = len(list((WT / "src").rglob("*.cpp")))
-    if ok and len(list(objs.glob("*.o"))) != n_src:
-        log.append(f"gate: test_i4 compiled {len(list(objs.glob('*.o')))} of {n_src} src files (skipped?)")
-        ok = False
-    return ok, funcs
+    cmd = ["uv", "run", "-q", "tools/gate.py", "--json", str(out), *(["--base", base] if base else [])]
+    r = subprocess.run(cmd, cwd=WT, capture_output=True, text=True, check=False, env=env)
+    log += [f"$ {' '.join(cmd[3:5])}{' --base ' + base[:12] if base else ''}  (exit {r.returncode})"]
+    log += [r.stdout.rstrip(), r.stderr.rstrip()]
+    if not out.exists():
+        return False, set()
+    res = json.loads(out.read_text())
+    return r.returncode == 0 and res["ok"], set(res["funcs"])
 
 
 def write_status(name: str, verdict: str, head: str, log: list[str]) -> None:
@@ -152,20 +144,20 @@ def fast_forward(cand: str, master: str) -> bool:
     return r.returncode == 0
 
 
-def refresh_master(st: dict, tgt: compare.Target) -> None:
+def refresh_master(st: dict) -> None:
     master = git("rev-parse", "refs/heads/master")
     if st["master"] == master:
         return
     print(f"master is {master[:12]}: computing its function set", flush=True)
     checkout(master)
     log: list[str] = []
-    ok, funcs = gate(log, tgt)
+    ok, funcs = gate(log, None)
     if not ok:
         print("warning: master itself fails the gate; every PR will fail until it is fixed", flush=True)
     st["master"], st["master_funcs"] = master, sorted(funcs)
 
 
-def process(name: str, head: str, st: dict, tgt: compare.Target) -> None:
+def process(name: str, head: str, st: dict) -> None:
     master = st["master"]
     blocked = st["blocked"].get(name)
     if blocked and blocked[:2] == [head, master]:  # gate already passed; only the ff was refused
@@ -199,7 +191,7 @@ def process(name: str, head: str, st: dict, tgt: compare.Target) -> None:
                 )
         cand = git("rev-parse", "HEAD", cwd=WT)
         check_paths(master, cand)
-        ok, funcs = gate(log, tgt)
+        ok, funcs = gate(log, master)
         if not ok:
             raise Reject("checks failed (log below)")
         lost = sorted(set(st["master_funcs"]) - funcs)
@@ -228,7 +220,7 @@ def process(name: str, head: str, st: dict, tgt: compare.Target) -> None:
         write_status(name, f"FAIL {e}", head, log)
 
 
-def tick(st: dict, tgt: compare.Target) -> None:
+def tick(st: dict) -> None:
     if not FORGE.exists():
         return
     git("fetch", "-q", "--prune", str(FORGE), "+refs/heads/pr/*:refs/wbre-pr/*")
@@ -240,9 +232,9 @@ def tick(st: dict, tgt: compare.Target) -> None:
     if not pending:
         return
     ensure_worktree()
-    refresh_master(st, tgt)
+    refresh_master(st)
     for name, head in pending:
-        process(name, head, st, tgt)
+        process(name, head, st)
         STATE.write_text(json.dumps(st, indent=1))
 
 
@@ -253,11 +245,10 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     Q.mkdir(parents=True, exist_ok=True)
     STATUS.mkdir(exist_ok=True)
-    tgt = compare.Target(wbre_config.require_target(wbre_config.load()), ROOT / "build" / "units.json")
     st = load_state()
     print(f"merge queue: watching {FORGE} (pr/*), gating into {ROOT} master", flush=True)
     while True:
-        tick(st, tgt)
+        tick(st)
         STATE.write_text(json.dumps(st, indent=1))
         if a.once:
             return 0

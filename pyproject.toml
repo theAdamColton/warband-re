@@ -16,6 +16,10 @@ dev = [
     "ruff>=0.17.6",
     "ty>=0.0.115",
 ]
+ghidra = [
+    "jpype1==1.5.2",
+    "pyghidra==3.2.0",
+]
 
 [tool.uv]
 package = false
@@ -36,5 +40,9 @@ extend-select = ["I", "UP", "B", "PLC0415"]
 python-version = "3.11"
 extra-paths = ["tools"]
 
+[[tool.ty.overrides]]
+include = ["tools/ghidra_stages.py"]  # Java classes via pyghidra/JPype: no stubs on PyPI
+rules = { import-not-found = "ignore" }
+
 [tool.ruff.lint.isort]
-known-first-party = ["wbre_config", "symbols", "elfimage", "compare", "lint_src", "build_wbre", "e2e", "tidy"]
+known-first-party = ["wbre_config", "symbols", "elfimage", "compare", "lint_src", "build_wbre", "e2e", "tidy", "gate", "mergeq", "ghidra_stages", "ghidra_export"]

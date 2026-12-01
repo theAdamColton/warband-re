@@ -4,18 +4,16 @@ Match build: non-PIC, [flags].src + [tu_flags] from config/build.toml. Needs
 the toolchain image, the pinned binary and build/units.json.
 """
 
-import subprocess
 from pathlib import Path
 
 import pytest
 
 import build_wbre
 import compare
+import gate
 import wbre_config
 
 ROOT = wbre_config.ROOT
-OUT = ROOT / "build" / "tests" / "i4"  # inside the repo: the toolchain container only mounts the repo
-GXX = str(ROOT / "tools" / "bin" / "wbre-g++")
 SOURCES = sorted((ROOT / "src").rglob("*.cpp"))
 
 
@@ -43,17 +41,16 @@ def target() -> compare.Target:
 def test_src_matches_with_configured_flags(src: Path, target: compare.Target):
     cfg = build_wbre.load_build_config()
     flags = [*cfg["flags"]["src"], *build_wbre.tu_flags(cfg, src)]
-    obj = OUT / str(src.relative_to(ROOT).with_suffix(".o")).replace("/", "__")
-    obj.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run([GXX, *flags, "-c", str(src), "-o", str(obj)], check=True)
+    res = gate.check_file(src, flags, "test_" + src.stem, target)  # same check as the merge gate, uncached
+    assert res["ok"], res["error"]
 
-    of = compare.ObjFile(obj)
-    funcs = [n for n in build_wbre.defined_functions(obj, weak=False) if target.locate(n)]
-    assert funcs, f"{src}: no function maps to the target"
-    bad = []
-    for n in funcs:
-        addr, size = target.locate(n) or (0, 0)
-        res = compare.compare(of.func(n), target, addr, size)
-        if res.status != "MATCH":
-            bad.append(compare.render(res))
-    assert not bad, "\n\n".join(bad)
+
+def test_cache_key_follows_includes(tmp_path: Path):
+    (tmp_path / "a.h").write_text("int x;\n")
+    (tmp_path / "b.h").write_text('#include "a.h"\n')
+    src = tmp_path / "f.cpp"
+    src.write_text('#include "b.h"\n')
+    k1 = gate.cache_key(src, ["-O2"], b"")
+    (tmp_path / "a.h").write_text("int y;\n")
+    assert gate.cache_key(src, ["-O2"], b"") != k1
+    assert gate.cache_key(src, ["-O1"], b"") != gate.cache_key(src, ["-O2"], b"")

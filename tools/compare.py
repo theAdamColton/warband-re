@@ -154,6 +154,12 @@ class ObjFile:
                 return self._func(s)
         return None
 
+    def sym_at(self, shndx: int, off: int):
+        for s in self.syms:
+            if s["st_info"]["type"] == "STT_FUNC" and s["st_shndx"] == shndx and s["st_value"] == off:
+                return s
+        return None
+
     def _func(self, s) -> ObjFunc:
         shndx = s["st_shndx"]
         sec = self.secs[shndx]
@@ -240,6 +246,32 @@ def _insn_ends(code: bytes, base: int) -> list[tuple[int, int]]:
     return [(a - base, a - base + n) for a, n, _, _ in CS.disasm_lite(code, base)]
 
 
+def _local_branches(fn: ObjFunc) -> list[tuple[int, int, tuple[int, int], object]]:
+    """Direct call/jmp/jcc to another function in the same section with no relocation.
+
+    The assembler resolves those itself (a same-TU static, or a .part/.isra
+    clone), so only the displacement is left: (operand offset, width,
+    instruction, target symbol), checked like a relocation to that symbol.
+    """
+    relocated = {r["offset"] for r in fn.relocs}
+    end = fn.offset + len(fn.code)
+    out = []
+    for a, n, mnem, ops in CS.disasm_lite(fn.code, fn.offset):
+        if not mnem.startswith(("call", "j")) or not ops[:1].isdigit():  # direct: a bare number
+            continue
+        tgt = int(ops, 0)
+        if fn.offset <= tgt < end:
+            continue  # label in this function: plain byte compare
+        width = 1 if n == 2 else 4
+        off = a - fn.offset + n - width
+        if any(off <= r < off + width for r in relocated):
+            continue
+        sym = fn.obj.sym_at(fn.shndx, tgt)
+        if sym is not None:
+            out.append((off, width, (a - fn.offset, a - fn.offset + n), sym))
+    return out
+
+
 def _containing(insns: list[tuple[int, int]], starts: list[int], off: int) -> tuple[int, int] | None:
     i = bisect_right(starts, off) - 1
     return insns[i] if i >= 0 and off < insns[i][1] else None
@@ -296,7 +328,9 @@ def compare(
     if any(fn.code[i : i + 1] != orig[i : i + 1] for i in line_bytes):
         res.flag("ASSERT_LINE")
     widths = {r["offset"]: 4 if r["type"] in PC_RELATIVE else ABSOLUTE.get(r["type"]) for r in fn.relocs}
+    local = _local_branches(fn)
     masked = {i for off, w in widths.items() if w for i in range(off, off + w)} | line_bytes
+    masked |= {i for off, w, _ins, _sym in local for i in range(off, off + w)}
     differs = {
         i
         for i in range(max(len(fn.code), len(orig)))
@@ -324,6 +358,12 @@ def compare(
         else:
             ea, k = val, add
         _check_ref(c, off, sym, k, ea, tolerant=off in file_relocs)
+    for off, width, ins, sym in local:
+        if off + width > len(orig) or differs.intersection(range(*ins)):
+            unresolved += 1
+            continue
+        ea = addr + ins[1] + int.from_bytes(orig[off : off + width], "little", signed=True)
+        _check_ref(c, off, sym, 0, ea)
     if unresolved:
         res.problems.append(f"{unresolved} relocation(s) not resolved: their instruction differs")
 
@@ -361,6 +401,8 @@ def _check_ref(c: _Ctx, off, sym, k, ea, where=None, tolerant=False) -> None:
     if want:
         if ea not in want:
             res.fail(f"{where}: ours {name}{k:+#x}, target {tgt.name_at(ea)} ({ea:#x})")
+        elif stype == "STT_FUNC" and _is_clone(name) and shndx != "SHN_UNDEF":
+            _check_clone(c, where, fn.obj.func(name), ea - k)  # named in the target: bytes too
         return
     if stype == "STT_FUNC" and _is_clone(name) and shndx != "SHN_UNDEF":
         _check_clone(c, where, fn.obj.func(name), ea - k)

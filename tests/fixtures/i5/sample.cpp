@@ -1,6 +1,7 @@
 // I5 comparator fixture. Linked as the "target"; recompiled with -D
 // mutations to prove each class of difference is caught.
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #ifndef K
@@ -84,4 +85,50 @@ int main(int argc, char **)
     say();
     return leaf_add(argc, 2) + call_one(argc) + (int)scaled(argc) + bump() + lookup(argc) + pick(argc) +
            copy_name(new char[64]);
+}
+
+// Same-section calls without relocations: GCC splits `reserve` into a guard
+// plus reserve.part.0 (tail-jumped), and `twice` is a static with two callers.
+#ifndef GROW
+#define GROW 2
+#endif
+struct Buf
+{
+    char *data;
+    unsigned cap;
+};
+void *grow_to(void *p, unsigned n);
+void reserve(Buf *b, unsigned n)
+{
+    if (n == 0)
+        return;
+    if (b->cap < n + 1)
+    {
+        unsigned c = b->cap * GROW + 16;
+        b->data = (char *)grow_to(b->data, c < n + 1 ? n + 1 : c);
+        b->cap = c;
+    }
+}
+void push(Buf *b, char ch)
+{
+    reserve(b, b->cap + 1);
+    b->data[0] = ch;
+}
+static int twice(int x)
+{
+    if (x > 100)
+        return helper_a(x) * 2 + helper_b(x);
+    return x + K * 3;
+}
+int use_twice_a(int x)
+{
+    return twice(x) + twice(x + 1);
+}
+int use_twice_b(int x)
+{
+    return twice(x * 7);
+}
+void *grow_to(void *p, unsigned n)
+{
+    return std::realloc(p, n);
 }

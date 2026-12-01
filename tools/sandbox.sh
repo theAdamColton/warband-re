@@ -63,6 +63,21 @@ workspace() {
     fi
 }
 
+copy_configs() {
+    local dst="$SBHOME/$1/home" p
+    mkdir -p "$dst"
+    for p in .omp .pi .claude; do
+        [ -d "$HOME/$p" ] || continue
+        rsync -a "$HOME/$p/" "$dst/$p/" \
+            --exclude sessions/ --exclude cache/ --exclude projects/ --exclude file-history/ \
+            --exclude shell-snapshots/ --exclude backups/ --exclude paste-cache/ --exclude telemetry/ \
+            --exclude downloads/ --exclude jobs/ --exclude session-env/ --exclude daemon/ \
+            --exclude terminal-sessions/ --exclude logs/ --exclude run/ --exclude 'history*'
+    done
+    [ -f "$HOME/.claude.json" ] && cp "$HOME/.claude.json" "$dst/.claude.json"
+    return 0
+}
+
 game_dir() {
     (cd "$ROOT" && uv run -q python -c \
         'import sys; sys.path.insert(0, "tools"); import wbre_config; print(wbre_config.require_target(wbre_config.load()).parent)')
@@ -83,9 +98,14 @@ start() {
             -v "$ROOT:/upstream:ro" -v "$FORGE:/forge" -v "$ROOT/build/mergeq/status:/mergeq:ro"
             -v "$gd:$gd:ro"
         )
-        # Host configs (shared, read-write) and agent installs (read-only), same paths.
+        # Host agent configs are copied (refreshed on every start; the sandbox's own sessions
+        # are kept), agent installs mounted read-only, uv caches shared. Same paths as the host.
         local p
-        for p in .omp .pi .claude .claude.json .cache/uv .local/share/uv; do
+        copy_configs "$name"
+        for p in .omp .pi .claude .claude.json; do
+            [ -e "$ws/home/$p" ] && m+=(-v "$ws/home/$p:$HOME/$p")
+        done
+        for p in .cache/uv .local/share/uv; do
             [ -e "$HOME/$p" ] && m+=(-v "$HOME/$p:$HOME/$p")
         done
         for p in .bun/bin .npm-packages .local/share/claude .local/bin/claude; do

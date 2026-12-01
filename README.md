@@ -60,6 +60,9 @@ path may differ from the original (result `MATCH [ASSERT_LINE ASSERT_FILE]`);
 the expression and function strings must match. `--strict` disables this.
 Compiler-split pieces of a function (`.part.N`, `.isra.N`, `.constprop.N`,
 `.cold`, e.g. the assert path in `.text.unlikely`) are compared recursively.
+A direct call or jump to another function in the same section (a same-file
+`static`, a `.part` clone) has no relocation; the comparator decodes it and
+resolves it the same way.
 
 ## C++ lint
 
@@ -73,6 +76,20 @@ Compiler-split pieces of a function (`.part.N`, `.isra.N`, `.constprop.N`,
   (copied once from the image into `build/toolchain/sysroot`). Findings in
   `hook/` fail; findings in `src/` are only reported. `check.py` runs it once
   the compile db exists.
+
+## Ghidra pseudo-C (I6)
+
+Needs Ghidra 12 (`GHIDRA_INSTALL_DIR`, default `/opt/ghidra`) and a JDK.
+
+```
+uv run --group ghidra tools/ghidra_export.py           # build/ghidra/export/<category>/<name>@<addr>.c + index.tsv
+uv run --group ghidra tools/ghidra_export.py --only 0xdeb710,0x5a1230   # re-export a few
+uv run pytest tests/test_i6_ghidra.py
+```
+
+Auto-analysis runs once (~7 min) and is cached in `build/ghidra/`; types take ~7 s and the export ~4.5 min (8 decompilers). The
+types stage reruns only when its version in `STAGES` changes.
+Sandboxes see the export read-only at `/upstream/build/ghidra/export/`.
 
 ## Hook loader (I7)
 
@@ -121,7 +138,9 @@ uv run tools/mergeq.py                        # the gate (sandbox.sh starts it i
 
 Image `wbre-sandbox` (`sandbox/Dockerfile`, built on first use, ~15 s) starts in
 under a second. omp, pi and claude are your host installs mounted read-only;
-`~/.omp`, `~/.pi`, `~/.claude` are shared read-write at the same paths; host
+`~/.omp`, `~/.pi`, `~/.claude` are copied in (rsync on every start, without
+sessions/caches/history; the sandbox's own sessions stay in
+`~/.local/share/wbre-sandbox/NAME/home`); host
 networking, so local model endpoints work. GCC 5.4 is the `wbre-gcc54` rootfs
 run by chroot (`WBRE_TOOLCHAIN_CHROOT`), so there is no docker socket inside.
 Each sandbox gets its own clone (`~/.local/share/wbre-sandbox/NAME`), with
@@ -129,8 +148,9 @@ this repo read-only as `origin`. No E2E inside (no GPU or gamescope).
 
 Agents follow `AGENTS.md` and submit with `wbre-pr`, which pushes to a local
 forge. `tools/mergeq.py` fetches each PR. It rejects changes outside
-`src/`/`include/`, rebases, runs `build_wbre` + `check.py` (all `src/`
-functions MATCH, strict `lint_src`) and checks that no reconstructed function
+`src/`/`include/`, rebases, runs `tools/gate.py` (clang-format, strict
+`lint_src`, all `src/` functions MATCH; cached per file by content, so a
+one-file PR takes about a second) and checks that no reconstructed function
 was lost. Then it fast-forwards `master`. If `master` is checked out, it uses
 `merge --ff-only`, so overlapping uncommitted edits make it wait. PR code is
 only compiled and parsed on the host, never run. Results go to

@@ -242,3 +242,18 @@ def test_assert_expr_must_match(asserts):
     res = _cmp(asserts, "ALT_EXPR")
     assert res.status == "MISMATCH"
     assert any("string at .rodata" in p for p in res.problems), compare.render(res)
+
+
+@pytest.mark.parametrize("sym", ["_Z7reserveP3Bufj", "_Z4pushP3Bufc", "_Z11use_twice_ai", "_Z11use_twice_bi"])
+def test_same_section_calls_match(built, sym):
+    """Calls/jumps to a .part clone or static in the same section carry no relocation."""
+    d, tgt = built
+    res = _run(tgt, d / "base.o", sym)
+    assert res.status == "MATCH", compare.render(res)
+
+
+def test_same_section_clone_body_compared(built):
+    d, tgt = built
+    res = _run(tgt, _cc(d, "grow", "-DGROW=3"), "_Z7reserveP3Bufj")
+    assert res.status == "MISMATCH"
+    assert any("reserveP3Bufj.part" in p for p in res.problems), compare.render(res)

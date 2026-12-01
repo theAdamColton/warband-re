@@ -225,6 +225,62 @@ class rglIO_binary_stream : public rglIO_Stream
     }
 };
 
+// Input binary file stream without caching. operator<< operations are no-ops
+// (cannot write to an input stream).
+class rglInput_binary_file_stream_no_cache : public rglIO_binary_stream
+{
+  public:
+    rglInput_binary_file_stream_no_cache &operator<<(rglStream_manip const &)
+    {
+        return *this;
+    }
+
+    rglInput_binary_file_stream_no_cache &operator<<(rglString const &)
+    {
+        return *this;
+    }
+
+    rglInput_binary_file_stream_no_cache &operator<<(int const &)
+    {
+        return *this;
+    }
+
+    rglInput_binary_file_stream_no_cache &operator<<(unsigned int const &)
+    {
+        return *this;
+    }
+
+    rglInput_binary_file_stream_no_cache &operator<<(long long const &)
+    {
+        return *this;
+    }
+
+    rglInput_binary_file_stream_no_cache &operator<<(unsigned long long const &)
+    {
+        return *this;
+    }
+
+    rglInput_binary_file_stream_no_cache &operator<<(bool const &)
+    {
+        return *this;
+    }
+
+    rglInput_binary_file_stream_no_cache &operator<<(float const &)
+    {
+        return *this;
+    }
+
+    rglInput_binary_file_stream_no_cache &operator>>(rglStream_manip const &)
+    {
+        return *this;
+    }
+
+    rglInput_binary_file_stream_no_cache &operator>>(rglIO_Stream &)
+    {
+        return *this;
+    }
+};
+
 class rglIO_text_stream : public rglIO_Stream
 {
   public:

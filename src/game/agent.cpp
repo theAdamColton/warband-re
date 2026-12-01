@@ -597,23 +597,38 @@ void Agent::refill_ammo(int)
     }
 }
 
-// WBRE_WIP _ZN5Agent14get_total_ammoEv: loop pointer should be based at cur_ammo, and a zero (not n) reaches the sum when max_ammo is 0, 212 vs 207 bytes
-// Ammo left in the ranged-ammo slots (types 5, 6, 10, 18).
-// The item in a hand; for a slot in alternate mode, the item's alternative
-// kind (the next item kind). item_id is -1 when the hand is empty.
-// WBRE_WIP _ZNK5Agent15get_weapon_itemEi: the slot copy is one 64-bit load (target: two 32-bit loads, -1 set before the slot test)
+// WBRE_WIP _ZNK5Agent19get_weapon_item_refEi: GCC shares the slot address as (slot + 0x134) * 8 + 4 and if-converts the off-hand test (target: two leas at +0x9a4, no cmov)
+// The item slot held in a hand, or null when the hand is empty (or it is
+// the off hand and field_a10 disables it).
+const Item *Agent::get_weapon_item_ref(int hand) const
+{
+    int slot = wielded[hand];
+    const Item *item = 0;
+    if (slot >= 0 && item_slot[slot].item_id >= 0)
+    {
+        if (hand == 0)
+            item = &item_slot[slot];
+        else if (field_a10 == 0)
+            item = &item_slot[slot];
+    }
+    return item;
+}
+
+// WBRE_WIP _ZNK5Agent15get_weapon_itemEi: only the inlined get_weapon_item_ref address form differs ((slot + 0x134) * 8 + 4 vs +0x9a0)
 // The item in a hand; for a slot in alternate mode, the item's alternative
 // kind (the next item kind). item_id is -1 when the hand is empty.
 Item Agent::get_weapon_item(int hand) const
 {
     Item item;
     item.item_id = -1;
-    int slot = wielded[hand];
-    if (slot >= 0 && item_slot[slot].item_id >= 0 && (hand == 0 || field_a10 == 0))
+    const Item *ref = get_weapon_item_ref(hand);
+    if (ref)
     {
-        item = item_slot[slot];
-        if (item.item_id >= 0 && alternate_mode[slot] && (item_kinds[item.item_id].properties & 0x20000000))
-            item.item_id = item.item_id + 1;
+        item.item_id = ref->item_id;
+        item.cur_ammo = ref->cur_ammo;
+        if (item.item_id >= 0 && alternate_mode[wielded[hand]] &&
+            (item_kinds[item.item_id].properties & 0x20000000))
+            item.item_id++;
     }
     return item;
 }
@@ -631,6 +646,8 @@ void Agent::sheath_weapons()
     update_weapons();
 }
 
+// WBRE_WIP _ZN5Agent14get_total_ammoEv: loop pointer should be based at cur_ammo, and a zero (not n) reaches the sum when max_ammo is 0, 212 vs 207 bytes
+// Ammo left in the ranged-ammo slots (types 5, 6, 10, 18).
 int Agent::get_total_ammo()
 {
     int total = 0;

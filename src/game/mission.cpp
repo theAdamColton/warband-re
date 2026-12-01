@@ -5,6 +5,15 @@
 #include "../rgl/rgl_entity.h"
 #include "../rgl/rgl_scene.h"
 
+// Defined here, where the mission loops inline it; other files call the
+// out-of-line copy.
+template <class T> inline void rglStable_vector<T>::next(int &id)
+{
+    id++;
+    while (id < num && !(*this)[id].valid)
+        id++;
+}
+
 // An agent counts as an enemy of a missing one.
 bool Mission::is_enemy(const int &a, const int &b) const
 {
@@ -50,3 +59,24 @@ void Mission::clear_mission_physics()
     if (battle_scene_body)
         battle_scene_body = 0;
 }
+
+// Whether a living agent stands on the given scene prop instance.
+// WBRE_WIP _ZN7Mission43check_scene_prop_instance_has_someone_on_itERKi: the original moves the static-entity search out of line and shares one owner check after both searches (325 vs 323 bytes)
+bool Mission::check_scene_prop_instance_has_someone_on_it(const int &instance_no)
+{
+    for (int i = agents.first(); i < agents.num; agents.next(i))
+    {
+        Agent &agent = agents[i];
+        if (!agent.is_alive())
+            continue;
+        int entity_no = agent.ground_quad->entity_no;
+        if (entity_no < 0)
+            continue;
+        rglEntity *e = cur_mission->scene->get_entity_with_index(entity_no);
+        if (e && e->owner_type == 12 && e->owner_no == instance_no)
+            return true;
+    }
+    return false;
+}
+
+template void rglStable_vector<Agent>::next(int &id);

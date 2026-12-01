@@ -46,13 +46,6 @@ template <class T> class rglStable_vector
     std::vector<T *> chunks;   // 0x20 16 elements each
 };
 
-template <class T> void rglStable_vector<T>::next(int &id)
-{
-    id++;
-    while (id < num && !(*this)[id].valid)
-        id++;
-}
-
 // Id-addressed vector: a hash table from id to slot in front of the slot
 // storage. Element ids are handed out by the vector; end_id is the id one past
 // the last. 0x138f8 bytes.

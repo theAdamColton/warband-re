@@ -132,7 +132,9 @@ class rglEntity
 
     rglScene *m_scene; // 0x008
     int m_index;       // 0x010 within the scene
-    char pad_14[0x98 - 0x14];
+    int owner_no;      // 0x014 e.g. the mission object
+    int owner_type;    // 0x018 12: mission object
+    char pad_1c[0x98 - 0x1c];
     rglVec3 position; // 0x098
     char pad_a8[0x108 - 0xa8];
     std::vector<rglMeta_mesh *> meta_meshes; // 0x108
@@ -145,6 +147,18 @@ class rglEntity
     char pad_17c[0x338 - 0x17c];
     rglEntity_body *body; // 0x338 (type 9 only)
 };
+
+rglEntity *rglScene::get_entity_with_index(int index) const
+{
+    for (rglEntity *const *p = &*m_static_entities.begin(); p < &*m_static_entities.end(); p++)
+        if ((*p)->m_index == index)
+            return *p;
+    rglEntity *found = 0;
+    for (rglEntity *const *p = &*m_entities.begin(); p < &*m_entities.end(); p++)
+        if ((*p)->m_index == index)
+            found = *p;
+    return found;
+}
 
 // Level of detail forced by the editor (-1: none, -2: freeze).
 extern int edit_mode_lod_quality;

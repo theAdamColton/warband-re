@@ -10,6 +10,7 @@
 
 #include "item.h"
 #include "rgl_math.h"
+#include "rgl_quad.h"
 
 // One entry of the shared `actions` table; 0x148 bytes. The fields the
 // reconstructed code reads sit at 0xa5 (a behaviour flag) and 0x144 (the
@@ -115,7 +116,13 @@ class Agent
     char pad_2f0[0x364 - 0x2f0];      // 0x02f0
     float couched_lance_readiness;    // 0x0364 0..1
     int couched_lance_ready;          // 0x0368 set above 0.9 readiness, cleared below 0.01
-    char pad_36c[0x7f0 - 0x36c];      // 0x036c
+    char pad_36c[0x370 - 0x36c];      // 0x036c
+
+  public:
+    rglQuad *ground_quad; // 0x0370 quad the agent stands on
+
+  private:
+    char pad_378[0x7f0 - 0x378]; // 0x0378
 
   public:
     void *physics_entity; // 0x07f0

@@ -15,13 +15,7 @@
 
 #include <vector>
 
-// A quad/polygon referenced by set_move_mode_point(const rglVec2 &, rglQuad *):
-// only the int id at offset 0x8 is read (compared against move_point_kind).
-struct rglQuad
-{
-    char pad_0[8]; // 0x00
-    int id;        // 0x08
-};
+#include "rgl_quad.h"
 
 // One entry of the party's stack array (Party::stacks); 0x20 bytes. Offset 0x18
 // is a float (the stack copy/shuffle moves it with an SSE scalar load).

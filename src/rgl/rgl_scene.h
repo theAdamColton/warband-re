@@ -13,6 +13,8 @@ class rglScene
 {
   public:
     void add_existing_entity(rglEntity *entity);
+    // Entity with scene index index: the first static one, else the last dynamic one (null if none).
+    inline rglEntity *get_entity_with_index(int index) const;
 
   private:
     char pad_a_[0xe0]; // 0x00

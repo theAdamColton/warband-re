@@ -110,3 +110,18 @@ int Party::troop_get_upgrade_xp(int troop) const
         return basic_game.scratch;
     return (int)(troop_level_xp[game->troop_kinds[troop].level + 3] * 0.006f + 30.0f);
 }
+
+// Clamp negative stack sizes to zero and, for non-hero stacks, keep the
+// wounded count within the stack size.
+int Party::check_sanity()
+{
+    for (int i = 0; i < num_stacks; i++)
+    {
+        Party_stack &s = stacks[i];
+        if (s.cur < 1)
+            s.cur = 0;
+        if (!(cur_game->troop_kinds[s.troop].flag_268 & 0x10) && s.cap > s.cur)
+            s.cap = s.cur;
+    }
+    return 1;
+}

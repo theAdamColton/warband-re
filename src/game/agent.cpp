@@ -636,6 +636,22 @@ void Agent::clear_special_class()
     special_class = -1;
 }
 
+// The shield carried on the back: the last shield slot that is not the one
+// held in the off hand and still has more than 10 hit points; item -1 if none.
+Item Agent::get_shield_on_back() const
+{
+    for (int i = 3; i >= 0; i--)
+    {
+        if (item_slot[i].item_id >= 0 && item_slot[i].type() == 7 && !(wielded[1] == i && field_a10 == 0) &&
+            (unsigned short)item_slot[i].cur_ammo > 10)
+            return item_slot[i];
+    }
+    Item none;
+    none.item_id = -1;
+    none.cur_ammo = 0;
+    return none;
+}
+
 // WBRE_WIP _ZN5Agent11refill_ammoEi: the inlined Item::refill type test becomes a bit test (target: range tests) and the max_hitpoints modifier switch is threaded differently
 void Agent::refill_ammo(int)
 {

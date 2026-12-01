@@ -78,6 +78,7 @@ class Agent
     int is_attack_blocked_action(const int &action) const;
     int get_default_class() const;
     void clear_special_class();
+    Item get_shield_on_back() const;
     void refill_ammo(int);
     int get_total_ammo();
     void readjust_position_delta(const float &dt);

@@ -17,6 +17,40 @@ class CD3DApplication
         return false;
     }
     virtual bool Create1(void *);
+    virtual bool OneTimeSceneInit()
+    {
+        return false;
+    }
+    virtual bool InitDeviceObjects()
+    {
+        return false;
+    }
+    virtual bool RestoreDeviceObjects()
+    {
+        return false;
+    }
+    virtual bool RestoreDeviceObjects_Imp()
+    {
+        return false;
+    }
+    virtual bool FrameMove()
+    {
+        return false;
+    }
+    virtual bool Render()
+    {
+        return false;
+    }
+    virtual bool InvalidateDeviceObjects()
+    {
+        return false;
+    }
+    virtual bool InvalidateDeviceObjects_Imp()
+    {
+        return false;
+    }
+    bool UserSelectNewDevice();
+    unsigned int DisplayErrorMsg(unsigned int, unsigned int);
     void HandlePossibleSizeChange();
     void BuildPresentParamsFromSettings();
     void adjust_msaa_for_change();

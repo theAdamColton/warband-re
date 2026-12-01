@@ -53,6 +53,16 @@ const char *MultisampleTypeToString(_D3DMULTISAMPLE_TYPE type)
     }
 }
 
+bool CD3DApplication::UserSelectNewDevice()
+{
+    return false;
+}
+
+unsigned int CD3DApplication::DisplayErrorMsg(unsigned int a, unsigned int)
+{
+    return a;
+}
+
 void CD3DApplication::HandlePossibleSizeChange() {}
 
 void CD3DApplication::BuildPresentParamsFromSettings() {}

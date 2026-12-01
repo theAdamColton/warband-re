@@ -11,6 +11,8 @@
 #include "rgl_scene.h"
 #include "rgl_texture.h"
 
+class rglIO_Stream;
+
 class rglShader
 {
   public:
@@ -118,13 +120,41 @@ class rglEntity
     virtual const char *entity_type_name() const;
     virtual void start();
     virtual void compute_radius();
-    virtual float radius() const;
+    virtual const float *radius() const
+    {
+        return &m_radius;
+    }
     virtual void set_radius(const float &r, bool);
     virtual void tick(float dt);
-    virtual void pre_tick(const float &dt);
+    virtual void pre_tick(const float &dt) {}
     virtual void set_lod_quality(const float &q)
     {
         lod_quality = q;
+    }
+    virtual int re_plot_body() const
+    {
+        return 0;
+    }
+    virtual int plot_individual_body_parts() const
+    {
+        return 0;
+    }
+    virtual rglVec3 *position()
+    {
+        return &m_position;
+    }
+    virtual rglVec3 *box_max()
+    {
+        return &m_box_max;
+    }
+    virtual rglVec3 *box_min()
+    {
+        return &m_box_min;
+    }
+    virtual void write(rglIO_Stream &stream) const {}
+    virtual void set_shadow(int shadow)
+    {
+        flags = shadow | (flags & 0xfffffffc);
     }
 
     void calculate_current_lod_quality(const rglVec3 &camera);
@@ -135,13 +165,21 @@ class rglEntity
     int owner_no;      // 0x014 e.g. the mission object
     int owner_type;    // 0x018 12: mission object
     char pad_1c[0x98 - 0x1c];
-    rglVec3 position; // 0x098
-    char pad_a8[0x108 - 0xa8];
+    rglVec3 m_position; // 0x098
+    void *f_a8;         // 0x0a8 polymorphic (virtual destructor in dtor)
+    rglVec3 m_box_min;  // 0x0b0
+    rglVec3 m_box_max;  // 0x0c0
+    char pad_d0[0x104 - 0xd0];
+    float m_radius;                          // 0x104
     std::vector<rglMeta_mesh *> meta_meshes; // 0x108
     std::vector<rglMesh *> meshes;           // 0x120
-    char pad_138[0x150 - 0x138];
+    void *f_138;                             // 0x138
+    char pad_140[0x150 - 0x140];
     void *physics_entity; // 0x150
-    char pad_158[0x174 - 0x158];
+    char pad_158[0x160 - 0x158];
+    void *f_160; // 0x160 polymorphic
+    void *f_168; // 0x168 polymorphic
+    char pad_170[0x174 - 0x170];
     float lod_quality; // 0x174
     int flags;         // 0x178 bits 4..7: fixed level of detail + 1 (0: by distance)
     char pad_17c[0x338 - 0x17c];

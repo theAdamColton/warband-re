@@ -46,7 +46,7 @@ class Party
     void leave_battle();
     int check_sanity();
     float seeing_range();
-    int can_hide();
+    bool can_hide();
     int troop_get_upgrade_xp(int troop) const;
     int get_limit_prisoner_members() const;
     int get_limit_companion_members() const;
@@ -95,7 +95,7 @@ class Party
     int f2a8;                          // 0x02a8
     char flag_2ac;                     // 0x02ac
     char pad_2ad[0x5360 - 0x2ad];      // 0x02ad..0x5360
-    void *m5360;                       // 0x5360
+    rglQuad *cur_quad;                 // 0x5360 map quad the party is on
     char pad_5368[0x5370 - 0x5368];    // 0x5368..0x5370
     int move_point_reset;              // 0x5370
     int move_point_kind;               // 0x5374

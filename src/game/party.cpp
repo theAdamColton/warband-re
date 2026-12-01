@@ -10,6 +10,26 @@
 
 // External state and helpers that live in other translation units.
 extern const int troop_level_xp[];
+extern unsigned long rgl_cur_msec[5]; // per timer type
+
+// Campaign map terrain: one 0x90-byte face per map quad, carrying its terrain
+// type (10..13 are the forest types).
+struct Map_face
+{
+    char pad_0[0x24];
+    int terrain_type; // 0x24
+    char pad_28[0x90 - 0x28];
+};
+struct Map_mesh
+{
+    char pad_0[0x18];
+    Map_face *faces; // 0x18
+};
+struct Map_scene
+{
+    char pad_0[0x130];
+    Map_mesh *mesh; // 0x130
+};
 
 struct Module_ini_options
 {
@@ -124,4 +144,21 @@ int Party::check_sanity()
             s.cap = s.cur;
     }
     return 1;
+}
+
+// A party can hide in forest terrain, or anywhere at night (before 4:00 or
+// from 20:00 of the campaign clock).
+bool Party::can_hide()
+{
+    if (cur_quad)
+    {
+        int type = basic_game.map_scene->mesh->faces[cur_quad->id].terrain_type;
+        if (type >= 10 && type <= 13)
+            return true;
+    }
+    float hour = fmodf((float)(long long)rgl_cur_msec[1] / 100000.0f, 24.0f);
+    bool day = hour >= 4.0f && hour < 20.0f;
+    if (day)
+        return false;
+    return true;
 }

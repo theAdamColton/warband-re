@@ -41,7 +41,9 @@ class Basic_game
     Custom_data global_variables; // 0x08a8
     long long registers[128];     // 0x08c0 reg0..reg127
     rglMatrix_frame position_registers[128]; // 0x0cc0 pos0..pos127
-    char pad_regs_end[0x7e30 - 0xcc0 - 128 * sizeof(rglMatrix_frame)];
+    char pad_regs_end[0x7ce8 - 0xcc0 - 128 * sizeof(rglMatrix_frame)];
+    struct Map_scene *map_scene; // 0x7ce8 campaign map
+    char pad_7cf0[0x7e30 - 0x7cf0];
     int mode; // 0x7e30 1 = dedicated/listen server hosting (all players get events)
 };
 

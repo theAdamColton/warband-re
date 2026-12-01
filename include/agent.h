@@ -72,6 +72,7 @@ class Agent
     int get_death_animation(const int &attacker_agent_no);
     void get_reload_action(const Item_kind &kind);
     bool is_attack_ready_action(const int &action) const;
+    int is_attack_parried_action(const int &action) const;
     void refill_ammo(int);
     int get_total_ammo();
     void readjust_position_delta(const float &dt);

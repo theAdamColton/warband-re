@@ -581,6 +581,18 @@ bool Agent::is_attack_ready_action(const int &action) const
     }
 }
 
+// Parried reaction actions. GCC folds the comparisons into three bit tests
+// and the value 128 test; the order of the comparisons is what reproduces the
+// target's placement of those tests.
+int Agent::is_attack_parried_action(const int &action) const
+{
+    return action == 128 || action == 229 || action == 234 || action == 239 || action == 244 ||
+           action == 259 || action == 264 || action == 274 || action == 279 || action == 294 ||
+           action == 299 || action == 477 || action == 224 || action == 254 || action == 269 ||
+           action == 284 || action == 309 || action == 481 || action == 487 || action == 492 ||
+           action == 289 || action == 304;
+}
+
 // WBRE_WIP _ZN5Agent11refill_ammoEi: the inlined Item::refill type test becomes a bit test (target: range tests) and the max_hitpoints modifier switch is threaded differently
 void Agent::refill_ammo(int)
 {

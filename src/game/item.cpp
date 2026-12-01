@@ -119,3 +119,33 @@ int Item::horse_speed() const
         speed = 1;
     return speed;
 }
+
+// Horse maneuver (the kind's speed rating) adjusted by the modifier, at least
+// 1; 0 without an item or for a kind with no maneuver.
+// WBRE_WIP _ZNK4Item14horse_maneuverEv: GCC if-converts the +2/-5 cases (cmove) where the target branches, 117 vs 109 bytes
+int Item::horse_maneuver() const
+{
+    if (item_id < 0)
+        return 0;
+    int maneuver = item_kinds[item_id].speed_rating;
+    if (maneuver == 0)
+        return 0;
+    switch ((unsigned)cur_ammo >> 24)
+    {
+    case 30:
+        maneuver -= 5;
+        break;
+    case 31:
+        maneuver -= 2;
+        break;
+    case 35:
+        maneuver += 1;
+        break;
+    case 36:
+        maneuver += 2;
+        break;
+    }
+    if (maneuver < 1)
+        maneuver = 1;
+    return maneuver;
+}

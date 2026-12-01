@@ -534,6 +534,41 @@ by_kind:
     }
 }
 
+bool Agent::is_attack_ready_action(const int &action) const
+{
+    switch (action)
+    {
+    case 200:
+    case 205:
+    case 210:
+    case 215:
+    case 220:
+    case 225:
+    case 230:
+    case 235:
+    case 240:
+    case 245:
+    case 250:
+    case 255:
+    case 260:
+    case 265:
+    case 270:
+    case 275:
+    case 280:
+    case 285:
+    case 290:
+    case 295:
+    case 300:
+    case 305:
+    case 478:
+    case 484:
+    case 489:
+        return true;
+    default:
+        return false;
+    }
+}
+
 // WBRE_WIP _ZN5Agent11refill_ammoEi: the inlined Item::refill type test becomes a bit test (target: range tests) and the max_hitpoints modifier switch is threaded differently
 void Agent::refill_ammo(int)
 {

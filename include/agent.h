@@ -65,6 +65,7 @@ class Agent
     void reduce_couched_lance_readiness(const float &max);
     int get_death_animation(const int &attacker_agent_no);
     void get_reload_action(const Item_kind &kind);
+    bool is_attack_ready_action(const int &action) const;
     void refill_ammo(int);
     void readjust_position_delta(const float &dt);
     bool is_enemy(const Agent &other) const;

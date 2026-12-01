@@ -5,6 +5,7 @@
 #include "../../include/item.h"
 #include "../../include/mission.h"
 #include "../../include/rgl_random.h"
+#include "../rgl/rgl_scene.h"
 
 #include <math.h>
 
@@ -787,4 +788,31 @@ bool Agent_group_class::is_new_leader_better(const int &agent_no) const
     if (leader.player_no >= 0)
         leader_score = multiplayer_data.players[leader.player_no].score;
     return leader_score + 5 < candidate_score;
+}
+
+void Agent::change_attack_dir_on_chamber_block() {}
+
+void Agent::setup_action_channels() {}
+
+void Agent::refresh_label() {}
+
+void Agent::set_group_no_client(const int &group_no)
+{
+    group_no_client = group_no;
+}
+
+int Agent::get_wielded_item(const int &hand) const
+{
+    return wielded[hand];
+}
+
+void Agent::get_ground_height_at(const rglVec3 &pos, float &height, rglQuad *&quad)
+{
+    cur_mission->scene->get_ground_height_at(pos, height, quad);
+}
+
+void Agent::stop_running_away()
+{
+    ai_state = 4;
+    decide_ai_simple_behavior();
 }

@@ -8,6 +8,8 @@
 #include <vector>
 
 class rglEntity;
+struct rglVec3;
+struct rglQuad;
 
 class rglScene
 {
@@ -16,6 +18,7 @@ class rglScene
     void remove_entity_without_delete(rglEntity *entity);
     // Entity with scene index index: the first static one, else the last dynamic one (null if none).
     inline rglEntity *get_entity_with_index(int index) const;
+    void get_ground_height_at(const rglVec3 &pos, float &height, rglQuad *&quad) const;
 
   private:
     char pad_a_[0xe0]; // 0x00

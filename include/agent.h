@@ -58,6 +58,8 @@ struct Agent_input_subobj
 class Agent
 {
   public:
+    void _rgl_construct_obj() {}
+
     int get_currently_being_used_item_id() const;
     const Item *get_weapon_item_ref(int hand) const;
     Item get_weapon_item(int hand) const;
@@ -80,6 +82,15 @@ class Agent
     void readjust_position_delta(const float &dt);
     bool is_enemy(const Agent &other) const;
     bool is_friend(const Agent &other) const;
+    void change_attack_dir_on_chamber_block();
+    void setup_action_channels();
+    void refresh_label();
+    void set_group_no_client(const int &group_no);
+    int get_wielded_item(const int &hand) const;
+    void get_ground_height_at(const rglVec3 &pos, float &height, rglQuad *&quad);
+    void stop_running_away();
+    void check_alarm();
+    void decide_ai_simple_behavior();
 
     bool is_alive() const
     {
@@ -149,7 +160,9 @@ class Agent
     void *entity_ptrs[11];            // 0x0870 (entity pointer table)
     char pad_8c8[0x980 - 0x8c8];      // 0x08c8
     int team;                         // 0x0980
-    char pad_984[0x9a4 - 0x984];      // 0x0984
+    int group_no_client;              // 0x0984 group index for client-side orders
+    int field_988;                    // 0x0988
+    char pad_98c[0x9a4 - 0x98c];      // 0x098c
     Item item_slot[4];                // 0x09a4 weapon slots (cur_ammo bits 8..11: reload progress)
     char pad_9c4[0xa00 - 0x9c4];      // 0x09c4
     int wielded[2];                   // 0x0a00 item slot held in each hand (-1 none)
@@ -158,7 +171,11 @@ class Agent
     int alternate_mode[4];            // 0x0a14 per slot: use the item's alternative (next) kind
     char pad_a24[0xa38 - 0xa24];      // 0x0a24
     Agent_input_subobj *input;        // 0x0a38
-    char pad_a40[0x909c - 0xa40];     // 0x0a40
+    char pad_a40[0xac8 - 0xa40];      // 0x0a40
+    unsigned char alarm_flag;         // 0x0ac8 bit 0: alarm active
+    char pad_ac9[0xacc - 0xac9];      // 0x0ac9
+    int ai_state;                     // 0x0acc AI behavior state
+    char pad_ad0[0x909c - 0xad0];     // 0x0ad0
     int agent_class;                  // 0x909c
     char pad_90a0[0x90e4 - 0x90a0];   // 0x90a0
     int reload_action;                // 0x90e4

@@ -22,7 +22,7 @@ FORGE="$SBHOME/forge.git"
 IMAGE=wbre-sandbox
 
 die() { echo "sandbox: $*" >&2; exit 2; }
-ctr() { echo "wbre-sb-$1"; }
+ctr() { case "$1" in wbre-sb-*) echo "$1" ;; *) echo "wbre-sb-$1" ;; esac; }
 running() { [ "$(docker inspect -f '{{.State.Running}}' "$(ctr "$1")" 2>/dev/null)" = true ]; }
 need_running() { running "$1" || die "$1 is not running (tools/sandbox.sh $1)"; }
 
@@ -163,7 +163,11 @@ sh)
     if [ $# -gt 0 ]; then exec docker exec -it "$(ctr "$name")" bash -lc "$*"; fi
     exec docker exec -it "$(ctr "$name")" bash -l
     ;;
-stop) docker rm -f "$(ctr "${2:?name}")" >/dev/null && echo "stopped $2 (workspace kept)" ;;
+stop)
+    name="${2:?name}"
+    docker inspect "$(ctr "$name")" >/dev/null 2>&1 || die "no container $(ctr "$name")"
+    docker rm -f "$(ctr "$name")" >/dev/null && echo "stopped $name (workspace kept)"
+    ;;
 rm)
     name="${2:?name}"
     read -r -p "delete sandbox $name and its workspace $SBHOME/$name (unpushed work is lost)? [y/N] " yn

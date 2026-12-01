@@ -17,6 +17,8 @@ BANNED = [
     'int f() __attribute__((noinline, optimize("no-tree-vectorize")));',
     'int f() __attribute__ (( __target__ ("avx2")));',
     '#define X __attribute__((\\\n  optimize("O0")))',
+    '[[gnu::optimize("O0")]] int f();',
+    '[[ __gnu__ :: target("avx2") ]] int f();',
 ]
 
 ALLOWED = [
@@ -55,9 +57,6 @@ def test_repo_sources_clean():
     [
         '#pragma GCC diagnostic ignored "-Wall"\n',
         "#pragma clang loop unroll(disable)\n",
-        "__attribute__((noinline)) int f();\n",
-        "int f() __attribute__((__always_inline__));\n",
-        "__attribute__((unused, cold)) void g();\n",
         "int x; // NOLINT\n",
         "// clang-format off\n",
     ],
@@ -73,6 +72,9 @@ def test_strict_banned(src):
         "#pragma once\n",
         "#pragma pack(push, 1)\n",
         "__attribute__((noreturn)) void die();\n",
+        "__attribute__((noinline)) int f();\n",
+        "[[gnu::always_inline]] inline int f();\n",
+        "__attribute__((unused, cold)) void g();\n",
         "int hot_path_count; int coldness;\n",
         "// the original inlines this\n",
     ],

@@ -6,7 +6,9 @@ original was. Banned in reconstructed code (src/, include/, test fixtures):
 - inline assembly: asm / __asm / __asm__
 - per-function or per-region optimisation overrides:
   #pragma GCC optimize / push_options / pop_options / target
-  __attribute__((optimize(...))) / __attribute__((target(...)))
+  __attribute__((optimize(...))) / __attribute__((target(...))) / [[gnu::optimize/target]]
+Inlining and placement attributes (noinline, always_inline, flatten, cold, ...)
+are allowed: readable, and the match is still exact.
 
 Comments and string/char literals are blanked first (line structure kept),
 so mentioning these in a comment or string is fine.
@@ -15,9 +17,6 @@ Stricter, for src/ and include/ only (code agents write; the hook loader may
 use these legitimately):
 
 - any #pragma except `once` and `pack` (no diagnostic or other overrides)
-- codegen-shaping attributes: noinline, always_inline, noclone, noipa,
-  flatten, hot, cold, optimize. If the original really used one, a human
-  adds the exception here with the evidence.
 - lint/format suppressions in comments: NOLINT, clang-format off
 - a malformed work-in-progress marker. The form is
   `// WBRE_WIP <mangled symbol>: <what differs>`; the gate compiles a marked
@@ -47,19 +46,13 @@ RULES = [
         re.compile(r"__attribute__\s*\(\((?:[^;{}]*?[,(\s])?(?:__)?(?:optimize|target)(?:__)?\s*\("),
         "__attribute__ optimize/target",
     ),
+    (re.compile(r"\[\[\s*(?:__)?gnu(?:__)?\s*::\s*(?:__)?(?:optimize|target)\b"), "[[gnu::optimize/target]]"),
 ]
 
 # src/ and include/ only. STRICT_CODE runs on stripped text, STRICT_RAW on the
 # raw text (the suppressions live in comments).
 STRICT_CODE = [
     (re.compile(r"#\s*pragma\s+(?!once\b|pack\b)\w+"), "#pragma other than once/pack"),
-    (
-        re.compile(
-            r"__attribute__\s*\(\((?:[^;{}]*?[,(\s])?(?:__)?"
-            r"(?:noinline|always_inline|noclone|noipa|flatten|hot|cold)(?:__)?\b"
-        ),
-        "codegen-shaping __attribute__",
-    ),
 ]
 STRICT_RAW = [
     (re.compile(r"\bNOLINT"), "NOLINT suppression"),

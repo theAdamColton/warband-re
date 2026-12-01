@@ -68,7 +68,7 @@ resolves it the same way.
 
 - `clang-format` (pinned in uv): light C++03 style in `.clang-format`; whitespace/braces only.
 - `tools/lint_src.py`: bans inline asm, `#pragma GCC optimize/push_options/target`
-  and `__attribute__((optimize/target))` in reconstructed code (no per-function cheating).
+  and `optimize`/`target` attributes in reconstructed code (inlining attributes are fine).
 - GCC warning flags in `config/build.toml` (hook code `-Werror`, game code warnings only).
 - `tools/tidy.py`: clang-tidy (pinned in uv, checks in `.clang-tidy`: curated
   `bugprone-*`, `performance-*`, a few `cert-*`/analyzer; no `modernize-*`)

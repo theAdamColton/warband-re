@@ -11,10 +11,21 @@
 #include "rgl_scene.h"
 #include "rgl_texture.h"
 
+class rglShader
+{
+  public:
+    char pad_0[0xb0];
+    int index; // 0x0b0
+};
+
 class rglMaterial
 {
   public:
-    char pad_0[0x170];
+    char pad_0[0xac];
+    int index;          // 0x0ac
+    unsigned int flags; // 0x0b0 bit 16: no sorting; bits 8..10: blend mode; bits 24..27: render order - 8
+    char pad_b4[0x168 - 0xb4];
+    rglShader *shader;       // 0x168
     rglTexture *textures[5]; // 0x170 (null: unused slot)
 
     bool has_animated_texture() const
@@ -32,8 +43,26 @@ class rglMaterial
 class rglMesh
 {
   public:
-    char pad_0[0x150];
+    void update_sorting_key();
+
+    char pad_0[0xb0];
+    rglMesh *base_mesh; // 0x0b0 shares its vertex/face data when the own flags are clear
+    char pad_b8[0x150 - 0xb8];
     rglMaterial *material; // 0x150
+    char pad_158[0x164 - 0x158];
+    unsigned int color; // 0x164
+    char pad_168[0x230 - 0x168];
+    bool has_own_vertices; // 0x230
+    bool has_own_faces;    // 0x231
+    char pad_232[0x2bc - 0x232];
+    int face_data_id; // 0x2bc
+    char pad_2c0[0x2e4 - 0x2c0];
+    int vertex_data_id; // 0x2e4
+    char pad_2e8[0x37c - 0x2e8];
+    int render_order;               // 0x37c
+    unsigned long long sorting_key; // 0x380
+    char pad_388[0x3c9 - 0x388];
+    bool sorting_key_valid; // 0x3c9
 
     bool has_animated_texture() const
     {

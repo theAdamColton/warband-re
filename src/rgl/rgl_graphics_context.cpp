@@ -1,10 +1,105 @@
 // Reconstructed rglGraphics_context member functions.
 //
-// The delete_*() methods are not reconstructed: the target calls
-// std::vector<directx_thread_call>::emplace_back (a C++11 library feature),
-// which the gnu++98 match build cannot reproduce.
+// The delete_*() methods queue a deferred DirectX-thread call onto the global
+// directx_calls vector: take the shared call-vector critical section, build a
+// stack directx_thread_call (opcode in code, the resource handle in param),
+// emplace it (C++11 emplace_back taking a directx_thread_call&&), then release
+// the section. A local scope guard releases the section on scope exit, so it
+// runs on the normal path and in the unwind cleanup alike.
+
+#include <utility>
 
 #include "rgl_graphics_context.h"
+
+void rglGraphics_context::delete_buffers(unsigned int id)
+{
+    using_call_vectors_cs.enter(true);
+    struct guard
+    {
+        ~guard()
+        {
+            using_call_vectors_cs.leave(true);
+        }
+    } g;
+    {
+        directx_thread_call call;
+        call.code = 0x11;
+        call.param = id;
+        directx_calls.emplace_back(std::move(call));
+    }
+}
+
+void rglGraphics_context::delete_textures(unsigned int id)
+{
+    using_call_vectors_cs.enter(true);
+    struct guard
+    {
+        ~guard()
+        {
+            using_call_vectors_cs.leave(true);
+        }
+    } g;
+    {
+        directx_thread_call call;
+        call.code = 0x12;
+        call.param = id;
+        directx_calls.emplace_back(std::move(call));
+    }
+}
+
+void rglGraphics_context::delete_render_buffers(unsigned int id)
+{
+    using_call_vectors_cs.enter(true);
+    struct guard
+    {
+        ~guard()
+        {
+            using_call_vectors_cs.leave(true);
+        }
+    } g;
+    {
+        directx_thread_call call;
+        call.code = 0x13;
+        call.param = id;
+        directx_calls.emplace_back(std::move(call));
+    }
+}
+
+void rglGraphics_context::delete_shader(unsigned int id)
+{
+    using_call_vectors_cs.enter(true);
+    struct guard
+    {
+        ~guard()
+        {
+            using_call_vectors_cs.leave(true);
+        }
+    } g;
+    {
+        directx_thread_call call;
+        call.code = 0x14;
+        call.param = id;
+        directx_calls.emplace_back(std::move(call));
+    }
+}
+
+void rglGraphics_context::delete_program(unsigned int id)
+{
+    using_call_vectors_cs.enter(true);
+    struct guard
+    {
+        ~guard()
+        {
+            using_call_vectors_cs.leave(true);
+        }
+    } g;
+    {
+        directx_thread_call call;
+        call.code = 0x15;
+        call.param = id;
+        directx_calls.emplace_back(std::move(call));
+    }
+}
 
 int rglGraphics_context::set_scissor_rect(const tagRECT *rect)
 {

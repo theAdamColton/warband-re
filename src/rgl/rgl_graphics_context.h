@@ -9,8 +9,8 @@
 class rglGraphics_context
 {
   public:
-    // Declared (not reconstructed: see rgl_graphics_context.cpp) so other units
-    // can still call them on the global rgl_gc instance.
+    // Deferred resource-deletion queue entry points (bodies in
+    // rgl_graphics_context.cpp); other units call these on the global rgl_gc.
     void delete_buffers(unsigned int id);
     void delete_textures(unsigned int id);
     void delete_render_buffers(unsigned int id);

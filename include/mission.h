@@ -22,6 +22,24 @@ class Mission_object
     char pad_1bc[0x2b8 - 0x1bc]; // 0x1bc
 };
 
+// Orders given to one group (troop class) of a team; 0x10c0 bytes.
+struct Group_orders
+{
+    char pad_0[0x10];
+    int fire_order; // 0x10 0 fire at will, 1 hold fire (module option 0x184 set)
+    char pad_14[0x58 - 0x14];
+    int hold_fire; // 0x58 0 none, 1 hold, else release
+    char pad_5c[0x10c0 - 0x5c];
+};
+
+// One mission team; 0x20 bytes. Holds the orders of its 9 groups.
+struct Mission_team
+{
+    char pad_0[0x10];
+    Group_orders *groups; // 0x10
+    char pad_18[0x20 - 0x18];
+};
+
 class Mission
 {
   public:
@@ -29,7 +47,9 @@ class Mission
     rglStable_vector<Agent> agents;                   // 0x0008
     char pad_40[0xd0 - 0x40];                         // 0x0040
     int player_agent_no;                              // 0x00d0
-    char pad_d4[0xc64c - 0xd4];                       // 0x00d4
+    char pad_d4[0xa6e0 - 0xd4];                       // 0x00d4
+    Mission_team teams[8];                            // 0xa6e0
+    char pad_a7e0[0xc64c - 0xa7e0];                   // 0xa7e0
     int team_relations[8][16];                        // 0xc64c -1 enemy, 0 neutral, 1 friend
     char pad_c84c[0xd990 - 0xc84c];                   // 0xc84c
     rglStable_vector<Mission_object> mission_objects; // 0xd990
@@ -37,6 +57,7 @@ class Mission
     int last_key_press; // 0x59d60 0..3: the last of the four direction keys clicked
 
     bool is_enemy(const int &a, const int &b) const;
+    int get_hold_fire_order_from_group_class(const int &team_no, const int &group_class);
     bool is_friend(const int &a, const int &b) const;
     void store_last_key_press();
     void clear_mission_physics();

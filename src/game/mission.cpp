@@ -43,6 +43,13 @@ void Mission::store_last_key_press()
 }
 
 // Physics body of the battle scene's terrain/borders (set up by setup_battle_scene).
+struct Module_ini_options
+{
+    char pad_0[0x184];
+    int use_fire_orders; // 0x184 fire orders replace hold-fire orders
+};
+extern Module_ini_options module_ini_options;
+
 static void *battle_scene_body;
 
 void Mission::clear_mission_physics()
@@ -93,6 +100,28 @@ bool Mission::check_scene_prop_instance_has_agent_on_it(const int &instance_no, 
     if (e && e->owner_type == 12)
         return e->owner_no == instance_no;
     return false;
+}
+
+// WBRE_WIP _ZN7Mission36get_hold_fire_order_from_group_classERKiS1_: team address should be ((team + 0x537) << 5) + 0x10, not folded into one displacement, 126 vs 138 bytes
+// The fire order of a team's group as -1 hold fire, 0 none, 1 fire at will.
+int Mission::get_hold_fire_order_from_group_class(const int &team_no, const int &group_class)
+{
+    if (module_ini_options.use_fire_orders)
+    {
+        int i = group_class < 9 ? group_class : 0;
+        int order = teams[team_no].groups[i].fire_order;
+        if (order != 0)
+        {
+            int hold = order == 1;
+            return hold - 1;
+        }
+        return 1;
+    }
+    int i = group_class < 9 ? group_class : 0;
+    int order = teams[team_no].groups[i].hold_fire;
+    if (order == 0)
+        return 0;
+    return order == 1 ? 1 : -1;
 }
 
 template void rglStable_vector<Agent>::next(int &id);

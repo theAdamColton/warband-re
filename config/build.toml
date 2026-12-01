@@ -15,12 +15,14 @@ src = ["-Wall", "-Wextra"]
 #   -fstack-protector-strong  binary survey: 876 canaried functions pass a local's
 #                             address; the 45 without only take a *parameter's* address
 #   -D_FORTIFY_SOURCE=2       __*_chk imports
+#   -std=gnu++11              C++11 libstdc++: _M_emplace_back_aux<T const&> and rvalue-ref
+#                             (T&&) instantiations of game types; GCC 5 defaults to gnu++98
 # Ruled out: -ffast-math (209 functions divide by .rodata constants),
 # -fno-optimize-sibling-calls (rgl, TinyXML and game code all tail-jump;
 # rglWidget_base::add_tooltip matches only with sibling calls on).
 # Undetermined: -fno-strict-aliasing (no function yet decides it; rglIO's
 # memcpy form matches either way). mbnet: no tail-call evidence either way.
-src = ["-O2", "-fstack-protector-strong", "-D_FORTIFY_SOURCE=2"]
+src = ["-O2", "-std=gnu++11", "-fstack-protector-strong", "-D_FORTIFY_SOURCE=2"]
 # Loader / glue code.
 hook = ["-O2", "-fvisibility=hidden"]
 

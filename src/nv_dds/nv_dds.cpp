@@ -118,8 +118,6 @@ CTexture &CTexture::operator=(const CTexture &source)
     return *this;
 }
 
-// WBRE_WIP _ZN6nv_dds8CTextureD1Ev: deque map-free inlined vs called + base dtor inlining differs
-// WBRE_WIP _ZN6nv_dds8CTextureD2Ev: deque map-free inlined vs called + base dtor inlining differs
 CTexture::~CTexture() {}
 
 // WBRE_WIP _ZN6nv_dds8CTexture6createEjjjjPKh: jbe long-vs-short encoding differs

@@ -42,7 +42,7 @@ def target() -> compare.Target:
     return compare.Target(wbre_config.require_target(wbre_config.load()), wbre_config.DATA / "units.json")
 
 
-@pytest.mark.parametrize("src", SOURCES, ids=lambda p: str(p.relative_to(ROOT / "src")))
+@pytest.mark.parametrize("src", SOURCES, ids=lambda p: str(p.relative_to(ROOT)))
 def test_src_matches_with_configured_flags(src: Path, target: compare.Target):
     cfg = build_wbre.load_build_config()
     flags = [*cfg["flags"]["src"], *build_wbre.tu_flags(cfg, src)]

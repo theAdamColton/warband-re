@@ -30,7 +30,7 @@ tools/compilers.sh check        # compiler .comment must equal the binary's
 tools/bin/wbre-g++ -O2 -c foo.cpp -o foo.o
 ```
 
-GCC 5 defaults to C++98 (`-std=gnu++98`).
+GCC 5 defaults to C++98; the game was built as C++11, so match builds pass `-std=gnu++11` (`config/build.toml`).
 
 ## Comparator (I5)
 

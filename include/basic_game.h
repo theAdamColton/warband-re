@@ -1,0 +1,47 @@
+// Reconstructed Basic_game (global game state) and the script variable
+// storage it holds: the members the script interpreter touches, at their
+// absolute offsets.
+
+#ifndef WBRE_BASIC_GAME_H
+#define WBRE_BASIC_GAME_H
+
+#include "rgl_math.h"
+
+#include <vector>
+
+// Growable array of script values (global variables, slots); 0x18 bytes.
+class Custom_data
+{
+  public:
+    // Grow data to at least size entries.
+    void ensure_size(const int &size);
+
+    long long get(int index) const
+    {
+        if (index >= 0 && index < data.size())
+            return data[index];
+        return 0;
+    }
+    void set(int index, long long value)
+    {
+        ensure_size(index + 1);
+        data[index] = value;
+    }
+
+    std::vector<long long> data; // 0x00
+};
+
+class Basic_game
+{
+  public:
+    char pad_0[0x808];                       // 0x0000
+    int fixed_point_multiplier;              // 0x0808 scale of script fixed-point values
+    char pad_80c[0x8a8 - 0x80c];             // 0x080c
+    Custom_data global_variables;            // 0x08a8
+    long long registers[128];                // 0x08c0 reg0..reg127
+    rglMatrix_frame position_registers[128]; // 0x0cc0 pos0..pos127
+};
+
+extern Basic_game basic_game;
+
+#endif

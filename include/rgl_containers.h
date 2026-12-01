@@ -1,0 +1,47 @@
+// Reconstructed rgl container templates (the parts the script interpreter
+// uses). Out-of-line members exist in the binary as weak template instances
+// and are only declared here until they are reconstructed.
+
+#ifndef WBRE_RGL_CONTAINERS_H
+#define WBRE_RGL_CONTAINERS_H
+
+#include <vector>
+
+// Slot vector whose elements never move: storage is a list of 16-element
+// chunks, and an id addresses chunks[id >> 4][id & 15]. Elements carry an
+// int `valid` flag for whether the slot is in use. 0x38 bytes.
+template <class T> class rglStable_vector
+{
+  public:
+    T &operator[](unsigned int id)
+    {
+        return chunks[id >> 4][id & 15];
+    }
+
+    // Whether id addresses an allocated slot that is in use.
+    bool is_valid(int id)
+    {
+        return id >= 0 && id < num_allocated && (*this)[id].valid;
+    }
+
+    // Advance id to the next slot in use (or to num when there is none).
+    void next(int &id);
+
+    int num;                   // 0x00 one past the highest id handed out
+    int num_allocated;         // 0x04 slots backed by chunks
+    std::vector<int> free_ids; // 0x08
+    std::vector<T *> chunks;   // 0x20 16 elements each
+};
+
+// Id-addressed vector with a hash from id to slot. Only the members the
+// reconstructed code calls are declared; its data layout isn't needed yet.
+template <class T> class rglHash_vector
+{
+  public:
+    T &operator[](unsigned int id);
+
+    // Advance id to the next id in use.
+    void next(int &id);
+};
+
+#endif

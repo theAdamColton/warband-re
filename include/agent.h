@@ -6,13 +6,7 @@
 #ifndef WBRE_AGENT_H
 #define WBRE_AGENT_H
 
-// Engine 3D vector (x@0x00, y@0x04, z@0x08); value type, trivially copyable.
-struct rglVec3
-{
-    float x;
-    float y;
-    float z;
-};
+#include "rgl_math.h"
 
 // One entry of the shared `actions` table; 0x148 bytes. The fields the
 // reconstructed code reads sit at 0xa5 (a behaviour flag) and 0x144 (the
@@ -73,14 +67,19 @@ class Agent
     int set_action_channel(const int &hand, const int &channel);
 
   private:
-    char pad_0[0x0c];                 // 0x0000 (vtable + preceding members)
-    int player_index;                 // 0x000c
-    char pad_10[0x14 - 0x10];         // 0x0010
-    rglVec3 facing;                   // 0x0014 (x/y/z)
-    char pad_20[0x24 - 0x20];         // 0x0020
-    float face_angle;                 // 0x0024
-    int used_item_id;                 // 0x0028
-    char pad_2c[0x74 - 0x2c];         // 0x002c
+    char pad_0[0x0c];         // 0x0000 (vtable + preceding members)
+    int player_index;         // 0x000c
+    char pad_10[0x14 - 0x10]; // 0x0010
+    rglVec3 facing;           // 0x0014
+    float face_angle;         // 0x0024
+    int used_item_id;         // 0x0028
+    char pad_2c[0x44 - 0x2c]; // 0x002c
+
+  public:
+    rglVec3 position; // 0x0044 (read by the script interpreter's try_for_agents)
+
+  private:
+    char pad_54[0x74 - 0x54];         // 0x0054
     float face_heading;               // 0x0074
     char pad_78[0x120 - 0x78];        // 0x0078
     int party_instance_id;            // 0x0120
@@ -101,6 +100,7 @@ class Agent
     int agent_class;                  // 0x909c
     char pad_90a0[0x91f8 - 0x90a0];   // 0x90a0
     float field_91f8;                 // 0x91f8
+    char pad_91fc[0x94c0 - 0x91fc];   // 0x91fc (sizeof(Agent): rglStable_vector stride)
 };
 
 #endif

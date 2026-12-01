@@ -1,0 +1,28 @@
+// Reconstructed rgl vector and frame types (value types, trivially copyable).
+
+#ifndef WBRE_RGL_MATH_H
+#define WBRE_RGL_MATH_H
+
+// Engine 3D vector, 16 bytes: x/y/z plus a fourth float. The size shows in
+// rglMatrix_frame (rows 0x10 apart, 0x40 per frame in Basic_game's position
+// registers) and in Agent (4 bytes after its facing vector before the next
+// member).
+struct rglVec3
+{
+    float x; // 0x00
+    float y; // 0x04
+    float z; // 0x08
+    float w; // 0x0c
+};
+
+// Position/orientation frame (a script "position"): three rotation axes and
+// the origin, 0x40 bytes.
+struct rglMatrix_frame
+{
+    rglVec3 rot_s; // 0x00 side axis
+    rglVec3 rot_f; // 0x10 forward axis
+    rglVec3 rot_u; // 0x20 up axis
+    rglVec3 o;     // 0x30 origin
+};
+
+#endif

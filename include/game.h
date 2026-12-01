@@ -1,29 +1,61 @@
-// Reconstructed campaign-map state: Game and its parties (the members the
-// script interpreter reads, at their absolute offsets).
+// Reconstructed campaign-map state: Game and its parties. The Party class
+// lives in party.h (a superset of the minimal stub that used to sit here);
+// game.h keeps the parts the script interpreter and the party methods need.
 
 #ifndef WBRE_GAME_H
 #define WBRE_GAME_H
 
+#include "party.h"
 #include "rgl_containers.h"
 
 #include <vector>
 
-// A map party; 0x5e10 bytes.
-class Party
+// One entry of the global troop/skill table (Game::troop_kinds); 0x1070 bytes.
+// Named fields at their absolute offsets; the rest is opaque padding.
+struct Troop_kind
+{
+    char pad_0[0x268];
+    char flag_268; // 0x268 bit 0x10 is tested by check_sanity/sort_heroes
+    char pad_a[0x29c - 0x269];
+    int f29c; // 0x29c
+    int f2a0; // 0x2a0
+    char pad_c[0x2e8 - 0x2a4];
+    int f2e8; // 0x2e8
+    char pad_d[0x1070 - 0x2ec];
+};
+
+// A battle / map event; 0x130 bytes. Only terminate() is referenced (by
+// Party::leave_battle); the rest of the layout is unneeded for the code here.
+class Map_event
 {
   public:
-    char pad_0[0x290];                 // 0x0000
-    std::vector<int> attached_parties; // 0x0290 ids of the parties attached to this one
-    char pad_2a8[0x5e10 - 0x2a8];      // 0x02a8
+    void terminate();
+
+  private:
+    char pad_0[0x130];
 };
 
 class Game
 {
   public:
-    char pad_0[0x870];             // 0x0000
+    // Runs a game script command; the script writes its result back through
+    // basic_game's scratch register, which the caller reads back. Declared,
+    // defined out of line elsewhere.
+    int run_game_script(int command, int a, int b);
+    // Removes a party from the campaign (by its id); defined out of line.
+    void detach_party(int id);
+
+    // Data members (public: script.cpp and the party methods reach them).
+    // Offsets are absolute from the object start; access specifiers do not
+    // change layout or codegen.
+    char pad_0[0x850];
+    Map_event **events; // 0x0850 base of an 8-byte-stride array (leave_battle)
+    char pad_858[0x870 - 0x858];
     rglHash_vector<Party> parties; // 0x0870
+    char pad_871[0x141a8 - 0x871];
+    Troop_kind *troop_kinds; // 0x141a8 base of the 0x1070-stride troop table
 };
 
 extern Game *cur_game;
 
-#endif
+#endif // WBRE_GAME_H

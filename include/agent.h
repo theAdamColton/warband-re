@@ -1,0 +1,106 @@
+// Reconstructed Agent class: members that set_action_channel (and the other
+// methods declared here) touch, each at its absolute offset from the object
+// start. Pads stand in for the rest of the class (including its vtable) so the
+// offsets match the original.
+
+#ifndef WBRE_AGENT_H
+#define WBRE_AGENT_H
+
+// Engine 3D vector (x@0x00, y@0x04, z@0x08); value type, trivially copyable.
+struct rglVec3
+{
+    float x;
+    float y;
+    float z;
+};
+
+// One entry of the shared `actions` table; 0x148 bytes. The fields the
+// reconstructed code reads sit at 0xa5 (a behaviour flag) and 0x144 (the
+// action id / priority word).
+struct Action
+{
+    char data[0x148];
+};
+
+// Object an agent points at via its action-table field: the table base
+// (0x00) and the number of valid entries (0x08).
+struct Action_table
+{
+    Action *base; // 0x00
+    int count;    // 0x08
+};
+
+// Per-hand action channel state; two of these (one per hand), 48 bytes each,
+// at offset 0x7f8.
+struct Agent_action_slot
+{
+    int state;                // 0x00
+    int channel;              // 0x04
+    char pad_08[0x14 - 0x08]; // 0x08
+    int action_id;            // 0x14
+    int action_id_b;          // 0x18
+    char pad_1c[0x24 - 0x1c]; // 0x1c
+    float speed;              // 0x24
+    char pad_28[0x30 - 0x28]; // 0x28
+};
+
+// Per-hand equipped-item record, 8 bytes each, at offset 0x9a4.
+struct Agent_item_slot
+{
+    int item_id; // 0x00
+    int flags;   // 0x04
+};
+
+// Two levels of pointers under the agent's input pointer (0xa38): the inner
+// object exposes the base of a 0xe0-stride array at 0x70.
+struct Agent_input_inner
+{
+    char pad_0[0x70];
+    void *elems; // 0x70
+};
+struct Agent_input_subobj
+{
+    char pad_0[0x338];
+    Agent_input_inner *inner; // 0x338
+};
+
+class Agent
+{
+  public:
+    int get_currently_being_used_item_id() const;
+    int get_weapon_item(int hand) const;
+    float get_weapon_speed(int hand, bool mounted) const;
+    int set_action_channel(const int &hand, const int &channel);
+
+  private:
+    char pad_0[0x0c];                 // 0x0000 (vtable + preceding members)
+    int player_index;                 // 0x000c
+    char pad_10[0x14 - 0x10];         // 0x0010
+    rglVec3 facing;                   // 0x0014 (x/y/z)
+    char pad_20[0x24 - 0x20];         // 0x0020
+    float face_angle;                 // 0x0024
+    int used_item_id;                 // 0x0028
+    char pad_2c[0x74 - 0x2c];         // 0x002c
+    float face_heading;               // 0x0074
+    char pad_78[0x120 - 0x78];        // 0x0078
+    int party_instance_id;            // 0x0120
+    char pad_124[0x7f8 - 0x124];      // 0x0124
+    Agent_action_slot action_slot[2]; // 0x07f8 (48 bytes each)
+    Action_table *actions_table;      // 0x0858
+    char pad_860[0x870 - 0x860];      // 0x0860
+    void *entity_ptrs[11];            // 0x0870 (entity pointer table)
+    char pad_8c8[0x9a4 - 0x8c8];      // 0x08c8
+    Agent_item_slot item_slot[2];     // 0x09a4 (8 bytes each)
+    char pad_9b4[0xa00 - 0x9b4];      // 0x09b4
+    int hand_index;                   // 0x0a00
+    char pad_a04[0xa10 - 0xa04];      // 0x0a04
+    int field_a10;                    // 0x0a10
+    char pad_a14[0xa38 - 0xa14];      // 0x0a14
+    Agent_input_subobj *input;        // 0x0a38
+    char pad_a40[0x909c - 0xa40];     // 0x0a40
+    int agent_class;                  // 0x909c
+    char pad_90a0[0x91f8 - 0x90a0];   // 0x90a0
+    float field_91f8;                 // 0x91f8
+};
+
+#endif

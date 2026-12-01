@@ -1,17 +1,312 @@
-// Agent: only the member touched by get_currently_being_used_item_id is
-// modelled, at its absolute offset. The leading pad stands in for the rest of
-// the class (including its vtable) so the offset matches the original.
-class Agent
+// Agent methods (see include/agent.h for the class layout).
+
+#include "../../include/agent.h"
+
+#include <math.h>
+
+// External game state and helper classes touched by set_action_channel; the
+// originals live in other translation units. Minimal layouts here are enough
+// for the offsets and calls this file uses.
+
+extern Action *actions; // shared action table (0x148-byte entries)
+
+struct Basic_game
+{
+    char pad_0[0x7e30];
+    int mode; // 0x7e30
+};
+extern Basic_game basic_game;
+
+struct Module_ini_options
+{
+    char pad_0[0x194];
+    int field_194; // 0x194
+};
+extern Module_ini_options module_ini_options;
+
+extern char item_kinds[]; // item_kinds[id * 0xd28 + 0xcb0] == 9 marks the class
+
+struct Mission
+{
+    char pad_0[0x28];   // 0x0000
+    void **player_data; // 0x0028 : per-group pointer table
+    char pad_30[0xd0 - 0x30];
+    int player_index; // 0x00d0
+    void add_new_player_animation_record(int, const int &, const int &);
+};
+extern Mission *cur_mission;
+
+class Multiplayer_data
 {
   public:
-    int get_currently_being_used_item_id() const;
-
-  private:
-    char pad_0[0x28]; // 0x0000
-    int used_item_id; // 0x0028
+    void set_server_value(const int &, const int &, const int &, const int &, const bool &);
+    void edit_server_value_without_update(const int &, const int &, const int &, const int &);
 };
+extern Multiplayer_data multiplayer_data;
 
 int Agent::get_currently_being_used_item_id() const
 {
     return used_item_id;
+}
+
+// WBRE_WIP _ZN5Agent18set_action_channelERKiS1_: structure, call sequence and
+// memory stores verified against the disassembly; remaining gap (2505 vs 2288
+// bytes) is register allocation (this/ch assignment, param spill) and block
+// layout
+int Agent::set_action_channel(const int &hand, const int &channel)
+{
+    int ch = channel;
+    int flags;
+    int local_4c[3];
+    bool b16;
+    bool b17;
+    bool local_4d;
+
+    if (ch < 0)
+    {
+        if (actions_table->count < 0)
+            return 0;
+        flags = -ch;
+        b16 = (ch != -1);
+        ch = -1;
+        b17 = false;
+        if (action_slot[hand].channel == -1)
+            b17 = (action_slot[hand].action_id_b == 0);
+    }
+    else
+    {
+        if (actions_table->count <= ch)
+            return 0;
+        flags = *(int *)(actions[ch].data + 0x144);
+        b16 = true;
+        b17 = false;
+        if (action_slot[hand].channel == ch)
+            b17 = (action_slot[hand].action_id_b == flags);
+    }
+
+    unsigned uVar14 = flags & 0xfff;
+    if (uVar14 < (action_slot[hand].action_id & 0xfff))
+    {
+        if (action_slot[hand].state != -1 || action_slot[hand].channel != -1)
+            return 0;
+    }
+
+    action_slot[hand].channel = ch;
+    int uVar7;
+    if (ch == -1)
+    {
+        action_slot[hand].action_id_b = 0;
+        uVar7 = 0;
+    }
+    else
+    {
+        action_slot[hand].action_id_b = flags;
+        uVar7 = flags;
+    }
+    bool b15 = module_ini_options.field_194 != 0;
+    action_slot[hand].action_id = uVar7;
+    if (b15)
+    {
+        if (basic_game.mode != 1 && agent_class == 5)
+        {
+            if (hand == 1 || (actions_table->base[ch].data[0xa5] & 4))
+            {
+                int s = action_slot[1].state;
+                if ((unsigned)(s - 0x1d9) < 2 || s == 0xc4)
+                {
+                    if (hand_index >= 0 &&
+                        item_kinds[(long)item_slot[hand_index].item_id * 0xd28 + 0xcb0] == 9)
+                    {
+                        if (s == 0x1d9)
+                        {
+                            if (action_slot[1].speed > 0.8f)
+                                item_slot[hand_index].flags =
+                                    (item_slot[hand_index].flags & 0xfffff0ff) | 0x200;
+                            else if (action_slot[1].speed > 0.33f)
+                                item_slot[hand_index].flags =
+                                    (item_slot[hand_index].flags & 0xfffff0ff) | 0x100;
+                        }
+                        else if (s == 0x1da)
+                        {
+                            if (action_slot[1].speed > 0.7f)
+                                item_slot[hand_index].flags =
+                                    (item_slot[hand_index].flags & 0xfffff0ff) | 0x200;
+                        }
+                        else if (s == 0xc4 && action_slot[1].speed > 0.5f)
+                        {
+                            item_slot[hand_index].flags = (item_slot[hand_index].flags & 0xfffff0ff) | 0x100;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (player_index == cur_mission->player_index)
+    {
+        local_4c[2] = 0;
+        if ((flags & 0x20000000) && basic_game.mode == 1)
+            local_4c[2] = 1;
+        cur_mission->add_new_player_animation_record(hand, channel, local_4c[2]);
+    }
+
+    b15 = true;
+    if ((unsigned)(ch - 0xb8) <= 0xf)
+        b15 = !((0x9003u >> (ch - 0xb8)) & 1);
+    int cl = ((unsigned)(ch - 0x1d9) <= 2) || (ch == 0x1e3);
+
+    float speed_s;
+    int weapon;
+    if (!(flags & 0x200000))
+    {
+        if (flags & 0x400000)
+        {
+            speed_s = get_weapon_speed(0, false);
+            if (field_a10 == 0 && get_weapon_item(1) >= 0)
+            {
+                weapon = 1;
+                goto shared_speed;
+            }
+            goto shared_clamp;
+        }
+        action_slot[hand].speed = 1.0f;
+        goto after_speed;
+    }
+    weapon = 0;
+shared_speed:
+    speed_s = get_weapon_speed(weapon, false);
+shared_clamp:
+    if (0.1f > speed_s)
+        speed_s = 0.1f;
+    else
+        speed_s = 10.0f <= speed_s ? 10.0f : speed_s;
+    action_slot[hand].speed = speed_s;
+after_speed:
+    if (b15 <= cl)
+        action_slot[hand].speed *= field_91f8;
+
+    const float pi = 3.1415927f;
+    if (ch == 0x8d && party_instance_id > -1)
+    {
+        void *group = cur_mission->player_data[party_instance_id >> 4];
+        char *elem = (char *)group + (party_instance_id & 0xf) * 0x94c0;
+        float a = *(float *)(elem + 0x24);
+        face_angle = a;
+        if (a < -pi)
+        {
+            do
+            {
+                a += 2 * pi;
+            } while (a < -pi);
+            face_angle = a;
+        }
+        if (a > pi)
+        {
+            do
+            {
+                a -= 2 * pi;
+            } while (a > pi);
+            face_angle = a;
+        }
+        rglVec3 tv;
+        float cosv;
+        sincosf(a, &tv.x, &cosv);
+        facing.z = 0.0f;
+        facing.y = tv.x * 0.0f + cosv;
+        facing.x = cosv * 0.0f - tv.x;
+        face_heading = *(float *)(elem + 0x74);
+    }
+
+    if (!b17 && (unsigned)(basic_game.mode - 2) < 2)
+    {
+        local_4c[0] = channel;
+        if (local_4c[0] < 0)
+        {
+            int t = (-local_4c[0] & 0xfff) * 2;
+            if (flags & 0x20000000)
+                t |= 1;
+            local_4c[0] = -t;
+        }
+        if ((flags & 0x1000000) == 0 && b16)
+        {
+            local_4d = true;
+            local_4c[1] = 0;
+            local_4c[2] = 5 - (unsigned)(hand == 0);
+            multiplayer_data.set_server_value(local_4c[1], player_index, local_4c[2], local_4c[0], local_4d);
+        }
+        else
+        {
+            local_4c[1] = 0;
+            local_4c[2] = 5 - (unsigned)(hand == 0);
+            multiplayer_data.edit_server_value_without_update(local_4c[1], player_index, local_4c[2],
+                                                              local_4c[0]);
+        }
+    }
+
+    if ((flags & 0x8000000) != 0)
+    {
+        char *e = (char *)input->inner->elems + hand * 0xe0;
+        *(int *)(e + 0x20) = 0;
+        *(int *)(e + 0x24) = 0;
+    }
+
+    if (ch < 0 || hand != 0)
+    {
+        if (hand == 1 && get_weapon_item(0) >= 0)
+        {
+            void *ent = entity_ptrs[hand_index + 9];
+            if (ent != 0 || basic_game.mode != 1)
+            {
+                if (flags & 0x10000000)
+                {
+                    *(int *)((char *)ent + 0x108) = 0;
+                    return 1;
+                }
+                *(int *)((char *)ent + 0x108) = 0xffff;
+            }
+        }
+        return 1;
+    }
+
+    if (!(actions_table->base[ch].data[0xa5] & 4))
+        return 1;
+    if (action_slot[1].state == -1)
+        return 1;
+    int cur = action_slot[1].action_id & 0xfff;
+    if (cur >= uVar14)
+        return 1;
+    if (action_slot[1].channel == -1 && action_slot[1].action_id_b == 0)
+    {
+        if (uVar14 < cur)
+            return 1;
+        action_slot[1].channel = -1;
+        action_slot[1].action_id_b = 0;
+        action_slot[1].action_id = 0;
+        return 1;
+    }
+    if (uVar14 < cur)
+        return 1;
+    int mode = basic_game.mode;
+    action_slot[1].channel = -1;
+    action_slot[1].action_id_b = 0;
+    action_slot[1].action_id = 0;
+    if ((unsigned)(mode - 2) < 2)
+    {
+        local_4c[0] = -((uVar14 * 2) | ((flags & 0x20000000) ? 1 : 0));
+        if ((flags & 0x1000000) == 0 && b16)
+        {
+            local_4d = true;
+            local_4c[2] = 5;
+            local_4c[1] = 0;
+            multiplayer_data.set_server_value(local_4c[1], player_index, local_4c[2], local_4c[0], local_4d);
+        }
+        else
+        {
+            local_4c[2] = 5;
+            local_4c[1] = 0;
+            multiplayer_data.edit_server_value_without_update(local_4c[1], player_index, local_4c[2],
+                                                              local_4c[0]);
+        }
+    }
+    return 1;
 }

@@ -364,6 +364,78 @@ class rglIO_Output_text_file_stream : public rglIO_text_stream
     bool discard; // 0x152
 };
 
+// Binary file output stream with auto-flush. Writes directly to a FILE*, no
+// buffer. operator>> operations are no-ops (cannot read from an output stream).
+class rglOutput_binary_file_stream_auto_flush : public rglIO_binary_stream
+{
+  public:
+    rglOutput_binary_file_stream_auto_flush &operator<<(rglStream_manip const &)
+    {
+        return *this;
+    }
+
+    rglOutput_binary_file_stream_auto_flush &operator<<(rglString const &);
+    rglOutput_binary_file_stream_auto_flush &operator<<(char const *);
+    rglOutput_binary_file_stream_auto_flush &operator<<(unsigned char const &);
+    rglOutput_binary_file_stream_auto_flush &operator<<(int const &);
+    rglOutput_binary_file_stream_auto_flush &operator<<(unsigned int const &);
+    rglOutput_binary_file_stream_auto_flush &operator<<(long long const &);
+    rglOutput_binary_file_stream_auto_flush &operator<<(unsigned long long const &);
+    rglOutput_binary_file_stream_auto_flush &operator<<(bool const &);
+    rglOutput_binary_file_stream_auto_flush &operator<<(float const &);
+    rglOutput_binary_file_stream_auto_flush &operator<<(rglIO_Stream const &);
+
+    rglOutput_binary_file_stream_auto_flush &operator>>(rglStream_manip const &)
+    {
+        return *this;
+    }
+
+    rglOutput_binary_file_stream_auto_flush &operator>>(rglString &)
+    {
+        return *this;
+    }
+
+    rglOutput_binary_file_stream_auto_flush &operator>>(int &)
+    {
+        return *this;
+    }
+
+    rglOutput_binary_file_stream_auto_flush &operator>>(long long &)
+    {
+        return *this;
+    }
+
+    rglOutput_binary_file_stream_auto_flush &operator>>(unsigned int &)
+    {
+        return *this;
+    }
+
+    rglOutput_binary_file_stream_auto_flush &operator>>(unsigned long long &)
+    {
+        return *this;
+    }
+
+    rglOutput_binary_file_stream_auto_flush &operator>>(bool &)
+    {
+        return *this;
+    }
+
+    rglOutput_binary_file_stream_auto_flush &operator>>(float &)
+    {
+        return *this;
+    }
+
+    bool flush()
+    {
+        return false;
+    }
+
+    FILE *m_file;                       // 0x148
+    bool f_150;                         // 0x150
+    bool open;                          // 0x151
+    unsigned long long m_bytes_written; // 0x158
+};
+
 // The engine log (rgl_log.txt).
 extern rglIO_Output_text_file_stream rgl_log;
 

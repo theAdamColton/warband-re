@@ -17,7 +17,7 @@ ARG NODE_VERSION=26.13.1
 
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        ca-certificates libatomic1 binutils curl git tmux less ripgrep jq xz-utils procps file vim-tiny sqlite3 \
+        ca-certificates libatomic1 binutils curl git tmux less ripgrep jq xz-utils procps file vim-tiny sqlite3 python3 python-is-python3 \
  && rm -rf /var/lib/apt/lists/*
 
 RUN curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" \

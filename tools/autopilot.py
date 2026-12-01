@@ -261,11 +261,7 @@ def build_prompt(
 4. **3-STRIKE RULE (critical):** If a function does not `MATCH` after **3** edit-gate iterations, STOP fighting it immediately — remove its body (leave declared-only if needed) and move to the next function. Never burn turns writing brute-force scripts or inspecting compiler internals.
 5. **No `WBRE_WIP`** unless a function is needed by a matching caller in the same TU and is ~99% done. Default for non-matching functions: leave declared-only / omitted.
 6. **Need to inspect a callee or another symbol?** Run `uv run tools/inspect_fn.py <name_or_0xaddr> --limit 3` — do NOT write ad-hoc python/objdump scripts.
-7. **Ship early & clean:** Once all functions above are either `MATCH` or skipped, run the full `uv run tools/gate.py`. If exit 0 and you added >=1 new MATCH:
-   - `git add src/ include/`
-   - `git commit -m "{area}: match {cls} (<count> funcs)"`
-   - `wbre-pr`
-   Then stop and print a 3-line summary (matched list, skipped list, PR branch). Do NOT wait/poll in a loop for mergeq; the driver handles that.
+7. **Ship early & clean:** Once all functions above are either `MATCH` or skipped, run the full `uv run tools/gate.py --fix` and verify exit 0. Then STOP immediately and print a 2-line summary (matched list, skipped list). Do NOT run `git commit`, `wbre-pr`, or `wbre-pr sync` — the driver automatically commits, syncs onto latest master, and submits your PR.
 
 ## Ground-Truth Function Packet (annotated disassembly + Ghidra reading aid)
 {packet}
@@ -474,8 +470,9 @@ def main(argv: list[str] | None = None) -> int:
         log(f"  pi finished in {dur:.0f}s (rc={pi_rc}, timeout={timed_out}): {' | '.join(pi_tail)[:180]}")
 
         # Inspect current tree & gate status
-        # First check if pi already submitted and mergeq already merged!
-        pre_st, pre_msg = wait_for_mergeq(branch, timeout_s=4)
+        # Only check mergeq early if pi already committed & pushed with a clean tree
+        dirty_now = sh(["git", "status", "--porcelain", "--", "src", "include"]).stdout.strip()
+        pre_st, pre_msg = ("", "") if dirty_now else wait_for_mergeq(branch, timeout_s=3)
         merged = False
         added = 0
 

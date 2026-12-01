@@ -209,9 +209,42 @@ class Inspector:
             for addr, name in self.db.execute("SELECT addr, name FROM plt"):
                 self.demangle_by_addr[addr] = f"{name}@plt"
 
+    def _describe_table(self, ea: int, mnemonic: str, scale: int) -> str | None:
+        if ea in self.demangle_by_addr:
+            return self.demangle_by_addr[ea]
+        sec = self.tgt.img.section_of(ea)
+        if sec is None:
+            return None
+        if sec.name.startswith(".rodata"):
+            raw = self.tgt.img.read(ea, 64)
+            if (mnemonic in DOUBLE_OPS or scale == 8) and len(raw) >= 8:
+                if mnemonic in DOUBLE_OPS:
+                    vals = [
+                        round(struct.unpack_from("<d", raw, i)[0], 6) for i in range(0, min(len(raw), 32), 8)
+                    ]
+                    return f".rodata f64[0..{len(vals) - 1}]={vals}"
+                vals = [hex(struct.unpack_from("<Q", raw, i)[0]) for i in range(0, min(len(raw), 32), 8)]
+                return f".rodata u64[0..{len(vals) - 1}]=[{', '.join(vals)}]"
+            if mnemonic in FLOAT_OPS and len(raw) >= 4:
+                vals = [round(struct.unpack_from("<f", raw, i)[0], 6) for i in range(0, min(len(raw), 32), 4)]
+                return f".rodata f32[0..{len(vals) - 1}]={vals}"
+            if scale == 1 and len(raw) >= 4:
+                vals = list(raw[:16])
+                return f".rodata u8[0..{len(vals) - 1}]={vals}"
+            if scale == 2 and len(raw) >= 4:
+                vals = [struct.unpack_from("<h", raw, i)[0] for i in range(0, min(len(raw), 16), 2)]
+                return f".rodata i16[0..{len(vals) - 1}]={vals}"
+            if len(raw) >= 4:
+                vals = [struct.unpack_from("<i", raw, i)[0] for i in range(0, min(len(raw), 32), 4)]
+                return f".rodata i32[0..{len(vals) - 1}]={vals}"
+        return self._describe_addr(ea, mnemonic)
+
     def _describe_addr(self, ea: int, mnemonic: str = "") -> str | None:
         if ea in self.demangle_by_addr:
             return self.demangle_by_addr[ea]
+        if ea in self.by_addr:
+            u = self.by_addr[ea]
+            return f"unnamed_sub @ {ea:#x} ({u['size']}B, likely .part/.cold split)"
         sec = self.tgt.img.section_of(ea)
         if sec is not None and sec.name.startswith(".rodata"):
             raw = self.tgt.img.read(ea, 64)
@@ -259,9 +292,32 @@ class Inspector:
                     desc = self._describe_addr(ea, ins.mnemonic)
                     if desc:
                         notes.append(f"@{ea:#x} = {desc}")
+                elif op.type == X86_OP_MEM and op.mem.base == 0 and op.mem.disp >= 0x400000:
+                    ea = op.mem.disp & 0xFFFFFFFFFFFFFFFF
+                    desc = self._describe_table(ea, ins.mnemonic, op.mem.scale)
+                    if desc:
+                        notes.append(f"@{ea:#x} = {desc}")
             cmt = f"  ; {' | '.join(notes)}" if notes else ""
             lines.append(f"  +{off:03x}  {ins.mnemonic:<7} {ins.op_str}{cmt}")
         return lines
+
+    def unnamed_callees(self, addr: int, max_size: int = 120) -> list[dict]:
+        """Direct unnamed function targets (typically GCC .part/.cold splits) small enough to inline."""
+        if self.db is None:
+            return []
+        rows = self.db.execute(
+            """SELECT DISTINCT e.target_func
+               FROM edges e
+               WHERE e.src_func = ? AND e.target_func IS NOT NULL AND e.target_func != ?
+               ORDER BY e.target_func""",
+            (addr, addr),
+        ).fetchall()
+        out = []
+        for (tf,) in rows:
+            u = self.by_addr.get(tf)
+            if u and not u.get("symbol") and u.get("size", 9999) <= max_size and not is_havok(u):
+                out.append(u)
+        return out[:2]
 
     def callees(self, addr: int) -> list[str]:
         if self.db is None:
@@ -334,6 +390,12 @@ class Inspector:
             parts.append("callees: " + "; ".join(cal))
         parts.append("disasm:")
         parts.extend(self.disasm(addr, size))
+        for sub in self.unnamed_callees(addr):
+            s_addr = int(sub["addr"], 16)
+            parts.append(
+                f"inlined unnamed callee @ {sub['addr']} ({sub['size']}B, likely .part/.cold split):"
+            )
+            parts.extend(self.disasm(s_addr, sub["size"]))
         if show_ghidra:
             gc = self.ghidra_code(addr, max_lines=max_ghidra_lines)
             if gc:

@@ -1,21 +1,38 @@
 // Server_network (multiplayer server).
 
-class MPL_event;
+#include "../../include/rgl_math.h"
 
-// Size pinned to 0x103c8 by the player-array walks in
-// broadcast_event_to_players_on_map / can_view_message; members not yet
-// reconstructed.
+#include <vector>
+
+class MPL_event
+{
+  public:
+    MPL_event();
+    char pad[0x228];
+};
+
+struct Basic_game
+{
+    char pad_0[0x7e30];
+    int mode; // 0x7e30
+    char pad_7e34[0x829c - 0x7e34];
+    int table_sizes[64]; // 0x829c
+};
+extern Basic_game basic_game;
+
+struct Multiplayer_data
+{
+    char pad[0xfdb5c4];
+};
+extern Multiplayer_data multiplayer_data;
+
 class Network_player
 {
   public:
     void add_event_to_send(const MPL_event &e);
-
-  private:
     char pad_[0x103c8];
 };
-
-// Static per-slot player array (249 slots); unexported in the binary.
-extern Network_player network_players[249];
+extern Network_player network_players[251];
 
 class Server_network
 {
@@ -26,22 +43,25 @@ class Server_network
     bool is_auth_code_valid(const int &code);
     void broadcast_event_to_players_on_map(const MPL_event &event);
     float get_network_player_priority_multiplier(const int &a, const int &b) const;
+    void process_viewing_presentation_event(const int &player_idx, const unsigned int &value);
 
   private:
-    int table_data;     // 0x0: default 100000000
-    int table_index_a;  // 0x4: default 0x1c48
-    int table_index_b;  // 0x8: default 0x1c49
-    double range_min;   // 0x10: default -1000.0
-    int state;          // 0x18: default 0
-    void *ptr_a;        // 0x20: default 0
-    void *ptr_b;        // 0x28: default 0
-    void *ptr_c;        // 0x30: default 0
-    void *ptr_d;        // 0x38: default 0
-    void *ptr_e;        // 0x40: default 0
-    void *ptr_f;        // 0x48: default 0
-    int auth_codes[10]; // 0x50: ring buffer
-    int auth_code_pos;  // 0x78
+    int table_data;
+    int table_index_a;
+    int table_index_b;
+    double range_min;
+    int state;
+    void *ptr_a;
+    void *ptr_b;
+    void *ptr_c;
+    void *ptr_d;
+    void *ptr_e;
+    void *ptr_f;
+    int auth_codes[10];
+    int auth_code_pos;
 };
+
+#define PCHAR(idx, off) *(char *)((char *)&multiplayer_data + (long long)(idx) * 0x103c8 + (off))
 
 Server_network::Server_network()
 {
@@ -99,4 +119,9 @@ void Server_network::broadcast_event_to_players_on_map(const MPL_event &event)
 float Server_network::get_network_player_priority_multiplier(const int &a, const int &b) const
 {
     return 1000.0f;
+}
+
+void Server_network::process_viewing_presentation_event(const int &player_idx, const unsigned int &value)
+{
+    PCHAR(player_idx, 0x158 + 0xf558) = (value != 0);
 }

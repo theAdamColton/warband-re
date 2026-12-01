@@ -68,6 +68,7 @@ class Agent
     void get_reload_action(const Item_kind &kind);
     bool is_attack_ready_action(const int &action) const;
     void refill_ammo(int);
+    int get_total_ammo();
     void readjust_position_delta(const float &dt);
     bool is_enemy(const Agent &other) const;
     bool is_friend(const Agent &other) const;

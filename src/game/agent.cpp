@@ -597,6 +597,24 @@ void Agent::refill_ammo(int)
     }
 }
 
+// WBRE_WIP _ZN5Agent14get_total_ammoEv: loop pointer should be based at cur_ammo, and a zero (not n) reaches the sum when max_ammo is 0, 212 vs 207 bytes
+// Ammo left in the ranged-ammo slots (types 5, 6, 10, 18).
+int Agent::get_total_ammo()
+{
+    int total = 0;
+    for (int i = 0; i < 4; i++)
+    {
+        Item &item = item_slot[i];
+        if (item.item_id >= 0)
+        {
+            int t = item_kinds[item.item_id].properties & 0xff;
+            if (t == 10 || t == 5 || t == 6 || t == 18)
+                total += item.max_ammo() - item.b0;
+        }
+    }
+    return total;
+}
+
 void Agent::readjust_position_delta(const float &dt)
 {
     float *p = position_delta;

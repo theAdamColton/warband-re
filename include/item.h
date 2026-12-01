@@ -13,6 +13,8 @@
 #ifndef WBRE_ITEM_H
 #define WBRE_ITEM_H
 
+#include <math.h>
+
 // One entry of the global item-data table; 0xd28 bytes. Named fields sit at
 // their absolute offsets; the rest is opaque padding.
 struct Item_kind
@@ -26,7 +28,8 @@ struct Item_kind
     int accuracy_val; // 0xce8
     char pad_b[0xcf0 - 0xcec];
     int missile_len; // 0xcf0 (Missile::missile_length casts this int to float)
-    char pad_c[0xd28 - 0xcf4];
+    int max_ammo;    // 0xcf4
+    char pad_c[0xd28 - 0xcf8];
     int get_meta_mesh_for_modifier(int kind);
 };
 
@@ -77,6 +80,30 @@ class Item
         };
     };
 };
+
+// WBRE_WIP _ZNK4Item8max_ammoEv: n is spilled across floorf and the epilogue is shrink-wrapped (target keeps n in rbx), 147 vs 140 bytes
+// Ammo capacity; the large bag modifier (42) adds 13%, rounded, at least 1.
+inline int Item::max_ammo() const
+{
+    if (item_id < 0)
+        return 0;
+    int n = item_kinds[item_id].max_ammo;
+    if (n != 0 && kind == 42)
+    {
+        float x = n * 0.13f;
+        float f = floorf(x);
+        int i = (int)f;
+        int bonus;
+        if (x - f <= 0.5f)
+            bonus = i;
+        else
+            bonus = i + 1;
+        if (bonus < 1)
+            bonus = 1;
+        n += bonus;
+    }
+    return n;
+}
 
 // WBRE_WIP _ZNK4Item13max_hitpointsEv: the modifier switch is lowered differently from the original
 inline int Item::max_hitpoints() const

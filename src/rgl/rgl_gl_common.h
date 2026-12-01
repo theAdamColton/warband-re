@@ -45,6 +45,14 @@ void rgl_warning(const char *fmt, ...);
 void rgl_error(const char *fmt, ...);
 void failedAssert(const char *file, int line, const char *msg);
 
+// Threading: rgl_get_thread_id is defined in rgl_thread.cpp; main_thread_id is
+// the id captured at startup and wait_directx_operations drains the queued
+// directx_calls on the main thread. cleanup() compares the current id to the
+// main one before proceeding.
+unsigned int rgl_get_thread_id();
+extern unsigned int main_thread_id;
+void wait_directx_operations();
+
 // The engine's own config singleton (use_ondemand_textures and friends).
 class rglConfig
 {

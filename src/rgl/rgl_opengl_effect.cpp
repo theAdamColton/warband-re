@@ -53,3 +53,20 @@ void rglOpenGL_effect::dump_glsl_to_file(const char *name, const char *data)
     fputs(data, stream);
     fclose(stream);
 }
+
+void rglOpenGL_effect::Release()
+{
+    for (std::map<std::string, unsigned int>::iterator it = m_programs.begin(); it != m_programs.end(); ++it)
+        rgl_gc.delete_program(it->second);
+    m_programs.clear();
+
+    for (std::map<std::string, unsigned int>::iterator it = m_vs_shaders.begin(); it != m_vs_shaders.end();
+         ++it)
+        rgl_gc.delete_shader(it->second);
+    m_vs_shaders.clear();
+
+    for (std::map<std::string, unsigned int>::iterator it = m_fs_shaders.begin(); it != m_fs_shaders.end();
+         ++it)
+        rgl_gc.delete_shader(it->second);
+    m_fs_shaders.clear();
+}

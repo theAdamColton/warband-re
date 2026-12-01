@@ -13,10 +13,15 @@ class rglResource_manager
 {
   public:
     void add_full_loaded_texture(rglTexture *texture);
+    void return_render_target_texture(rglTexture *texture);
+    void return_depth_stencil_surface(rglTexture *texture);
 
   private:
     char pad_[0x760];                                 // 0x00
     std::vector<rglTexture *> m_full_loaded_textures; // 0x760
 };
+
+// The global resource manager; cleanup() returns textures to it.
+extern rglResource_manager rgl_rm;
 
 #endif

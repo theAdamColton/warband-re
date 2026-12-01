@@ -652,6 +652,19 @@ Item Agent::get_shield_on_back() const
     return none;
 }
 
+// WBRE_WIP _ZNK5Agent11is_chargingEv: state lands in edx (target eax) so the false return's xor is hoisted above the 476 test, 107 vs 106 bytes
+// Charging: both action channels in the couched lance pose (132/133) or the
+// charge pose (476), with the hand-1 channel blend above 0.1.
+bool Agent::is_charging() const
+{
+    int state = action_slot[1].state;
+    if (((state == 132 || state == 133) &&
+         (action_slot[1].channel == 132 || action_slot[1].channel == 133)) ||
+        (state == 476 && action_slot[1].channel == 476))
+        return *(float *)((char *)input->inner->elems + 0xe0) > 0.1f;
+    return false;
+}
+
 // WBRE_WIP _ZN5Agent11refill_ammoEi: the inlined Item::refill type test becomes a bit test (target: range tests) and the max_hitpoints modifier switch is threaded differently
 void Agent::refill_ammo(int)
 {

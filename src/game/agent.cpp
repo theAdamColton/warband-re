@@ -2,6 +2,7 @@
 
 #include "../../include/agent.h"
 #include "../../include/mission.h"
+#include "../../include/rgl_random.h"
 
 #include <math.h>
 
@@ -429,4 +430,56 @@ void Agent::handle_couched_lance_readiness(const float &dt)
     }
     if (basic_game.mode != 1 && couched_lance_readiness < 0.01f)
         couched_lance_ready = 0;
+}
+
+// Death animation for a killing blow from attacker_agent_no. Riders fall at
+// random; on foot, a blow from behind, to the head, or to the body each have
+// their own animations.
+// WBRE_WIP _ZN5Agent19get_death_animationERKi: code matches; cold return blocks (0x1b1/0x1ae/0x1ac/dot) are laid out in a different order
+int Agent::get_death_animation(const int &attacker_agent_no)
+{
+    if (horse_agent_no == -1)
+    {
+        rglVec3 attacker_pos;
+        if (cur_mission->agents.is_valid(attacker_agent_no))
+            attacker_pos = cur_mission->agents[attacker_agent_no].position;
+        else
+        {
+            attacker_pos.x = 0.0f;
+            attacker_pos.y = 0.0f;
+            attacker_pos.z = 0.0f;
+        }
+        if ((attacker_pos.x - position.x) * facing.x + (attacker_pos.y - position.y) * facing.y +
+                (attacker_pos.z - position.z) * facing.z >
+            0.0f)
+        {
+            if (last_blow_bone == 9)
+            {
+                if (!last_blow_flag)
+                {
+                    if ((float)(vc_rand() % 15817) / 15817.0f < 0.7f)
+                        return 0x1ac;
+                    return 0x1af;
+                }
+                return 0x1ac;
+            }
+            if (last_blow_bone == 0 || last_blow_bone == 7)
+                return 0x1ae;
+            if (!last_blow_flag &&
+                last_blow_dir.x * body_dir.x + last_blow_dir.y * body_dir.y + last_blow_dir.z * body_dir.z >
+                    0.3f)
+                return 0x1b0;
+            return 0x1ad;
+        }
+        return 0x1b1;
+    }
+    switch (vc_rand() % 3)
+    {
+    case 1:
+        return 0x1b3;
+    case 2:
+        return 0x1b4;
+    default:
+        return 0x1b2;
+    }
 }

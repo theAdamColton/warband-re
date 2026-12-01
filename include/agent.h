@@ -69,6 +69,7 @@ class Agent
     int set_action_channel(const int &hand, const int &channel);
     void handle_couched_lance_readiness(const float &dt);
     void reduce_couched_lance_readiness(const float &max);
+    int get_death_animation(const int &attacker_agent_no);
     bool is_enemy(const Agent &other) const;
     bool is_friend(const Agent &other) const;
 
@@ -95,7 +96,9 @@ class Agent
   private:
     char pad_54[0x74 - 0x54];         // 0x0054
     float face_heading;               // 0x0074
-    char pad_78[0x120 - 0x78];        // 0x0078
+    char pad_78[0x88 - 0x78];         // 0x0078
+    rglVec3 body_dir;                 // 0x0088
+    char pad_98[0x120 - 0x98];        // 0x0098
     int horse_agent_no;               // 0x0120 mount (riders)
     int rider_agent_no;               // 0x0124 (horses)
     char pad_128[0x188 - 0x128];      // 0x0128
@@ -124,7 +127,12 @@ class Agent
     Agent_input_subobj *input;        // 0x0a38
     char pad_a40[0x909c - 0xa40];     // 0x0a40
     int agent_class;                  // 0x909c
-    char pad_90a0[0x91f8 - 0x90a0];   // 0x90a0
+    char pad_90a0[0x9170 - 0x90a0];   // 0x90a0
+    rglVec3 last_blow_dir;            // 0x9170
+    int last_blow_bone;               // 0x9180 0 abdomen, 7 spine, 9 head
+    char pad_9184[0x91a8 - 0x9184];   // 0x9184
+    bool last_blow_flag;              // 0x91a8
+    char pad_91a9[0x91f8 - 0x91a9];   // 0x91a9
     float field_91f8;                 // 0x91f8
     char pad_91fc[0x94c0 - 0x91fc];   // 0x91fc (sizeof(Agent): rglStable_vector stride)
 };

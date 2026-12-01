@@ -44,7 +44,7 @@ class Game
     // Runs a game script command; the script writes its result back through
     // basic_game's scratch register, which the caller reads back. Declared,
     // defined out of line elsewhere.
-    int run_game_script(int command, int a, int b);
+    bool run_game_script(int command, int a, int b);
     // Removes a party from the campaign (by its id); defined out of line.
     void detach_party(int id);
 

@@ -9,6 +9,8 @@
 #include "../../include/basic_game.h"
 
 // External state and helpers that live in other translation units.
+extern const int troop_level_xp[];
+
 struct Module_ini_options
 {
     char pad_0[0xa8]; // 0x00
@@ -94,4 +96,17 @@ int Party::count_members_in_stack(int stack, int kind) const
     if (n < 0)
         n = 0;
     return n;
+}
+
+// Experience a troop needs to upgrade: the script's answer (default 1000), or
+// a fallback from the per-level experience table.
+int Party::troop_get_upgrade_xp(int troop) const
+{
+    Game *game = cur_game;
+    if (troop < 0)
+        return 1000;
+    basic_game.scratch = 1000;
+    if (game->run_game_script(0x2b, troop, 0))
+        return basic_game.scratch;
+    return (int)(troop_level_xp[game->troop_kinds[troop].level + 3] * 0.006f + 30.0f);
 }

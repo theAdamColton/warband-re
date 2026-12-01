@@ -5,10 +5,14 @@ Goal: C++ that GCC 5.4.0 compiles to the **same bytes** as `mb_warband_linux` 1.
 ## Loop
 
 ```
+wbre-pr start <topic>                          # new branch from the latest master
 uv run tools/gate.py --fix src/rgl/foo.cpp     # format, compile, and diff one file/header
 uv run tools/gate.py                           # full merge-queue check (~1 s, cached)
-git switch -c <topic> && git commit -am "..."  # wbre-pr; wbre-pr status; wbre-pr sync
+git commit -am "..." && wbre-pr                # submit; wbre-pr status for the result
 ```
+
+Master is `origin/master`. `wbre-pr sync` fetches it and rebases your branch;
+run it whenever `wbre-pr` says master moved, then re-run the gate.
 
 ## Context
 

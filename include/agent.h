@@ -60,6 +60,9 @@ class Agent
   public:
     int get_currently_being_used_item_id() const;
     Item get_weapon_item(int hand) const;
+    void set_wielded_item(const int &hand, const int &slot);
+    void update_weapons();
+    void sheath_weapons();
     float get_weapon_speed(int hand, bool mounted) const;
     int set_action_channel(const int &hand, const int &channel);
     void handle_couched_lance_readiness(const float &dt);

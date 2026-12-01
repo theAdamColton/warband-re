@@ -618,6 +618,19 @@ Item Agent::get_weapon_item(int hand) const
     return item;
 }
 
+// Empty both hands.
+void Agent::sheath_weapons()
+{
+    int hand, slot;
+    slot = -1;
+    hand = 0;
+    set_wielded_item(hand, slot);
+    slot = -1;
+    hand = 1;
+    set_wielded_item(hand, slot);
+    update_weapons();
+}
+
 int Agent::get_total_ammo()
 {
     int total = 0;

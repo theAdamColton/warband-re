@@ -18,12 +18,11 @@
 struct Item_kind
 {
     char pad_a[0xcb0];
-    unsigned char type; // 0xcb0 (9 marks the class read by set_action_channel)
-    unsigned char pad_cb1;
-    unsigned char flags_cb2; // 0xcb2 (0x10: reload while mounted is unrestricted)
-    char pad_cb3[0xcb8 - 0xcb3];
-    unsigned long long properties; // 0xcb8 (bits 36..39: ranged reload kind)
-    char pad_ce0[0xce8 - 0xcc0];
+    unsigned long long properties;   // 0xcb0 low byte: item type
+    unsigned long long capabilities; // 0xcb8 bits 36..39: ranged reload kind
+    char pad_cc0[0xcd0 - 0xcc0];
+    int hit_points; // 0xcd0
+    char pad_cd4[0xce8 - 0xcd4];
     int accuracy_val; // 0xce8
     char pad_b[0xcf0 - 0xcec];
     int missile_len; // 0xcf0 (Missile::missile_length casts this int to float)
@@ -37,6 +36,11 @@ extern int num_item_kinds;
 class Item
 {
   public:
+    int type() const
+    {
+        return item_kinds[item_id].properties & 0xff;
+    }
+
     // global (out-of-line) methods
     int accuracy() const;
     void assign_item_kind(int kind);
@@ -59,7 +63,6 @@ class Item
     void refill(int new_value);
     void increase_spent_ammo(int n);
 
-  private:
     int item_id; // 0x0
     union
     {
@@ -73,5 +76,71 @@ class Item
         };
     };
 };
+
+// WBRE_WIP _ZNK4Item13max_hitpointsEv: the modifier switch is lowered differently from the original
+inline int Item::max_hitpoints() const
+{
+    if (item_id < 0)
+        return 1;
+    const Item_kind &k = item_kinds[item_id];
+    int hp = k.hit_points;
+    if (hp == 0 && (k.properties & 0xff) == 1)
+        hp = 100;
+    else if (hp == 0)
+        return 0;
+    switch (kind)
+    {
+    case 1:
+        hp -= 56;
+        break;
+    case 5:
+        hp -= 26;
+        break;
+    case 0x12:
+        hp += 10;
+        break;
+    case 0x19:
+        hp += 47;
+        break;
+    case 0x1b:
+        hp += 83;
+        break;
+    case 0x1d:
+        hp += 155;
+        break;
+    case 0x20:
+        hp += 5;
+        break;
+    }
+    if (hp < 1)
+        hp = 1;
+    return hp;
+}
+
+// WBRE_WIP _ZN4Item6refillEi: the original keeps max_hitpoints out of line and reads the type as a byte
+inline void Item::refill(int spent)
+{
+    if (item_id > 0)
+    {
+        int t = item_kinds[item_id].properties & 0xff;
+        if (t == 16 || t == 17 || t == 18 || t == 5 || t == 6 || t == 9 || t == 10)
+        {
+            if (spent == 0)
+                cur_ammo &= 0xffffff00;
+            else
+            {
+                int max = max_ammo();
+                int n = (cur_ammo & 0xff) - spent;
+                if (n < 0)
+                    n = 0;
+                else if (n >= max)
+                    n = max;
+                cur_ammo = (cur_ammo & 0xffffff00) | n;
+            }
+        }
+        else if (t == 1 || t == 7 || t == 19)
+            cur_ammo = (cur_ammo & 0xffff0000) | max_hitpoints();
+    }
+}
 
 #endif

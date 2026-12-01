@@ -8,9 +8,8 @@
 
 #include <vector>
 
+#include "item.h"
 #include "rgl_math.h"
-
-struct Item_kind;
 
 // One entry of the shared `actions` table; 0x148 bytes. The fields the
 // reconstructed code reads sit at 0xa5 (a behaviour flag) and 0x144 (the
@@ -42,13 +41,6 @@ struct Agent_action_slot
     char pad_28[0x30 - 0x28]; // 0x28
 };
 
-// Per-hand equipped-item record, 8 bytes each, at offset 0x9a4.
-struct Agent_item_slot
-{
-    int item_id;        // 0x00
-    unsigned int flags; // 0x04 bits 8..11: reload progress
-};
-
 // Two levels of pointers under the agent's input pointer (0xa38): the inner
 // object exposes the base of a 0xe0-stride array at 0x70.
 struct Agent_input_inner
@@ -73,6 +65,7 @@ class Agent
     void reduce_couched_lance_readiness(const float &max);
     int get_death_animation(const int &attacker_agent_no);
     void get_reload_action(const Item_kind &kind);
+    void refill_ammo(int);
     bool is_enemy(const Agent &other) const;
     bool is_friend(const Agent &other) const;
 
@@ -121,8 +114,8 @@ class Agent
     char pad_8c8[0x980 - 0x8c8];      // 0x08c8
     int team;                         // 0x0980
     char pad_984[0x9a4 - 0x984];      // 0x0984
-    Agent_item_slot item_slot[2];     // 0x09a4 (8 bytes each)
-    char pad_9b4[0xa00 - 0x9b4];      // 0x09b4
+    Item item_slot[4];                // 0x09a4 weapon slots (cur_ammo bits 8..11: reload progress)
+    char pad_9c4[0xa00 - 0x9c4];      // 0x09c4
     int hand_index;                   // 0x0a00
     char pad_a04[0xa10 - 0xa04];      // 0x0a04
     int field_a10;                    // 0x0a10

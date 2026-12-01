@@ -109,26 +109,27 @@ int Agent::set_action_channel(const int &hand, const int &channel)
                 int s = action_slot[1].state;
                 if ((unsigned)(s - 0x1d9) < 2 || s == 0xc4)
                 {
-                    if (hand_index >= 0 && item_kinds[item_slot[hand_index].item_id].type == 9)
+                    if (hand_index >= 0 && (item_kinds[item_slot[hand_index].item_id].properties & 0xff) == 9)
                     {
                         if (s == 0x1d9)
                         {
                             if (action_slot[1].speed > 0.8f)
-                                item_slot[hand_index].flags =
-                                    (item_slot[hand_index].flags & 0xfffff0ff) | 0x200;
+                                item_slot[hand_index].cur_ammo =
+                                    (item_slot[hand_index].cur_ammo & 0xfffff0ff) | 0x200;
                             else if (action_slot[1].speed > 0.33f)
-                                item_slot[hand_index].flags =
-                                    (item_slot[hand_index].flags & 0xfffff0ff) | 0x100;
+                                item_slot[hand_index].cur_ammo =
+                                    (item_slot[hand_index].cur_ammo & 0xfffff0ff) | 0x100;
                         }
                         else if (s == 0x1da)
                         {
                             if (action_slot[1].speed > 0.7f)
-                                item_slot[hand_index].flags =
-                                    (item_slot[hand_index].flags & 0xfffff0ff) | 0x200;
+                                item_slot[hand_index].cur_ammo =
+                                    (item_slot[hand_index].cur_ammo & 0xfffff0ff) | 0x200;
                         }
                         else if (s == 0xc4 && action_slot[1].speed > 0.5f)
                         {
-                            item_slot[hand_index].flags = (item_slot[hand_index].flags & 0xfffff0ff) | 0x100;
+                            item_slot[hand_index].cur_ammo =
+                                (item_slot[hand_index].cur_ammo & 0xfffff0ff) | 0x100;
                         }
                     }
                 }
@@ -498,7 +499,7 @@ void Agent::get_reload_action(const Item_kind &kind)
     }
     else
     {
-        if (kind.flags_cb2 & 0x10)
+        if (kind.properties & 0x100000)
             goto by_kind;
         if (!module_ini_options.field_188)
         {
@@ -507,9 +508,9 @@ void Agent::get_reload_action(const Item_kind &kind)
         }
     }
     if (hand_index >= 0)
-        reload_action = ((item_slot[hand_index].flags & 0xf00) >> 8) + 0x1d9;
+        reload_action = ((item_slot[hand_index].cur_ammo & 0xf00) >> 8) + 0x1d9;
 by_kind:
-    unsigned long long reload_kind = kind.properties & 0xf000000000ULL;
+    unsigned long long reload_kind = kind.capabilities & 0xf000000000ULL;
     if (!reload_kind)
         return;
     switch (reload_kind)
@@ -520,7 +521,7 @@ by_kind:
         else if (hand_index >= 0)
         {
             reload_action = 0xc4;
-            if (item_slot[hand_index].flags & 0xf00)
+            if (item_slot[hand_index].cur_ammo & 0xf00)
                 reload_action = 0x1e3;
         }
         break;
@@ -528,7 +529,23 @@ by_kind:
         if (!module_ini_options.field_194)
             reload_action = 0xc7;
         else if (hand_index >= 0)
-            reload_action = ((item_slot[hand_index].flags & 0xf00) >> 8) + 0x1d9;
+            reload_action = ((item_slot[hand_index].cur_ammo & 0xf00) >> 8) + 0x1d9;
         break;
+    }
+}
+
+// WBRE_WIP _ZN5Agent11refill_ammoEi: the inlined Item::refill type test becomes a bit test (target: range tests) and the max_hitpoints modifier switch is threaded differently
+void Agent::refill_ammo(int)
+{
+    for (int i = 0; i < 4; i++)
+    {
+        Item &item = item_slot[i];
+        if (item.item_id >= 0)
+        {
+            unsigned long long props = item_kinds[item.item_id].properties;
+            int t = props & 0xff;
+            if ((t == 10 || t == 18 || t == 5 || t == 6) && !(props & (1ULL << 34)))
+                item.refill(0);
+        }
     }
 }

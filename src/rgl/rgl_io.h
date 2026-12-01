@@ -410,6 +410,52 @@ class rglIO_Output_text_file_stream : public rglIO_text_stream
     bool discard; // 0x152
 };
 
+// Binary file output stream. operator>> operations are no-ops
+// (cannot read from an output stream).
+class rglOutput_binary_file_stream : public rglIO_binary_stream
+{
+  public:
+    rglOutput_binary_file_stream &operator>>(rglStream_manip const &)
+    {
+        return *this;
+    }
+
+    rglOutput_binary_file_stream &operator>>(rglString &)
+    {
+        return *this;
+    }
+
+    rglOutput_binary_file_stream &operator>>(int &)
+    {
+        return *this;
+    }
+
+    rglOutput_binary_file_stream &operator>>(long long &)
+    {
+        return *this;
+    }
+
+    rglOutput_binary_file_stream &operator>>(unsigned int &)
+    {
+        return *this;
+    }
+
+    rglOutput_binary_file_stream &operator>>(unsigned long long &)
+    {
+        return *this;
+    }
+
+    rglOutput_binary_file_stream &operator>>(bool &)
+    {
+        return *this;
+    }
+
+    rglOutput_binary_file_stream &operator>>(float &)
+    {
+        return *this;
+    }
+};
+
 // Binary file output stream with auto-flush. Writes directly to a FILE*, no
 // buffer. operator>> operations are no-ops (cannot read from an output stream).
 class rglOutput_binary_file_stream_auto_flush : public rglIO_binary_stream

@@ -12,6 +12,7 @@ class rglString
     void clear();
     char *char_p() const; // not reconstructed yet
     char *buffer_p() const;
+    void push_back(const void *data, unsigned int count);
     void ensure_length(unsigned int);         // not reconstructed yet
     void ensure_length_discard(unsigned int); // not reconstructed yet
     char *operator[](unsigned int);           // not reconstructed yet
@@ -29,6 +30,10 @@ class rglString
     rglString &operator=(const rglString &other); // not reconstructed yet
 
   private:
+    friend class rglIO_Stream;
+    friend class rglIO_binary_stream;
+    friend class rglIO_text_stream;
+
     void str_init();
     void ensure_length_impl(unsigned int);
     void ensure_length_discard_impl(unsigned int);

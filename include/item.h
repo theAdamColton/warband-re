@@ -24,7 +24,9 @@ struct Item_kind
     unsigned long long capabilities; // 0xcb8 bits 36..39: ranged reload kind
     char pad_cc0[0xcd0 - 0xcc0];
     int hit_points; // 0xcd0
-    char pad_cd4[0xce8 - 0xcd4];
+    char pad_cd4[0xcd8 - 0xcd4];
+    int speed_rating; // 0xcd8
+    char pad_cdc[0xce8 - 0xcdc];
     int accuracy_val; // 0xce8
     char pad_b[0xcf0 - 0xcec];
     int missile_len; // 0xcf0 (Missile::missile_length casts this int to float)

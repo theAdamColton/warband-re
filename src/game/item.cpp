@@ -25,3 +25,28 @@ void Item::set_modifier(int modifier)
     if (item_id >= 0 && !(item_kinds[item_id].properties & (1ULL << 34)))
         refill(0);
 }
+
+// WBRE_WIP _ZNK4Item12speed_ratingEv: the case blocks come out in reverse order and the default block is aligned (target: not aligned), 100 vs 92 bytes
+// Weapon speed adjusted by the modifier (the high byte of cur_ammo): 3 and 19
+// cost 3, 18 costs 2, 17 adds 1 and 13 adds 3. 100 without an item.
+int Item::speed_rating() const
+{
+    if (item_id < 0)
+        return 100;
+    int speed = item_kinds[item_id].speed_rating;
+    if (speed == 0)
+        return 0;
+    switch ((unsigned)cur_ammo >> 24)
+    {
+    case 3:
+    case 19:
+        return speed - 3;
+    case 13:
+        return speed + 3;
+    case 18:
+        return speed - 2;
+    case 17:
+        return speed + 1;
+    }
+    return speed;
+}

@@ -11,4 +11,12 @@ class rglGame_object
     void _rgl_construct_obj() {}
 };
 
+class rglSimple_game_object
+{
+  public:
+    virtual ~rglSimple_game_object() {}
+    virtual void _rgl_construct_obj() {}
+    virtual void destruct_obj() {}
+};
+
 #endif

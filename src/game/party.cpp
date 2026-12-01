@@ -171,3 +171,18 @@ int Party::count_members(int kind) const
         total += count_members_in_stack(i, kind);
     return total;
 }
+
+// The stack holding the member at the given 0-based rank, counting members
+// of the given kind in stack order; -1 when the party has fewer members.
+int Party::get_stack_with_member_rank(int rank, int kind)
+{
+    int total = 0;
+    for (int i = 0; i < num_stacks; i++)
+    {
+        int n = count_members_in_stack(i, kind);
+        total += n;
+        if (n != 0 && total > rank)
+            return i;
+    }
+    return -1;
+}

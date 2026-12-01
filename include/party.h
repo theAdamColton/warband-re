@@ -42,7 +42,7 @@ class Party
     int count_members(int kind) const;
     void update_speed_multiplier();
     void terminate_party();
-    int get_stack_with_member_rank(int member, int stack);
+    int get_stack_with_member_rank(int rank, int kind);
     void leave_battle();
     int check_sanity();
     float seeing_range();

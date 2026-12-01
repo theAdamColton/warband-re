@@ -20,7 +20,9 @@ struct Troop_kind
     char pad_a[0x29c - 0x269];
     int f29c; // 0x29c
     int f2a0; // 0x2a0
-    char pad_c[0x2e8 - 0x2a4];
+    char pad_c[0x2d8 - 0x2a4];
+    float health; // 0x2d8 hero hit points (percent)
+    char pad_2dc[0x2e8 - 0x2dc];
     int f2e8; // 0x2e8
     char pad_d[0x1070 - 0x2ec];
 };
@@ -49,7 +51,9 @@ class Game
     // Data members (public: script.cpp and the party methods reach them).
     // Offsets are absolute from the object start; access specifiers do not
     // change layout or codegen.
-    char pad_0[0x850];
+    char pad_0[0x74c];
+    int player_troop; // 0x074c
+    char pad_750[0x850 - 0x750];
     Map_event **events; // 0x0850 base of an 8-byte-stride array (leave_battle)
     char pad_858[0x870 - 0x858];
     rglHash_vector<Party> parties; // 0x0870

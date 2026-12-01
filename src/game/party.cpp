@@ -16,6 +16,9 @@ struct Module_ini_options
     int f_b4;         // 0xb4
     int f_b8;         // 0xb8
     int f_bc;         // 0xbc
+    char pad_b8[0xcc - 0xb8];
+    float min_hero_health_to_fight;   // 0xcc a wounded hero below this does not fight
+    float min_player_health_to_fight; // 0xd0 the same for the player
 };
 extern Module_ini_options module_ini_options;
 
@@ -55,4 +58,40 @@ void Party::update_speed_multiplier()
     basic_game.scratch = 100;
     cur_game->run_game_script(0x1e, id, 0);
     speed = (float)basic_game.scratch / 100.0f;
+}
+
+// Members of a stack, filtered by kind: 0x01 not the leader hero (stack 0),
+// 0x02 no heroes, 0x04 no heroes too wounded to fight, 0x08 heroes only,
+// 0x10 no prisoners, 0x20 not the player, 0x100 without the wounded.
+// WBRE_WIP _ZNK5Party22count_members_in_stackEii: block layout (0x2/0x4 hero checks threaded differently), 405 vs 408 bytes
+int Party::count_members_in_stack(int stack, int kind) const
+{
+    const Party_stack &s = stacks[stack];
+    if ((kind & 0x20) && s.troop == cur_game->player_troop)
+        return 0;
+    if (stack == 0 && (kind & 1) && (cur_game->troop_kinds[s.troop].flag_268 & 0x10))
+        return 0;
+    if ((kind & 2) && (cur_game->troop_kinds[s.troop].flag_268 & 0x10))
+        return 0;
+    if (kind & 4)
+    {
+        const Troop_kind &t = cur_game->troop_kinds[s.troop];
+        if (t.flag_268 & 0x10)
+        {
+            float min = s.troop == cur_game->player_troop ? module_ini_options.min_player_health_to_fight
+                                                          : module_ini_options.min_hero_health_to_fight;
+            if (t.health < min)
+                return 0;
+        }
+    }
+    if ((kind & 8) && !(cur_game->troop_kinds[s.troop].flag_268 & 0x10))
+        return 0;
+    if ((kind & 0x10) && (s.flags & 1))
+        return 0;
+    int n = s.cur;
+    if ((kind & 0x100) && !(cur_game->troop_kinds[s.troop].flag_268 & 0x10))
+        n -= s.cap;
+    if (n < 0)
+        n = 0;
+    return n;
 }

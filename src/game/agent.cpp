@@ -852,3 +852,18 @@ void Agent::stop_running_away()
     ai_state = 4;
     decide_ai_simple_behavior();
 }
+
+void Agent::set_hit_points(const float &v)
+{
+    float f = v;
+    hit_points_f = f;
+    hit_points_i = (int)ceilf(f);
+}
+
+int Agent::get_weapon_item_props(int hand) const
+{
+    Item item = get_weapon_item(hand);
+    if (item.item_id < 0)
+        return 0;
+    return (int)item_kinds[item.item_id].properties;
+}

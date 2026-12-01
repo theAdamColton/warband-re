@@ -99,6 +99,17 @@ class Agent
         return status == 1;
     }
 
+    int get_class() const;
+    int attack_dir_to_movement_flag(int const &) const;
+    int defend_dir_to_movement_flag(int const &) const;
+    void update_position_grid_index();
+    void sample_simulation_params(float const &);
+    void process_ai_path(bool const &);
+    float get_eye_height() const;
+    void set_hit_points(float const &);
+    bool is_defend_action(int const &) const;
+    int get_weapon_item_props(int) const;
+
   private:
     friend class Agent_group_class;
 
@@ -137,7 +148,9 @@ class Agent
     std::vector<int> relations;       // 0x01a8 their relation (-1 enemy, 0 neutral, 1 friend)
     char pad_1c0[0x2a8 - 0x1c0];      // 0x01c0
     int controller;                   // 0x02a8 1: AI
-    char pad_2ac[0x2d0 - 0x2ac];      // 0x02ac
+    char pad_2ac[0x2c0 - 0x2ac];      // 0x02ac
+    float height_scale;               // 0x02c0
+    char pad_2c4[0x2d0 - 0x2c4];      // 0x02c4
     int troop_no;                     // 0x02d0
     char pad_2d4[0x2e4 - 0x2d4];      // 0x02d4
     float position_delta[3];          // 0x02e4 eased back towards 0 by readjust_position_delta
@@ -180,7 +193,11 @@ class Agent
     unsigned char alarm_flag;         // 0x0ac8 bit 0: alarm active
     char pad_ac9[0xacc - 0xac9];      // 0x0ac9
     int ai_state;                     // 0x0acc AI behavior state
-    char pad_ad0[0x909c - 0xad0];     // 0x0ad0
+    char pad_ad0[0x8b58 - 0xad0];     // 0x0ad0
+    int field_8b58;                   // 0x8b58
+    char pad_8b5c[0x8b6c - 0x8b5c];   // 0x8b5c
+    unsigned char field_8b6c;         // 0x8b6c
+    char pad_8b6d[0x909c - 0x8b6d];   // 0x8b6d
     int agent_class;                  // 0x909c
     char pad_90a0[0x90e4 - 0x90a0];   // 0x90a0
     int reload_action;                // 0x90e4
@@ -191,7 +208,10 @@ class Agent
     bool last_blow_flag;              // 0x91a8
     char pad_91a9[0x91f8 - 0x91a9];   // 0x91a9
     float field_91f8;                 // 0x91f8
-    char pad_91fc[0x94c0 - 0x91fc];   // 0x91fc (sizeof(Agent): rglStable_vector stride)
+    char pad_91fc[0x92a8 - 0x91fc];   // 0x91fc
+    float hit_points_f;               // 0x92a8
+    int hit_points_i;                 // 0x92ac
+    char pad_92b0[0x94c0 - 0x92b0];   // 0x92b0 (sizeof(Agent): rglStable_vector stride)
 };
 
 #endif

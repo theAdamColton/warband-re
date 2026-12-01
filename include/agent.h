@@ -64,6 +64,7 @@ class Agent
     void set_wielded_item(const int &hand, const int &slot);
     void update_weapons();
     void sheath_weapons();
+    bool has_shield() const;
     float get_weapon_speed(int hand, bool mounted) const;
     int set_action_channel(const int &hand, const int &channel);
     void handle_couched_lance_readiness(const float &dt);

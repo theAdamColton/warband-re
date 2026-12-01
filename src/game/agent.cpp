@@ -646,6 +646,18 @@ void Agent::sheath_weapons()
     update_weapons();
 }
 
+// A shield with hit points left in one of the weapon slots.
+bool Agent::has_shield() const
+{
+    for (int i = 0; i < 4; i++)
+    {
+        int id = item_slot[i].item_id;
+        if (id >= 0 && (item_kinds[id].properties & 0xff) == 7 && (short)item_slot[i].cur_ammo != 0)
+            return true;
+    }
+    return false;
+}
+
 // WBRE_WIP _ZN5Agent14get_total_ammoEv: loop pointer should be based at cur_ammo, and a zero (not n) reaches the sum when max_ammo is 0, 212 vs 207 bytes
 // Ammo left in the ranged-ammo slots (types 5, 6, 10, 18).
 int Agent::get_total_ammo()

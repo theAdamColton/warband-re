@@ -80,11 +80,11 @@ void Server_network::add_auth_code(const int &code)
 
 bool Server_network::is_auth_code_valid(const int &code)
 {
-    int i = 0;
-    while (auth_codes[i] < 1 || auth_codes[i] != code)
+    int *p = auth_codes;
+    while (*p < 1 || *p != code)
     {
-        i++;
-        if (i >= 10)
+        ++p;
+        if (p == auth_codes + 10)
             return false;
     }
     return true;

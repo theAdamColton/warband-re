@@ -7,7 +7,15 @@
 
 class TiXmlDocument;
 class TiXmlElement;
+class TiXmlComment;
+class TiXmlText;
+class TiXmlUnknown;
+class TiXmlDeclaration;
+class TiXmlAttribute;
+class TiXmlAttributeSet;
+class TiXmlVisitor;
 class TiXmlParsingData;
+
 enum TiXmlEncoding
 {
     TIXML_ENCODING_UNKNOWN,
@@ -18,9 +26,19 @@ enum TiXmlEncoding
 class TiXmlString
 {
   public:
+    TiXmlString() : rep_(&nullrep_) {}
     bool empty() const
     {
         return rep_->size == 0;
+    }
+    const char *c_str() const
+    {
+        return rep_->str;
+    }
+    ~TiXmlString()
+    {
+        if (rep_ && rep_ != &nullrep_)
+            delete[] rep_;
     }
 
   private:
@@ -29,6 +47,7 @@ class TiXmlString
         unsigned long size, capacity;
         char str[1];
     };
+    static Rep nullrep_;
     Rep *rep_;
 };
 
@@ -39,6 +58,7 @@ class TiXmlBase
     virtual void Print(FILE *cfile, int depth) const = 0;
     virtual const char *Parse(const char *p, TiXmlParsingData *data, TiXmlEncoding encoding) = 0;
     static int IsAlpha(unsigned char anyByte, TiXmlEncoding encoding);
+    static int IsAlphaNum(unsigned char anyByte, TiXmlEncoding encoding);
 
   protected:
     int row_, col_; // TiXmlCursor location
@@ -56,6 +76,46 @@ class TiXmlNode : public TiXmlBase
     {
         return 0;
     }
+    virtual const TiXmlComment *ToComment() const
+    {
+        return 0;
+    }
+    virtual const TiXmlUnknown *ToUnknown() const
+    {
+        return 0;
+    }
+    virtual const TiXmlText *ToText() const
+    {
+        return 0;
+    }
+    virtual const TiXmlDeclaration *ToDeclaration() const
+    {
+        return 0;
+    }
+    TiXmlDocument *ToDocument()
+    {
+        return 0;
+    }
+    TiXmlElement *ToElement()
+    {
+        return 0;
+    }
+    TiXmlComment *ToComment()
+    {
+        return 0;
+    }
+    TiXmlUnknown *ToUnknown()
+    {
+        return 0;
+    }
+    TiXmlText *ToText()
+    {
+        return 0;
+    }
+    TiXmlDeclaration *ToDeclaration()
+    {
+        return 0;
+    }
     const TiXmlNode *FirstChild() const
     {
         return firstChild;
@@ -65,6 +125,7 @@ class TiXmlNode : public TiXmlBase
         return next;
     }
     const TiXmlElement *FirstChildElement() const;
+    virtual ~TiXmlNode();
 
   protected:
     TiXmlNode *parent; // 0x18
@@ -76,8 +137,61 @@ class TiXmlNode : public TiXmlBase
     TiXmlNode *next; // 0x48
 };
 
-// Overrides matter for codegen: with only TiXmlNode::ToElement visible GCC
-// speculatively devirtualises calls to it; the original TU saw these too.
+class TiXmlAttribute : public TiXmlBase
+{
+  public:
+    const TiXmlAttribute *Next() const;
+    const TiXmlAttribute *Previous() const;
+    void Print(FILE *cfile, int depth) const
+    {
+        Print(cfile, depth, 0);
+    }
+    void Print(FILE *cfile, int depth, TiXmlString *str) const;
+    virtual const char *Parse(const char *p, TiXmlParsingData *data, TiXmlEncoding encoding);
+    int IntValue() const;
+    double DoubleValue() const;
+    TiXmlDocument *GetDocument() const
+    {
+        return document;
+    }
+    ~TiXmlAttribute();
+
+  private:
+    TiXmlDocument *document; // 0x18
+    TiXmlString name;        // 0x20
+    TiXmlString value;       // 0x28
+    TiXmlAttribute *prev;    // 0x30
+    TiXmlAttribute *next;    // 0x38
+};
+
+class TiXmlAttributeSet
+{
+  public:
+    TiXmlAttributeSet();
+    ~TiXmlAttributeSet();
+    TiXmlAttribute *Find(const char *name) const;
+    TiXmlAttribute *FindOrCreate(const char *name);
+    bool Add(TiXmlAttribute *attribute);
+    bool Remove(TiXmlAttribute *attribute);
+
+  private:
+    TiXmlAttribute sentinel; // 0x00
+};
+
+class TiXmlVisitor
+{
+  public:
+    virtual ~TiXmlVisitor();
+    virtual bool VisitEnter(const TiXmlDocument &doc);
+    virtual bool VisitExit(const TiXmlDocument &doc);
+    virtual bool VisitEnter(const TiXmlElement &element, const TiXmlAttribute *attribute);
+    virtual bool VisitExit(const TiXmlElement &element);
+    virtual bool Visit(const TiXmlDeclaration &declaration);
+    virtual bool Visit(const TiXmlText &text);
+    virtual bool Visit(const TiXmlComment &comment);
+    virtual bool Visit(const TiXmlUnknown &unknown);
+};
+
 class TiXmlElement : public TiXmlNode
 {
   public:
@@ -85,6 +199,15 @@ class TiXmlElement : public TiXmlNode
     {
         return this;
     }
+    TiXmlElement *ToElement()
+    {
+        return this;
+    }
+    void ClearThis();
+    ~TiXmlElement();
+
+  private:
+    TiXmlAttributeSet attributeSet; // 0x50
 };
 
 class TiXmlDocument : public TiXmlNode
@@ -94,19 +217,72 @@ class TiXmlDocument : public TiXmlNode
     {
         return this;
     }
+    TiXmlDocument *ToDocument()
+    {
+        return this;
+    }
+    bool LoadFile(TiXmlEncoding encoding = TIXML_ENCODING_UNKNOWN);
+    bool LoadFile(const char *filename, TiXmlEncoding encoding = TIXML_ENCODING_UNKNOWN);
+    bool SaveFile() const;
+    bool SaveFile(const char *filename) const;
+    bool SaveFile(FILE *file) const;
+    ~TiXmlDocument();
 };
 
-class TiXmlAttribute : public TiXmlBase
+class TiXmlComment : public TiXmlNode
 {
   public:
-    const TiXmlAttribute *Next() const;
+    virtual const TiXmlComment *ToComment() const
+    {
+        return this;
+    }
+    TiXmlComment *ToComment()
+    {
+        return this;
+    }
+    bool Accept(TiXmlVisitor *visitor) const;
+    ~TiXmlComment() {}
+};
 
-  private:
-    TiXmlDocument *document; // 0x18
-    TiXmlString name;        // 0x20
-    TiXmlString value;       // 0x28
-    TiXmlAttribute *prev;
-    TiXmlAttribute *next; // 0x38
+class TiXmlText : public TiXmlNode
+{
+  public:
+    virtual const TiXmlText *ToText() const
+    {
+        return this;
+    }
+    TiXmlText *ToText()
+    {
+        return this;
+    }
+    bool Accept(TiXmlVisitor *visitor) const;
+    ~TiXmlText() {}
+};
+
+class TiXmlUnknown : public TiXmlNode
+{
+  public:
+    virtual const TiXmlUnknown *ToUnknown() const
+    {
+        return this;
+    }
+    TiXmlUnknown *ToUnknown()
+    {
+        return this;
+    }
+};
+
+class TiXmlDeclaration : public TiXmlNode
+{
+  public:
+    virtual const TiXmlDeclaration *ToDeclaration() const
+    {
+        return this;
+    }
+    TiXmlDeclaration *ToDeclaration()
+    {
+        return this;
+    }
 };
 
 #endif

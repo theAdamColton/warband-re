@@ -28,6 +28,12 @@ class rglTexture : public rglResource
     void delete_full();
     void _delete_Imp();
 
+    // Any of the animation flag bits (0x0f000000) is set.
+    bool is_animated() const
+    {
+        return (m_flags & 0xf000000) != 0;
+    }
+
   private:
     char pad1_[0x0c];             // 0xa0 end of the rglResource base
     unsigned char m_loaded;       // 0xac

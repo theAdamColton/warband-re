@@ -2,6 +2,8 @@
 
 #include "rgl_scene.h"
 
+#include "rgl_entity.h"
+
 void rglScene::add_existing_entity(rglEntity *entity)
 {
     if (entity != 0)

@@ -1,21 +1,13 @@
-// Reconstructed rglScene and rglEntity: the scene / live-entity container.
-// Layouts are pinned to the disassembly: rglEntity carries its owning scene
-// pointer (offset 0x8) and its index within the scene (offset 0x10); rglScene
-// carries the entity pointer vector at 0xf8 and the entity count at 0x128.
+// Reconstructed rglScene: the scene / live-entity container. The layout is
+// pinned to the disassembly: the entity pointer vector at 0xf8 and the entity
+// count at 0x128. rglEntity (rgl_entity.h) points back at its scene.
 
 #ifndef WBRE_RGL_SCENE_H
 #define WBRE_RGL_SCENE_H
 
 #include <vector>
 
-class rglScene;
-
-struct rglEntity
-{
-    char pad_[8];      // 0x00 vtable slot
-    rglScene *m_scene; // 0x08
-    int m_index;       // 0x10
-};
+class rglEntity;
 
 class rglScene
 {
@@ -27,6 +19,11 @@ class rglScene
     std::vector<rglEntity *> m_entities; // 0xf8
     char pad_b_[0x18];                   // 0x110
     int m_entity_count;                  // 0x128
+    char pad_12c[0x3f0 - 0x12c];         // 0x12c
+
+  public:
+    float
+        lod_quality_scale; // 0x3f0 entity LOD quality at distance 1 (quality falls off with distance squared)
 };
 
 #endif

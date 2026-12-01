@@ -1,25 +1,10 @@
-// Key input: the engine's key state (rgl_keys) and the game's control
-// bindings (game_keys), each control bound to a primary and a secondary key.
+// The game's control bindings (game_keys): each control is bound to a
+// primary and a secondary key, tested against the engine's rgl_keys.
 
 #ifndef WBRE_GAME_KEYS_H
 #define WBRE_GAME_KEYS_H
 
-// 0xc78 bytes.
-class rglKeys
-{
-  public:
-    int down[0x100];     // 0x000 key held this frame
-    int was_down[0x100]; // 0x400 key held last frame
-    char pad_800[0xc78 - 0x800];
-
-    // Pressed this frame, not held last frame.
-    bool clicked(int key) const
-    {
-        return key >= 0 && down[key] && !was_down[key];
-    }
-};
-
-extern rglKeys rgl_keys;
+#include "../src/rgl/rgl_keys.h"
 
 class Game_keys
 {

@@ -9,6 +9,8 @@
 class rglGraphics_context
 {
   public:
+    ~rglGraphics_context();
+
     // Deferred resource-deletion queue entry points (bodies in
     // rgl_graphics_context.cpp); other units call these on the global rgl_gc.
     void delete_buffers(unsigned int id);
@@ -17,6 +19,10 @@ class rglGraphics_context
     void delete_shader(unsigned int id);
     void delete_program(unsigned int id);
 
+    void set_sampler_state(int unit, int handle, SamplerState *state, unsigned int flags);
+    int set_depth_stencil_surface(int);
+    void set_diffuse_texture_earlyz(int handle);
+
     bool check_msaa_supported(_D3DMULTISAMPLE_TYPE, _D3DFORMAT, _D3DFORMAT, bool);
     int set_scissor_rect(const tagRECT *rect);
     void set_alpha_test_mode(int mode);
@@ -24,16 +30,26 @@ class rglGraphics_context
     void update_supported_pure_msaa_array();
 
   private:
-    char pad_a_[0x48];       // 0x00
-    int m_alpha_test_mode;   // 0x48
-    char pad_b_[0x23c];      // 0x4c
-    void *m_postfx_msaa_src; // 0x288
-    void *m_postfx_msaa;     // 0x290
-    char pad_c_[0x08];       // 0x298
-    void *m_pure_msaa_src;   // 0x2a0
-    void *m_pure_msaa;       // 0x2a8
-    char pad_d_[0x260];      // 0x2b0
-    float m_alpha_ref;       // 0x510
+    char pad_a_[0x48];                     // 0x00
+    int m_alpha_test_mode;                 // 0x48
+    char pad_b1_[0x1a0 - 0x4c];            // 0x4c
+    SamplerState *m_diffuse_sampler_state; // 0x1a0
+    char pad_b2_[0x288 - 0x1a8];           // 0x1a8
+    void *m_postfx_msaa_src;               // 0x288
+    void *m_postfx_msaa;                   // 0x290
+    char pad_c_[0x08];                     // 0x298
+    void *m_pure_msaa_src;                 // 0x2a0
+    void *m_pure_msaa;                     // 0x2a8
+    char pad_d_[0x260];                    // 0x2b0
+    float m_alpha_ref;                     // 0x510
 };
+
+inline rglGraphics_context::~rglGraphics_context()
+{
+    if (m_pure_msaa_src)
+        operator delete(m_pure_msaa_src);
+    if (m_postfx_msaa_src)
+        operator delete(m_postfx_msaa_src);
+}
 
 #endif

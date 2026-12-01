@@ -33,6 +33,9 @@ rglTGA_loader::~rglTGA_loader()
         delete[] header;
 }
 
+// ReadHeader, LoadTgaPalette, BGRtoRGB, FlipImg are declared-only (not yet
+// byte-matched; see /tmp/wbre_majordomo/rgl_graphics_remaining.txt).
+
 int rglTGA_loader::LoadRawData()
 {
     if (data != NULL)

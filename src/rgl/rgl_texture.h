@@ -19,7 +19,7 @@ class rglTexture
     unsigned int get_cube_handle();
     unsigned int get_depth_stencil_handle();
     unsigned int get_top_surface();
-    int get_cur_handle0();
+    unsigned int get_cur_handle0();
     void is_ondemand_texture_calc();
     void delete_full();
 

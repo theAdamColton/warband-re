@@ -1,8 +1,8 @@
 // Reconstructed rglGraphics_context member functions.
 //
-// The delete_*() setters are not reconstructed: the target emits them in C++11
-// mode (they call std::vector<directx_thread_call>::emplace_back), which the
-// gnu++98 match build cannot reproduce.
+// The delete_*() methods are not reconstructed: the target calls
+// std::vector<directx_thread_call>::emplace_back (a C++11 library feature),
+// which the gnu++98 match build cannot reproduce.
 
 #include "rgl_graphics_context.h"
 

@@ -19,6 +19,9 @@ use these legitimately):
   flatten, hot, cold, optimize. If the original really used one, a human
   adds the exception here with the evidence.
 - lint/format suppressions in comments: NOLINT, clang-format off
+- a malformed work-in-progress marker. The form is
+  `// WBRE_WIP <mangled symbol>: <what differs>`; the gate compiles a marked
+  function (so its file keeps its real call sites) but doesn't count it
 
 Usage: uv run tools/lint_src.py [PATH ...]    (exit 1 on any finding)
 """
@@ -63,6 +66,13 @@ STRICT_RAW = [
     (re.compile(r"clang-format\s+off"), "clang-format off"),
 ]
 STRICT_DIRS = ("src", "include")
+WIP_RE = re.compile(r"^[ \t]*//[ \t]*WBRE_WIP[ \t]+(_Z\w+|[A-Za-z_]\w*)[ \t]*:[ \t]*\S", re.MULTILINE)
+WIP_ANY = re.compile(r"WBRE_WIP")
+
+
+def wip_markers(text: str) -> set[str]:
+    """Symbols named by well-formed `// WBRE_WIP <symbol>: <reason>` lines."""
+    return set(WIP_RE.findall(text))
 
 
 def strip(src: str) -> str:
@@ -104,6 +114,14 @@ def lint_text(text: str, strict: bool = False) -> list[tuple[int, str]]:
         for rx, msg in rules:
             for m in rx.finditer(body.replace("\\\n", "  ")):
                 found.append((body.count("\n", 0, m.start()) + 1, msg))
+    if strict:
+        good = {text.count("\n", 0, m.start()) for m in WIP_RE.finditer(text)}
+        for m in WIP_ANY.finditer(text):
+            line = text.count("\n", 0, m.start())
+            if line not in good:
+                found.append(
+                    (line + 1, "malformed marker: use `// WBRE_WIP <mangled symbol>: <what differs>`")
+                )
     return sorted(found)
 
 

@@ -85,3 +85,11 @@ def test_strict_dirs():
     assert lint_src.is_strict(wbre_config.ROOT / "src" / "rgl" / "x.cpp")
     assert lint_src.is_strict(wbre_config.ROOT / "include" / "x.h")
     assert not lint_src.is_strict(wbre_config.ROOT / "hook" / "wbre_loader.cpp")
+
+
+def test_wip_markers():
+    text = "// WBRE_WIP _ZN1A1fEv: loop order differs\n  //WBRE_WIP g : x\nint WBRE_WIPx;\n"
+    assert lint_src.wip_markers(text) == {"_ZN1A1fEv", "g"}
+    assert [line for line, _ in lint_src.lint_text(text, strict=True)] == [3]
+    assert lint_src.lint_text("// WBRE_WIP _Z1fv\n", strict=True)  # no reason given
+    assert not lint_src.lint_text("// WBRE_WIP _Z1fv\n", strict=False)

@@ -148,10 +148,26 @@ this repo read-only as `origin`. No E2E inside (no GPU or gamescope).
 
 Agents follow `AGENTS.md` and submit with `wbre-pr`, which pushes to a local
 forge. `tools/mergeq.py` fetches each PR. It rejects changes outside
-`src/`/`include/`, rebases, runs `tools/gate.py` (clang-format, strict
-`lint_src`, all `src/` functions MATCH; cached per file by content, so a
-one-file PR takes about a second) and checks that no reconstructed function
-was lost. Then it fast-forwards `master`. If `master` is checked out, it uses
+`src/`/`include/`, rebases, runs `tools/gate.py` and checks that no matched
+function was lost.
+
+`tools/gate.py` checks:
+
+- clang-format and strict `lint_src`;
+- every `src/` function MATCHes with the original's binding: weak = inline in
+  a header, global = out of line in a `.cpp`;
+- headers (`.h`/`.hpp`; `.inl` fragments only through an includer) are
+  compiled alone with `-fkeep-inline-functions`, as for `libwbre.so`;
+- a function marked `// WBRE_WIP <symbol>: <why>` (in its file or an
+  included header) is compiled but neither counted nor hooked, and must not
+  match yet;
+- results are cached per file by content, including local includes found
+  via `-iquote`/`-I`, so a one-file PR takes about a second.
+
+`uv run tools/gate.py [--fix] FILE...` checks only those files, uncached,
+listing each function with its diff.
+
+After the gate, the merge queue fast-forwards `master`. If `master` is checked out, it uses
 `merge --ff-only`, so overlapping uncommitted edits make it wait. PR code is
 only compiled and parsed on the host, never run. Results go to
 `build/mergeq/status/` (`wbre-pr status` inside).

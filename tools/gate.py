@@ -1,19 +1,32 @@
 """Fast merge gate for src/ and include/ (what tools/mergeq.py runs, and what agents run locally).
 
-  uv run tools/gate.py [--base REV] [--json OUT] [-j N]
+  uv run tools/gate.py [--fix] [--base REV] [--json OUT] [-j N]    the whole gate
+  uv run tools/gate.py [--fix] FILE...      the inner loop: these files only, uncached,
+                                            every function's status and full diffs
 
 Checks only what a src/include change can affect:
 
-1. clang-format on the changed C++ files (all of them without --base)
+1. clang-format on the changed C++ files (all of them without --base);
+   --fix runs `clang-format -i` on them first
 2. strict lint_src on every src/ and include/ file (a text scan)
-3. every src/*.cpp compiles with config/build.toml's flags, maps at least one
-   global function to the target, and every such function MATCHes
+3. every src/*.cpp compiles with config/build.toml's flags; every .h/.hpp in
+   src/ and include/ compiles on its own with -fkeep-inline-functions (so
+   every inline body is emitted; headers must be self-contained, .inl
+   fragments are checked through the header that includes them). Each
+   function that maps to an in-scope target function must have the
+   original's binding (weak = inline in a class/header or a template,
+   global = out of line in a .cpp) and MATCH, unless the file or one of its
+   includes marks it `// WBRE_WIP <symbol>: <what differs>`: then it is
+   compiled (its callers keep their real call sites) but not counted, and it
+   must not match (remove the marker once it does). A .cpp needs at least
+   one counted function.
 
 Step 3 is cached per file in build/gate/cache, keyed by the file, its
-transitive "local" includes, the flags, and the comparator, so a PR that
-touches one file recompiles one file (~0.2 s). Prints the result; --json
-writes {"ok", "funcs": [matched symbols], "failures"} for the merge queue.
-The full suite (tools/check.py) stays a human-side check.
+transitive local includes (resolved like GCC: the file's directory, then the
+-iquote/-I directories in the flags), the flags, units.json and the
+comparator, so a PR that touches one file recompiles one file (~0.2 s).
+--json writes {"ok", "funcs": [matched symbols], "wip", "failures"} for the
+merge queue. The full suite (tools/check.py) stays a human-side check.
 """
 
 from __future__ import annotations
@@ -26,8 +39,12 @@ import re
 import subprocess
 import sys
 import time
+from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+from elftools.elf.elffile import ELFFile
+from elftools.elf.sections import SymbolTableSection
 
 import build_wbre
 import compare
@@ -38,52 +55,133 @@ ROOT = wbre_config.ROOT
 CACHE = ROOT / "build" / "gate" / "cache"
 OBJ = ROOT / "build" / "gate" / "obj"  # inside the repo: the docker toolchain only mounts the repo
 GXX = str(ROOT / "tools" / "bin" / "wbre-g++")
-INCLUDE_RE = re.compile(rb'^\s*#\s*include\s*"([^"]+)"', re.MULTILINE)
-GATE_VERSION = b"1"  # bump when the per-file check changes
+CPP = {".c", ".cc", ".cpp", ".cxx"}
+STANDALONE = build_wbre.HEADER_SUFFIXES  # .inl fragments are checked through their includer
+INCLUDE_RE = re.compile(rb'^\s*#\s*include\s*([<"])([^">]+)[">]', re.MULTILINE)
+GATE_VERSION = b"3"  # bump when the per-file check changes
+HEADER_FLAGS = build_wbre.HEADER_FLAGS
+OUT_OF_SCOPE = build_wbre.OUT_OF_SCOPE
+SHAPE = {
+    "weak": "define it inline (in the class body in a header) or as a template",
+    "global": "define it out of line in a .cpp, not inline",
+}
 
 
-def includes(src: Path, seen: set[Path] | None = None) -> set[Path]:
-    """Transitive quote-includes resolved relative to the including file (no -I for src/)."""
+def include_dirs(flags: list[str]) -> tuple[list[Path], list[Path]]:
+    """(-iquote dirs, -I dirs) from compiler flags, relative to the repo root."""
+    quote: list[Path] = []
+    angle: list[Path] = []
+    it = iter(flags)
+    for f in it:
+        for opt, out in (("-iquote", quote), ("-I", angle)):
+            if f == opt:
+                out.append((ROOT / next(it, "")).resolve())
+            elif f.startswith(opt):
+                out.append((ROOT / f[len(opt) :]).resolve())
+    return quote, angle
+
+
+def includes(src: Path, flags: Sequence[str] = (), seen: set[Path] | None = None) -> set[Path]:
+    """Transitive includes that resolve to a file in the tree, searched as GCC does:
+    "x" in the including file's directory, then -iquote, then -I; <x> in -I only.
+    Anything else is a system header of the pinned toolchain (part of the flags' meaning)."""
     seen = set() if seen is None else seen
+    quote, angle = include_dirs(list(flags))
     for m in INCLUDE_RE.finditer(src.read_bytes()):
-        h = (src.parent / m.group(1).decode()).resolve()
-        if h.is_file() and h not in seen:
-            seen.add(h)
-            includes(h, seen)
+        name = m.group(2).decode()
+        dirs = [src.parent, *quote, *angle] if m.group(1) == b'"' else angle
+        for d in dirs:
+            h = (d / name).resolve()
+            if h.is_file():
+                if h not in seen:
+                    seen.add(h)
+                    includes(h, flags, seen)
+                break
     return seen
 
 
 def cache_key(src: Path, flags: list[str], salt: bytes) -> str:
     h = hashlib.sha256(salt + "\0".join(flags).encode() + b"\0" + src.read_bytes())
-    for inc in sorted(includes(src)):
+    for inc in sorted(includes(src, flags)):
         h.update(b"\0" + os.path.relpath(inc, src.parent).encode() + b"\0" + inc.read_bytes())
     return h.hexdigest()[:32]
 
 
-def check_file(src: Path, flags: list[str], key: str, tgt: compare.Target) -> dict:
+def bindings(obj: Path) -> dict[str, str]:
+    """Defined global/weak function name -> 'global' | 'weak'."""
+    with obj.open("rb") as f:
+        symtab = ELFFile(f).get_section_by_name(".symtab")
+        assert isinstance(symtab, SymbolTableSection)
+        return {
+            s.name: s["st_info"]["bind"].removeprefix("STB_").lower()
+            for s in symtab.iter_symbols()
+            if s["st_info"]["type"] == "STT_FUNC"
+            and s["st_info"]["bind"] in ("STB_GLOBAL", "STB_WEAK")
+            and s["st_shndx"] != "SHN_UNDEF"
+        }
+
+
+def check_file(src: Path, flags: list[str], key: str, tgt: compare.Target, units: dict[int, dict]) -> dict:
+    """{"ok", "funcs": counted (matching) symbols, "wip": marked symbols, "lines": per-function
+    status, "error"}."""
+    header = src.suffix not in CPP
+    own_wip = lint_src.wip_markers(src.read_text(errors="replace"))
+    wip = own_wip | {
+        s for inc in includes(src, flags) for s in lint_src.wip_markers(inc.read_text(errors="replace"))
+    }
     obj = OBJ / f"{key}.o"
     obj.parent.mkdir(parents=True, exist_ok=True)
-    r = subprocess.run(
-        [GXX, *flags, "-c", str(src), "-o", str(obj)], capture_output=True, text=True, check=False
-    )
+    cmd = [GXX, *flags, *(HEADER_FLAGS if header else []), "-c", str(src), "-o", str(obj)]
+    r = subprocess.run(cmd, capture_output=True, text=True, check=False, cwd=ROOT)
     if r.returncode:
-        return {"ok": False, "funcs": [], "error": f"compile failed:\n{r.stderr.strip()}"}
+        hint = "\n(headers are compiled on their own: include what they use)" if header else ""
+        return {
+            "ok": False,
+            "funcs": [],
+            "wip": [],
+            "lines": [],
+            "error": f"compile failed:\n{r.stderr.strip()}{hint}",
+        }
+    funcs: list[str] = []
+    marked: list[str] = []
+    lines: list[str] = []
+    bad: list[str] = []
     try:
         of = compare.ObjFile(obj)
-        funcs = [n for n in build_wbre.defined_functions(obj, weak=False) if tgt.locate(n)]
-        bad = []
-        for n in funcs:
-            addr, size = tgt.locate(n) or (0, 0)
-            res = compare.compare(of.func(n), tgt, addr, size)
-            if res.status != "MATCH":
-                bad.append(compare.render(res))
+        defined = bindings(obj)
+        for n in sorted(own_wip - set(defined)):
+            bad.append(f"{n}: WBRE_WIP marker for a function this file doesn't define")
+        for n, bind in sorted(defined.items()):
+            loc = tgt.locate(n)
+            u = units.get(loc[0]) if loc else None
+            if loc is None or u is None or u["category"] in OUT_OF_SCOPE:
+                continue
+            if header and bind == "global":
+                err = f"{n}: a non-inline function defined in a header; move it to a .cpp"
+            elif u["binding"] and bind != u["binding"]:
+                err = f"{n}: ours is {bind}, the original {u['binding']}: {SHAPE[u['binding']]}"
+            else:
+                res = compare.compare(of.func(n), tgt, *loc)
+                if n in wip:
+                    marked.append(n)
+                    if res.status == "MATCH":
+                        err = f"{n}: MATCHes now; remove its WBRE_WIP marker"
+                    else:
+                        lines.append(f"WIP   {n}")
+                        continue
+                elif res.status != "MATCH":
+                    err = compare.render(res)
+                else:
+                    funcs.append(n)
+                    lines.append(f"MATCH {n}")
+                    continue
+            bad.append(err)
+            lines.append(f"FAIL  {n}")
     finally:
         obj.unlink(missing_ok=True)
-    if not funcs:
-        return {"ok": False, "funcs": [], "error": "no global function maps to the target"}
-    if bad:
-        return {"ok": False, "funcs": [], "error": "\n\n".join(bad)}
-    return {"ok": True, "funcs": sorted(funcs), "error": ""}
+    if not funcs and not header and not bad:
+        bad.append("no counted function: a .cpp needs at least one function that MATCHes")
+    return {"ok": not bad, "funcs": funcs, "wip": marked, "lines": lines, "error": "\n\n".join(bad)}
 
 
 def changed_files(base: str) -> list[Path]:
@@ -97,9 +195,15 @@ def changed_files(base: str) -> list[Path]:
     return [ROOT / p for p in out]
 
 
+def load_units(path: Path) -> dict[int, dict]:
+    return {int(u["addr"], 16): u for u in json.loads(path.read_text())["functions"]}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("files", nargs="*", type=Path, help="check only these (uncached, verbose)")
     ap.add_argument("--base", help="only clang-format files changed since this rev")
+    ap.add_argument("--fix", action="store_true", help="clang-format -i the checked files first")
     ap.add_argument("--json", type=Path)
     ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 4)
     a = ap.parse_args(argv)
@@ -107,7 +211,14 @@ def main(argv: list[str] | None = None) -> int:
     failures: list[str] = []
 
     cxx = lint_src.files([ROOT / "src", ROOT / "include"])
-    fmt = [f for f in changed_files(a.base) if f.suffix in lint_src.SUFFIXES] if a.base else cxx
+    if a.files:
+        fmt = [f.resolve() for f in a.files]
+    elif a.base:
+        fmt = [f for f in changed_files(a.base) if f.suffix in lint_src.SUFFIXES]
+    else:
+        fmt = cxx
+    if fmt and a.fix:
+        subprocess.run(["clang-format", "-i", *map(str, fmt)], check=False)
     if fmt:
         r = subprocess.run(
             ["clang-format", "--dry-run", "--Werror", *map(str, fmt)],
@@ -116,31 +227,46 @@ def main(argv: list[str] | None = None) -> int:
             check=False,
         )
         if r.returncode:
-            failures.append(f"clang-format (fix: clang-format -i FILE):\n{r.stderr.strip()}")
-    for f in cxx:
+            failures.append(f"clang-format (fix: uv run tools/gate.py --fix):\n{r.stderr.strip()}")
+    for f in fmt if a.files else cxx:
         for line, msg in lint_src.lint_text(f.read_text(errors="replace"), strict=True):
             failures.append(f"lint_src: {f.relative_to(ROOT)}:{line}: {msg}")
 
     cfg = build_wbre.load_build_config()
+    units_path = ROOT / "build" / "units.json"
     salt = GATE_VERSION + b"\0" + (ROOT / "tools" / "compare.py").read_bytes()
+    salt += b"\0" + hashlib.sha256(units_path.read_bytes()).digest()
+    if a.files:
+        sources = [f.resolve() for f in a.files if f.suffix in CPP | STANDALONE]
+    else:
+        sources = sorted((ROOT / "src").rglob("*.cpp")) + [f for f in cxx if f.suffix in STANDALONE]
     jobs = []
-    for src in sorted((ROOT / "src").rglob("*.cpp")):
+    for src in sources:
         flags = [*cfg["flags"]["src"], *build_wbre.tu_flags(cfg, src)]
         jobs.append((src, flags, cache_key(src, flags, salt)))
-    todo = [j for j in jobs if not (CACHE / f"{j[2]}.json").exists()]
+    todo = jobs if a.files else [j for j in jobs if not (CACHE / f"{j[2]}.json").exists()]
+    results: dict[str, dict] = {}
     if todo:
-        tgt = compare.Target(wbre_config.require_target(wbre_config.load()), ROOT / "build" / "units.json")
+        tgt = compare.Target(wbre_config.require_target(wbre_config.load()), units_path)
+        units = load_units(units_path)
         CACHE.mkdir(parents=True, exist_ok=True)
         with ThreadPoolExecutor(a.jobs) as ex:
             for (_src, _flags, key), res in zip(
-                todo, ex.map(lambda j: check_file(*j, tgt), todo), strict=True
+                todo, ex.map(lambda j: check_file(*j, tgt, units), todo), strict=True
             ):
+                results[key] = res
                 (CACHE / f"{key}.json").write_text(json.dumps(res))
-    funcs: list[str] = []
+    funcs: set[str] = set()  # an inline function is emitted by its header and by every user
+    wip: set[str] = set()
     for src, _flags, key in jobs:
-        res = json.loads((CACHE / f"{key}.json").read_text())
+        res = results.get(key) or json.loads((CACHE / f"{key}.json").read_text())
+        if a.files:
+            print(f"{src.relative_to(ROOT)}")
+            for line in res.get("lines", []):
+                print(f"  {line}")
+        wip.update(res.get("wip", []))
         if res["ok"]:
-            funcs += res["funcs"]
+            funcs.update(res["funcs"])
         else:
             failures.append(f"{src.relative_to(ROOT)}: {res['error']}")
 
@@ -149,10 +275,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"FAIL {f}\n")
     print(
         f"gate: {'PASS' if ok else 'FAIL'}  {len(jobs)} files ({len(todo)} compiled, {len(jobs) - len(todo)} cached),"
-        f" {len(funcs)} functions MATCH, {time.time() - t0:.1f}s"
+        f" {len(funcs)} functions MATCH, {len(wip)} WIP, {time.time() - t0:.1f}s"
     )
     if a.json:
-        a.json.write_text(json.dumps({"ok": ok, "funcs": sorted(funcs), "failures": failures}))
+        a.json.write_text(
+            json.dumps({"ok": ok, "funcs": sorted(funcs), "wip": sorted(wip), "failures": failures})
+        )
     return 0 if ok else 1
 
 

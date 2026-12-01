@@ -30,6 +30,7 @@ from elftools.elf.elffile import ELFFile
 from elftools.elf.sections import SymbolTableSection
 
 import compare
+import lint_src
 import wbre_config
 
 ROOT = wbre_config.ROOT
@@ -47,6 +48,15 @@ def tu_flags(cfg: dict, src: Path) -> list[str]:
         if fnmatch.fnmatch(rel, pattern):
             out += extra
     return out
+
+
+HEADER_SUFFIXES = {".h", ".hh", ".hpp"}  # compiled on their own; .inl fragments only via an includer
+HEADER_FLAGS = ["-x", "c++", "-fkeep-inline-functions"]  # emit every inline body a header defines
+OUT_OF_SCOPE = {"havok", "plt", "crt", "std"}  # never ours (std: libstdc++ instantiations)
+
+
+def headers(root: Path) -> list[Path]:
+    return sorted(p for p in root.rglob("*") if p.suffix in HEADER_SUFFIXES and p.is_file())
 
 
 def defined_functions(obj: Path, weak: bool = True) -> dict[str, int]:
@@ -166,6 +176,15 @@ def main(argv: list[str] | None = None) -> int:
         flags = ["-fPIC", *cfg["flags"]["src"], *tu_flags(cfg, s), *warn["src"]]
         tag = s.relative_to(base).with_suffix("").as_posix().replace("/", "__")
         jobs.append((s, out / "obj" / f"src_{tag}.o", flags))
+    # Inline functions (weak in the original) live in headers: compile each header on its own
+    # so every inline body is emitted, whether or not a .cpp uses it.
+    hdrs = (
+        [] if a.src == "none" else [h for d in (Path(a.src), ROOT / "include") for h in headers(d.resolve())]
+    )
+    for s in hdrs:
+        flags = ["-fPIC", *cfg["flags"]["src"], *tu_flags(cfg, s), *warn["src"], *HEADER_FLAGS]
+        tag = s.relative_to(ROOT).as_posix().replace("/", "__").replace(".", "_")
+        jobs.append((s, out / "obj" / f"hdr_{tag}.o", flags))
     for s in hooks:
         flags = ["-fPIC", *cfg["flags"]["hook"], *warn["hook"], f"-I{ROOT / 'hook'}"]
         jobs.append((s, out / "obj" / f"hook_{s.stem}.o", flags))
@@ -177,10 +196,28 @@ def main(argv: list[str] | None = None) -> int:
     with ThreadPoolExecutor(a.j) as ex:
         list(ex.map(cc, jobs))
 
+    # WBRE_WIP functions don't match yet: compiled (their callers keep real call sites), not hooked.
+    wip = (
+        set()
+        if a.src == "none"
+        else {
+            n
+            for f in lint_src.files([Path(a.src).resolve(), ROOT / "include"])
+            for n in lint_src.wip_markers(f.read_text(errors="replace"))
+        }
+    )
     symbols: dict[str, int] = {}
     for _, o, _ in jobs:
         if o.name.startswith("src_"):
             symbols.update(defined_functions(o))
+        elif o.name.startswith("hdr_"):
+            symbols.update(
+                (n, sz)
+                for n, sz in defined_functions(o).items()
+                if units is None or (n in units and units[n]["category"] not in OUT_OF_SCOPE)
+            )
+    for n in wip:
+        symbols.pop(n, None)
     entries = resolve(compare.Target(target), units, symbols)
     table = out / "hooks_table.cpp"
     table.write_text(gen_table(entries))

@@ -43,6 +43,10 @@ STAMP = GH / "stages.json"
 STAGES = {"analyze": 1, "types": 4}  # bump a value to redo that stage (and the ones after it)
 OUT_OF_SCOPE = {"havok", "plt", "crt"}
 MAX_NAME = 180
+SHAPE = {  # where the definition lives, from the symbol's binding
+    "weak": "  (weak: inline in the class body/a header, or a template)",
+    "global": "  (global: out of line in a .cpp)",
+}
 OPS = dict(
     zip(
         "<>=!+-*/%&|^~[](),",
@@ -186,7 +190,7 @@ def export(program, units: list[dict], a: argparse.Namespace, stages) -> None:
         hdr = [
             f"// {u['demangled'] or u['symbol'] or '(no symbol)'}",
             f"// address 0x{addr:x}  size {u['size']}  category {u['category']}  hookable {'yes' if u['hookable'] else 'no: ' + ', '.join(u['unhookable_reasons'])}",
-            f"// symbol  {u['symbol'] or '-'}",
+            f"// symbol  {u['symbol'] or '-'}{SHAPE.get(u.get('binding') or '', '')}",
         ]
         if u["aliases"]:
             hdr.append(f"// aliases {' '.join(u['aliases'])}")

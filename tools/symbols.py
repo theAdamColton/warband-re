@@ -295,6 +295,7 @@ def build(binary: Path, sha256: str) -> tuple[dict, dict]:
         if "dynsym" not in f["sources"]:
             f["sources"].append("dynsym")
         f["names"].append(s["name"])
+        f.setdefault("bind", s["bind"])
         if s["size"] and s["size"] != f["size"]:
             f["flags"].append(f"size_mismatch_dynsym:{s['size']}")
 
@@ -448,6 +449,7 @@ def build(binary: Path, sha256: str) -> tuple[dict, dict]:
             "section": f["section"],
             "symbol": f["names"][0] if f["names"] else None,
             "aliases": f["names"][1:],
+            "binding": f.get("bind") if f["names"] else None,
             "demangled": f["demangled"],
             "category": f["category"],
             "sources": f["sources"],

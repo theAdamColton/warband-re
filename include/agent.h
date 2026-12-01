@@ -76,6 +76,16 @@ class Agent
     bool is_attack_ready_action(const int &action) const;
     bool is_attack_ready_left_action(const int &action) const;
     bool is_attack_ready_right_action(const int &action) const;
+    bool is_attack_ready_up_action(const int &action) const;
+    bool is_musket_ready_action(const int &action) const;
+    void handle_pushes();
+    void set_hit_points_client(const int &hp);
+    void check_musket_behaviour(int, Item &, float, float, float);
+    bool is_neutral(const Agent &other) const;
+    bool is_updated_by_server(const int &mode);
+    void set_ai_move_mode_hold();
+    void tick_ai(const float &dt);
+    int attack_control_to_attack_dir(unsigned int) const;
     int is_attack_parried_action(const int &action) const;
     int is_attack_blocked_action(const int &action) const;
     int get_default_class() const;
@@ -192,29 +202,43 @@ class Agent
     int alternate_mode[4];            // 0x0a14 per slot: use the item's alternative (next) kind
     char pad_a24[0xa38 - 0xa24];      // 0x0a24
     Agent_input_subobj *input;        // 0x0a38
-    char pad_a40[0xac8 - 0xa40];      // 0x0a40
+    char pad_a40[0xa78 - 0xa40];      // 0x0a40
+    int field_a78;                    // 0x0a78
+    char pad_a7c[0xac8 - 0xa7c];      // 0x0a7c
     unsigned char alarm_flag;         // 0x0ac8 bit 0: alarm active
     char pad_ac9[0xacc - 0xac9];      // 0x0ac9
     int ai_state;                     // 0x0acc AI behavior state
     char pad_ad0[0x8b58 - 0xad0];     // 0x0ad0
     int field_8b58;                   // 0x8b58
-    char pad_8b5c[0x8b6c - 0x8b5c];   // 0x8b5c
-    unsigned char field_8b6c;         // 0x8b6c
-    char pad_8b6d[0x909c - 0x8b6d];   // 0x8b6d
-    int agent_class;                  // 0x909c
-    char pad_90a0[0x90e4 - 0x90a0];   // 0x90a0
-    int reload_action;                // 0x90e4
-    char pad_90e8[0x9170 - 0x90e8];   // 0x90e8
-    rglVec3 last_blow_dir;            // 0x9170
-    int last_blow_bone;               // 0x9180 0 abdomen, 7 spine, 9 head
-    char pad_9184[0x91a8 - 0x9184];   // 0x9184
-    bool last_blow_flag;              // 0x91a8
-    char pad_91a9[0x91f8 - 0x91a9];   // 0x91a9
-    float field_91f8;                 // 0x91f8
-    char pad_91fc[0x92a8 - 0x91fc];   // 0x91fc
-    float hit_points_f;               // 0x92a8
-    int hit_points_i;                 // 0x92ac
-    char pad_92b0[0x94c0 - 0x92b0];   // 0x92b0 (sizeof(Agent): rglStable_vector stride)
+    char pad_8b5c[0x8b60 - 0x8b5c];   // 0x8b5c
+    int field_8b60;                   // 0x8b60
+    unsigned char field_8b64;         // 0x8b64
+    char pad_8b65[0x8b6c - 0x8b65];   // 0x8b65
+    int field_8b6c;                   // 0x8b6c
+    char pad_8b70[0x8bd0 - 0x8b70];   // 0x8b70
+    int field_8bd0;                   // 0x8bd0
+    char pad_8bd4[0x8bf8 - 0x8bd4];   // 0x8bd4
+    int field_8bf8;                   // 0x8bf8
+    int field_8bfc;                   // 0x8bfc
+    char pad_8c00[0x909c - 0x8c00];   // 0x8c00
+  public:
+    int agent_class;                // 0x909c
+    int field_90a0;                 // 0x90a0
+    char pad_90a4[0x90e4 - 0x90a4]; // 0x90a4
+    int reload_action;              // 0x90e4
+    char pad_90e8[0x9170 - 0x90e8]; // 0x90e8
+    rglVec3 last_blow_dir;          // 0x9170
+    int last_blow_bone;             // 0x9180 0 abdomen, 7 spine, 9 head
+    char pad_9184[0x91a8 - 0x9184]; // 0x9184
+    bool last_blow_flag;            // 0x91a8
+    char pad_91a9[0x91d0 - 0x91a9]; // 0x91a9
+    unsigned char field_91d0;       // 0x91d0
+    char pad_91d1[0x91f8 - 0x91d1]; // 0x91d1
+    float field_91f8;               // 0x91f8
+    char pad_91fc[0x92a8 - 0x91fc]; // 0x91fc
+    float hit_points_f;             // 0x92a8
+    int hit_points_i;               // 0x92ac
+    char pad_92b0[0x94c0 - 0x92b0]; // 0x92b0 (sizeof(Agent): rglStable_vector stride)
 };
 
 #endif

@@ -914,3 +914,39 @@ int Agent::get_weapon_item_props(int hand) const
         return 0;
     return (int)item_kinds[item.item_id].properties;
 }
+
+// True when the action is one of the musket-ready actions (bits 0 and 12 of
+// the 0x9001 mask, offset from 0xb6, i.e. actions 0xb6 and 0xc2).
+void Agent::set_hit_points_client(const int &hp)
+{
+    float f = (float)hp;
+    hit_points_f = f;
+    hit_points_i = (int)ceilf(f);
+}
+
+bool Agent::is_neutral(const Agent &other) const
+{
+    if (is_enemy(other))
+        return false;
+    return !is_friend(other);
+}
+
+void Agent::set_ai_move_mode_hold()
+{
+    field_8b6c = 0;
+    field_8b64 = 0;
+    field_8b60 = 0;
+    field_8b58 = 0;
+    field_a78 = 0;
+}
+
+int Agent::attack_control_to_attack_dir(unsigned int control) const
+{
+    if (control & 0x1000)
+        return 0;
+    if (control & 0x800)
+        return 3;
+    if (control & 0x200)
+        return 2;
+    return (control >> 10) & 1;
+}

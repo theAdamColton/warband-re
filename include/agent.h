@@ -67,7 +67,12 @@ class Agent
     int set_action_channel(const int &hand, const int &channel);
 
   private:
-    char pad_0[0x0c];         // 0x0000 (vtable + preceding members)
+    char pad_0[0x08]; // 0x0000 (vtable)
+
+  public:
+    int valid; // 0x0008 slot in use (rglStable_vector)
+
+  private:
     int player_index;         // 0x000c
     char pad_10[0x14 - 0x10]; // 0x0010
     rglVec3 facing;           // 0x0014

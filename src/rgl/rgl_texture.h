@@ -26,7 +26,7 @@ class rglTexture
   private:
     char pad0_[0x08];             // 0x00 vtable slot
     rglString m_name;             // 0x08
-    char pad1_[0x74];             // 0x38
+    char pad1_[0x0c];             // 0xa0
     unsigned char m_loaded;       // 0xac
     char pad2_[0x07];             // 0xad
     unsigned int m_level;         // 0xb4

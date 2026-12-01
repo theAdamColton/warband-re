@@ -30,7 +30,7 @@ class rglString
     int operator>=(const rglString &other) const;
     rglString operator+(const rglString &other) const;
     rglString operator+(const int &other) const;
-    int same_as(const rglString &other) const;
+    bool same_as(const rglString &other) const;
     int begins_with(const rglString &other) const;
     int substring_equals(const int &start, const int &end, const rglString &other) const;
     void capitalize_initial();
@@ -75,16 +75,17 @@ class rglString
     friend class rglIO_Stream;
     friend class rglIO_binary_stream;
     friend class rglIO_text_stream;
+    friend class rglIO_Output_text_file_stream;
 
     void str_init();
     void ensure_length_impl(unsigned int);
     void ensure_length_discard_impl(unsigned int);
 
-    int cursor;              // 0x00
-    char *data;              // 0x08
-    int capacity;            // 0x10
-    int length;              // 0x14
-    char inline_storage[24]; // 0x18
+    int cursor;                // 0x00
+    char *data;                // 0x08
+    int capacity;              // 0x10
+    int length;                // 0x14
+    char inline_storage[0x80]; // 0x18
 };
 
 #endif

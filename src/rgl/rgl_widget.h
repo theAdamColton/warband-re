@@ -45,9 +45,9 @@ class rglWidget_base
     bool color_animating; // 0xd0
     char pad_d1[0xe8 - 0xd1];
     rglString tooltip_text; // 0xe8
-    char pad_118[0x230 - 0x118];
+    char pad_180[0x230 - 0x180];
     rglString text; // 0x230
-    char pad_260[0x2e0 - 0x260];
+    char pad_2c8[0x2e0 - 0x2c8];
     unsigned int color; // 0x2e0
 };
 

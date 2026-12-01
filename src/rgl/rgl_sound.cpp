@@ -14,14 +14,13 @@ class rglSound
     int get_num_sample_points() const;
 
   private:
-    int id;         // 0x00
-    int flags;      // 0x04: bits 4-7 priority, bits 8-11 volume (0 = default 10), bits 12-15 culture
-    float duration; // 0x08 seconds
-    char pad_c[4];  // 0x0c
-    rglString name; // 0x10
-    char pad_40[0xa8 - 0x40]; // 0x40
-    float frequency;          // 0xa8
-    int num_sample_points;    // 0xac
+    int id;                // 0x00
+    int flags;             // 0x04: bits 4-7 priority, bits 8-11 volume (0 = default 10), bits 12-15 culture
+    float duration;        // 0x08 seconds
+    char pad_c[4];         // 0x0c
+    rglString name;        // 0x10
+    float frequency;       // 0xa8
+    int num_sample_points; // 0xac
 };
 
 rglSound::rglSound()

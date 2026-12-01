@@ -5,6 +5,7 @@
 #ifndef WBRE_GAME_H
 #define WBRE_GAME_H
 
+#include "../src/rgl/rgl_string.h"
 #include "party.h"
 #include "rgl_containers.h"
 
@@ -52,8 +53,12 @@ class Game
     Map_event **events; // 0x0850 base of an 8-byte-stride array (leave_battle)
     char pad_858[0x870 - 0x858];
     rglHash_vector<Party> parties; // 0x0870
-    char pad_871[0x141a8 - 0x871];
+    char pad_14168[0x141a8 - 0x14168];
     Troop_kind *troop_kinds; // 0x141a8 base of the 0x1070-stride troop table
+    char pad_141b0[0x194f4 - 0x141b0];
+    int trace_scripts;           // 0x194f4 log runs of the script named trace_script_name
+    rglString trace_script_name; // 0x194f8
+    int trace_flags;             // 0x19590 low half of a traced script run's trace argument
 };
 
 extern Game *cur_game;

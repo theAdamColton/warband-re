@@ -33,15 +33,22 @@ template <class T> class rglStable_vector
     std::vector<T *> chunks;   // 0x20 16 elements each
 };
 
-// Id-addressed vector with a hash from id to slot. Only the members the
-// reconstructed code calls are declared; its data layout isn't needed yet.
+// Id-addressed vector: a hash table from id to slot in front of the slot
+// storage. Element ids are handed out by the vector; end_id is the id one past
+// the last. 0x138f8 bytes.
 template <class T> class rglHash_vector
 {
   public:
     T &operator[](unsigned int id);
 
+    // Id of the first element in use (end_id when there is none).
+    int first();
     // Advance id to the next id in use.
     void next(int &id);
+
+    void *hash_table[10007];   // 0x00000
+    rglStable_vector<T> items; // 0x138b8
+    int end_id;                // 0x138f0
 };
 
 #endif

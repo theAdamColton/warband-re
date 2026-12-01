@@ -9,6 +9,7 @@
 #include <cstdarg>
 #include <vector>
 
+#include "../../include/rgl_window_manager.h"
 #include "rgl_string.h"
 
 class rglGraphics_context;
@@ -75,12 +76,11 @@ class rglCritical_section
 // std::vector<directx_thread_call>::emplace_back in the target.
 struct directx_thread_call
 {
-    int code;        // 0x00
-    rglString name;  // 0x08
-    char pad_[0x68]; // 0x38
-    int a;           // 0xa0
-    void *target;    // 0xa8
-    int param;       // 0xb0
+    int code;       // 0x00
+    rglString name; // 0x08
+    int a;          // 0xa0
+    void *target;   // 0xa8
+    int param;      // 0xb0
 };
 
 // Window-manager RECT and the D3D bridge types the graphics context still
@@ -133,18 +133,10 @@ unsigned int d3d_blend_op_to_gl_blend_op(int);
 // Reads the windowed/fullscreen and backbuffer-format application settings.
 void application_get_settings(bool *, _D3DFORMAT *);
 
-// Window manager singleton; the scissor setter reads its client height.
-struct rglWindow_manager
-{
-    char pad_[0xc3c];    // 0x00
-    int m_client_height; // 0xc3c
-};
-
 // Global objects referenced by the graphics/texture code.
 extern rglConfig rgl_config;
 extern rglGraphics_context rgl_gc;
 extern rglCritical_section using_call_vectors_cs;
 extern std::vector<directx_thread_call> directx_calls;
-extern rglWindow_manager rgl_window_manager;
 
 #endif

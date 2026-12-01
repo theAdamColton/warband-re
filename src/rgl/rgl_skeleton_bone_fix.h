@@ -13,7 +13,7 @@
 struct rglSkeleton_bone_fix
 {
     rglString m_name; // 0x00
-    char pad_[0xb8];  // 0x30
+    char pad_[0x50];  // 0x98
     void *m_at_0xe8;  // 0xe8
     char pad2_[0x10]; // 0xf0
     void *m_at_0x100; // 0x100

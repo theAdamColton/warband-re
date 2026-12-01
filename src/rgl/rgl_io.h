@@ -1,13 +1,14 @@
 // IO streams. rglIO_Stream is the shared buffer/position base: m_b is an rglString
 // used as the raw byte buffer (m_b.data = buffer, m_b.cursor = position) and m_a
-// holds the file name (used by the text stream's end-of-file error). The original
-// classes are polymorphic; we only reconstruct the non-virtual member functions, so
-// the vtable slot at offset 0 is left as a pad and the virtual bodies (seek_forward_
-// string, the text-stream tokenisers, the base constructor) stay undefined.
+// holds the file name (used by the text stream's end-of-file error). The classes
+// are polymorphic; the virtual functions are declared in the original vtable
+// order (flush is slot 27, at 0xd8). Bodies that are not reconstructed yet stay
+// declared only.
 
 #ifndef WBRE_RGL_IO_H
 #define WBRE_RGL_IO_H
 
+#include <cstdio>
 #include <cstring>
 
 #include "rgl_string.h"
@@ -17,58 +18,70 @@ class rglStream_manip; // manipulator tag, ignored by the stream operators
 class rglIO_Stream
 {
   public:
-    bool eof()
-    {
-        return m_b.cursor >= m_b.length;
-    }
-
-    void set_auto_flush(bool on)
-    {
-        m_auto_flush = on;
-    }
-
-    bool get_auto_flush()
-    {
-        return m_auto_flush;
-    }
-
-    bool flush()
-    {
-        return false;
-    }
-
-    void seek_forward(int) {}
-    void seek_forward_string() {}
-    void seek_forward_string(int) {}
-
-    void reset_to_buffer_start()
-    {
-        m_b.reset_cursor();
-    }
-
-    void clear()
+    virtual void clear()
     {
         m_b.clear();
         m_b.reset_cursor();
     }
 
-  private:
-    char pad0_[0x08]; // 0x00 vtable slot (the original class is polymorphic)
+    virtual void reset_to_buffer_start()
+    {
+        m_b.reset_cursor();
+    }
 
-  public:
-    rglString m_a; // 0x08 file name
+    virtual rglIO_Stream &operator<<(rglStream_manip const &) = 0;
+    virtual rglIO_Stream &operator<<(rglString const &) = 0;
+    virtual rglIO_Stream &operator<<(char const *) = 0;
+    virtual rglIO_Stream &operator<<(unsigned char const &) = 0;
+    virtual rglIO_Stream &operator<<(int const &) = 0;
+    virtual rglIO_Stream &operator<<(unsigned int const &) = 0;
+    virtual rglIO_Stream &operator<<(unsigned long const &) = 0;
+    virtual rglIO_Stream &operator<<(long long const &) = 0;
+    virtual rglIO_Stream &operator<<(unsigned long long const &) = 0;
+    virtual rglIO_Stream &operator<<(bool const &) = 0;
+    virtual rglIO_Stream &operator<<(float const &) = 0;
+    virtual rglIO_Stream &operator<<(rglIO_Stream const &) = 0;
+    virtual rglIO_Stream &operator>>(rglStream_manip const &) = 0;
+    virtual rglIO_Stream &operator>>(rglString &) = 0;
+    virtual rglIO_Stream &operator>>(unsigned char &) = 0;
+    virtual rglIO_Stream &operator>>(int &) = 0;
+    virtual rglIO_Stream &operator>>(long long &) = 0;
+    virtual rglIO_Stream &operator>>(unsigned int &) = 0;
+    virtual rglIO_Stream &operator>>(unsigned long long &) = 0;
+    virtual rglIO_Stream &operator>>(bool &) = 0;
+    virtual rglIO_Stream &operator>>(float &) = 0;
+    virtual rglIO_Stream &operator>>(rglIO_Stream &) = 0;
 
-  private:
-    char pad1_[0x6c]; // 0x38
+    virtual bool eof()
+    {
+        return m_b.cursor >= m_b.length;
+    }
 
-  public:
-    bool m_auto_flush; // 0xa4
+    virtual void set_auto_flush(bool on)
+    {
+        m_auto_flush = on;
+    }
 
-  private:
-    char pad2_[0xb]; // 0xa5
+    virtual bool get_auto_flush()
+    {
+        return m_auto_flush;
+    }
 
-  public:
-    rglString m_b; // 0xb0 byte buffer
+    virtual bool flush()
+    {
+        return false;
+    }
+
+    virtual void seek_forward(int) {}
+    virtual void seek_forward_string() {}
+    virtual void seek_forward_string(int) {}
+
+    rglString m_a;        // 0x08 file name
+    int f_a0;             // 0xa0
+    bool m_auto_flush;    // 0xa4
+    int m_flushed_length; // 0xa8 bytes of m_b already written out
+    bool f_ac;            // 0xac
+    rglString m_b;        // 0xb0 byte buffer
 };
 
 class rglIO_binary_stream : public rglIO_Stream
@@ -220,10 +233,72 @@ class rglIO_text_stream : public rglIO_Stream
         return *this;
     }
 
+    rglIO_text_stream &operator<<(rglString const &);
+
+    // Append s and a separating space; flush if auto-flush is on.
+    rglIO_text_stream &operator<<(char const *s)
+    {
+        m_b.append(rglString(s));
+        m_b.append(rglString(" "));
+        if (m_auto_flush)
+            flush();
+        return *this;
+    }
+
+    rglIO_text_stream &operator<<(unsigned char const &);
+    rglIO_text_stream &operator<<(int const &);
+    rglIO_text_stream &operator<<(unsigned int const &);
+    rglIO_text_stream &operator<<(unsigned long const &);
+    rglIO_text_stream &operator<<(long long const &);
+    rglIO_text_stream &operator<<(unsigned long long const &);
+    rglIO_text_stream &operator<<(bool const &);
+    rglIO_text_stream &operator<<(float const &);
+    rglIO_text_stream &operator<<(rglIO_Stream const &);
+
     rglIO_text_stream &operator>>(rglStream_manip const &)
     {
         return *this;
     }
+
+    rglIO_text_stream &operator>>(rglString &);
+    rglIO_text_stream &operator>>(unsigned char &);
+    rglIO_text_stream &operator>>(int &);
+    rglIO_text_stream &operator>>(long long &);
+    rglIO_text_stream &operator>>(unsigned int &);
+    rglIO_text_stream &operator>>(unsigned long long &);
+    rglIO_text_stream &operator>>(bool &);
+    rglIO_text_stream &operator>>(float &);
+    rglIO_text_stream &operator>>(rglIO_Stream &);
 };
+
+// Text stream written to a file: flush() writes the not yet written tail of
+// the buffer. 0x158 bytes.
+class rglIO_Output_text_file_stream : public rglIO_text_stream
+{
+  public:
+    // WBRE_WIP _ZN29rglIO_Output_text_file_stream5flushEv: discard branch should be placed last, error zeroed before the open test
+    bool flush()
+    {
+        bool error = false;
+        if (discard)
+            m_b.clear();
+        else if (open && m_flushed_length < m_b.length)
+        {
+            int n = fwrite(m_b.char_p() + m_flushed_length, 1, m_b.length - m_flushed_length, m_file);
+            error = n != m_b.length - m_flushed_length;
+            m_flushed_length = m_b.length;
+            fflush(m_file);
+        }
+        return error;
+    }
+
+    FILE *m_file; // 0x148
+    bool error;   // 0x150
+    bool open;    // 0x151
+    bool discard; // 0x152
+};
+
+// The engine log (rgl_log.txt).
+extern rglIO_Output_text_file_stream rgl_log;
 
 #endif

@@ -51,3 +51,14 @@ const char *MultisampleTypeToString(_D3DMULTISAMPLE_TYPE type)
         return "Unknown Multisample Type";
     }
 }
+
+class CD3DApplication
+{
+  public:
+    int FindBestWindowedMode(bool, bool);
+};
+
+int CD3DApplication::FindBestWindowedMode(bool, bool)
+{
+    return 1;
+}

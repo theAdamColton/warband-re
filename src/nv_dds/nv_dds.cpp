@@ -8,6 +8,7 @@ class CSurface
   public:
     CSurface();
     virtual ~CSurface();
+    operator unsigned char *() const;
 
   protected:
     unsigned int m_width;
@@ -18,4 +19,9 @@ class CSurface
 };
 
 CSurface::CSurface() : m_width(0), m_height(0), m_depth(0), m_size(0), m_pixels(NULL) {}
+
+CSurface::operator unsigned char *() const
+{
+    return m_pixels;
+}
 } // namespace nv_dds

@@ -574,6 +574,52 @@ class rglInput_text_file_stream : public rglIO_text_stream
     }
 };
 
+// Text file output stream. operator>> operations are no-ops
+// (cannot read from an output stream).
+class rglOutput_text_file_stream : public rglIO_text_stream
+{
+  public:
+    rglOutput_text_file_stream &operator>>(rglStream_manip const &)
+    {
+        return *this;
+    }
+
+    rglOutput_text_file_stream &operator>>(rglString &)
+    {
+        return *this;
+    }
+
+    rglOutput_text_file_stream &operator>>(int &)
+    {
+        return *this;
+    }
+
+    rglOutput_text_file_stream &operator>>(long long &)
+    {
+        return *this;
+    }
+
+    rglOutput_text_file_stream &operator>>(unsigned int &)
+    {
+        return *this;
+    }
+
+    rglOutput_text_file_stream &operator>>(unsigned long long &)
+    {
+        return *this;
+    }
+
+    rglOutput_text_file_stream &operator>>(bool &)
+    {
+        return *this;
+    }
+
+    rglOutput_text_file_stream &operator>>(float &)
+    {
+        return *this;
+    }
+};
+
 // The engine log (rgl_log.txt).
 extern rglIO_Output_text_file_stream rgl_log;
 

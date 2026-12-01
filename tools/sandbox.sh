@@ -9,7 +9,7 @@
 #   tools/sandbox.sh send NAME TEXT...           type TEXT + Enter into NAME's agent pane
 #   tools/sandbox.sh peek NAME [LINES]           print the last LINES of NAME's agent pane
 #   tools/sandbox.sh sh NAME [CMD...]            shell (or CMD) inside NAME
-#   tools/sandbox.sh ls | stop NAME | rm NAME | build | mergeq
+#   tools/sandbox.sh ls | stop NAME | rm NAME | build | mergeq | tui
 #
 # Each sandbox is container wbre-sb-NAME with its own clone in
 # $WBRE_SANDBOX_HOME/NAME (default ~/.local/share/wbre-sandbox). The clone's
@@ -181,5 +181,6 @@ rm)
     rm -rf "${SBHOME:?}/$name"
     ;;
 mergeq) ensure_mergeq ;;
+tui) shift; exec uv run "$ROOT/tools/tui.py" "$@" ;;
 *) start "$@" ;;
 esac

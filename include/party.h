@@ -39,7 +39,7 @@ class Party
     float get_visibility() const;
     void set_move_mode_hold();
     float get_speed();
-    int count_members(int stack) const;
+    int count_members(int kind) const;
     void update_speed_multiplier();
     void terminate_party();
     int get_stack_with_member_rank(int member, int stack);

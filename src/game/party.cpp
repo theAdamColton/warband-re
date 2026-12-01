@@ -162,3 +162,12 @@ bool Party::can_hide()
         return false;
     return true;
 }
+
+// Members of the given kind over all stacks (see count_members_in_stack).
+int Party::count_members(int kind) const
+{
+    int total = 0;
+    for (int i = 0; i < num_stacks; i++)
+        total += count_members_in_stack(i, kind);
+    return total;
+}

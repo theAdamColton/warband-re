@@ -202,6 +202,8 @@ extern float g_c5c;
 extern int g_c58;
 extern float g_c54;
 extern float g_c50;
+extern float g_c30;
+extern float g_c34;
 
 class Network_manager
 {
@@ -274,6 +276,9 @@ class Network_manager
     void get_add_jump_event(MPL_event &e, int const &param);
     void get_module_server_int(MPL_event &e, unsigned int const &a, int const &b);
     void get_module_client_int(MPL_event &e, unsigned int const &a, int const &b);
+    void get_module_client_2_int(MPL_event &e, unsigned int const &a, int const &b, int const &c);
+    void get_particle_system_burst_event(MPL_event &e, int const &a, rglMatrix_frame const &m,
+                                         float const &s);
     void get_change_graphics_options_event(MPL_event &e, unsigned int const &a, unsigned int const &b);
     void ensure_server_table_size(int const &a, int const &b);
     void get_module_server_2_int(MPL_event &e, unsigned int const &a, int const &b, int const &c);
@@ -681,5 +686,29 @@ void Network_manager::get_change_graphics_options_event(MPL_event &e, unsigned i
     append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, a, 2);
     buffer.num_bits_ += 2;
     buffer.append_uint(b, 1, 0);
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_module_client_2_int(MPL_event &e, unsigned int const &a, int const &b, int const &c)
+{
+    e.type = 8;
+    Network_buffer buffer;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, a, 7);
+    buffer.num_bits_ += 7;
+    buffer.append_int(b, 32, 0);
+    buffer.append_int(c, 32, 0);
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_particle_system_burst_event(MPL_event &e, int const &a, rglMatrix_frame const &m,
+                                                      float const &s)
+{
+    e.type = 0x2f;
+    e.flag_218_ = 1;
+    e.flag_21c_ = 1;
+    Network_buffer buffer;
+    buffer.append_int(a, g_cec, g_ce8);
+    buffer.append_matrix_frame(m, g_c64, g_c60, g_c5c, g_c58, g_c54, g_c50);
+    buffer.append_float(s, 17, g_c30, g_c34);
     e.append_buffer(buffer);
 }

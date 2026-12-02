@@ -89,7 +89,10 @@ class rglMesh : public rglResource
     char pad_232[0x258 - 0x232];
     float deform_time_a; // 0x258
     float deform_time_b; // 0x25c
-    char pad_260[0x2b8 - 0x260];
+    char pad_260[0x268 - 0x260];
+    int *deform_data;      // 0x268
+    int deform_data_count; // 0x270
+    char pad_274[0x2b8 - 0x274];
     int render_flags; // 0x2b8
     int face_data_id; // 0x2bc
     char pad_2c0[0x2e4 - 0x2c0];

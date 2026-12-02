@@ -150,7 +150,10 @@ class rglEntity
     {
         return 0;
     }
-    virtual rglString entity_type_name() const;
+    virtual rglString entity_type_name() const
+    {
+        return rglString("entity");
+    }
     virtual void start();
     virtual void compute_radius();
     virtual const float *radius() const
@@ -158,7 +161,12 @@ class rglEntity
         return &m_radius;
     }
     virtual void set_radius(const float &r, bool);
-    virtual void tick(float dt);
+    virtual void tick(float)
+    {
+        current_frame = initial_frame;
+        f_172 = f_171;
+        f_171 = false;
+    }
     virtual void pre_tick(const float &dt) {}
     virtual void set_lod_quality(const float &q)
     {
@@ -174,7 +182,7 @@ class rglEntity
     }
     virtual rglVec3 *position()
     {
-        return &m_position;
+        return &initial_frame.o;
     }
     virtual void render(rglRender_context *ctx, rglRender_prerequisites &prereqs);
     virtual rglVec3 *box_max()
@@ -187,8 +195,15 @@ class rglEntity
     }
     virtual void write(rglIO_Stream &stream) const {}
     virtual void read(rglIO_Stream &stream);
-    virtual void set_initial_frame(rglMatrix_frame const &frame);
-    virtual void reset_frame(rglMatrix_frame const &frame);
+    virtual void set_initial_frame(rglMatrix_frame const &frame)
+    {
+        initial_frame = frame;
+    }
+    virtual void reset_frame(rglMatrix_frame const &frame)
+    {
+        initial_frame = frame;
+        f_171 = true;
+    }
     virtual void set_shadow(int shadow)
     {
         flags = shadow | (flags & 0xfffffffc);
@@ -205,12 +220,16 @@ class rglEntity
     int m_index;       // 0x010 within the scene
     int owner_no;      // 0x014 e.g. the mission object
     int owner_type;    // 0x018 12: mission object
-    char pad_1c[0x98 - 0x1c];
-    rglVec3 m_position; // 0x098
-    void *f_a8;         // 0x0a8 polymorphic (virtual destructor in dtor)
-    rglVec3 m_box_min;  // 0x0b0
-    rglVec3 m_box_max;  // 0x0c0
-    char pad_d0[0x104 - 0xd0];
+    char pad_1c[0x28 - 0x1c];
+    rglMatrix_frame current_frame; // 0x028
+    rglMatrix_frame initial_frame; // 0x068
+    void *f_a8;                    // 0x0a8 polymorphic (virtual destructor in dtor)
+    rglVec3 m_box_min;             // 0x0b0
+    rglVec3 m_box_max;             // 0x0c0
+    char pad_d0[0xd4 - 0xd0];
+    rglVec3 f_d4;                            // 0x0d4
+    rglVec3 f_e4;                            // 0x0e4
+    rglVec3 f_f4;                            // 0x0f4
     float m_radius;                          // 0x104
     std::vector<rglMeta_mesh *> meta_meshes; // 0x108
     std::vector<rglMesh *> meshes;           // 0x120

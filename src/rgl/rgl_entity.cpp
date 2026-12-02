@@ -29,9 +29,9 @@ void rglEntity::calculate_current_lod_quality(const rglVec3 &camera)
             int lod = ((flags & 0xf0) >> 4) - 1;
             if (lod == -1)
             {
-                float dy = m_position.y - camera.y;
-                float dx = m_position.x - camera.x;
-                float dz = m_position.z - camera.z;
+                float dy = initial_frame.o.y - camera.y;
+                float dx = initial_frame.o.x - camera.x;
+                float dz = initial_frame.o.z - camera.z;
                 float d2 = dx * dx + dy * dy + dz * dz;
                 d2 = d2 > 1.0f ? d2 : 1.0f;
                 q = m_scene->lod_quality_scale / d2;

@@ -41,6 +41,14 @@ class rglComposite_body : public rglBody_part
             parts_[i]->set_entity_id(id);
         }
     }
+    virtual void set_frame(const rglMatrix_frame &frame)
+    {
+        for (int i = 0; i < part_count_; ++i)
+        {
+            parts_[i]->set_frame(frame);
+        }
+        refresh_min_max();
+    }
 
   private:
     rglBody_part **parts_; // 0x050

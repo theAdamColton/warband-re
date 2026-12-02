@@ -7,6 +7,8 @@
 
 #include <vector>
 
+void rgl_error(const char *fmt, ...);
+
 // Slot vector whose elements never move: storage is a list of 16-element
 // chunks, and an id addresses chunks[id >> 4][id & 15]. Elements carry an
 // int `valid` flag for whether the slot is in use. 0x38 bytes.
@@ -52,6 +54,7 @@ template <class T> class rglStable_vector
 template <class T> class rglHash_vector
 {
   public:
+    // Element for id; an id the table does not hold addresses slot -1.
     T &operator[](unsigned int id);
 
     // Id of the first element in use (end_id when there is none).
@@ -95,5 +98,32 @@ template <class T> class rglHash_vector
     rglStable_vector<T> items;    // 0x138b8
     int end_id;                   // 0x138f0
 };
+
+// Not declared inline: callers keep the call (it is too big for the
+// non-inline auto-inlining limit).
+template <class T> T &rglHash_vector<T>::operator[](unsigned int id)
+{
+    if (id >= (unsigned int)end_id)
+        rgl_error("Hash vector failed at index %d", id);
+    int index;
+    if (id <= 10006 && hash_table[id].id == id)
+        index = hash_table[id].index;
+    else
+    {
+        int h = id % 10007;
+        int tries = 0;
+        while (hash_table[h].id != id && tries < 1000)
+        {
+            h = (h + 79) % 10007;
+            tries++;
+        }
+        if (tries < 1000)
+            index = hash_table[h].index;
+        else
+            index = -1;
+    }
+    T *const *chunks = items.chunks.data();
+    return chunks[index >> 4][index & 15];
+}
 
 #endif

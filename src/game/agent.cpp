@@ -683,6 +683,20 @@ bool Agent::camera_attachable()
            network_manager.dead_camera_time;
 }
 
+// Request sprinting for a human on foot with energy left that is not in an
+// upper-body action or one of lower-body actions 3..6; a new sprint starts
+// after a 2 s delay.
+void Agent::check_for_sprinting()
+{
+    if (type == 0 && sprint_energy > 0 && horse_agent_no < 0 && action_slot[1].state == -1 &&
+        (action_slot[0].state < 3 || action_slot[0].state > 6) && !(agent_flags & 0x10000000000ULL))
+    {
+        sprint_requested = true;
+        if (!sprinting)
+            sprint_start_msec = rgl_cur_msec[sprint_timer_type] + 200000;
+    }
+}
+
 // Parried reaction actions. GCC folds the comparisons into three bit tests
 // and the value 128 test; the order of the comparisons is what reproduces the
 // target's placement of those tests.

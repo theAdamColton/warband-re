@@ -91,6 +91,7 @@ class Agent
     float move_speed() const;
     bool do_predict_movement() const;
     bool camera_attachable();
+    void check_for_sprinting();
     int is_attack_blocked_action(const int &action) const;
     int get_default_class() const;
     void clear_special_class();
@@ -171,7 +172,13 @@ class Agent
     int troop_no;                     // 0x02d0
     char pad_2d4[0x2e4 - 0x2d4];      // 0x02d4
     float position_delta[3];          // 0x02e4 eased back towards 0 by readjust_position_delta
-    char pad_2f0[0x364 - 0x2f0];      // 0x02f0
+    char pad_2f0[0x30c - 0x2f0];      // 0x02f0
+    bool sprinting;                   // 0x030c
+    bool sprint_requested;            // 0x030d set by check_for_sprinting
+    char pad_30e[0x320 - 0x30e];      // 0x030e
+    int sprint_timer_type;            // 0x0320 rgl_cur_msec index
+    unsigned long sprint_start_msec;  // 0x0328 when sprinting may start
+    char pad_330[0x364 - 0x330];      // 0x0330
     float couched_lance_readiness;    // 0x0364 0..1
     int couched_lance_ready;          // 0x0368 set above 0.9 readiness, cleared below 0.01
     char pad_36c[0x370 - 0x36c];      // 0x036c
@@ -241,13 +248,17 @@ class Agent
     unsigned char field_91d0;       // 0x91d0
     char pad_91d1[0x91f8 - 0x91d1]; // 0x91d1
     float field_91f8;               // 0x91f8
-    char pad_91fc[0x92a8 - 0x91fc]; // 0x91fc
+    char pad_91fc[0x9260 - 0x91fc]; // 0x91fc
+    int sprint_energy;              // 0x9260 sprinting needs > 0
+    char pad_9264[0x92a8 - 0x9264]; // 0x9264
     float hit_points_f;             // 0x92a8
     int hit_points_i;               // 0x92ac
     char pad_92b0[0x9340 - 0x92b0]; // 0x92b0
     int death_timer_type;           // 0x9340 rgl_cur_msec index
     unsigned long death_msec;       // 0x9348 time of death
-    char pad_9350[0x94c0 - 0x9350]; // 0x9350 (sizeof(Agent): rglStable_vector stride)
+    char pad_9350[0x9490 - 0x9350]; // 0x9350
+    unsigned long long agent_flags; // 0x9490 bit 40: no sprinting
+    char pad_9498[0x94c0 - 0x9498]; // 0x9498 (sizeof(Agent): rglStable_vector stride)
 };
 
 #endif

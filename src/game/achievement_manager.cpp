@@ -26,3 +26,5 @@ template void CCallback<Achievement_manager, UserAchievementStored_t, false>::Ru
 template void CCallback<Achievement_manager, UserStatsReceived_t, false>::Run(void *);
 template void CCallback<Achievement_manager, UserStatsReceived_t, false>::Run(void *, bool,
                                                                               unsigned long long);
+template void CCallback<Achievement_manager, UserStatsStored_t, false>::Run(void *);
+template void CCallback<Achievement_manager, UserStatsStored_t, false>::Run(void *, bool, unsigned long long);

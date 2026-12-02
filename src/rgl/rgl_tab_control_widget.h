@@ -1,0 +1,14 @@
+// rglTab_control_widget: a tab-control UI widget.
+
+#ifndef WBRE_RGL_TAB_CONTROL_WIDGET_H
+#define WBRE_RGL_TAB_CONTROL_WIDGET_H
+
+#include "rgl_widget.h"
+
+class rglTab_control_widget : public rglWidget_base
+{
+  public:
+    virtual ~rglTab_control_widget() {}
+};
+
+#endif

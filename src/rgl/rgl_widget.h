@@ -131,7 +131,7 @@ class rglWidget_base
     virtual void _vpad40() {}
     virtual void _vpad41() {}
     virtual void focus_obtained();
-    virtual void _vpad42() {}
+    virtual void _vpad42();
     virtual void _vpad43() {}
     virtual void _vpad44() {}
     virtual void _vpad45() {}

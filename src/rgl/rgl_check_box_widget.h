@@ -1,0 +1,30 @@
+// rglCheck_box_widget: a checkbox widget with a child widget for color delegation.
+
+#ifndef WBRE_RGL_CHECK_BOX_WIDGET_H
+#define WBRE_RGL_CHECK_BOX_WIDGET_H
+
+#include "rgl_widget.h"
+
+class rglCheck_box_widget : public rglWidget_base
+{
+  public:
+    void set_text_color(const unsigned int &c)
+    {
+        rglWidget_base::set_text_color(c);
+        if (m_child)
+            m_child->focus_obtained();
+    }
+
+    void set_highlight_text_color(const unsigned int &c)
+    {
+        rglWidget_base::set_highlight_text_color(c);
+        if (m_child)
+            m_child->_vpad42();
+    }
+
+  private:
+    char pad_308[0x3d8 - 0x308];
+    rglWidget_base *m_child; // 0x3d8
+};
+
+#endif

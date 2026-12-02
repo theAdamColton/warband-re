@@ -16,3 +16,5 @@ void rglWidget_base::focus_obtained()
     if (rgl_window_manager.m_18 != this)
         rgl_window_manager.m_18 = this;
 }
+
+void rglWidget_base::_vpad42() {}

@@ -1,0 +1,42 @@
+// Game_sounds: plays sounds by code, mapping each code to a sound id through
+// an embedded array at offset 0x10.
+
+#ifndef WBRE_GAME_SOUNDS_H
+#define WBRE_GAME_SOUNDS_H
+
+// Per-play sound settings passed with a play request.
+struct rglSound_properties
+{
+    rglSound_properties() : m_0(0), m_8(-1), m_10(0), m_14(0), m_18(0), m_20(1.0f), m_24(0)
+    {
+        m_c = 1;
+    }
+
+    int *m_0; // 0x00 receives -1 when sound is off
+    int m_8;  // 0x08
+    int m_c;  // 0x0c
+    int m_10; // 0x10
+    int m_14; // 0x14
+    int m_18; // 0x18
+    // 0x1c, never set by the constructor. It has to be an array: under the
+    // stack protector the target shares this struct's stack slot with
+    // rglString temporaries, which only same-class (array-holding) vars do.
+    char pad_1c[4];
+    float m_20; // 0x20
+    int m_24;   // 0x24
+};
+
+class Game_sounds
+{
+  public:
+    void play_sound_no(int sound_id, rglSound_properties *props, const int &id);
+    void play_sound_code(int code, rglSound_properties *props, const int &id);
+
+  private:
+    char pad_0[0x10];   // 0x00
+    int sound_array[1]; // 0x10 array of sound ids indexed by code
+};
+
+extern Game_sounds game_sounds;
+
+#endif

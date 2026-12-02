@@ -7,8 +7,11 @@
 
 #include "../src/rgl/rgl_string.h"
 #include "basic_game.h"
+#include "game_sounds.h"
+#include "language_manager.h"
 #include "party.h"
 #include "rgl_containers.h"
+#include "rgl_window_manager.h"
 
 #include <vector>
 
@@ -27,7 +30,9 @@ struct Troop_kind
     float health; // 0x2d8 hero hit points (percent)
     char pad_2dc[0x2e8 - 0x2dc];
     int level; // 0x2e8
-    char pad_d[0x1070 - 0x2ec];
+    char pad_2ec[0x5f0 - 0x2ec];
+    int gold; // 0x5f0
+    char pad_5f4[0x1070 - 0x5f4];
 };
 
 // A battle / map event; 0x130 bytes.
@@ -42,6 +47,8 @@ class Map_event
     rglString m_18;         // 0x18
     char pad_b0[0x130 - 0xb0];
 };
+
+int rgl_snprintf(char *buf, unsigned long size, const char *fmt, ...);
 
 class Game
 {
@@ -66,6 +73,28 @@ class Game
                 if ((troop_kinds[stack.troop].flags & 0x10) && stack.cap != 0)
                     stack.cap = 0;
             }
+        }
+    }
+
+    // Gold amount as display text.
+    rglString get_money_string(int amount);
+
+    // Take gold from a troop (never below zero); the player is told what was lost.
+    void remove_gold_from_troop(int amount, int troop_no)
+    {
+        Troop_kind &troop = troop_kinds[troop_no];
+        int gold = troop.gold - amount;
+        if (gold < 0)
+            gold = 0;
+        troop.gold = gold;
+        if (troop_no == 0 && report_gold && amount != 0)
+        {
+            char buf[512];
+            rgl_snprintf(buf, sizeof buf, language_manager.get_text(rglString("ui_you_lost_value")).char_p(),
+                         get_money_string(amount).char_p());
+            rgl_window_manager.post_message_line(rglString(buf), -1, false);
+            rglSound_properties props;
+            game_sounds.play_sound_code(9, &props, 0);
         }
     }
 
@@ -97,7 +126,9 @@ class Game
     rglHash_vector<Party> parties; // 0x0870
     char pad_14168[0x141a8 - 0x14168];
     Troop_kind *troop_kinds; // 0x141a8 base of the 0x1070-stride troop table
-    char pad_141b0[0x194f4 - 0x141b0];
+    char pad_141b0[0x141e0 - 0x141b0];
+    int report_gold; // 0x141e0 nonzero: the player is told of gold lost
+    char pad_141e4[0x194f4 - 0x141e4];
     int trace_scripts;           // 0x194f4 log runs of the script named trace_script_name
     rglString trace_script_name; // 0x194f8
     int trace_flags;             // 0x19590 low half of a traced script run's trace argument

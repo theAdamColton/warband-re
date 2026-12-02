@@ -3,22 +3,7 @@
 
 #include "../rgl/rgl_gl_common.h"
 #include "../rgl/rgl_string.h"
-
-struct rglSound_properties
-{
-    int *m_0; // 0x00 pointer to a struct whose first field is an int
-};
-
-class Game_sounds
-{
-  public:
-    void play_sound_no(int sound_id, rglSound_properties *props, const int &id);
-    void play_sound_code(int code, rglSound_properties *props, const int &id);
-
-  private:
-    char pad_0[0x10];   // 0x00
-    int sound_array[1]; // 0x10 array of sound ids indexed by code
-};
+#include "../../include/game_sounds.h"
 
 void Game_sounds::play_sound_code(int code, rglSound_properties *props, const int &id)
 {

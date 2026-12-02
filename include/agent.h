@@ -176,6 +176,8 @@ class Agent
         }
     }
     void check_cheer();
+    void make_voice_sound(const bool &flag, const int &sound, bool alt_channel);
+    void make_voice(const bool &flag, const int &voice);
     int is_attack_blocked_action(const int &action) const;
     int get_default_class() const;
     void clear_special_class();
@@ -237,7 +239,7 @@ class Agent
     float face_angle;         // 0x0024
     int used_item_id;         // 0x0028
     int type;                 // 0x002c agent_type_human / agent_type_horse
-    char pad_30[0x34 - 0x30]; // 0x0030
+    unsigned int skin_no;     // 0x0030 index into face_gen's skins
     int status;               // 0x0034 1 while alive
     char pad_38[0x3c - 0x38]; // 0x0038
     int player_no;            // 0x003c multiplayer player controlling the agent (-1: none)

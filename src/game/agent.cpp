@@ -36,6 +36,22 @@ struct Mission_template
 };
 extern Mission_template *mission_templates;
 
+// Skin (race) entry of the face generator; 0x478 bytes.
+struct Skin
+{
+    char pad_0[0x440];
+    int voices[14]; // 0x440 sound per voice type, -1 if none
+};
+// The face generator; only the skin table is used here.
+struct Face_generator
+{
+    char pad_0[0x18];
+    Skin *skins; // 0x18
+    char pad_20[0x30 - 0x20];
+    unsigned int num_skins; // 0x30
+};
+extern Face_generator face_gen;
+
 class Network_player
 {
   public:
@@ -716,6 +732,17 @@ void Agent::check_cheer()
                 return;
             }
         }
+    }
+}
+
+// Play the agent's skin-specific sound for the given voice type, if any.
+void Agent::make_voice(const bool &flag, const int &voice)
+{
+    if (skin_no < face_gen.num_skins)
+    {
+        int sound = face_gen.skins[skin_no].voices[voice];
+        if (sound >= 0)
+            make_voice_sound(flag, sound, false);
     }
 }
 

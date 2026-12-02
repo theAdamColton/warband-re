@@ -11,22 +11,21 @@ class rglRender_context;
 class rglBody_part
 {
   public:
+    virtual ~rglBody_part() {}
     virtual void vf0() {}
     virtual void vf1() {}
     virtual void vf2() {}
     virtual void vf3() {}
     virtual void vf4() {}
-    virtual void vf5() {}
     virtual void display(rglRender_context *ctx) {}
-    virtual void vf7() {}
-    virtual void vf8() {}
+    virtual void vf5() {}
+    virtual void vf6() {}
     virtual void set_entity_id(int const &id)
     {
         entity_id = id;
     }
-    virtual void vf10() {}
-    virtual void vf11() {}
-    virtual void vf12() {}
+    virtual void vf7() {}
+    virtual void vf8() {}
     virtual rglVec3 get_box_min_value() const;
     virtual rglVec3 get_box_max_value() const;
     virtual rglVec3 *box_min()

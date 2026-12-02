@@ -22,9 +22,9 @@ class rglString
     char *operator[](unsigned int);
     char *operator[](unsigned int) const;
     bool operator==(const rglString &other) const;
-    int operator==(const char *other) const;
-    int operator!=(const char *other) const;
-    int operator>(const rglString &other) const;
+    bool operator==(const char *other) const;
+    bool operator!=(const char *other) const;
+    bool operator>(const rglString &other) const;
     int operator<=(const rglString &other) const;
     int operator<(const rglString &other) const;
     int operator>=(const rglString &other) const;

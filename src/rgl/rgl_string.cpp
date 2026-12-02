@@ -58,11 +58,6 @@ int rglString::rgl_find_last_of(char c) const
     return r;
 }
 
-int rglString::operator!=(const char *other) const
-{
-    return (*this == other) ^ 1;
-}
-
 void rglString::reset_cursor()
 {
     cursor = 0;
@@ -123,6 +118,26 @@ char *rglString::operator[](unsigned int i) const
     if (length <= i)
         rgl_string_bounds_fail();
     return data + i;
+}
+
+char *rglString::char_p() const
+{
+    char *d = data;
+    return d ? d : (char *)&data;
+}
+
+bool rglString::operator!=(const char *other) const
+{
+    return (*this == other) ^ 1;
+}
+
+bool rglString::operator>(const rglString &other) const
+{
+    if (length == 0)
+        return false;
+    if (other.length == 0)
+        return true;
+    return strcmp(data, other.data) > 0;
 }
 
 void rglString::push_back(const void *src, unsigned int count)

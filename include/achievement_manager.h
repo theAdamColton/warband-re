@@ -5,6 +5,8 @@
 #ifndef WBRE_ACHIEVEMENT_MANAGER_H
 #define WBRE_ACHIEVEMENT_MANAGER_H
 
+#include <cstdint>
+
 #include "../src/rgl/rgl_string.h"
 
 // Minimal Steam interface: ISteamUserStats. Vtable offsets must match:
@@ -36,10 +38,28 @@ class ISteamUser
     virtual bool BIsLoggedIn() = 0;
 };
 
+// Minimal Steam interface: ISteamUtils. Vfunc 9 (offset 0x48) returns uint32.
+class ISteamUtils
+{
+  public:
+    virtual void *f0() = 0;
+    virtual bool f1() = 0;
+    virtual int f2() = 0;
+    virtual uint32_t f3() = 0;
+    virtual uint32_t f4() = 0;
+    virtual float f5() = 0;
+    virtual float f6() = 0;
+    virtual bool f7() = 0;
+    virtual void f8(bool) = 0;
+    virtual uint32_t GetServerRealTime() = 0;
+};
+
 ISteamUserStats *SteamUserStats();
 ISteamUser *SteamUser();
+ISteamUtils *SteamUtils();
 
-struct UserStatsStored_t; // forward decl
+struct UserStatsStored_t;   // forward decl
+struct UserStatsReceived_t; // forward decl
 
 class Achievement_manager
 {
@@ -56,6 +76,7 @@ class Achievement_manager
     void initialize();
     int get_achievement_stat_of_bool_array(int a, int b);
     void OnUserStatsStored(UserStatsStored_t *s);
+    void OnUserStatsReceived(UserStatsReceived_t *r);
     int get_sum_of_bool_array(int a);
     ~Achievement_manager();
     void set_achievement_stat_of_bool_array(int a, int b, int c);

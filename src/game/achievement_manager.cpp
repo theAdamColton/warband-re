@@ -50,6 +50,19 @@ bool Achievement_manager::request_stats()
     return SteamUserStats()->RequestCurrentStats();
 }
 
+void Achievement_manager::initialize()
+{
+    *(ISteamUser **)(m_data + 0x3d40) = SteamUser();
+    m_ptr = SteamUserStats();
+    if (SteamUtils())
+    {
+        ISteamUtils *utils = SteamUtils();
+        *(uint64_t *)(m_data + 0x3d38) = utils->GetServerRealTime() & 0xffffff;
+    }
+    m_flag = false;
+    request_stats();
+}
+
 template size_t CCallback<Achievement_manager, UserAchievementStored_t, false>::GetCallbackSizeBytes();
 template size_t CCallback<Achievement_manager, UserStatsReceived_t, false>::GetCallbackSizeBytes();
 template size_t CCallback<Achievement_manager, UserStatsStored_t, false>::GetCallbackSizeBytes();

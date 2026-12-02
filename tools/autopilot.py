@@ -156,7 +156,17 @@ def find_ref_files(cls: str, area: str, ref_root: Path | None) -> list[str]:
         return []
     r = sh(["rg", "-l", "--fixed-strings", first_cls, str(src_root)])
     files = sorted(line.strip() for line in r.stdout.splitlines() if line.strip())
-    return files[:6]
+    if files:
+        return files[:6]
+    # mountandblade-decomp uses lowercase/rgl-stripped provisional names (e.g. rglWidget_base -> widget_base, rglString -> tstring)
+    if first_cls.startswith("rgl") and len(first_cls) > 3:
+        stem = "tstring" if first_cls == "rglString" else first_cls[3:].lower()
+        name_hits = sorted(str(p) for p in src_root.rglob("*") if p.is_file() and stem in p.stem.lower())
+        if name_hits:
+            return name_hits[:6]
+        r2 = sh(["rg", "-l", "--fixed-strings", stem, str(src_root)])
+        return sorted(line.strip() for line in r2.stdout.splitlines() if line.strip())[:6]
+    return []
 
 
 def find_existing_files(cls: str, area: str) -> list[str]:

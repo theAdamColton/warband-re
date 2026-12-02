@@ -7,6 +7,7 @@
 
 #include "agent.h"
 #include "rgl_containers.h"
+#include "../src/rgl/rgl_string.h"
 
 class rglScene;
 
@@ -16,17 +17,25 @@ class Mission_object
   public:
     void prune_after_secs(const float &secs);
 
-    char pad_0[0x08];            // 0x000 (vtable)
+    virtual ~Mission_object()
+    {
+        if (m_298)
+            operator delete(m_298);
+    }
+
     int valid;                   // 0x008 slot in use (rglStable_vector)
     char pad_c[0x1b4 - 0x0c];    // 0x00c
     int meta_type;               // 0x1b4 mission object type (scene prop = 0)
     int sub_kind_no;             // 0x1b8 scene prop kind
-    char pad_1bc[0x280 - 0x1bc]; // 0x1bc
+    char pad_1bc[0x1c0 - 0x1bc]; // 0x1bc
+    rglString m_1c0;             // 0x1c0
+    char pad_258[0x280 - 0x258]; // 0x258
     bool prune;                  // 0x280 remove once prune_msec is reached
     char pad_281[0x288 - 0x281]; // 0x281
     int prune_timer_type;        // 0x288 rgl_cur_msec index
     long prune_msec;             // 0x290
-    char pad_298[0x2b8 - 0x298]; // 0x298
+    void *m_298;                 // 0x298
+    char pad_2a0[0x2b8 - 0x2a0]; // 0x2a0
 };
 
 // Orders given to one group (troop class) of a team; 0x10c0 bytes.

@@ -1,12 +1,73 @@
-// Conversation_manager out-of-line (global) methods. See
-// include/conversation_manager.h for the class layout (options @ 0x38, 0xa8
-// byte Sentence_option elements).
+// Conversation_manager out-of-line (global) methods.
 
 #include "../../include/conversation_manager.h"
+
+#include "../../include/basic_game.h"
+#include "../../include/game.h"
 
 void Conversation_manager::play_voiceover_if_available() {}
 
 int Conversation_manager::get_sentence_option_flags(int param)
 {
     return options[param].flags;
+}
+
+rglString Conversation_manager::get_sentence_option_text(int param)
+{
+    return options[param].text;
+}
+
+int Conversation_manager::get_non_utterer_id()
+{
+    if (sentences[current_sentence].flags & 0x10000)
+        return non_utterer_id;
+    return cur_game->player_troop;
+}
+
+int Conversation_manager::get_window_change()
+{
+    if (window_type == 6)
+        return 1;
+    long diff = cur_game->conv_end - cur_game->conv_begin;
+    if ((diff >> 3) != 0)
+        return *(int *)(cur_game->conv_end - 8);
+    return 0;
+}
+
+int Conversation_manager::get_utterer_id()
+{
+    int f = sentences[current_sentence].flags;
+    if (f & 0x10000)
+        return cur_game->player_troop;
+    if (basic_game.conv_script_result > 0)
+        return basic_game.conv_script_result;
+    if (f & 0xfff00000)
+        return (unsigned)f >> 20;
+    return non_utterer_id;
+}
+
+void Conversation_manager::process_sentence(Sentence_option const &option)
+{
+    cur_game->conv_end = cur_game->conv_begin;
+    f20 = -1;
+    basic_game.conv_script_result = -1;
+    int idx = option.flags;
+    int wt = sentences[idx].m_320;
+    current_sentence = idx;
+    window_type = wt;
+    f28 = option.f04;
+    cur_game->conv_sentence_option = option.f04;
+    sentences[idx].block.run(4);
+    update_current_sentence_text();
+}
+
+void Conversation_manager::get_player_sentence_options(int &count)
+{
+    get_sentence_options((Sentence_option *)&current_option, 0x400, count, true);
+    while (count > 0 && (sentences[current_option].flags & 0x40000))
+    {
+        process_sentence(*(Sentence_option *)&current_option);
+        get_sentence_options((Sentence_option *)&current_option, 0x400, count, true);
+    }
+    options_count = count;
 }

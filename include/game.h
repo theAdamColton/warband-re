@@ -120,13 +120,18 @@ class Game
     int main_party; // 0x0738 the player's party id
     char pad_73c[0x74c - 0x73c];
     int player_troop; // 0x074c
-    char pad_750[0x850 - 0x750];
+    char pad_750[0x818 - 0x750];
+    long conv_begin; // 0x0818
+    long conv_end;   // 0x0820
+    char pad_828[0x850 - 0x828];
     Map_event **events; // 0x0850 base of an 8-byte-stride array (leave_battle)
     char pad_858[0x870 - 0x858];
     rglHash_vector<Party> parties; // 0x0870
     char pad_14168[0x141a8 - 0x14168];
     Troop_kind *troop_kinds; // 0x141a8 base of the 0x1070-stride troop table
-    char pad_141b0[0x141e0 - 0x141b0];
+    char pad_141b0[0x141c8 - 0x141b0];
+    int conv_sentence_option; // 0x141c8
+    char pad_141cc[0x141e0 - 0x141cc];
     int report_gold; // 0x141e0 nonzero: the player is told of gold lost
     char pad_141e4[0x194f4 - 0x141e4];
     int trace_scripts;           // 0x194f4 log runs of the script named trace_script_name

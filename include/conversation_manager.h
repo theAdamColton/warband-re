@@ -1,20 +1,31 @@
-// Reconstructed Conversation_manager. Only the two byte-matched accessors are
-// defined: an empty `play_voiceover_if_available`, and
-// `get_sentence_option_flags`, which reads the `flags` field (the first int) of
-// the `options` array that lives at offset 0x38, each `Sentence_option`
-// element being 0xa8 bytes. The remaining sentence/window/utterer accessors
-// and the destructor reach into game/conversation state and are left
-// undefined.
+// Reconstructed Conversation_manager and related types.
 
 #ifndef WBRE_CONVERSATION_MANAGER_H
 #define WBRE_CONVERSATION_MANAGER_H
 
-// One sentence option; 0xa8 bytes. Only the `flags` field (first int) is read
-// by the reconstructed method; the rest is opaque.
+#include "../src/rgl/rgl_string.h"
+#include "script.h"
+
+// One sentence in the conversation; 0x328 bytes.
+struct Conversation_sentence
+{
+    char pad_0[0x98]; // 0x000
+    rglString m_98;   // 0x098
+    int flags;        // 0x130
+    char pad_134[0x1e0 - 0x134];
+    Statement_block block; // 0x1e0 (0xa8 bytes)
+    char pad_288[0x320 - 0x288];
+    int m_320; // 0x320
+    char pad_324[0x328 - 0x324];
+};
+
+// One sentence option; 0xa8 bytes.
 struct Sentence_option
 {
-    int flags; // 0x0
-    char pad[0xa8 - 4];
+    int flags;      // 0x00
+    int f04;        // 0x04
+    rglString text; // 0x08 (0x98 bytes)
+    char pad_a0[0xa8 - 0xa0];
 };
 
 class Conversation_manager
@@ -22,20 +33,30 @@ class Conversation_manager
   public:
     void play_voiceover_if_available();
     int get_sentence_option_flags(int param);
-
-    // left undefined (reach into game/conversation state)
-    const char *get_sentence_option_text(int param);
+    rglString get_sentence_option_text(int param);
     int get_non_utterer_id();
     int get_window_change();
     int get_utterer_id();
     void process_sentence(Sentence_option const &option);
     void get_player_sentence_options(int &count);
+    void get_sentence_options(Sentence_option *options, int max, int &count, bool flag);
+    void update_current_sentence_text();
     void process_partner_sentence();
     ~Conversation_manager();
 
   private:
-    char pad[0x38];
-    Sentence_option options[1]; // 0x38
+    char pad_0[0x08];
+    Conversation_sentence *sentences; // 0x08
+    int window_type;                  // 0x10
+    int non_utterer_id;               // 0x14
+    char pad_18[0x20 - 0x18];
+    int f20;              // 0x20
+    int current_sentence; // 0x24
+    int f28;              // 0x28
+    int options_count;    // 0x2c
+    int current_option;   // 0x30
+    char pad_34[0x38 - 0x34];
+    Sentence_option options[1]; // 0x38 (flexible array)
 };
 
 #endif

@@ -19,3 +19,10 @@ void Achievement_manager::set_achievement_stat(int a, int b)
 template size_t CCallback<Achievement_manager, UserAchievementStored_t, false>::GetCallbackSizeBytes();
 template size_t CCallback<Achievement_manager, UserStatsReceived_t, false>::GetCallbackSizeBytes();
 template size_t CCallback<Achievement_manager, UserStatsStored_t, false>::GetCallbackSizeBytes();
+
+template void CCallback<Achievement_manager, UserAchievementStored_t, false>::Run(void *);
+template void CCallback<Achievement_manager, UserAchievementStored_t, false>::Run(void *, bool,
+                                                                                  unsigned long long);
+template void CCallback<Achievement_manager, UserStatsReceived_t, false>::Run(void *);
+template void CCallback<Achievement_manager, UserStatsReceived_t, false>::Run(void *, bool,
+                                                                              unsigned long long);

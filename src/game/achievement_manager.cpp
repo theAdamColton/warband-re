@@ -4,6 +4,7 @@
 // appends a zero. The wide overloads themselves are undefined (Steam).
 
 #include "../../include/achievement_manager.h"
+#include "../../include/callback.h"
 
 int Achievement_manager::get_achievement_stat(int a)
 {
@@ -14,3 +15,7 @@ void Achievement_manager::set_achievement_stat(int a, int b)
 {
     set_achievement_stat(a, 0, b);
 }
+
+template size_t CCallback<Achievement_manager, UserAchievementStored_t, false>::GetCallbackSizeBytes();
+template size_t CCallback<Achievement_manager, UserStatsReceived_t, false>::GetCallbackSizeBytes();
+template size_t CCallback<Achievement_manager, UserStatsStored_t, false>::GetCallbackSizeBytes();

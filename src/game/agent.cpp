@@ -58,6 +58,13 @@ extern Multiplayer_data multiplayer_data;
 
 extern unsigned long rgl_cur_msec[5]; // per timer type
 
+struct Network_manager
+{
+    char pad_0[4];
+    float dead_camera_time; // 0x4 seconds the camera may stay on a dead agent (4)
+};
+extern Network_manager network_manager;
+
 int Agent::get_currently_being_used_item_id() const
 {
     return used_item_id;
@@ -662,6 +669,18 @@ bool Agent::do_predict_movement() const
         return (long long)rgl_cur_msec[2] - multiplayer_data.last_server_update_msec <=
                multiplayer_data.predict_movement_window;
     return true;
+}
+
+// Whether the camera may follow this agent: a human with input; in
+// multiplayer a dead one only for a short time after death.
+bool Agent::camera_attachable()
+{
+    if (type != 0 || input == 0)
+        return false;
+    if (basic_game.mode == 0 || status == 1)
+        return true;
+    return (float)(long)(rgl_cur_msec[death_timer_type] - death_msec) / 100000.0f <
+           network_manager.dead_camera_time;
 }
 
 // Parried reaction actions. GCC folds the comparisons into three bit tests

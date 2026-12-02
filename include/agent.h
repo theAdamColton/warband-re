@@ -90,6 +90,7 @@ class Agent
     void get_force_weapon_type(bool *melee, bool *ranged);
     float move_speed() const;
     bool do_predict_movement() const;
+    bool camera_attachable();
     int is_attack_blocked_action(const int &action) const;
     int get_default_class() const;
     void clear_special_class();
@@ -243,7 +244,10 @@ class Agent
     char pad_91fc[0x92a8 - 0x91fc]; // 0x91fc
     float hit_points_f;             // 0x92a8
     int hit_points_i;               // 0x92ac
-    char pad_92b0[0x94c0 - 0x92b0]; // 0x92b0 (sizeof(Agent): rglStable_vector stride)
+    char pad_92b0[0x9340 - 0x92b0]; // 0x92b0
+    int death_timer_type;           // 0x9340 rgl_cur_msec index
+    unsigned long death_msec;       // 0x9348 time of death
+    char pad_9350[0x94c0 - 0x9350]; // 0x9350 (sizeof(Agent): rglStable_vector stride)
 };
 
 #endif

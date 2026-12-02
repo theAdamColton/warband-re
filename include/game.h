@@ -6,6 +6,7 @@
 #define WBRE_GAME_H
 
 #include "../src/rgl/rgl_string.h"
+#include "basic_game.h"
 #include "party.h"
 #include "rgl_containers.h"
 
@@ -50,10 +51,27 @@ class Game
     // Removes a party from the campaign (by its id); defined out of line.
     void detach_party(int id);
 
+    // Wage of a troop: the game script's answer if it sets one,
+    // otherwise level^2 / 20 + 25 (heroes are paid nothing).
+    int get_troop_wage(int troop_no)
+    {
+        if (troop_no < 0)
+            return 0;
+        basic_game.scratch = 0;
+        if (run_game_script(11, troop_no, main_party))
+            return basic_game.scratch;
+        const Troop_kind &troop = troop_kinds[troop_no];
+        if (troop.flags & 0x10)
+            return 0;
+        return troop.level * troop.level / 20 + 25;
+    }
+
     // Data members (public: script.cpp and the party methods reach them).
     // Offsets are absolute from the object start; access specifiers do not
     // change layout or codegen.
-    char pad_0[0x74c];
+    char pad_0[0x738];
+    int main_party; // 0x0738 the player's party id
+    char pad_73c[0x74c - 0x73c];
     int player_troop; // 0x074c
     char pad_750[0x850 - 0x750];
     Map_event **events; // 0x0850 base of an 8-byte-stride array (leave_battle)

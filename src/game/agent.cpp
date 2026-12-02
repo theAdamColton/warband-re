@@ -1,6 +1,7 @@
 // Agent methods (see include/agent.h for the class layout).
 
 #include "../../include/agent.h"
+#include "../../include/basic_game.h"
 #include "../../include/game.h"
 #include "../../include/item.h"
 #include "../../include/mission.h"
@@ -16,13 +17,6 @@
 // for the offsets and calls this file uses.
 
 extern Action *actions; // shared action table (0x148-byte entries)
-
-struct Basic_game
-{
-    char pad_0[0x7e30];
-    int mode; // 0x7e30
-};
-extern Basic_game basic_game;
 
 struct Module_ini_options
 {

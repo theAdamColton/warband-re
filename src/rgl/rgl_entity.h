@@ -155,6 +155,9 @@ class rglEntity
         return &m_box_min;
     }
     virtual void write(rglIO_Stream &stream) const {}
+    virtual void read(rglIO_Stream &stream);
+    virtual void set_initial_frame(rglMatrix_frame const &frame);
+    virtual void reset_frame(rglMatrix_frame const &frame);
     virtual void set_shadow(int shadow)
     {
         flags = shadow | (flags & 0xfffffffc);

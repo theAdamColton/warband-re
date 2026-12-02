@@ -63,12 +63,9 @@ class rglWidget_base
         out = text;
     }
 
-    void update_child(rglWidget_base *child)
-    {
-        (void)child;
-    }
-
-    void update_children() {}
+    void set_position(const rglVec2 &p);
+    void set_size(const rglVec2 &s);
+    void set_size_min(const rglVec2 &s);
 
     // Virtual functions in vtable order (placeholders fill unknown slots).
     virtual void _vpad1() {}
@@ -111,8 +108,11 @@ class rglWidget_base
     virtual void _vpad20() {}
     virtual void _vpad21() {}
     virtual void _vpad22() {}
-    virtual void _vpad23() {}
-    virtual void _vpad24() {}
+    virtual void update_child(rglWidget_base *child)
+    {
+        (void)child;
+    }
+    virtual void update_children() {}
     virtual void _vpad25() {}
     virtual void _vpad26() {}
     virtual void _vpad27() {}
@@ -249,9 +249,13 @@ class rglWidget_base
     unsigned int task;           // 0xe4
     rglString tooltip_text;      // 0xe8
     char pad_180[0x19c - 0x180];
-    rglVec2 size;     // 0x19c
-    rglVec2 position; // 0x1a4
-    char pad_1ac[0x1c4 - 0x1ac];
+
+  public:
+    rglVec2 size;           // 0x19c
+    rglVec2 position;       // 0x1a4
+    rglVec2 local_position; // 0x1ac
+    rglVec2 layout_size;    // 0x1b4
+    rglVec2 size_min;       // 0x1bc
 
   protected:
     unsigned int flags; // 0x1c4
@@ -273,7 +277,12 @@ class rglWidget_base
     char pad_2d9[0x2e0 - 0x2d9];
     unsigned int color;           // 0x2e0
     unsigned int highlight_color; // 0x2e4
-    char pad_2e8[0x2f8 - 0x2e8];
+
+  public:
+    rglWidget_base *parent; // 0x2e8
+
+  private:
+    char pad_2f0[0x2f8 - 0x2f0];
 
   protected:
     int value_i; // 0x2f8

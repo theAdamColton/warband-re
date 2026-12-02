@@ -8,6 +8,7 @@
 #include "rgl_io.h"
 #include "rgl_resource_manager.h"
 #include "rgl_string.h"
+#include "rgl_entity.h"
 #include "rgl_texture.h"
 
 // Local definition matching the global module_ini_options; only the flag at
@@ -93,4 +94,37 @@ void rglResource_manager::init_shaders()
             obj[0x380] = 1;
         it++;
     }
+}
+
+rglMaterial *rglResource_manager::get_material(rglString const &name)
+{
+    rglMaterial *m = 0;
+    std::vector<rglMaterial *>::iterator it = m_materials.begin();
+    while (!m && it != m_materials.end())
+    {
+        if ((*it)->m_name.same_as(name))
+            m = *it;
+        ++it;
+    }
+    if (m)
+        return m;
+    rgl_post_warning_line("WARNING: Unable to find material %s", name.char_p());
+    if (name != "default")
+        return get_default_material();
+    rgl_warning("default material could not be found!");
+    return m_materials[0];
+}
+
+rglMesh *rglResource_manager::get_mesh(rglString const &name)
+{
+    rglMesh *mesh = search_mesh(name);
+    if (mesh)
+        return mesh;
+    rgl_post_warning_line("get_object failed for mesh: %s", name.char_p());
+    if (!m_fallback_mesh)
+    {
+        rglString fallback("battle_track");
+        m_fallback_mesh = get_mesh(fallback);
+    }
+    return m_fallback_mesh;
 }

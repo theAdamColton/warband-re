@@ -1,6 +1,7 @@
 // rglWidget_base: out-of-line members.
 
 #include "rgl_widget.h"
+#include "rgl_container_widget.h"
 
 #include "../../include/rgl_window_manager.h"
 
@@ -18,3 +19,27 @@ void rglWidget_base::focus_obtained()
 }
 
 void rglWidget_base::_vpad42() {}
+
+void rglWidget_base::set_position(const rglVec2 &p)
+{
+    local_position = p;
+    if (parent)
+        parent->update_child(this);
+    else
+        position = local_position;
+    update_children();
+}
+
+void rglWidget_base::set_size(const rglVec2 &s)
+{
+    layout_size = s;
+    if (parent)
+        parent->update_child(this);
+}
+
+void rglWidget_base::set_size_min(const rglVec2 &s)
+{
+    size_min = s;
+    if (parent)
+        parent->update_child(this);
+}

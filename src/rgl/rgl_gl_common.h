@@ -46,6 +46,7 @@ extern "C" _IO_FILE *fcaseopen(const char *name, const char *mode);
 
 // Engine diagnostics.
 void rgl_warning(const char *fmt, ...);
+void rgl_post_warning_line(const char *fmt, ...);
 void rgl_error(const char *fmt, ...);
 void failedAssert(const char *file, int line, const char *msg);
 

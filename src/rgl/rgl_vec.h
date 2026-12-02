@@ -10,8 +10,15 @@
 
 struct rglVec2
 {
-    float x; // 0x00
-    float y; // 0x04
+    union
+    {
+        struct
+        {
+            float x; // 0x00
+            float y; // 0x04
+        };
+        float v[2];
+    };
 
     // Rescales to unit length; a zero vector becomes (0, 1).
     void normalize()
@@ -27,6 +34,11 @@ struct rglVec2
             x = 0.0f;
             y = 1.0f;
         }
+    }
+
+    float &operator[](int i)
+    {
+        return v[i];
     }
 
     // Rotates by a (radians, counter-clockwise) around the origin.

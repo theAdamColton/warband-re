@@ -40,6 +40,8 @@ class rglResource_manager
 
   public:
     rglMaterial *get_material(rglString const &name);
+    rglMesh *search_mesh(rglString const &name);
+    rglMesh *get_mesh(rglString const &name);
 
     rglMaterial *get_default_material()
     {
@@ -81,12 +83,16 @@ class rglResource_manager
     int m_mesh_index_in_order[256];                   // 0x70
     char pad_470[0x4a8 - 0x70 - 256 * 4];             // 0x470
     std::vector<void *> m_shader_objects;             // 0x4a8 (24 bytes, ends 0x4c0)
-    char pad_4c0[0x590 - 0x4c0];                      // 0x4c0
+    char pad_4c0[0x4d8 - 0x4c0];                      // 0x4c0
+    std::vector<rglMaterial *> m_materials;           // 0x4d8
+    char pad_4f0[0x590 - 0x4f0];                      // 0x4f0
     rglMaterial *m_default_material;                  // 0x590
     rglMaterial *m_ui_font_material;                  // 0x598
     char pad_5a0[0x5a8 - 0x5a0];                      // 0x5a0
     rglMaterial *m_ui_font_background_material;       // 0x5a8
-    char pad_5b0[0x760 - 0x5b0];                      // 0x5b0
+    char pad_5b0[0x5d8 - 0x5b0];                      // 0x5b0
+    rglMesh *m_fallback_mesh;                         // 0x5d8 ("battle_track")
+    char pad_5e0[0x760 - 0x5e0];                      // 0x5e0
     std::vector<rglTexture *> m_full_loaded_textures; // 0x760
 };
 

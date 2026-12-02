@@ -156,13 +156,51 @@ void rglGraphics_context::set_diffuse_texture_earlyz(int handle)
 {
     if (handle == 0)
         return;
-    set_texture_sampler(this, 9, handle, m_diffuse_sampler_state, 0);
+    set_texture_sampler(this, 9, handle, (SamplerState *)m_ptrs_0x158[9], 0);
 }
 
 int rglGraphics_context::set_depth_stencil_surface(int)
 {
     failedAssert("/home/taleworlds/Develop/MBExp/rgl/rglGraphics_context.cpp", 953, "Not implemented yet!");
     return 0;
+}
+
+void rglGraphics_context::initialize()
+{
+    {
+        using_call_vectors_cs.enter(true);
+        struct guard
+        {
+            ~guard()
+            {
+                using_call_vectors_cs.leave(true);
+            }
+        } g;
+        directx_thread_call call;
+        call.code = 0x0f;
+        call.param = 0;
+        directx_calls.emplace_back(std::move(call));
+    }
+    wait_directx_operations();
+}
+
+void rglGraphics_context::terminate()
+{
+    {
+        using_call_vectors_cs.enter(true);
+        struct guard
+        {
+            ~guard()
+            {
+                using_call_vectors_cs.leave(true);
+            }
+        } g;
+        directx_thread_call call;
+        call.code = 0x10;
+        call.param = 0;
+        directx_calls.emplace_back(std::move(call));
+    }
+    wait_directx_operations();
 }
 
 void rglGraphics_context::update_supported_pure_msaa_array()

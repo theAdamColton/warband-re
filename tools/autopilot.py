@@ -116,6 +116,49 @@ def run_full_gate(fix: bool = False) -> tuple[bool, set[str], set[str], str]:
         out.unlink(missing_ok=True)
 
 
+def find_mb_ref() -> Path | None:
+    """Locate optional read-only mountandblade-decomp reference checkout."""
+    for cand in (
+        os.environ.get("WBRE_MB_DECOMP"),
+        "/ref/mountandblade-decomp",
+        str(ROOT.parent / "mountandblade-decomp"),
+    ):
+        if cand:
+            p = Path(cand)
+            if (p / "src").is_dir():
+                return p
+    return None
+
+
+def find_ref_files(cls: str, area: str, ref_root: Path | None) -> list[str]:
+    """Find matching read-only reference files in mountandblade-decomp for `cls`."""
+    if ref_root is None:
+        return []
+    src_root = ref_root / "src"
+    if area == "tinyxml":
+        d = src_root / "third_party" / "tinyxml"
+        if d.is_dir():
+            return sorted(str(p) for p in d.iterdir() if p.is_file())[:6]
+    if area == "d3d":
+        d = src_root / "platform" / "dxframework"
+        if d.is_dir():
+            base_cls = cls.split("<", 1)[0].split("::", 1)[0]
+            r = sh(["rg", "-l", "--fixed-strings", base_cls, str(d)])
+            hits = sorted(line.strip() for line in r.stdout.splitlines() if line.strip())
+            if hits:
+                return hits[:6]
+            return sorted(str(p) for p in d.iterdir() if p.is_file())[:6]
+    if cls == "<free>":
+        return []
+    # For packed multi-class names ("A+B+C"), search the first class name
+    first_cls = cls.split("+", 1)[0].split("<", 1)[0].split("::", 1)[0]
+    if len(first_cls) < 3:
+        return []
+    r = sh(["rg", "-l", "--fixed-strings", first_cls, str(src_root)])
+    files = sorted(line.strip() for line in r.stdout.splitlines() if line.strip())
+    return files[:6]
+
+
 def find_existing_files(cls: str, area: str) -> list[str]:
     """Find existing src/ and include/ files likely relevant to `cls`."""
     if cls == "<free>":
@@ -247,6 +290,8 @@ def build_prompt(
     cls: str,
     funcs: list[dict],
     existing_files: list[str],
+    ref_root: Path | None,
+    ref_files: list[str],
     vtable_section: str,
     packet: str,
 ) -> str:
@@ -256,6 +301,19 @@ def build_prompt(
         if existing_files
         else f"No existing file found for `{cls}`; place new files in `src/{area}/` (or `include/` for shared game headers) following existing repo conventions."
     )
+    ref_hint = ""
+    if ref_files:
+        ref_hint = (
+            "\nOptional read-only reference (M&B 1.011 Windows decomp — useful for logic, field names, TinyXML/D3D/RGL idioms; "
+            "Warband 1.174 x86_64 GCC 5.4 differs in offsets/additions, so disassembly below is ALWAYS ground truth):\n"
+            + "\n".join(f"  - {p}" for p in ref_files)
+            + "\n"
+        )
+    elif ref_root is not None:
+        ref_hint = (
+            f"\nOptional read-only reference: `{ref_root}/src` (M&B 1.011 Windows decomp; "
+            "searchable for logic/field-name hints, though Warband 1.174 disassembly below is ALWAYS ground truth).\n"
+        )
     fn_list = "\n".join(
         f"  {i + 1}. `{u.get('demangled') or u['symbol']}` ({u['size']}B, {u.get('binding')}, {u['addr']})"
         for i, u in enumerate(funcs)
@@ -267,6 +325,7 @@ def build_prompt(
 {fn_list}
 
 {file_hint}
+{ref_hint}
 
 ## Hard Rules (follow strictly for maximum speed)
 1. **Work smallest-first and protect existing matches.** Read existing files for `{cls}` first. Never move or rewrite already-MATCHing base-class methods (only add missing fields/declarations) — modifying an existing base method triggers cascading regressions across other TUs.
@@ -391,12 +450,13 @@ def main(argv: list[str] | None = None) -> int:
 
     a.session_dir.mkdir(parents=True, exist_ok=True)
     insp = inspect_fn.Inspector()
+    ref_root = find_mb_ref()
     t_start = time.time()
     max_batches = 1 if a.once else a.max_batches
 
     log(
         f"autopilot start: sandbox={os.environ.get('SANDBOX', 'host')} areas={sorted(areas)} "
-        f"tiers={tiers} model={a.model} thinking={a.thinking} timeout={a.timeout}s slot={slot}"
+        f"tiers={tiers} model={a.model} thinking={a.thinking} timeout={a.timeout}s slot={slot} ref={ref_root}"
     )
 
     batches_this_run = 0
@@ -449,6 +509,7 @@ def main(argv: list[str] | None = None) -> int:
         vtable_section = "\n\n".join(vt_blocks)
 
         packet = "\n\n".join(insp.render_function(u, show_ghidra=True, max_ghidra_lines=40) for u in funcs)
+        ref_files = find_ref_files(cls, area, ref_root)
         branch = f"ap-{slugify(cls)}-{st['stats']['batches'] + 1}"
         prompt = build_prompt(
             branch=branch,
@@ -457,6 +518,8 @@ def main(argv: list[str] | None = None) -> int:
             cls=cls,
             funcs=funcs,
             existing_files=existing_files,
+            ref_root=ref_root,
+            ref_files=ref_files,
             vtable_section=vtable_section,
             packet=packet,
         )

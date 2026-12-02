@@ -99,6 +99,11 @@ start() {
             -v "$ROOT:/upstream:ro" -v "$FORGE:/forge" -v "$ROOT/build/mergeq/status:/mergeq:ro"
             -v "$gd:$gd:ro"
         )
+        local ref_env=() mb_ref="${WBRE_MB_DECOMP:-$ROOT/../mountandblade-decomp}"
+        if [ -d "$mb_ref" ]; then
+            m+=(-v "$mb_ref:/ref/mountandblade-decomp:ro")
+            ref_env=(-e WBRE_MB_DECOMP=/ref/mountandblade-decomp)
+        fi
         # Host agent configs are copied (refreshed on every start; the sandbox's own sessions
         # are kept), agent installs mounted read-only, uv caches shared. Same paths as the host.
         local p
@@ -116,7 +121,7 @@ start() {
         docker run -d --name "$(ctr "$name")" --hostname "sb-$name" --network host --init \
             -e SANDBOX="$name" -e WBRE_AGENT_CMD="$(agent_cmd "$agent" "$@")" \
             -e WBRE_DATA=/upstream/build -e WBRE_PATHS_GAME_DIR="$gd" \
-            "${m[@]}" "$IMAGE" >/dev/null
+            "${ref_env[@]}" "${m[@]}" "$IMAGE" >/dev/null
         for _ in $(seq 50); do
             docker exec "$(ctr "$name")" tmux has-session -t "$name" 2>/dev/null && break
             sleep 0.1

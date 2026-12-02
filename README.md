@@ -173,3 +173,7 @@ After the gate, the merge queue fast-forwards `master`. If `master` is checked o
 `merge --ff-only`, so overlapping uncommitted edits make it wait. PR code is
 only compiled and parsed on the host, never run. Results go to
 `build/mergeq/status/` (`wbre-pr status` inside).
+
+## Attribution & References
+
+- **[mountandblade-decomp](https://github.com/NoahBPeterson/mountandblade-decomp)** by Noah B. Peterson and contributors (GPL-2.0): decompilation of Mount & Blade 1.011 (Windows). Because Warband shares much of the underlying `rgl` engine, DirectX sample framework, TinyXML, and core game subsystems, a sibling checkout at `../mountandblade-decomp` (or `$WBRE_MB_DECOMP`) is optionally mounted read-only inside sandboxes at `/ref/mountandblade-decomp` as a reference for original logic, field names, and idioms (with Warband 1.174 x86_64 disassembly remaining ground truth).

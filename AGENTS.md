@@ -22,6 +22,7 @@ host: `build/`). Tools read it from there.
 - `ghidra/export/`: pseudo-C per function (reading aid; disassembly is ground truth), indexed by `index.tsv`.
 - `units.json`: address, size, symbol, `binding` per function.
 - `symbols.db`: call graph (`edges`), vtables, PLT names.
+- `/ref/mountandblade-decomp` (when present, read-only; host: `../mountandblade-decomp`): M&B 1.011 Windows decompilation reference (useful for logic, field names, TinyXML/D3D/RGL idioms; Warband 1.174 x86_64 GCC 5.4 differs in offsets and additions, so disassembly is always ground truth).
 
 ```
 grep -i rglstring $WBRE_DATA/ghidra/export/index.tsv

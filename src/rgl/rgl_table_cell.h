@@ -8,11 +8,22 @@
 class rglTable_cell : public rglWidget_base
 {
   public:
-    virtual bool is_smaller_than(rglTable_cell *other) const = 0;
+    virtual bool is_smaller_than(rglTable_cell *other) const
+    {
+        return false;
+    }
+    virtual rglString get_value_text() const
+    {
+        return "";
+    }
 
   public:
     char pad_308[0x314 - 0x308];
-    int value_i;                  // 0x314
+    union
+    {
+        int value_i;
+        bool value_bool;
+    }; // 0x314
     unsigned long long value_u64; // 0x318
 };
 
@@ -31,6 +42,23 @@ class rglTable_uint64_cell : public rglTable_cell
     virtual bool is_smaller_than(rglTable_cell *other) const
     {
         return other->value_u64 > value_u64;
+    }
+};
+
+class rglTable_bool_cell : public rglTable_cell
+{
+  public:
+    virtual bool is_smaller_than(rglTable_cell *other) const
+    {
+        if (value_bool)
+            return false;
+        return other->value_bool;
+    }
+    virtual rglString get_value_text() const
+    {
+        if (value_bool)
+            return "X";
+        return "";
     }
 };
 

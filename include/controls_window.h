@@ -7,6 +7,8 @@
 class Controls_window : public Game_window
 {
   public:
+    virtual ~Controls_window() {}
+
     bool full_screen()
     {
         return true;

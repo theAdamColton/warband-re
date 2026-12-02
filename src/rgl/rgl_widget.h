@@ -45,24 +45,48 @@ class rglWidget_base
 
     void update_children() {}
 
-    bool mark_highlight() const
+    // Virtual functions in vtable order (placeholders fill unknown slots).
+    virtual void _vpad1() {}
+    virtual void _vpad2() {}
+    virtual void _vpad3() {}
+    virtual void _vpad4() {}
+    virtual void _vpad5() {}
+    virtual void _vpad6() {}
+    virtual void _vpad7() {}
+    virtual void _vpad8() {}
+    virtual void _vpad9() {}
+    virtual void _vpad10() {}
+    virtual void _vpad11() {}
+    virtual void _vpad12() {}
+    virtual void _vpad13() {}
+    virtual void _vpad14() {}
+    virtual void _vpad15() {}
+    virtual void set_value_i(int v)
     {
-        return false;
+        value_i = v;
     }
-
-    int get_type()
+    virtual int get_value_i()
+    {
+        return value_i;
+    }
+    virtual void _vpad16() {}
+    virtual void _vpad17() {}
+    virtual void _vpad18() {}
+    virtual void _vpad19() {}
+    virtual bool get_event(rglWindow_event e)
+    {
+        unsigned int ev = events;
+        events = ev & ~((unsigned int)e);
+        return (ev & (unsigned int)e) != 0;
+    }
+    virtual int get_type()
     {
         return 0;
     }
 
-    void set_value_i(int v)
+    bool mark_highlight() const
     {
-        value_i = v;
-    }
-
-    int get_value_i()
-    {
-        return value_i;
+        return false;
     }
 
     void set_task_condition(unsigned int v)

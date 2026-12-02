@@ -54,4 +54,22 @@ template <class T, class U, bool V> class CCallback
     ptrdiff_t m_off;
 };
 
+template <class T, class U, bool V> void CCallback<T, U, V>::Run(void *a)
+{
+    uint64_t fn = m_target;
+    char *obj = (char *)m_base + m_off;
+    if (fn & 1)
+        fn = (uint64_t)(*(void **)((char *)(*(void ***)obj) + fn - 1));
+    reinterpret_cast<void (*)(void *, void *)>(fn)(obj, a);
+}
+
+template <class T, class U, bool V> void CCallback<T, U, V>::Run(void *a, bool b, unsigned long long c)
+{
+    uint64_t fn = m_target;
+    char *obj = (char *)m_base + m_off;
+    if (fn & 1)
+        fn = (uint64_t)(*(void **)((char *)(*(void ***)obj) + fn - 1));
+    reinterpret_cast<void (*)(void *, void *)>(fn)(obj, a);
+}
+
 #endif

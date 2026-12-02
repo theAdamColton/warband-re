@@ -47,15 +47,25 @@ class rglTable_int_cell : public rglTable_cell
 class rglTable_uint64_cell : public rglTable_cell
 {
   public:
+    ~rglTable_uint64_cell() {}
+
     virtual bool is_smaller_than(rglTable_cell *other) const
     {
         return other->value_u64 > value_u64;
+    }
+    virtual rglString get_value_text() const
+    {
+        rglString s;
+        s.append(value_u64);
+        return s;
     }
 };
 
 class rglTable_bool_cell : public rglTable_cell
 {
   public:
+    ~rglTable_bool_cell() {}
+
     virtual bool is_smaller_than(rglTable_cell *other) const
     {
         if (value_bool)

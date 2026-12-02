@@ -9,6 +9,8 @@
 
 #include <vector>
 
+#include "../src/rgl/rgl_io.h"
+
 class rglString;
 
 // Growable array of script values (global variables, slots); 0x18 bytes.
@@ -28,6 +30,13 @@ class Custom_data
     {
         ensure_size(index + 1);
         data[index] = value;
+    }
+    void save_state(rglIO_Stream &stream) const
+    {
+        int n = (int)data.size();
+        stream << n;
+        for (int i = 0; i < n; ++i)
+            stream << data[i];
     }
 
     std::vector<long long> data; // 0x00

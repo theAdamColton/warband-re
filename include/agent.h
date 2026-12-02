@@ -92,6 +92,7 @@ class Agent
     bool do_predict_movement() const;
     bool camera_attachable();
     void check_for_sprinting();
+    void check_cheer();
     int is_attack_blocked_action(const int &action) const;
     int get_default_class() const;
     void clear_special_class();
@@ -238,7 +239,8 @@ class Agent
     unsigned char field_8b64;         // 0x8b64
     char pad_8b65[0x8b6c - 0x8b65];   // 0x8b65
     int field_8b6c;                   // 0x8b6c
-    char pad_8b70[0x8bd0 - 0x8b70];   // 0x8b70
+    int ai_substate;                  // 0x8b70 cleared on entering a new ai_state
+    char pad_8b74[0x8bd0 - 0x8b74];   // 0x8b74
     int field_8bd0;                   // 0x8bd0
     char pad_8bd4[0x8bf8 - 0x8bd4];   // 0x8bd4
     int field_8bf8;                   // 0x8bf8

@@ -33,6 +33,15 @@ struct Module_ini_options
 };
 extern Module_ini_options module_ini_options;
 
+// Mission template table entry; 0x208 bytes.
+struct Mission_template
+{
+    char pad_0[0x130];
+    unsigned int flags; // 0x130 bit 1: agents may cheer
+    char pad_134[0x208 - 0x134];
+};
+extern Mission_template *mission_templates;
+
 class Network_player
 {
   public:
@@ -694,6 +703,25 @@ void Agent::check_for_sprinting()
         sprint_requested = true;
         if (!sprinting)
             sprint_start_msec = rgl_cur_msec[sprint_timer_type] + 200000;
+    }
+}
+
+// Switch to ai_state 12 (cheering) when the template allows it, the battle has
+// started, and some hostile team has a positive count in team_counts.
+void Agent::check_cheer()
+{
+    if ((mission_templates[cur_mission->mission_template_no].flags & 2) && cur_mission->battle_started)
+    {
+        for (int i = 0; i < 8; i++)
+        {
+            if (cur_mission->team_relations[team][i] == -1 &&
+                (cur_mission->team_counts[i].count_1 > 0 || cur_mission->team_counts[i].count_0 > 0))
+            {
+                ai_state = 12;
+                ai_substate = 0;
+                return;
+            }
+        }
     }
 }
 

@@ -58,6 +58,14 @@ struct Mission_team
     char pad_18[0x20 - 0x18];
 };
 
+// Per-team agent counts kept by the mission; 0x18 bytes.
+struct Mission_team_count
+{
+    int count_0; // 0x00
+    int count_1; // 0x04
+    char pad_8[0x18 - 0x8];
+};
+
 class Mission
 {
   public:
@@ -69,7 +77,13 @@ class Mission
     Mission_team teams[8];                            // 0xa6e0
     char pad_a7e0[0xc64c - 0xa7e0];                   // 0xa7e0
     int team_relations[8][16];                        // 0xc64c -1 enemy, 0 neutral, 1 friend
-    char pad_c84c[0xd990 - 0xc84c];                   // 0xc84c
+    char pad_c84c[0xc858 - 0xc84c];                   // 0xc84c
+    int mission_template_no;                          // 0xc858
+    char pad_c85c[0xc864 - 0xc85c];                   // 0xc85c
+    bool battle_started;                              // 0xc864 set by setup_battle_scene
+    char pad_c865[0xcc88 - 0xc865];                   // 0xc865
+    Mission_team_count team_counts[8];                // 0xcc88
+    char pad_cd48[0xd990 - 0xcd48];                   // 0xcd48
     rglStable_vector<Mission_object> mission_objects; // 0xd990
     char pad_d9c8[0x59d60 - 0xd9c8];                  // 0xd9c8
     int last_key_press; // 0x59d60 0..3: the last of the four direction keys clicked

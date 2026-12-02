@@ -209,6 +209,7 @@ class TiXmlNode : public TiXmlBase
     const TiXmlElement *FirstChildElement() const;
     const TiXmlElement *FirstChildElement(const char *name) const;
     const TiXmlElement *NextSiblingElement() const;
+    const TiXmlElement *NextSiblingElement(const char *name) const;
     const TiXmlNode *IterateChildren(const TiXmlNode *previous) const;
     TiXmlDocument *GetDocument() const;
     void CopyTo(TiXmlNode *other) const;
@@ -423,12 +424,17 @@ class TiXmlHandle
     TiXmlHandle(TiXmlNode *_node) : node(_node) {}
     TiXmlHandle(const TiXmlHandle &ref) : node(ref.node) {}
     TiXmlHandle FirstChild() const;
+    TiXmlHandle FirstChild(const char *name) const;
     TiXmlHandle FirstChildElement() const;
     TiXmlHandle FirstChildElement(const char *name) const;
+    TiXmlHandle Child(int index) const;
+    TiXmlHandle ChildElement(int index) const;
+    TiXmlHandle ChildElement(const char *name, int index) const;
     TiXmlNode *ToNode() const
     {
         return node;
     }
+    TiXmlElement *ToElement() const;
 
   private:
     TiXmlNode *node;

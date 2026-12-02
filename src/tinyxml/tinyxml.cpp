@@ -64,6 +64,14 @@ TiXmlHandle TiXmlHandle::FirstChildElement(const char *name) const
     return TiXmlHandle(result);
 }
 
+TiXmlHandle TiXmlHandle::FirstChild(const char *name) const
+{
+    TiXmlNode *child = node ? const_cast<TiXmlNode *>(node->FirstChild(name)) : 0;
+    if (!child)
+        return TiXmlHandle(0);
+    return TiXmlHandle(child);
+}
+
 const TiXmlAttribute *TiXmlAttribute::Previous() const
 {
     if (prev->value.empty() && prev->name.empty())

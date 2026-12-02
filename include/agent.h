@@ -94,7 +94,7 @@ class Agent
     bool is_attack_ready_left_action(const int &action) const;
     bool is_attack_ready_right_action(const int &action) const;
     bool is_attack_ready_up_action(const int &action) const;
-    bool is_musket_ready_action(const int &action) const;
+    int is_musket_ready_action(const int &action) const;
     void handle_pushes();
     void set_hit_points_client(const int &hp);
     void check_musket_behaviour(int, Item &, float, float, float);

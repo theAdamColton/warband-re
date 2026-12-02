@@ -1468,3 +1468,15 @@ void Agent::hide_head()
         }
     }
 }
+
+// Musket-ready: actions 0xb6 and 0xc2 (bits 0 and 12 of the 0x9001 mask,
+// offset from 0xb6).
+int Agent::is_musket_ready_action(const int &action) const
+{
+    if ((unsigned)(action - 0xb6) < 0x10)
+    {
+        long long v = 1LL << (action - 0xb6);
+        return (v & 0x9001LL) != 0;
+    }
+    return false;
+}

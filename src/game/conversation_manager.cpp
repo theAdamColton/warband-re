@@ -5,6 +5,25 @@
 #include "../../include/basic_game.h"
 #include "../../include/game.h"
 
+void Conversation_manager::start_new(int p1, int p2, int p3, int p4, bool p5)
+{
+    non_utterer_id = p1;
+    field_18 = p3;
+    f_54030 = p5;
+    cur_game->field_774 = 0;
+    cur_game->field_198ac = 0;
+    cur_game->conv_end = cur_game->conv_begin;
+    for (int i = 0; i < 5; i++)
+        cur_game->conv_strings[i].clear();
+    cur_game->field_19ba8 = 0;
+    window_type = p4;
+    field_1c = p2;
+    current_sentence = -1;
+    f28 = 0;
+    f20 = -1;
+    process_partner_sentence();
+}
+
 void Conversation_manager::play_voiceover_if_available() {}
 
 int Conversation_manager::get_sentence_option_flags(int param)

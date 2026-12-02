@@ -8,6 +8,7 @@
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_snprintf.h"
 #include "achievement_manager.h"
+
 #include "basic_game.h"
 #include "game_sounds.h"
 #include "language_manager.h"
@@ -199,7 +200,9 @@ class Game
     int main_party; // 0x0738 the player's party id
     char pad_73c[0x74c - 0x73c];
     int player_troop; // 0x074c
-    char pad_750[0x818 - 0x750];
+    char pad_750[0x774 - 0x750];
+    int field_774; // 0x0774
+    char pad_778[0x818 - 0x778];
     long conv_begin; // 0x0818
     long conv_end;   // 0x0820
     char pad_828[0x850 - 0x828];
@@ -225,6 +228,10 @@ class Game
     int trace_flags;                   // 0x19590 low half of a traced script run's trace argument
     char pad_19594[0x19634 - 0x19594]; // 0x19594
     int m_19634;                       // 0x19634
+    char pad_19638[0x198ac - 0x19638]; // 0x19638
+    int field_198ac;                   // 0x198ac
+    rglString conv_strings[5];         // 0x198b0 (5 * 0x98 = 0x2f8, ends at 0x19ba8)
+    unsigned char field_19ba8;         // 0x19ba8
 };
 
 extern Game *cur_game;

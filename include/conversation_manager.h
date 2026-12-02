@@ -31,6 +31,7 @@ struct Sentence_option
 class Conversation_manager
 {
   public:
+    void start_new(int p1, int p2, int p3, int p4, bool p5);
     void play_voiceover_if_available();
     int get_sentence_option_flags(int param);
     rglString get_sentence_option_text(int param);
@@ -67,19 +68,21 @@ class Conversation_manager
     Conversation_sentence *sentences; // 0x08
     int window_type;                  // 0x10
     int non_utterer_id;               // 0x14
-    char pad_18[0x20 - 0x18];
-    int f20;              // 0x20
-    int current_sentence; // 0x24
-    int f28;              // 0x28
-    int options_count;    // 0x2c
-    int current_option;   // 0x30
+    int field_18;                     // 0x18
+    int field_1c;                     // 0x1c
+    int f20;                          // 0x20
+    int current_sentence;             // 0x24
+    int f28;                          // 0x28
+    int options_count;                // 0x2c
+    int current_option;               // 0x30
     char pad_34[0x38 - 0x34];
     Sentence_option options[1]; // 0x38
     char pad_e0[0x2a030 - 0xe0];
     Sentence_option partner_option; // 0x2a030
-    char pad_2a0da[0x54030 - 0x2a0da];
-    int f_54030; // 0x54030
-    char pad_54034[4];
+    char pad_2a0da[0x5402e - 0x2a0da];
+    int pad_5402e; // 4 bytes to 0x54030
+    bool f_54030;  // 0x54030
+    char pad_54031[0x54038 - 0x54031];
     rglString m_54038; // 0x54038
 };
 

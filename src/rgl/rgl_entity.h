@@ -17,10 +17,15 @@ class rglIO_Stream;
 class rglRender_context;
 struct rglRender_prerequisites;
 
-class rglShader
+class rglShader : public rglResource
 {
   public:
-    char pad_0[0xb0];
+    virtual int resource_type()
+    {
+        return 4;
+    }
+
+    char pad_a0[0xb0 - 0xa0];
     int index; // 0x0b0
 };
 

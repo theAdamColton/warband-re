@@ -47,6 +47,13 @@ int application_set_aa_settings(bool, bool, _D3DMULTISAMPLE_TYPE)
 
 const char *get_base_path();
 
+static const char _base_path[] = "";
+
+const char *get_base_path()
+{
+    return _base_path;
+}
+
 void application_get_settings(bool *p1, _D3DFORMAT *p2)
 {
     *p1 = true;

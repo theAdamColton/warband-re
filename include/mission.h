@@ -121,6 +121,8 @@ class Mission
 
     int get_base_action(int action_no) const;
 
+    void tick(float dt, bool);
+
     void reset_first_third_person_view()
     {
         if (player_agent_no < 0)

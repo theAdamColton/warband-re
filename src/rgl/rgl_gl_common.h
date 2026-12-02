@@ -162,9 +162,25 @@ enum _D3DMULTISAMPLE_TYPE
     _D3DMultisample_none = 0
 };
 
+// D3D types whose Itanium mangling must match: single-member structs so
+// the source-name encoding produces the target symbol names.
+struct _D3DBLEND
+{
+    int value;
+};
+struct _D3DBLENDOP
+{
+    int value;
+};
+struct _D3DCMPFUNC
+{
+    int value;
+};
+
 // D3D enum -> GL enum bridges (defined by the D3D translation unit).
-unsigned int d3d_blend_to_gl_blend(int);
-unsigned int d3d_blend_op_to_gl_blend_op(int);
+unsigned int d3d_blend_to_gl_blend(_D3DBLEND);
+unsigned int d3d_blend_op_to_gl_blend_op(_D3DBLENDOP);
+unsigned int d3d_comp_func_to_gl_comp_func(_D3DCMPFUNC);
 
 // Reads the windowed/fullscreen and backbuffer-format application settings.
 void application_get_settings(bool *, _D3DFORMAT *);

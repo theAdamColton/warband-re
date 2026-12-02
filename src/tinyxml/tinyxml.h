@@ -99,6 +99,10 @@ class TiXmlString
 
 struct TiXmlCursor
 {
+    TiXmlCursor()
+    {
+        row = col = -1;
+    }
     int row;
     int col;
 };
@@ -106,6 +110,10 @@ struct TiXmlCursor
 class TiXmlBase
 {
   public:
+    TiXmlBase()
+    {
+        userData = 0;
+    }
     virtual ~TiXmlBase() {}
     virtual void Print(FILE *cfile, int depth) const = 0;
     virtual const char *Parse(const char *p, TiXmlParsingData *data, TiXmlEncoding encoding) = 0;
@@ -237,6 +245,12 @@ class TiXmlAttribute : public TiXmlBase
 {
   public:
     friend class TiXmlElement;
+    friend class TiXmlAttributeSet;
+    TiXmlAttribute()
+    {
+        document = 0;
+        prev = next = 0;
+    }
     const TiXmlAttribute *Next() const;
     const TiXmlAttribute *Previous() const;
     void Print(FILE *cfile, int depth) const
@@ -255,6 +269,10 @@ class TiXmlAttribute : public TiXmlBase
     {
         return document;
     }
+    const char *Name() const
+    {
+        return name.c_str();
+    }
     ~TiXmlAttribute();
 
   private:
@@ -272,8 +290,8 @@ class TiXmlAttributeSet
     ~TiXmlAttributeSet();
     TiXmlAttribute *Find(const char *name) const;
     TiXmlAttribute *FindOrCreate(const char *name);
-    bool Add(TiXmlAttribute *attribute);
-    bool Remove(TiXmlAttribute *attribute);
+    void Add(TiXmlAttribute *attribute);
+    void Remove(TiXmlAttribute *attribute);
 
   private:
     TiXmlAttribute sentinel; // 0x00

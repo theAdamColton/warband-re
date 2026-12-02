@@ -245,3 +245,46 @@ const TiXmlNode *TiXmlNode::NextSibling(const char *name) const
     }
     return 0;
 }
+
+TiXmlAttributeSet::TiXmlAttributeSet()
+{
+    sentinel.next = &sentinel;
+    sentinel.prev = &sentinel;
+}
+
+TiXmlAttribute *TiXmlAttributeSet::Find(const char *name) const
+{
+    for (TiXmlAttribute *node = sentinel.next; node != &sentinel; node = node->next)
+    {
+        if (strcmp(node->name.c_str(), name) == 0)
+            return node;
+    }
+    return 0;
+}
+
+void TiXmlAttributeSet::Add(TiXmlAttribute *addMe)
+{
+    if (Find(addMe->Name()))
+        __assert_fail("!Find( addMe->Name() )", __FILE__, __LINE__,
+                      "void TiXmlAttributeSet::Add(TiXmlAttribute*)");
+    addMe->next = &sentinel;
+    addMe->prev = sentinel.prev;
+    sentinel.prev->next = addMe;
+    sentinel.prev = addMe;
+}
+
+void TiXmlAttributeSet::Remove(TiXmlAttribute *attribute)
+{
+    for (TiXmlAttribute *node = sentinel.next; node != &sentinel; node = node->next)
+    {
+        if (node == attribute)
+        {
+            node->prev->next = node->next;
+            node->next->prev = node->prev;
+            node->next = 0;
+            node->prev = 0;
+            return;
+        }
+    }
+    assert(0);
+}

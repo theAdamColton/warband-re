@@ -264,7 +264,7 @@ class TiXmlAttributeSet
 class TiXmlVisitor
 {
   public:
-    virtual ~TiXmlVisitor();
+    virtual ~TiXmlVisitor() {}
     virtual bool VisitEnter(const TiXmlDocument &doc);
     virtual bool VisitExit(const TiXmlDocument &doc);
     virtual bool VisitEnter(const TiXmlElement &element, const TiXmlAttribute *attribute);

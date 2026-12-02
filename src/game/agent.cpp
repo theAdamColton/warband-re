@@ -104,6 +104,8 @@ extern Pre_target_agent_position pre_target_agent_position;
 
 // AI detail (called from tick_ai when the agent is alive); defined elsewhere in this TU.
 static void tick_ai_detail(Agent *self, const float *dt);
+static void handle_pushes_detail(Agent *self);
+static void check_musket_detail(Agent *self, Item &item, float dt);
 
 struct Network_manager
 {
@@ -1391,4 +1393,20 @@ void Agent::update_position_grid_index()
 {
     if ((unsigned)(basic_game.mode - 2) <= 1)
         update_position_grid_index_detail(this);
+}
+
+void Agent::handle_pushes()
+{
+    if (!field_91d0)
+        return;
+    field_91d0 = 0;
+    if (type == 0)
+        handle_pushes_detail(this);
+}
+
+void Agent::check_musket_behaviour(int hand, Item &item, float p3, float p4, float p5)
+{
+    if (!module_ini_options.field_188 || hand != 9 || !(p4 < p5))
+        return;
+    check_musket_detail(this, item, p3);
 }

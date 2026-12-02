@@ -173,6 +173,8 @@ extern void *rgl_begin_thread(void *(*fn)(void *arg), unsigned int stack_size, v
 extern void *communicate_as_server_search(void *arg);
 extern int get_num_bits_required_for_unsigned_amount(unsigned int value);
 // Serialisation bit-width constants (DAT_01434xxx), passed by reference.
+extern int g_cf0;
+extern int g_cf4;
 extern int g_d5c;
 extern int g_d64;
 extern int g_d60;
@@ -253,6 +255,8 @@ class Network_manager
     void get_create_new_agent_event(MPL_event &e, int const &param);
     void get_create_new_missile_event(MPL_event &e, int const &param);
     void get_change_rider_agent_id_event(MPL_event &e, int const &a, int const &b);
+    void get_change_horse_agent_id_event(MPL_event &e, int const &a, int const &b, int const &c, int const &d,
+                                         int const &f);
     void get_assign_player_to_agent_event(MPL_event &e, int const &a, int const &b);
     void get_send_message_team_server_event(MPL_event &e, int const &a, rglString const &s);
     void get_send_message_all_server_event(MPL_event &e, int const &a, rglString const &s);
@@ -473,6 +477,19 @@ void Network_manager::get_change_rider_agent_id_event(MPL_event &e, int const &a
     Network_buffer buffer;
     buffer.append_int(a, g_d64, g_d60);
     buffer.append_int(b, g_d64, g_d60);
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_change_horse_agent_id_event(MPL_event &e, int const &a, int const &b, int const &c,
+                                                      int const &d, int const &f)
+{
+    e.type = 0x1d;
+    Network_buffer buffer;
+    buffer.append_int(a, g_d64, g_d60);
+    buffer.append_int(b, g_d64, g_d60);
+    buffer.append_int(c, g_cf0, g_cf4);
+    buffer.append_int(d, g_cf0, g_cf4);
+    buffer.append_int(f, g_cf0, g_cf4);
     e.append_buffer(buffer);
 }
 

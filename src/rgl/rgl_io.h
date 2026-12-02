@@ -52,19 +52,12 @@ class rglIO_Stream
     virtual rglIO_Stream &operator>>(float &) = 0;
     virtual rglIO_Stream &operator>>(rglIO_Stream &) = 0;
 
+    virtual void vf_a() {}
+    virtual void vf_b() {}
+
     virtual bool eof()
     {
         return m_b.cursor >= m_b.length;
-    }
-
-    virtual void set_auto_flush(bool on)
-    {
-        m_auto_flush = on;
-    }
-
-    virtual bool get_auto_flush()
-    {
-        return m_auto_flush;
     }
 
     virtual bool flush()
@@ -75,6 +68,16 @@ class rglIO_Stream
     virtual void seek_forward(int) {}
     virtual void seek_forward_string() {}
     virtual void seek_forward_string(int) {}
+
+    virtual void set_auto_flush(bool on)
+    {
+        m_auto_flush = on;
+    }
+
+    virtual bool get_auto_flush()
+    {
+        return m_auto_flush;
+    }
 
     rglString m_a;        // 0x08 file name
     int f_a0;             // 0xa0

@@ -3,11 +3,13 @@
 #ifndef WBRE_RGL_STATIC_ENTITY_H
 #define WBRE_RGL_STATIC_ENTITY_H
 
-#include "rgl_entity.h"
+#include "rgl_mesh_entity.h"
 
-class rglStatic_entity : public rglEntity
+class rglStatic_entity : public rglMesh_entity
 {
   public:
+    ~rglStatic_entity() {}
+
     int entity_type() const
     {
         return 5;

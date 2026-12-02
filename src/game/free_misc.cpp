@@ -9,6 +9,7 @@
 #include "../rgl/rgl_postfx_params.h"
 #include "../rgl/rgl_render_context.h"
 #include "../rgl/rgl_renderer.h"
+#include "note.h"
 
 extern rglString mod_dir;
 extern void directx_thread_step(void *param);

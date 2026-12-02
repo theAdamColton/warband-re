@@ -149,3 +149,14 @@ int TiXmlAttribute::QueryDoubleValue(double *dval) const
 {
     return (sscanf(value.c_str(), "%lf", dval) != 1) * 2;
 }
+
+TiXmlString::Rep TiXmlString::nullrep_ = {0, 0, {}};
+
+TiXmlString operator+(const TiXmlString &lhs, const TiXmlString &rhs)
+{
+    TiXmlString result;
+    result.reserve(rhs.size() + lhs.size());
+    result.append(lhs.c_str(), lhs.size());
+    result.append(rhs.c_str(), rhs.size());
+    return result;
+}

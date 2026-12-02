@@ -84,7 +84,7 @@ class TiXmlString
     ~TiXmlString()
     {
         if (rep_ && rep_ != &nullrep_)
-            delete[] rep_->str;
+            delete[] rep_;
     }
 
   private:
@@ -233,6 +233,8 @@ class TiXmlAttribute : public TiXmlBase
     virtual const char *Parse(const char *p, TiXmlParsingData *data, TiXmlEncoding encoding);
     int IntValue() const;
     double DoubleValue() const;
+    int QueryIntValue(int *value) const;
+    int QueryDoubleValue(double *value) const;
     void SetIntValue(int value);
     void SetDoubleValue(double value);
     TiXmlDocument *GetDocument() const
@@ -317,7 +319,12 @@ class TiXmlDocument : public TiXmlNode
     bool SaveFile(const char *filename) const;
     bool SaveFile(FILE *file) const;
     void SetError(int err, const char *p, TiXmlParsingData *data, TiXmlEncoding encoding);
-    ~TiXmlDocument();
+    ~TiXmlDocument() {}
+
+  private:
+    bool error;            // 0x50
+    int errorId;           // 0x54
+    TiXmlString errorDesc; // 0x58
 };
 
 class TiXmlComment : public TiXmlNode
@@ -366,6 +373,7 @@ class TiXmlUnknown : public TiXmlNode
         return this;
     }
     virtual const char *Parse(const char *p, TiXmlParsingData *data, TiXmlEncoding encoding);
+    bool Accept(TiXmlVisitor *visitor) const;
     ~TiXmlUnknown() {}
 };
 
@@ -380,6 +388,12 @@ class TiXmlDeclaration : public TiXmlNode
     {
         return this;
     }
+    bool Accept(TiXmlVisitor *visitor) const;
+
+  private:
+    TiXmlString version;    // 0x50
+    TiXmlString encoding;   // 0x58
+    TiXmlString standalone; // 0x60
 };
 
 class TiXmlPrinter : public TiXmlVisitor

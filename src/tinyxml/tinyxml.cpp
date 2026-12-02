@@ -61,3 +61,41 @@ bool TiXmlDocument::LoadFile(TiXmlEncoding encoding)
 {
     return LoadFile(value.c_str(), encoding);
 }
+
+bool TiXmlDocument::SaveFile() const
+{
+    return SaveFile(value.c_str());
+}
+
+// WBRE_WIP _ZNK13TiXmlDocument8SaveFileEPKc: needed for tail-call in SaveFile()
+bool TiXmlDocument::SaveFile(const char *filename) const
+{
+    FILE *file = fopen(filename, "w");
+    bool result = false;
+    if (file)
+    {
+        result = SaveFile(file);
+        fclose(file);
+    }
+    return result;
+}
+
+bool TiXmlDeclaration::Accept(TiXmlVisitor *visitor) const
+{
+    return visitor->Visit(*this);
+}
+
+bool TiXmlUnknown::Accept(TiXmlVisitor *visitor) const
+{
+    return visitor->Visit(*this);
+}
+
+int TiXmlAttribute::QueryIntValue(int *ival) const
+{
+    return (sscanf(value.c_str(), "%d", ival) != 1) * 2;
+}
+
+int TiXmlAttribute::QueryDoubleValue(double *dval) const
+{
+    return (sscanf(value.c_str(), "%lf", dval) != 1) * 2;
+}

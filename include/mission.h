@@ -6,6 +6,7 @@
 #define WBRE_MISSION_H
 
 #include "agent.h"
+#include "game.h"
 #include "rgl_containers.h"
 #include "../src/rgl/rgl_string.h"
 
@@ -117,6 +118,19 @@ class Mission
     bool check_scene_prop_instance_has_agent_on_it(const int &instance_no, const int &agent_no);
 
     void add_new_player_animation_record(int, const int &, const int &);
+
+    int get_base_action(int action_no) const;
+
+    void reset_first_third_person_view()
+    {
+        if (player_agent_no < 0)
+            return;
+        agents[player_agent_no].update_weapon_meshes();
+        if (cur_game->field_14174 != 0)
+            agents[player_agent_no].hide_head();
+        else
+            agents[player_agent_no].show_head();
+    }
 };
 
 extern Mission *cur_mission;

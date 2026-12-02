@@ -127,7 +127,9 @@ class Game
     Map_event **events; // 0x0850 base of an 8-byte-stride array (leave_battle)
     char pad_858[0x870 - 0x858];
     rglHash_vector<Party> parties; // 0x0870
-    char pad_14168[0x141a8 - 0x14168];
+    char pad_14168[0x14174 - 0x14168];
+    int field_14174; // 0x14174
+    char pad_14178[0x141a8 - 0x14178];
     Troop_kind *troop_kinds; // 0x141a8 base of the 0x1070-stride troop table
     char pad_141b0[0x141c8 - 0x141b0];
     int conv_sentence_option; // 0x141c8

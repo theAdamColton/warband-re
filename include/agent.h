@@ -231,6 +231,8 @@ class Agent
     void set_item_3_item_flags_client(const int &flags);
     void clear_entity_and_meta_mesh_refs_after_removal();
     void show_head();
+    void hide_head();
+    void update_weapon_meshes();
     void register_blow(Blow &blow, const bool &flag);
 
     bool is_alive() const

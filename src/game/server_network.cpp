@@ -39,8 +39,6 @@ struct Multiplayer_data
 extern Multiplayer_data multiplayer_data;
 extern Network_player network_players[251];
 
-extern void *cur_game;
-
 extern void item_use_action(const int &x);
 
 class Server_network

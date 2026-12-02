@@ -508,9 +508,9 @@ int Agent::get_death_animation(const int &attacker_agent_no)
                 (attacker_pos.z - position.z) * facing.z >
             0.0f)
         {
-            if (last_blow_bone == 9)
+            if (last_blow.bone == 9)
             {
-                if (!last_blow_flag)
+                if (!last_blow.valid)
                 {
                     if ((float)(vc_rand() % 15817) / 15817.0f < 0.7f)
                         return 0x1ac;
@@ -518,10 +518,10 @@ int Agent::get_death_animation(const int &attacker_agent_no)
                 }
                 return 0x1ac;
             }
-            if (last_blow_bone == 0 || last_blow_bone == 7)
+            if (last_blow.bone == 0 || last_blow.bone == 7)
                 return 0x1ae;
-            if (!last_blow_flag &&
-                last_blow_dir.x * body_dir.x + last_blow_dir.y * body_dir.y + last_blow_dir.z * body_dir.z >
+            if (!last_blow.valid &&
+                last_blow.dir.x * body_dir.x + last_blow.dir.y * body_dir.y + last_blow.dir.z * body_dir.z >
                     0.3f)
                 return 0x1b0;
             return 0x1ad;
@@ -1243,4 +1243,40 @@ void Agent::set_item_alternative_usage_1_client(const int &usage)
 {
     int slot = 1;
     set_item_alternative_usage_client(slot, usage);
+}
+
+void Agent::set_item_alternative_usage_2_client(const int &usage)
+{
+    int slot = 2;
+    set_item_alternative_usage_client(slot, usage);
+}
+
+void Agent::set_item_alternative_usage_3_client(const int &usage)
+{
+    int slot = 3;
+    set_item_alternative_usage_client(slot, usage);
+}
+
+void Agent::set_item_0_item_flags_client(const int &flags)
+{
+    int slot = 0;
+    set_item_flags_aux(slot, flags);
+}
+
+void Agent::set_item_1_item_flags_client(const int &flags)
+{
+    int slot = 1;
+    set_item_flags_aux(slot, flags);
+}
+
+void Agent::set_item_2_item_flags_client(const int &flags)
+{
+    int slot = 2;
+    set_item_flags_aux(slot, flags);
+}
+
+void Agent::set_item_3_item_flags_client(const int &flags)
+{
+    int slot = 3;
+    set_item_flags_aux(slot, flags);
 }

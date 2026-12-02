@@ -55,6 +55,20 @@ struct Agent_input_subobj
     Agent_input_inner *inner; // 0x338
 };
 
+// A blow (hit) recorded on an agent; 0x88 bytes.
+struct Blow
+{
+    char pad_0[0x28];         // 0x00
+    rglVec3 dir;              // 0x28 blow direction (16 bytes)
+    int bone;                 // 0x38 0 abdomen, 7 spine, 9 head
+    char pad_3c[0x40 - 0x3c]; // 0x3c
+    float damage;             // 0x40 clamped to 1000
+    float severity;           // 0x44
+    char pad_48[0x60 - 0x48]; // 0x48
+    bool valid;               // 0x60
+    char pad_61[0x88 - 0x61]; // 0x61
+};
+
 class Agent
 {
   public:
@@ -208,6 +222,15 @@ class Agent
     void set_item_3_id_client(const int &item_id);
     void set_item_alternative_usage_0_client(const int &usage);
     void set_item_alternative_usage_1_client(const int &usage);
+    void set_item_alternative_usage_2_client(const int &usage);
+    void set_item_alternative_usage_3_client(const int &usage);
+    void set_item_0_item_flags_client(const int &flags);
+    void set_item_1_item_flags_client(const int &flags);
+    void set_item_2_item_flags_client(const int &flags);
+    void set_item_3_item_flags_client(const int &flags);
+    void clear_entity_and_meta_mesh_refs_after_removal();
+    void show_head();
+    void register_blow(Blow &blow, const bool &flag);
 
     bool is_alive() const
     {
@@ -241,6 +264,8 @@ class Agent
     void set_next_action_client(const int &slot, const int &action);
     void set_item_id_aux(const int &slot, const int &item_id);
     void set_item_alternative_usage_client(const int &slot, const int &usage);
+    void set_item_flags_aux(const int &slot, const int &flags);
+    void compute_blow_damage(Blow &blow) const;
 
     char pad_0[0x08]; // 0x0000 (vtable)
 
@@ -307,8 +332,8 @@ class Agent
     Agent_action_slot action_slot[2]; // 0x07f8 (48 bytes each)
     Action_table *actions_table;      // 0x0858
     char pad_860[0x870 - 0x860];      // 0x0860
-    void *entity_ptrs[11];            // 0x0870 (entity pointer table)
-    char pad_8c8[0x980 - 0x8c8];      // 0x08c8
+    void *entity_ptrs[28];            // 0x0870 (entity pointer table)
+    char pad_950[0x980 - 0x950];      // 0x0950
     int team;                         // 0x0980
     int group_no_client;              // 0x0984 group index for client-side orders
     int special_class;                // 0x0988 group override, -1 none
@@ -353,12 +378,10 @@ class Agent
     int field_90a0;                 // 0x90a0
     char pad_90a4[0x90e4 - 0x90a4]; // 0x90a4
     int reload_action;              // 0x90e4
-    char pad_90e8[0x9170 - 0x90e8]; // 0x90e8
-    rglVec3 last_blow_dir;          // 0x9170
-    int last_blow_bone;             // 0x9180 0 abdomen, 7 spine, 9 head
-    char pad_9184[0x91a8 - 0x9184]; // 0x9184
-    bool last_blow_flag;            // 0x91a8
-    char pad_91a9[0x91d0 - 0x91a9]; // 0x91a9
+    char pad_90e8[0x9140 - 0x90e8]; // 0x90e8
+    int last_blow_valid;            // 0x9140 nonzero: a blow has been stored
+    char pad_9144[4];               // 0x9144
+    Blow last_blow;                 // 0x9148
     unsigned char field_91d0;       // 0x91d0
     char pad_91d1[0x91f8 - 0x91d1]; // 0x91d1
     float field_91f8;               // 0x91f8

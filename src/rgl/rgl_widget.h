@@ -7,6 +7,7 @@
 #include "rgl_vec.h"
 
 class rglFont;
+class rglRender_context;
 
 extern unsigned long rgl_cur_msec[5]; // per timer type
 extern rglFont *rgl_default_font;
@@ -84,7 +85,7 @@ class rglWidget_base
     virtual void _vpad12() {}
     virtual void _vpad13() {}
     virtual void _vpad14() {}
-    virtual void _vpad15() {}
+    virtual void render(rglRender_context *ctx, float &time, const rglVec2 &a, const rglVec2 &b);
     virtual void set_value_i(int v)
     {
         value_i = v;
@@ -254,7 +255,11 @@ class rglWidget_base
 
   protected:
     unsigned int flags; // 0x1c4
-    char pad_1c8[0x222 - 0x1c8];
+    char pad_1c8[0x53];
+    bool f_21b; // 0x21b
+    bool f_21c; // 0x21c
+    bool f_21d; // 0x21d
+    char pad_21e[4];
     bool highlighted; // 0x222
     char pad_223[0x228 - 0x223];
     rglFont *m_font; // 0x228
@@ -269,8 +274,11 @@ class rglWidget_base
     unsigned int color;           // 0x2e0
     unsigned int highlight_color; // 0x2e4
     char pad_2e8[0x2f8 - 0x2e8];
+
+  protected:
     int value_i; // 0x2f8
-    char pad_2fc[0x304 - 0x2fc];
+    char pad_2fc[4];
+    int f_300;     // 0x300
     float value_f; // 0x304
 };
 

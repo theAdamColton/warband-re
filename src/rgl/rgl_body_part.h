@@ -5,6 +5,7 @@
 #define WBRE_RGL_BODY_PART_H
 
 #include "../../include/rgl_math.h"
+#include "rgl_physics_manager.h"
 
 class rglRender_context;
 
@@ -40,6 +41,39 @@ class rglBody_part
     {
         box_min_ = get_box_min_value();
         box_max_ = get_box_max_value();
+    }
+
+    void clear_flags(int const &f, bool const &update)
+    {
+        flags &= ~f;
+        if (!update || rgl_physics_manager.f_30 == 0 || !(f & 0x1b78112))
+            return;
+        void *e = rgl_physics_manager.find_entity_with_data(this);
+        if (e == 0)
+            return;
+        rgl_physics_manager.set_entity_filter_with_body_flags(e, flags);
+    }
+
+    void set_flags(int const &f, bool const &update)
+    {
+        flags = f;
+        if (!update || rgl_physics_manager.f_30 == 0 || !(f & 0x1b78112))
+            return;
+        void *e = rgl_physics_manager.find_entity_with_data(this);
+        if (e == 0)
+            return;
+        rgl_physics_manager.set_entity_filter_with_body_flags(e, flags);
+    }
+
+    void add_flags(int const &f, bool const &update)
+    {
+        flags |= f;
+        if (!update || rgl_physics_manager.f_30 == 0 || !(f & 0x1b78112))
+            return;
+        void *e = rgl_physics_manager.find_entity_with_data(this);
+        if (e == 0)
+            return;
+        rgl_physics_manager.set_entity_filter_with_body_flags(e, flags);
     }
 
     rglBody_part *copy() const

@@ -854,6 +854,30 @@ Item Agent::get_weapon_item(int hand) const
     return item;
 }
 
+// Hand mode for the walk/stand animations, from the item in hand 0: 0 if
+// none; 2 for item type 4 with hand 1 empty; for types 9 and 17, 1 if
+// capabilities bits 36..38 are set, else 2; for types 2..4, 3 if property
+// 0x200000 is set, else 1; 1 otherwise.
+// WBRE_WIP _ZNK5Agent13get_hand_modeEv: target keeps item in r9 (callee get_weapon_item is WIP) and lays the left == -1 test out of line
+int Agent::get_hand_mode() const
+{
+    int right = get_weapon_item(0).item_id;
+    int left = get_weapon_item(1).item_id;
+    if (right < 0)
+        return 0;
+    const Item_kind &kind = item_kinds[right];
+    int type = kind.properties & 0xff;
+    if (left == -1 && type == 4)
+        return 2;
+    if (type == 9)
+        return (kind.capabilities & 0x7000000000ULL) ? 1 : 2;
+    if (type == 17)
+        return (kind.capabilities & 0x7000000000ULL) ? 1 : 2;
+    if (type >= 2 && type <= 4)
+        return (kind.properties & 0x200000) ? 3 : 1;
+    return 1;
+}
+
 // Empty both hands.
 void Agent::sheath_weapons()
 {

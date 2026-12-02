@@ -41,7 +41,25 @@ class Conversation_manager
     void get_player_sentence_options(int &count);
     void get_sentence_options(Sentence_option *options, int max, int &count, bool flag);
     void update_current_sentence_text();
-    void process_partner_sentence();
+    void process_partner_sentence()
+    {
+        int count;
+        get_sentence_options(&partner_option, 1, count, false);
+        while (count > 0)
+        {
+            int idx = partner_option.flags;
+            if (sentences[idx].flags & 0x40000)
+            {
+                process_sentence(partner_option);
+                get_sentence_options(&partner_option, 1, count, false);
+            }
+            else
+            {
+                process_sentence(partner_option);
+                break;
+            }
+        }
+    }
     ~Conversation_manager();
 
   private:
@@ -56,7 +74,13 @@ class Conversation_manager
     int options_count;    // 0x2c
     int current_option;   // 0x30
     char pad_34[0x38 - 0x34];
-    Sentence_option options[1]; // 0x38 (flexible array)
+    Sentence_option options[1]; // 0x38
+    char pad_e0[0x2a030 - 0xe0];
+    Sentence_option partner_option; // 0x2a030
+    char pad_2a0da[0x54030 - 0x2a0da];
+    int f_54030; // 0x54030
+    char pad_54034[4];
+    rglString m_54038; // 0x54038
 };
 
 #endif

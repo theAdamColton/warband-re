@@ -2,6 +2,8 @@
 
 #include "../../include/missile.h"
 
+#include "../rgl/rgl_capsule.h"
+
 float Missile::missile_length()
 {
     if (item_id < 0)

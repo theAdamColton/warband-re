@@ -5,7 +5,13 @@
 #ifndef WBRE_MISSILE_H
 #define WBRE_MISSILE_H
 
-#include "item.h" // Item_kind, item_kinds
+#include "item.h"     // Item_kind, item_kinds
+#include "rgl_math.h" // rglVec3
+
+namespace rgl
+{
+class Capsule;
+}
 
 class Missile
 {
@@ -21,26 +27,37 @@ class Missile
         f_206c = 0;
     }
     float missile_length();
+    rglVec3 get_velocity_vec() const;
+    void get_trajectory_capsule(class rglCapsule &c, rglVec3 const &dir);
     void stick_make_invisible();
     void update_entity_frame();
 
   private:
-    char pad_08[0x14];         // 0x08-0x1b
-    char f_1c;                 // 0x1c
-    char pad_1d[3];            // 0x1d-0x1f
-    int f_20;                  // 0x20
-    char pad_24[0x1FFC];       // 0x24-0x201f
-    unsigned long long f_2020; // 0x2020
-    char pad_2028[0x20];       // 0x2028-0x2047
-    int f_2048;                // 0x2048
-    char pad_204c[4];          // 0x204c-0x204f
-    int item_id;               // 0x2050
-    int f_2054;                // 0x2054
-    int f_2058;                // 0x2058
-    int f_205c;                // 0x205c
-    char pad_2060[12];         // 0x2060-0x206b
-    int f_206c;                // 0x206c
-    char pad_tail[0x24];       // 0x2070-0x2093
+    char pad_08[0x0c];          // 0x08-0x13
+    int f_14;                   // 0x14
+    int f_18;                   // 0x18
+    char f_1c;                  // 0x1c
+    char pad_1d[3];             // 0x1d-0x1f
+    int f_20;                   // 0x20
+    char pad_24[0x90 - 0x24];   // 0x24-0x8f
+    float f_90;                 // 0x90
+    float f_94;                 // 0x94
+    float f_98;                 // 0x98
+    char pad_9c[4];             // 0x9c-0x9f
+    unsigned long long f_a0;    // 0xa0
+    unsigned long long f_a8;    // 0xa8
+    char pad_b0[0x2020 - 0xb0]; // 0xb0-0x201f
+    unsigned long long f_2020;  // 0x2020
+    char pad_2028[0x20];        // 0x2028-0x2047
+    int f_2048;                 // 0x2048
+    char pad_204c[4];           // 0x204c-0x204f
+    int item_id;                // 0x2050
+    int f_2054;                 // 0x2054
+    int f_2058;                 // 0x2058
+    int f_205c;                 // 0x205c
+    char pad_2060[12];          // 0x2060-0x206b
+    int f_206c;                 // 0x206c
+    char pad_tail[0x24];        // 0x2070-0x2093
 };
 
 #endif

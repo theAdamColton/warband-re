@@ -89,6 +89,7 @@ class Agent
     int is_attack_parried_action(const int &action) const;
     void get_force_weapon_type(bool *melee, bool *ranged);
     float move_speed() const;
+    bool do_predict_movement() const;
     int is_attack_blocked_action(const int &action) const;
     int get_default_class() const;
     void clear_special_class();

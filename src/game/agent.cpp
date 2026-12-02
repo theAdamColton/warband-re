@@ -49,8 +49,14 @@ class Multiplayer_data
 
     char pad_0[0x158];
     Network_player players[250]; // 0x158
+    char pad_fdb2a8[0xfdb5c8 - 0xfdb2a8];
+    long long last_server_update_msec; // 0xfdb5c8 (rgl_cur_msec[2] time)
+    char pad_fdb5d0[0xfdb638 - 0xfdb5d0];
+    long long predict_movement_window; // 0xfdb638 msec
 };
 extern Multiplayer_data multiplayer_data;
+
+extern unsigned long rgl_cur_msec[5]; // per timer type
 
 int Agent::get_currently_being_used_item_id() const
 {
@@ -646,6 +652,16 @@ float Agent::move_speed() const
     if (speed < 0.0f)
         speed = 0.0f;
     return speed;
+}
+
+// Whether to extrapolate movement: always, except for the player's own horse
+// once the last server update is older than the prediction window.
+bool Agent::do_predict_movement() const
+{
+    if (type == 1 && rider_agent_no == cur_mission->player_agent_no)
+        return (long long)rgl_cur_msec[2] - multiplayer_data.last_server_update_msec <=
+               multiplayer_data.predict_movement_window;
+    return true;
 }
 
 // Parried reaction actions. GCC folds the comparisons into three bit tests

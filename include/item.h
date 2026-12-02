@@ -15,11 +15,26 @@
 
 #include <math.h>
 
+#include "../src/rgl/rgl_string.h"
+#include "language_manager.h"
+
 // One entry of the global item-data table; 0xd28 bytes. Named fields sit at
 // their absolute offsets; the rest is opaque padding.
 struct Item_kind
 {
-    char pad_a[0xcb0];
+    char pad_a[0x130]; // 0x000..0x130
+    rglString name;    // 0x130 (0x98 bytes, ends 0x1c8)
+    char pad_1c8[0x22c - 0x1c8];
+    int modifier_count;       // 0x22c
+    void *meta_mesh_ptrs[16]; // 0x230 (16 * 8 = 0x80, ends 0x2b0)
+
+    // 16 inline entries, each 0xa0 bytes: rglString(0x98) + u64 flags(8)
+    struct
+    {
+        rglString mesh_name;      // offset 0x00 within entry
+        unsigned long long flags; // offset 0x98
+    } meta_mesh_entries[16];      // 0x2b0..0xcb0
+
     unsigned long long properties;   // 0xcb0 low byte: item type
     unsigned long long capabilities; // 0xcb8 bits 36..39: ranged reload kind
     char pad_cc0[0xcd0 - 0xcc0];
@@ -35,8 +50,11 @@ struct Item_kind
     int max_ammo;               // 0xcf4
     unsigned char horse_charge; // 0xcf8
     char pad_c[0xd28 - 0xcf9];
-    int get_meta_mesh_for_modifier(int kind);
+
+    void get_relevant_char_property(int &a, int &b);
+    void *get_meta_mesh_for_modifier(int kind);
     bool is_auto_refilled() const;
+    const rglString *get_plural_name() const;
 };
 
 extern Item_kind *item_kinds;
@@ -61,7 +79,7 @@ class Item
     int horse_maneuver() const;
 
     // weak (inline) methods
-    int get_meta_mesh() const;
+    void *get_meta_mesh() const;
     int max_ammo() const;
     int max_hitpoints() const;
     int head_armor() const;
@@ -87,9 +105,8 @@ class Item
     };
 };
 
-// WBRE_WIP _ZNK4Item13get_meta_meshEv: GCC applies jump-inversion peephole (jl instead of jge), changing code layout
 // Tail-calls Item_kind::get_meta_mesh_for_modifier with the modifier (kind).
-inline int Item::get_meta_mesh() const
+inline void *Item::get_meta_mesh() const
 {
     if (item_id < 0)
         return 0;
@@ -97,6 +114,8 @@ inline int Item::get_meta_mesh() const
         return 0;
     return item_kinds[item_id].get_meta_mesh_for_modifier(kind);
 }
+
+// get_plural_name: returns the translated plural name; falls back to `this` if no translation found.
 
 // Item difficulty adjusted by the modifier; 0 without an item or difficulty.
 inline int Item::get_difficulty() const

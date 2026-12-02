@@ -9,6 +9,7 @@ class Language_Manager
 {
   public:
     const rglString &get_text(const rglString &id);
+    const rglString *get_data_text(const rglString &id);
 };
 
 extern Language_Manager language_manager;

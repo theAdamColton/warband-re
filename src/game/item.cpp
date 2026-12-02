@@ -5,6 +5,7 @@
 // that is not byte-stable, or were emitted by an older compiler.
 
 #include "../../include/item.h"
+#include "../../src/rgl/rgl_resource_manager.h"
 
 // The module.ini settings read here; only the named fields are pinned.
 struct Module_ini_options
@@ -148,4 +149,72 @@ int Item::horse_maneuver() const
     if (maneuver < 1)
         maneuver = 1;
     return maneuver;
+}
+
+// WBRE_WIP _ZN9Item_kind26get_relevant_char_propertyERiS0_: GCC uses ja instead of jbe for the t-0xc<=3 check (branch inversion), 119 vs 135 bytes
+void Item_kind::get_relevant_char_property(int &a, int &b)
+{
+    unsigned t = properties & 0xff;
+    a = -1;
+    b = -1;
+    if (t - 2 <= 2 || t == 9)
+    {
+        a = 0;
+        return;
+    }
+    if (t == 1)
+    {
+        b = 0x18;
+        return;
+    }
+    if (t == 8)
+    {
+        b = 0x21;
+        return;
+    }
+    if (t == 0xa)
+    {
+        b = 0x22;
+        return;
+    }
+    if (t == 7)
+    {
+        b = 0x1a;
+        return;
+    }
+    if (t - 0xc > 3)
+        return;
+    a = 0;
+}
+
+// WBRE_WIP _ZN9Item_kind26get_meta_mesh_for_modifierEi: register allocation and instruction ordering differ (161 vs 152 bytes); needed by matching Item::get_meta_mesh
+void *Item_kind::get_meta_mesh_for_modifier(int modifier)
+{
+    if (modifier_count <= 0)
+        return 0;
+    unsigned long long mask = 1ULL << modifier;
+    int best = -1;
+    int i = 0;
+    unsigned long long *p = (unsigned long long *)((char *)this + 0x348);
+    do
+    {
+        unsigned long long flags = *p;
+        if ((flags & 0xf000000000000000ULL) == 0)
+        {
+            if (best == -1)
+                best = i;
+            if (mask & flags)
+                best = i;
+        }
+        i++;
+        p = (unsigned long long *)((char *)p + 0xa0);
+    } while (i != modifier_count);
+    if (best < 0)
+        return 0;
+    void *mesh = meta_mesh_ptrs[best];
+    if (mesh)
+        return mesh;
+    mesh = rgl_rm.create_meta_mesh_copy(meta_mesh_entries[best].mesh_name, true);
+    meta_mesh_ptrs[best] = mesh;
+    return mesh;
 }

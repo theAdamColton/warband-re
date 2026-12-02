@@ -29,6 +29,7 @@ class rglResource_manager
     unsigned long long get_total_rt_memory_usage(rglIO_text_stream &stream);
     void update_shader_quality_Imp();
     int update_resources_on_file(rglString const &name, int const &flag);
+    void *create_meta_mesh_copy(rglString const &name, bool b);
     rglTexture *get_free_depth_stencil_surface(int w, int h, _D3DFORMAT fmt, _D3DMULTISAMPLE_TYPE ms);
     int get_first_mesh_index_in_order(char const &c);
     void init_shaders();

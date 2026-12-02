@@ -76,6 +76,8 @@ class rglMesh : public rglResource
     void set_base_mesh(rglMesh *m);
     void check_deform_to_time();
     int render(rglRender_context *ctx, rglMatrix_frame const &frame);
+    rglMesh *create_copy();
+    void scale_vertices(const rglVec3 &scale, bool axis, float factor);
 
     char pad_a0[0xb0 - 0xa0];
     rglMesh *base_mesh; // 0x0b0 shares its vertex/face data when the own flags are clear
@@ -95,7 +97,9 @@ class rglMesh : public rglResource
     char pad_274[0x2b8 - 0x274];
     int render_flags; // 0x2b8
     int face_data_id; // 0x2bc
-    char pad_2c0[0x2e4 - 0x2c0];
+    char pad_2c0[0x2c4 - 0x2c0];
+    int f_2c4; // 0x2c4
+    char pad_2c8[0x2e4 - 0x2c8];
     int vertex_data_id; // 0x2e4
     char pad_2e8[0x37c - 0x2e8];
     int render_order;               // 0x37c

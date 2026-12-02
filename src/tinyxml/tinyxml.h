@@ -117,6 +117,7 @@ class TiXmlBase
     static bool GetEntity(const char *p, char *rep, int *len, TiXmlEncoding encoding);
 
   protected:
+    friend class TiXmlElement;
     TiXmlCursor cursor;
     void *userData;
 };
@@ -138,6 +139,7 @@ class TiXmlParsingData
 class TiXmlNode : public TiXmlBase
 {
   public:
+    friend class TiXmlElement;
     virtual const TiXmlDocument *ToDocument() const
     {
         return 0;
@@ -186,6 +188,8 @@ class TiXmlNode : public TiXmlBase
     {
         return 0;
     }
+    virtual TiXmlNode *Clone() const;
+    virtual bool Accept(TiXmlVisitor *visitor) const;
     const TiXmlNode *FirstChild() const
     {
         return firstChild;
@@ -232,6 +236,7 @@ class TiXmlNode : public TiXmlBase
 class TiXmlAttribute : public TiXmlBase
 {
   public:
+    friend class TiXmlElement;
     const TiXmlAttribute *Next() const;
     const TiXmlAttribute *Previous() const;
     void Print(FILE *cfile, int depth) const
@@ -272,6 +277,7 @@ class TiXmlAttributeSet
 
   private:
     TiXmlAttribute sentinel; // 0x00
+    friend class TiXmlElement;
 };
 
 class TiXmlVisitor
@@ -291,6 +297,7 @@ class TiXmlVisitor
 class TiXmlElement : public TiXmlNode
 {
   public:
+    TiXmlElement(const char *name);
     virtual const TiXmlElement *ToElement() const
     {
         return this;
@@ -299,13 +306,20 @@ class TiXmlElement : public TiXmlNode
     {
         return this;
     }
+    virtual void Print(FILE *cfile, int depth) const;
+    virtual const char *Parse(const char *p, TiXmlParsingData *data, TiXmlEncoding encoding);
     void ClearThis();
     ~TiXmlElement();
     TiXmlElement &operator=(const TiXmlElement &copy);
     const char *GetText() const;
+    const char *Attribute(const char *name) const;
+    void SetAttribute(const char *name, const char *value);
     void SetAttribute(const char *name, int value);
     void SetDoubleAttribute(const char *name, double value);
+    void RemoveAttribute(const char *name);
     void CopyTo(TiXmlElement *other) const;
+    virtual TiXmlNode *Clone() const;
+    virtual bool Accept(TiXmlVisitor *visitor) const;
 
   private:
     TiXmlAttributeSet attributeSet; // 0x50

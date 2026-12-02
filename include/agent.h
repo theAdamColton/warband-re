@@ -6,6 +6,7 @@
 #ifndef WBRE_AGENT_H
 #define WBRE_AGENT_H
 
+#include <cmath>
 #include <vector>
 
 #include "item.h"
@@ -110,6 +111,7 @@ class Agent
     bool do_predict_movement() const;
     bool camera_attachable();
     void check_for_sprinting();
+    void throw_kick();
     // Classify an attack action id: which is 0 or 1 within its action pair (-1
     // for a non-attack action), type is the attack class 1..3 (0 if none).
     static void get_attack_action_info(const int &action, int &which, int &type)
@@ -197,6 +199,7 @@ class Agent
     int get_number_of_enemies_following();
     void make_voice_sound(const bool &flag, const int &sound, bool alt_channel);
     void make_voice(const bool &flag, const int &voice);
+    void add_stun(float);
     int is_attack_blocked_action(const int &action) const;
     int get_default_class() const;
     void clear_special_class();
@@ -325,13 +328,19 @@ class Agent
     int troop_no;                    // 0x02d0
     char pad_2d4[0x2e4 - 0x2d4];     // 0x02d4
     float position_delta[3];         // 0x02e4 eased back towards 0 by readjust_position_delta
-    char pad_2f0[0x30c - 0x2f0];     // 0x02f0
+    char pad_2f0[0x2f4 - 0x2f0];     // 0x02f0
+    float kick_vel_x;                // 0x02f4 horizontal velocity x for throw/kick speed
+    float kick_vel_y;                // 0x02f8 horizontal velocity y for throw/kick speed
+    char pad_2fc[0x30c - 0x2fc];     // 0x02fc
     bool sprinting;                  // 0x030c
     bool sprint_requested;           // 0x030d set by check_for_sprinting
     char pad_30e[0x320 - 0x30e];     // 0x030e
     int sprint_timer_type;           // 0x0320 rgl_cur_msec index
     unsigned long sprint_start_msec; // 0x0328 when sprinting may start
-    char pad_330[0x364 - 0x330];     // 0x0330
+    int stun_timer_type;             // 0x0330 rgl_cur_msec index
+    char pad_334[0x338 - 0x334];     // 0x0334
+    long long stun_msec;             // 0x0338 stun end time in rgl_cur_msec units
+    char pad_340[0x364 - 0x340];     // 0x0340
     float couched_lance_readiness;   // 0x0364 0..1
     int couched_lance_ready;         // 0x0368 set above 0.9 readiness, cleared below 0.01
     char pad_36c[0x370 - 0x36c];     // 0x036c

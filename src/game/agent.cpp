@@ -61,6 +61,8 @@ struct Face_generator
 };
 extern Face_generator face_gen;
 
+class MPL_event;
+
 class Network_player
 {
   public:
@@ -68,6 +70,16 @@ class Network_player
     char pad_4[0xf512 - 4];
     short score; // 0xf512
     char pad_f514[0x103c8 - 0xf514];
+
+  public:
+    void add_event_to_send(const MPL_event &event);
+};
+
+class MPL_event
+{
+  public:
+    MPL_event();
+    char data[552];
 };
 
 class Multiplayer_data
@@ -111,6 +123,9 @@ struct Network_manager
 {
     char pad_0[4];
     float dead_camera_time; // 0x4 seconds the camera may stay on a dead agent (4)
+
+  public:
+    void get_add_stun_event(MPL_event &event, const float &duration);
 };
 extern Network_manager network_manager;
 
@@ -1495,4 +1510,29 @@ void Agent::register_blow(Blow &blow, const bool &flag)
         return;
     last_blow = blow;
     last_blow_valid = 1;
+}
+
+void Agent::add_stun(float duration)
+{
+    long long now = rgl_cur_msec[stun_timer_type];
+    float t = -((float)(now - stun_msec) / 100000.0f);
+    if (duration > t)
+    {
+        stun_msec = now - (long long)(int)(-duration * 100000.0f);
+    }
+    if ((unsigned)(basic_game.mode - 2) < 2)
+    {
+        if (player_no > 0)
+        {
+            MPL_event event;
+            network_manager.get_add_stun_event(event, duration);
+            multiplayer_data.players[player_no].add_event_to_send(event);
+        }
+    }
+    if (no == cur_mission->player_agent_no && duration > 0.5f)
+    {
+        int voice = 7;
+        bool flag = false;
+        make_voice(flag, voice);
+    }
 }

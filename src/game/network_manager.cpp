@@ -43,8 +43,12 @@ class MPL_event;
 class Network_buffer
 {
   public:
-    Network_buffer() : f0_(0), f1_(0x2ee0), data_(0), ptr_(inline_)
+    Network_buffer()
     {
+        ptr_ = inline_;
+        f0_ = 0;
+        f1_ = 0x2ee0;
+        data_ = 0;
         bit_state_ = 0;
         num_bits_ = 0;
         f6_ = 0;
@@ -496,4 +500,46 @@ void Network_manager::get_notify_change_troop_event(MPL_event &e, int const &a, 
 int Network_buffer::get_event_size_in_bits(MPL_event const &event) const
 {
     return event.size_20c_ + 0x13;
+}
+
+void Network_manager::get_horse_retreat_event(MPL_event &e, int const &param)
+{
+    e.type = 0x13;
+    Network_buffer buffer;
+    unsigned int value = (unsigned int)param + 1;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, 10);
+    buffer.num_bits_ += 10;
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_add_kick_event(MPL_event &e, int const &param)
+{
+    e.type = 0x3a;
+    Network_buffer buffer;
+    unsigned int value = (unsigned int)param + 1;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, 10);
+    buffer.num_bits_ += 10;
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_request_server_info_event(MPL_event &e, int const &param)
+{
+    e.flag_21c_ = 1;
+    e.type = 0x12;
+    Network_buffer buffer;
+    unsigned int value = (unsigned short)param;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, 16);
+    buffer.num_bits_ += 16;
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_add_jump_event(MPL_event &e, int const &param)
+{
+    e.flag_21c_ = 1;
+    e.type = 0x17;
+    Network_buffer buffer;
+    unsigned int value = (unsigned int)param + 1;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, 10);
+    buffer.num_bits_ += 10;
+    e.append_buffer(buffer);
 }

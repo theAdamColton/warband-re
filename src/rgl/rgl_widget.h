@@ -7,6 +7,11 @@
 
 extern unsigned long rgl_cur_msec[5]; // per timer type
 
+enum rglWindow_event
+{
+    RGL_WINDOW_EVENT_NONE = 0
+};
+
 class rglWidget_base
 {
   public:
@@ -78,6 +83,56 @@ class rglWidget_base
         flags |= 1;
     }
 
+    void unhide()
+    {
+        flags &= ~1u;
+    }
+
+    void disable()
+    {
+        flags |= 2;
+    }
+
+    void undisable()
+    {
+        flags &= ~2u;
+    }
+
+    void set_value_f(float v)
+    {
+        value_f = v;
+    }
+
+    float get_value_f()
+    {
+        return value_f;
+    }
+
+    void set_text_color(const unsigned int &c)
+    {
+        color = c;
+    }
+
+    void set_highlight_text_color(const unsigned int &c)
+    {
+        highlight_color = c;
+    }
+
+    void set_text_is_password(const bool &v)
+    {
+        text_is_password = v;
+    }
+
+    bool check_event(rglWindow_event e)
+    {
+        return (events & (unsigned int)e) != 0;
+    }
+
+    void clear_events()
+    {
+        events = 0;
+    }
+
   private:
     char pad_0[0x18];
     int timer_type;                // 0x18
@@ -90,7 +145,9 @@ class rglWidget_base
     unsigned int color_anim_source; // 0xc0
     char pad_c4[0xd0 - 0xc4];
     bool color_animating; // 0xd0
-    char pad_d1[0xe0 - 0xd1];
+    char pad_d1[0xd8 - 0xd1];
+    unsigned int events; // 0xd8
+    char pad_dc[0xe0 - 0xdc];
     unsigned int task_condition; // 0xe0
     unsigned int task;           // 0xe4
     rglString tooltip_text;      // 0xe8
@@ -98,10 +155,15 @@ class rglWidget_base
     unsigned int flags; // 0x1c4
     char pad_1c8[0x230 - 0x1c8];
     rglString text; // 0x230
-    char pad_2c8[0x2e0 - 0x2c8];
-    unsigned int color; // 0x2e0
-    char pad_2e4[0x2f8 - 0x2e4];
+    char pad_2c8[0x2d8 - 0x2c8];
+    bool text_is_password; // 0x2d8
+    char pad_2d9[0x2e0 - 0x2d9];
+    unsigned int color;           // 0x2e0
+    unsigned int highlight_color; // 0x2e4
+    char pad_2e8[0x2f8 - 0x2e8];
     int value_i; // 0x2f8
+    char pad_2fc[0x304 - 0x2fc];
+    float value_f; // 0x304
 };
 
 #endif

@@ -31,6 +31,53 @@ class rglWidget_base
         out = text;
     }
 
+    void update_child(rglWidget_base *child)
+    {
+        (void)child;
+    }
+
+    void update_children() {}
+
+    bool mark_highlight() const
+    {
+        return false;
+    }
+
+    int get_type()
+    {
+        return 0;
+    }
+
+    void set_value_i(int v)
+    {
+        value_i = v;
+    }
+
+    int get_value_i()
+    {
+        return value_i;
+    }
+
+    void set_task_condition(unsigned int v)
+    {
+        task_condition = v;
+    }
+
+    void set_task(unsigned int v)
+    {
+        task = v;
+    }
+
+    void add_task(unsigned int v)
+    {
+        task |= v;
+    }
+
+    void hide()
+    {
+        flags |= 1;
+    }
+
   private:
     char pad_0[0x18];
     int timer_type;                // 0x18
@@ -43,12 +90,18 @@ class rglWidget_base
     unsigned int color_anim_source; // 0xc0
     char pad_c4[0xd0 - 0xc4];
     bool color_animating; // 0xd0
-    char pad_d1[0xe8 - 0xd1];
-    rglString tooltip_text; // 0xe8
-    char pad_180[0x230 - 0x180];
+    char pad_d1[0xe0 - 0xd1];
+    unsigned int task_condition; // 0xe0
+    unsigned int task;           // 0xe4
+    rglString tooltip_text;      // 0xe8
+    char pad_180[0x1c4 - 0x180];
+    unsigned int flags; // 0x1c4
+    char pad_1c8[0x230 - 0x1c8];
     rglString text; // 0x230
     char pad_2c8[0x2e0 - 0x2c8];
     unsigned int color; // 0x2e0
+    char pad_2e4[0x2f8 - 0x2e4];
+    int value_i; // 0x2f8
 };
 
 #endif

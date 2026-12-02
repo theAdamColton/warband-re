@@ -196,7 +196,7 @@ class rglWidget_base
     virtual void set_text_color(const unsigned int &c);
     virtual void _vpad42();
     virtual void _vpad43() {}
-    virtual void _vpad44() {}
+    virtual void set_text(const rglString &text);
     virtual void _vpad45() {}
     virtual void _vpad46() {}
     virtual void _vpad47() {}

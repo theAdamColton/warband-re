@@ -101,6 +101,7 @@ class Agent
     bool is_updated_by_server(const int &mode);
     void set_ai_move_mode_hold();
     void tick_ai(const float &dt);
+    void integrate_velocity(const float &dt);
     int attack_control_to_attack_dir(unsigned int) const;
     int is_attack_parried_action(const int &action) const;
     void get_force_weapon_type(bool *melee, bool *ranged);
@@ -298,7 +299,13 @@ class Agent
     int horse_agent_no; // 0x0120 mount (riders)
     int rider_agent_no; // 0x0124 (horses)
   private:
-    char pad_128[0x188 - 0x128];      // 0x0128
+    char pad_128[0x134 - 0x128];      // 0x0128
+    unsigned char integrate_flag;     // 0x0134 bit 0: integrate on next tick
+    char pad_135[0x140 - 0x135];      // 0x0135
+    int integrate_timer_type;         // 0x0140 rgl_cur_msec index
+    char pad_144[0x148 - 0x144];      // 0x0144
+    long long integrate_msec;         // 0x0148 rgl_cur_msec value at last update
+    char pad_150[0x188 - 0x150];      // 0x0150
     bool has_relation_overrides;      // 0x0188
     std::vector<int> relation_agents; // 0x0190 agents with an overridden relation
     std::vector<int> relations;       // 0x01a8 their relation (-1 enemy, 0 neutral, 1 friend)
@@ -391,7 +398,15 @@ class Agent
     unsigned char field_91d0;       // 0x91d0
     char pad_91d1[0x91f8 - 0x91d1]; // 0x91d1
     float field_91f8;               // 0x91f8
-    char pad_91fc[0x9260 - 0x91fc]; // 0x91fc
+    char pad_91fc[0x9200 - 0x91fc]; // 0x91fc
+    float vel_x;                    // 0x9200
+    float vel_y;                    // 0x9204
+    float vel_z;                    // 0x9208
+    char pad_920c[0x9210 - 0x920c]; // 0x920c
+    float pos_vel_x;                // 0x9210
+    float pos_vel_y;                // 0x9214
+    float pos_vel_z;                // 0x9218
+    char pad_921c[0x9260 - 0x921c]; // 0x921c
     int sprint_energy;              // 0x9260 sprinting needs > 0
     char pad_9264[0x92a8 - 0x9264]; // 0x9264
     float hit_points_f;             // 0x92a8

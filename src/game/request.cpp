@@ -7,11 +7,14 @@
 #include "../rgl/rgl_string.h"
 #include "../rgl/rgl_gl_common.h"
 
+extern "C" int isalpha(int);
+
 class Request
 {
   public:
     static int GetHostAddress(const char *name);
     static void SendString(int fd, const rglString &str);
+    static bool ValidHostChar(char c);
 };
 
 int Request::GetHostAddress(const char *name)

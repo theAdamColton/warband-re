@@ -86,6 +86,24 @@ extern Multiplayer_data multiplayer_data;
 
 extern unsigned long rgl_cur_msec[5]; // per timer type
 
+// Global pre-target-agent position table (two floats each for x, y, z).
+struct Pre_target_agent_position
+{
+    int field_0;
+    int field_4;
+    int field_8;
+    int field_c;
+    int field_10;
+    int field_14;
+    int field_18;
+    int field_1c; // 0x1c
+    int field_20; // 0x20
+};
+extern Pre_target_agent_position pre_target_agent_position;
+
+// AI detail (called from tick_ai when the agent is alive); defined elsewhere in this TU.
+static void tick_ai_detail(Agent *self, const float *dt);
+
 struct Network_manager
 {
     char pad_0[4];
@@ -585,6 +603,22 @@ by_kind:
         else if (wielded[0] >= 0)
             reload_action = ((item_slot[wielded[0]].cur_ammo & 0xf00) >> 8) + 0x1d9;
         break;
+    }
+}
+
+// Attack-ready actions for the upper body.
+bool Agent::is_attack_ready_up_action(const int &action) const
+{
+    switch (action)
+    {
+    case 0xeb:
+    case 0x109:
+    case 0x122:
+    case 0x1de:
+    case 0x1e4:
+        return true;
+    default:
+        return false;
     }
 }
 
@@ -1279,6 +1313,17 @@ void Agent::set_item_3_item_flags_client(const int &flags)
 {
     int slot = 3;
     set_item_flags_aux(slot, flags);
+}
+
+void Agent::tick_ai(const float &dt)
+{
+    pre_target_agent_position.field_20 = 0;
+    pre_target_agent_position.field_1c = 0;
+    field_8bf8 = 0;
+    if (status == 1)
+        tick_ai_detail(this, &dt);
+    else
+        field_8bfc = 0;
 }
 
 bool Agent::is_defend_action(int const &action) const

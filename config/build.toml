@@ -28,4 +28,6 @@ hook = ["-O2", "-fvisibility=hidden"]
 
 [tu_flags]
 # Extra flags per source glob (relative to the repo root), applied in order.
-# Empty: no TU needs anything beyond [flags].src so far.
+# TinyXML 2.6.2 was built with -std=c++11 (enables __STRICT_ANSI__, keeping
+# __fprintf_chk in Print() rather than folding literal-string fprintf to fwrite).
+"src/tinyxml/*" = ["-std=c++11"]

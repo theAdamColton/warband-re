@@ -28,13 +28,13 @@ class Game_window
     virtual void reset() {}
     virtual void save_state(rglIO_Stream &stream) const {}
     virtual void load_state(rglIO_Stream &stream) {}
-    virtual bool mouse_visible()
-    {
-        return true;
-    }
     virtual bool full_screen()
     {
         return false;
+    }
+    virtual bool mouse_visible()
+    {
+        return true;
     }
 
   protected:

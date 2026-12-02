@@ -14,6 +14,7 @@ struct rglQuad;
 class rglScene
 {
   public:
+    ~rglScene();
     void add_existing_entity(rglEntity *entity);
     void remove_entity_without_delete(rglEntity *entity);
     void do_remove(unsigned int index);

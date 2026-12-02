@@ -62,6 +62,7 @@ class Agent
 
     int get_currently_being_used_item_id() const;
     const Item *get_weapon_item_ref(int hand) const;
+    const Item *get_weapon_item_ref(int hand);
     Item get_weapon_item(int hand) const;
     int get_hand_mode() const;
     void set_wielded_item(const int &hand, const int &slot);

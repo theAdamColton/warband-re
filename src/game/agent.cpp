@@ -1104,3 +1104,21 @@ int Agent::attack_control_to_attack_dir(unsigned int control) const
         return 2;
     return (control >> 10) & 1;
 }
+
+// Tail-call helpers (defined elsewhere in this TU); forward declarations let
+// the small Agent methods above emit a jmp (tail call) without inlining.
+static int get_class_detail(const Agent *agent);
+static void process_ai_path_detail(Agent *agent, const bool *flag);
+
+int Agent::get_class() const
+{
+    if (special_class < 0)
+        return get_class_detail(this);
+    return special_class;
+}
+
+void Agent::process_ai_path(bool const &flag)
+{
+    if (field_8b58 != 0 && (field_8b6c & 3) != 0)
+        process_ai_path_detail(this, &flag);
+}

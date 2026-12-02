@@ -17,7 +17,9 @@ class rglKeys
     int was_down[0x100];         // 0x400 key held last frame
     char pad_800[0xc38 - 0x800]; // 0x800
     void *m_at_0xc38;            // 0xc38
-    char pad_c40[0xc78 - 0xc40]; // 0xc40
+    char pad_c40[0xc58 - 0xc40]; // 0xc40
+    int mouse_wheel;             // 0xc58 wheel delta this frame (+-120)
+    char pad_c5c[0xc78 - 0xc5c]; // 0xc5c
 
     int shorts_to_int(short &a, short &b);
     void int_to_shorts(int &a, short &b, short &c);

@@ -1,5 +1,9 @@
 // Warband's D3D9-on-OpenGL layer (CD3DApplication etc.).
 #include "../../include/d3d_app.h"
+#include "../../include/rgl_window_manager.h"
+#include "../rgl/rgl_io.h"
+#include "../rgl/rgl_keys.h"
+#include "../rgl/rgl_renderer.h"
 
 #define CASE(x)                                                                                              \
     case x:                                                                                                  \
@@ -31,7 +35,83 @@ const char *MultisampleTypeToString(_D3DMULTISAMPLE_TYPE type)
     }
 }
 
-double DXUtil_Timer(int);
+enum TIMER_COMMAND
+{
+    TIMER_RESET,
+    TIMER_START,
+    TIMER_STOP,
+    TIMER_ADVANCE,
+    TIMER_GETABSOLUTETIME,
+    TIMER_GETAPPTIME,
+    TIMER_GETELAPSEDTIME
+};
+
+double DXUtil_Timer(TIMER_COMMAND);
+
+namespace neosmart
+{
+struct neosmart_event_t_;
+int WaitForEvent(neosmart_event_t_ *, unsigned long);
+int ResetEvent(neosmart_event_t_ *);
+int SetEvent(neosmart_event_t_ *);
+} // namespace neosmart
+
+extern neosmart::neosmart_event_t_ *hEvent_directxcopy_end;
+extern neosmart::neosmart_event_t_ *hEvent_directx;
+extern rglCritical_section directx_buffer_cs;
+extern rglIO_text_stream rgl_debug;
+extern rglIO_text_stream rgl_debug_dx_copy;
+extern float rgl_debug_vector[4];
+extern int change_fullscreen_size_requested;
+extern int last_key_pressed;
+void change_fullscreen_size();
+void apply_shader_parameters_from_scripts_main_thread();
+
+// Minimal SDL2 event view: the fields the main loop reads.
+union SDL_Event
+{
+    unsigned int type;
+    struct
+    {
+        unsigned int type, timestamp, windowID;
+        unsigned char event;
+    } window;
+    struct
+    {
+        unsigned int type, timestamp, windowID;
+        unsigned char state, repeat, padding2, padding3;
+        int scancode;
+    } key;
+    struct
+    {
+        unsigned int type, timestamp, windowID;
+        char text[32];
+    } text;
+    struct
+    {
+        unsigned int type, timestamp, windowID, which;
+        int x, y;
+    } wheel;
+    unsigned char padding[56];
+};
+
+extern "C" int SDL_PollEvent(SDL_Event *);
+
+namespace
+{
+struct Critical_section_lock
+{
+    rglCritical_section &cs;
+    Critical_section_lock(rglCritical_section &c) : cs(c)
+    {
+        cs.enter(true);
+    }
+    ~Critical_section_lock()
+    {
+        cs.leave(true);
+    }
+};
+} // namespace
 
 bool CD3DApplication::UserSelectNewDevice()
 {
@@ -58,7 +138,7 @@ bool CD3DApplication::Create1(void *)
 
 bool CD3DApplication::Create2(void *)
 {
-    DXUtil_Timer(1);
+    DXUtil_Timer(TIMER_START);
     OneTimeSceneInit();
     Initialize3DEnvironment();
     Pause(false);
@@ -104,4 +184,135 @@ bool CD3DApplication::Initialize3DEnvironment_Imp()
     RestoreDeviceObjects();
     b_22 = true;
     return false;
+}
+
+// WBRE_WIP _ZN15CD3DApplication19Render3DEnvironmentEv: 3 bytes off; same instruction stream except
+// ctx/index registers swapped in the inlined end_frame callback loop (r12/rbp), one redundant this-reload
+// before the m_bSingleStep test, and cold-block order (FrameMove devirt fallback, __stack_chk_fail)
+int CD3DApplication::Render3DEnvironment()
+{
+    if (neosmart::WaitForEvent(hEvent_directxcopy_end, 5000) == 110)
+    {
+        wait_directx_operations();
+        neosmart::WaitForEvent(hEvent_directxcopy_end, 5000);
+    }
+    apply_shader_parameters_from_scripts_main_thread();
+    if (change_fullscreen_size_requested)
+        change_fullscreen_size();
+    neosmart::ResetEvent(hEvent_directxcopy_end);
+    directx_buffer_cs.enter(true);
+
+    double fAppTime = DXUtil_Timer(TIMER_GETAPPTIME);
+    double fElapsedAppTime = DXUtil_Timer(TIMER_GETELAPSEDTIME);
+    if (fElapsedAppTime == 0.0 && m_bFrameMoving)
+    {
+        directx_buffer_cs.leave(true);
+        neosmart::SetEvent(hEvent_directx);
+        return 0;
+    }
+    if (m_bFrameMoving)
+        while ((float)fElapsedAppTime < m_fMinFrameTime)
+            fElapsedAppTime += DXUtil_Timer(TIMER_GETELAPSEDTIME);
+
+    {
+        Critical_section_lock lock(using_call_vectors_cs);
+        rgl_debug_dx_copy.clear();
+        rgl_debug_dx_copy.m_b.append(rgl_debug.m_b);
+        rgl_debug_dx_copy.m_b.append(rglString(" "));
+    }
+    rgl_debug.clear();
+
+    if (m_bFrameMoving || m_bSingleStep)
+    {
+        m_fTime = fAppTime;
+        m_fElapsedTime = fElapsedAppTime;
+        if (!rgl_keys.down[0x1d])
+        {
+            if (rgl_keys.down[2])
+                rgl_debug_vector[0] += 0.005f;
+            if (rgl_keys.down[3])
+                rgl_debug_vector[1] += 0.005f;
+            if (rgl_keys.down[4])
+                rgl_debug_vector[2] += 0.005f;
+            if (rgl_keys.down[5])
+                rgl_debug_vector[3] += 0.005f;
+            if (rgl_keys.down[6])
+                rgl_debug_vector[0] -= 0.005f;
+            if (rgl_keys.down[7])
+                rgl_debug_vector[1] -= 0.005f;
+            if (rgl_keys.down[8])
+                rgl_debug_vector[2] -= 0.005f;
+            if (rgl_keys.down[9])
+                rgl_debug_vector[3] -= 0.005f;
+        }
+        rgl_renderer.clear_active_contexts();
+        FrameMove();
+        rgl_window_manager.display();
+        m_bSingleStep = false;
+    }
+    directx_buffer_cs.leave(true);
+    Render();
+    UpdateStats();
+    return 0;
+}
+
+int CD3DApplication::Run()
+{
+    SDL_Event ev;
+    for (;;)
+    {
+        rgl_keys.mouse_wheel = 0;
+        rgl_window_manager.m_mouse_wheel = 0;
+        while (SDL_PollEvent(&ev))
+        {
+            switch (ev.type)
+            {
+            case 0x100: // SDL_QUIT
+                m_bQuit = true;
+                break;
+            case 0x200: // SDL_WINDOWEVENT
+                switch (ev.window.event)
+                {
+                case 7: // SDL_WINDOWEVENT_MINIMIZED
+                    Pause(true);
+                    m_bMinimized = true;
+                    break;
+                case 9: // SDL_WINDOWEVENT_RESTORED
+                    Pause(false);
+                    m_bMinimized = false;
+                    break;
+                }
+                break;
+            case 0x300: // SDL_KEYDOWN
+                if (ev.key.scancode == 0x2a)
+                {
+                    last_key_pressed = 8;
+                    break;
+                }
+                // fall through
+            case 0x303: // SDL_TEXTINPUT
+                if (ev.text.text[0] != 1)
+                    last_key_pressed = ev.text.text[0];
+                break;
+            case 0x403: // SDL_MOUSEWHEEL
+                if (ev.wheel.y > 0)
+                {
+                    rgl_keys.mouse_wheel = 120;
+                    rgl_window_manager.m_mouse_wheel += 120;
+                }
+                else if (ev.wheel.y < 0)
+                {
+                    rgl_keys.mouse_wheel = -120;
+                    rgl_window_manager.m_mouse_wheel -= 120;
+                }
+                break;
+            }
+        }
+        if (m_bQuit)
+        {
+            FinalCleanup();
+            return 0;
+        }
+        Render3DEnvironment();
+    }
 }

@@ -20,6 +20,7 @@ struct rglWindow_manager
     void restore_mouse_visible();
     void build_debug_objects_mesh();
     void clear_all();
+    void display();
 
     char pad_0[0x18];     // 0x00
     rglWidget_base *m_18; // 0x18 focused widget
@@ -33,7 +34,9 @@ struct rglWindow_manager
     int m_4e9c;  // 0x4e9c click sound id
     bool m_4ea0; // 0x4ea0
     bool m_4ea1; // 0x4ea1
-    char pad_4ea2[0xfeb8 - 0x4ea2];
+    char pad_4ea2[0x4ea8 - 0x4ea2];
+    int m_mouse_wheel; // 0x4ea8 accumulated wheel delta this frame
+    char pad_4eac[0xfeb8 - 0x4eac];
     float m_feb8; // 0xfeb8
     char pad_febc[0xff50 - 0xfebc];
     int m_ff50;           // 0xff50 msg head

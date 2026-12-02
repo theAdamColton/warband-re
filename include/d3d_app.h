@@ -56,10 +56,11 @@ class CD3DApplication
     }
     virtual bool Create1(void *);
     virtual bool Create2(void *);
-    virtual void Run();
+    virtual int Run();
     virtual void Pause(bool);
     virtual ~CD3DApplication() {}
 
+    int Render3DEnvironment();
     void Cleanup3DEnvironment();
     void Initialize3DEnvironment();
     bool Initialize3DEnvironment_Imp();
@@ -81,13 +82,20 @@ class CD3DApplication
     int m_0c; // 0x0c
 
   private:
-    char _pad_10[0x0c]; // 0x10
-    bool b_1c;          // 0x1c
-    bool b_1d;          // 0x1d
-    char _pad_1e[3];    // 0x1e
-    bool b_21;          // 0x21
-    bool b_22;          // 0x22
-    bool b_23;          // 0x23
+    char _pad_10[1];       // 0x10
+    bool m_bQuit;          // 0x11 set by SDL_QUIT
+    float m_fMinFrameTime; // 0x14 frame limiter
+    char _pad_18[4];       // 0x18
+    bool b_1c;             // 0x1c
+    bool b_1d;             // 0x1d
+    bool m_bMinimized;     // 0x1e
+    char _pad_1f[2];       // 0x1f
+    bool b_21;             // 0x21
+    bool b_22;             // 0x22
+    bool m_bFrameMoving;   // 0x23
+    bool m_bSingleStep;    // 0x24
+    double m_fTime;        // 0x28
+    double m_fElapsedTime; // 0x30
 };
 
 #endif

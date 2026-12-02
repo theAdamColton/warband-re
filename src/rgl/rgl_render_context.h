@@ -11,16 +11,62 @@
 #ifndef WBRE_RGL_RENDER_CONTEXT_H
 #define WBRE_RGL_RENDER_CONTEXT_H
 
+#include <cstddef>
+#include <vector>
+
 class rglTexture;
 
 // Interface whose second virtual (vtable offset 8) cleanup() invokes on each
 // element of the 0x278/0x280 array and on the 0x78 member. No virtual
 // destructor, so the called method sits at offset 8.
+struct rglRender_item_72
+{
+    char data[72];
+};
+
+struct rglRender_item_20
+{
+    char data[20];
+};
+
+struct rglRender_item_24
+{
+    char data[24];
+};
+
+struct rglRender_item_6
+{
+    char data[6];
+};
+
+struct rglRender_batch
+{
+    char head[8];            // 0x00
+    std::vector<char> items; // 0x08
+};
+
 class rglRender_callback
 {
   public:
     virtual void on_frame_begin() = 0; // vtable[0] (offset 0)
     virtual void on_frame_end() = 0;   // vtable[1] (offset 8)
+
+    // Drop the per-frame queues (inlined into the frame-reset paths).
+    void clear_queues()
+    {
+        m_1d0.resize(0);
+        m_1e8.resize(0);
+        m_218.resize(0);
+        m_1b8.resize(0);
+        m_200.resize(0);
+    }
+
+    char pad_8[0x1b8 - 8];                // 0x08
+    std::vector<rglRender_item_72> m_1b8; // 0x1b8
+    std::vector<rglRender_item_20> m_1d0; // 0x1d0
+    std::vector<rglRender_item_24> m_1e8; // 0x1e8
+    std::vector<rglRender_batch> m_200;   // 0x200
+    std::vector<rglRender_item_6> m_218;  // 0x218
 };
 
 class rglRender_context
@@ -53,21 +99,33 @@ class rglRender_context
     rglRender_callback *m_at_0x78; // 0x78
     char pad5_[0x1a8];             // 0x80
     void *m_at_0x228;              // 0x228
-    char pad6a_[0x14];             // 0x230
+    char pad6a_[0x10];             // 0x230
+    unsigned char m_at_0x240;      // 0x240
+    char pad6c_[3];                // 0x241
 
   public:
     int m_at_0x244; // 0x244
 
   private:
-    char pad6b_[0x10]; // 0x248
-    void *m_at_0x258;  // 0x258 (scene array begin)
-    void *m_at_0x260;  // 0x260 (scene array end)
-    char pad7_[0x10];  // 0x268
-    void *m_at_0x278;  // 0x278 (callback array begin)
-    void *m_at_0x280;  // 0x280 (callback array end)
-    char pad8_[0x10];  // 0x288
-    int m_at_0x298;    // 0x298
-    char pad9_[0x84];  // 0x29c (0x2a0 to 0x320)
+    char pad6b_[0x10];               // 0x248
+    void **m_at_0x258;               // 0x258 (scene array begin)
+    void **m_at_0x260;               // 0x260 (scene array end)
+    char pad7_[0x10];                // 0x268
+    rglRender_callback **m_at_0x278; // 0x278 (callback array begin)
+    rglRender_callback **m_at_0x280; // 0x280 (callback array end)
+    char pad8_[0x10];                // 0x288
+    long m_at_0x298;                 // 0x298
+    char pad9_[0x80];                // 0x2a0 (0x2a0 to 0x320)
+
+  public:
+    void end_frame()
+    {
+        m_at_0x240 = 0;
+        m_at_0x260 = m_at_0x258;
+        if (!m_at_0x298)
+            for (size_t i = 0; i < (size_t)(m_at_0x280 - m_at_0x278); i++)
+                m_at_0x278[i]->clear_queues();
+    }
 };
 
 #endif

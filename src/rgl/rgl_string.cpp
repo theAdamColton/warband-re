@@ -153,3 +153,47 @@ void rglString::push_back(const void *src, unsigned int count)
     length = newlen;
     data[newlen] = 0;
 }
+
+bool rglString::operator<=(const rglString &other) const
+{
+    if (length == 0)
+        return true;
+    if (other.length == 0)
+        return false;
+    return strcmp(data, other.data) <= 0;
+}
+
+bool rglString::operator<(const rglString &other) const
+{
+    if (other.length == 0)
+        return false;
+    if (length == 0)
+        return true;
+    return strcmp(other.data, data) > 0;
+}
+
+bool rglString::operator>=(const rglString &other) const
+{
+    if (other.length == 0)
+        return true;
+    if (length == 0)
+        return false;
+    return strcmp(other.data, data) <= 0;
+}
+
+bool rglString::same_as(const rglString &other) const
+{
+    if (length == other.length && length != 0 && other.length != 0)
+        return strcmp(data, other.data) == 0;
+    return (length | other.length) == 0;
+}
+
+void rglString::append(char c)
+{
+    int newlen = length + 1;
+    if (newlen != 0)
+        ensure_length_impl(newlen);
+    data[length] = c;
+    data[length + 1] = 0;
+    length++;
+}

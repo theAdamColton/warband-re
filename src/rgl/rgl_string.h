@@ -25,9 +25,9 @@ class rglString
     bool operator==(const char *other) const;
     bool operator!=(const char *other) const;
     bool operator>(const rglString &other) const;
-    int operator<=(const rglString &other) const;
-    int operator<(const rglString &other) const;
-    int operator>=(const rglString &other) const;
+    bool operator<=(const rglString &other) const;
+    bool operator<(const rglString &other) const;
+    bool operator>=(const rglString &other) const;
     rglString operator+(const rglString &other) const;
     rglString operator+(const int &other) const;
     bool same_as(const rglString &other) const;

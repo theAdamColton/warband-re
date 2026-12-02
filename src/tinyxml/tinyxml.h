@@ -472,6 +472,9 @@ class TiXmlHandle
     TiXmlNode *node;
 };
 
+// WBRE_WIP _ZN12TiXmlPrinterD1Ev: GCC branch reordering in inlined TiXmlString dtor
+// WBRE_WIP _ZN12TiXmlPrinterD0Ev: same as D1
+// WBRE_WIP _ZN12TiXmlPrinterD2Ev: same as D1
 class TiXmlPrinter : public TiXmlVisitor
 {
   public:
@@ -483,14 +486,14 @@ class TiXmlPrinter : public TiXmlVisitor
     bool Visit(const TiXmlText &text);
     bool Visit(const TiXmlComment &comment);
     bool Visit(const TiXmlUnknown &unknown);
-    ~TiXmlPrinter();
+    ~TiXmlPrinter() {}
 
   private:
     int depth; // 0x8
     bool firstIndent;
     TiXmlString str;
-    TiXmlString indent;
     TiXmlString lineBreak;
+    TiXmlString indent;
 };
 
 #endif

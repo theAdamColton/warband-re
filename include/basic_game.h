@@ -68,6 +68,7 @@ class Basic_game
     void fill_personal_characters_filename(char *buf, const int &i);
     bool is_mission_object_meta_type_spawned_item(const int &i);
     bool is_valid_username(const rglString &name);
+    FILE *open_personal_common_file(char *a, char *b);
 };
 
 extern Basic_game basic_game;

@@ -1,6 +1,7 @@
 // Free functions: mbnet network initialization stubs.
 
 #include <arpa/inet.h>
+#include <netdb.h>
 #include <netinet/in.h>
 #include <string.h>
 #include <sys/socket.h>
@@ -36,6 +37,17 @@ extern "C"
         if (s == nullptr)
             return -1;
         strncpy(buf, s, len);
+        return 0;
+    }
+
+    int mbnet_address_set_host(struct in_addr *addr, const char *host)
+    {
+        struct hostent *he = gethostbyname(host);
+        if (he == nullptr || he->h_addrtype != AF_INET)
+        {
+            return -(inet_aton(host, addr) == 0);
+        }
+        addr->s_addr = *(in_addr_t *)*he->h_addr_list;
         return 0;
     }
 }

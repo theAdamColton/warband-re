@@ -62,6 +62,7 @@ class rglConfig
 {
   public:
     bool use_ondemand_textures() const;
+    void write(_IO_FILE *f);
 
     char pad_0[0x80];
     int lance_difficulty; // 0x80 options-window difficulty setting (0: easiest)

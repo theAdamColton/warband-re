@@ -1,6 +1,10 @@
 // CMyD3DApplication: the game's D3D application subclass.
 #include "../../include/my_d3d_app.h"
 
+bool directx_thread_step_inner(void *);
+void process_all_directx_calls(bool &);
+extern neosmart::neosmart_event_t_ *hEvent_directxcopy_end;
+
 // WBRE_WIP _ZN17CMyD3DApplicationD0Ev: destructor requires member layout
 // WBRE_WIP _ZN17CMyD3DApplicationD1Ev: destructor requires member layout
 // WBRE_WIP _ZN17CMyD3DApplicationD2Ev: destructor requires member layout
@@ -42,4 +46,12 @@ void refresh_video_memory_Imp()
 {
     application.InvalidateDeviceObjects_Imp();
     application.RestoreDeviceObjects_Imp();
+}
+
+void directx_thread_step(void *param)
+{
+    if (!directx_thread_step_inner(param))
+        neosmart::SetEvent(hEvent_directxcopy_end);
+    bool done = false;
+    process_all_directx_calls(done);
 }

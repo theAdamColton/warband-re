@@ -18,7 +18,6 @@ class rglTable_cell : public rglWidget_base
     }
 
   public:
-    char pad_308[0x314 - 0x308];
     union
     {
         int value_i;

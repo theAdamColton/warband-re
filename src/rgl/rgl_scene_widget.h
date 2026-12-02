@@ -13,7 +13,7 @@ class rglScene_widget : public rglWidget_base
     virtual void tick(float dt) {}
 
   private:
-    char pad_308[0x320 - 0x308];
+    char pad_314[0x320 - 0x314];
     rglRender_context m_context; // 0x320
 };
 

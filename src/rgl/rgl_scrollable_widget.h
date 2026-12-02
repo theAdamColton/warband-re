@@ -25,7 +25,7 @@ class rglScrollable_widget : public rglWidget_base
     }
 
   private:
-    char pad_308[0x820 - 0x308];
+    char pad_314[0x820 - 0x314];
     rglWidget_base *f_820; // 0x820
     char pad_828[2];
     rglContainer_widget *f_830; // 0x830

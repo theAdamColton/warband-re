@@ -32,7 +32,7 @@ class rglTable_string_cell : public rglWidget_base
         return m_text;
     }
 
-    char pad_308[0x318 - 0x308];
+    char pad_314[0x318 - 0x314];
     rglString m_text; // 0x318
 };
 

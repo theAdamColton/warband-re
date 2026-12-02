@@ -33,16 +33,16 @@ class rglCombo_button : public rglButton_base
         if (is_open)
         {
             state_314 = 0;
-            f_21c = false;
-            f_21b = true;
-            f_21d = false;
+            mesh_flags[4] = false;
+            mesh_flags[3] = true;
+            mesh_flags[5] = false;
         }
         else
         {
             state_314 = 1;
-            f_21c = true;
-            f_21d = false;
-            f_21b = false;
+            mesh_flags[4] = true;
+            mesh_flags[5] = false;
+            mesh_flags[3] = false;
         }
         rglWidget_base::render(ctx, time, a, b);
     }
@@ -57,7 +57,6 @@ class rglCombo_button : public rglButton_base
     }
 
   private:
-    char pad_308[0x314 - 0x308];
     int state_314; // 0x314
     bool is_open;  // 0x318
     char pad_319[0x328 - 0x319];

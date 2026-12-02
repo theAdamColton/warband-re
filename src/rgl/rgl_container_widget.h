@@ -42,7 +42,7 @@ class rglContainer_widget : public rglWidget_base
             update_child(*it);
     }
 
-    char pad_308[0x3b0 - 0x308];
+    char pad_314[0x3b0 - 0x314];
     std::vector<rglWidget_base *> m_children; // 0x3b0
 };
 

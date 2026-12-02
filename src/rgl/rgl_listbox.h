@@ -27,7 +27,7 @@ class rglListbox : public rglWidget_base
     }
 
   private:
-    char pad_308[0x3f0 - 0x308];
+    char pad_314[0x3f0 - 0x314];
     rglMesh *child_meshes[13]; // 0x3f0
     char pad_458[0x45c - 0x458];
     bool child_meshes_valid; // 0x45c

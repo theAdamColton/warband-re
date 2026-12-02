@@ -20,9 +20,82 @@ enum rglWindow_event
     RGL_WINDOW_EVENT_NONE = 0
 };
 
+// A start time against one of the rgl_cur_msec clocks.
+struct rglTimer
+{
+    rglTimer()
+    {
+        type = 0;
+        start_msec = rgl_cur_msec[0];
+    }
+
+    int type;
+    unsigned long start_msec;
+};
+
 class rglWidget_base
 {
   public:
+    rglWidget_base()
+    {
+        f_198 = true;
+        position.x = 0;
+        position.y = 0;
+        local_position.x = 0;
+        local_position.y = 0;
+        parent = 0;
+        flags = 0;
+        timer_08.start_msec = rgl_cur_msec[timer_08.type] - 100000;
+        for (int i = 0; i < 10; i++)
+        {
+            meshes[i] = 0;
+            mesh_flags[i] = false;
+        }
+        mesh_flags[0] = true;
+        mesh_flags[4] = true;
+        m_font = 0;
+        f_2dc = 0x11;
+        f_2c8 = 0.005f;
+        f_2cc = 0;
+        m_font_size = 0.024f;
+        f_2d4 = 0.024f;
+        color = 0xff000000;
+        highlight_color = 0xff000000;
+        text_is_password = false;
+        events = 0;
+        f_dc = 0;
+        task_condition = 0;
+        task = 0;
+        f_2f0 = 0;
+        value_i = 0;
+        f_2fc = 0;
+        f_300 = 1;
+        value_f = 0;
+        f_308 = 0;
+        f_30c = 1.0f;
+        highlighted = false;
+        f_223 = false;
+        size_min.x = 0;
+        size_min.y = 0;
+        layout_size.x = 0;
+        layout_size.y = 0;
+        color_anim_duration = -1.0f;
+        f_7c = -1.0f;
+        f_80 = -1.0f;
+        f_84 = -1.0f;
+        size_anim_duration = -1.0f;
+        position_anim_duration = -1.0f;
+        color_animating = false;
+        f_d1 = false;
+        f_d2 = false;
+        f_d3 = false;
+        size_animating = false;
+        position_animating = false;
+        size.x = 1.0f;
+        size.y = 1.0f;
+        tooltip_state = 0;
+        f_310 = 0;
+    }
     virtual ~rglWidget_base();
 
     void start_color_animation(float duration, unsigned int target_color)
@@ -30,14 +103,14 @@ class rglWidget_base
         color_anim_duration = duration;
         color_anim_target = target_color;
         color_animating = true;
-        anim_start_msec = rgl_cur_msec[timer_type];
+        anim_timer.start_msec = rgl_cur_msec[anim_timer.type];
         color_anim_source = color;
     }
 
     void start_size_animation(float duration, const rglVec2 &target)
     {
         size_anim_duration = duration;
-        size_anim_start_msec = rgl_cur_msec[size_timer_type];
+        size_timer.start_msec = rgl_cur_msec[size_timer.type];
         size_anim_target = target;
         size_animating = true;
         size_anim_source = size;
@@ -46,7 +119,7 @@ class rglWidget_base
     void start_position_animation(float duration, const rglVec2 &target)
     {
         position_anim_duration = duration;
-        position_anim_start_msec = rgl_cur_msec[position_timer_type];
+        position_timer.start_msec = rgl_cur_msec[position_timer.type];
         position_anim_target = target;
         position_animating = true;
         position_anim_source = position;
@@ -212,18 +285,17 @@ class rglWidget_base
     }
 
   private:
-    char pad_8[0x10];              // vptr occupies 0x00-0x08
-    int timer_type;                // 0x18
-    unsigned long anim_start_msec; // 0x20
-    char pad_28[0x58 - 0x28];
-    int size_timer_type; // 0x58
-    char pad_5c[0x60 - 0x5c];
-    unsigned long size_anim_start_msec; // 0x60
-    int position_timer_type;            // 0x68
-    char pad_6c[0x70 - 0x6c];
-    unsigned long position_anim_start_msec; // 0x70
-    float color_anim_duration;              // 0x78
-    char pad_7c[0x88 - 0x7c];
+    rglTimer timer_08;              // 0x08
+    rglTimer anim_timer;            // 0x18 color animation
+    rglTimer timer_28;              // 0x28
+    rglTimer timer_38;              // 0x38
+    rglTimer timer_48;              // 0x48
+    rglTimer size_timer;            // 0x58
+    rglTimer position_timer;        // 0x68
+    float color_anim_duration;      // 0x78
+    float f_7c;                     // 0x7c
+    float f_80;                     // 0x80
+    float f_84;                     // 0x84
     float size_anim_duration;       // 0x88
     float position_anim_duration;   // 0x8c
     rglVec2 position_anim_target;   // 0x90
@@ -234,18 +306,21 @@ class rglWidget_base
     rglVec2 size_anim_source;       // 0xb8
     unsigned int color_anim_source; // 0xc0
     char pad_c4[0xd0 - 0xc4];
-    bool color_animating; // 0xd0
-    char pad_d1[0xd4 - 0xd1];
+    bool color_animating;    // 0xd0
+    bool f_d1;               // 0xd1
+    bool f_d2;               // 0xd2
+    bool f_d3;               // 0xd3
     bool size_animating;     // 0xd4
     bool position_animating; // 0xd5
     char pad_d6[0xd8 - 0xd6];
-    unsigned int events; // 0xd8
-    char pad_dc[0xe0 - 0xdc];
+    unsigned int events;         // 0xd8
+    int f_dc;                    // 0xdc
     unsigned int task_condition; // 0xe0
     unsigned int task;           // 0xe4
     rglString tooltip_text;      // 0xe8
     int tooltip_state;           // 0x180 2: showing the overlay
-    char pad_184[0x19c - 0x184];
+    rglTimer timer_188;          // 0x188
+    bool f_198;                  // 0x198
 
   public:
     rglVec2 size;           // 0x19c
@@ -257,22 +332,19 @@ class rglWidget_base
   public:
     unsigned int flags;  // 0x1c4
     rglMesh *meshes[10]; // 0x1c8
-    char pad_218[3];
-    bool f_21b; // 0x21b
-    bool f_21c; // 0x21c
-    bool f_21d; // 0x21d
-    char pad_21e[4];
-    bool highlighted; // 0x222
-    char pad_223[0x228 - 0x223];
-    rglFont *m_font; // 0x228
+    bool mesh_flags[10]; // 0x218
+    bool highlighted;    // 0x222
+    bool f_223;          // 0x223
+    rglFont *m_font;     // 0x228
 
   private:
-    rglString text; // 0x230
-    char pad_2c8[0x2d0 - 0x2c8];
-    float m_font_size; // 0x2d0
-    char pad_2d4[0x2d8 - 0x2d4];
+    rglString text;        // 0x230
+    float f_2c8;           // 0x2c8
+    float f_2cc;           // 0x2cc
+    float m_font_size;     // 0x2d0
+    float f_2d4;           // 0x2d4
     bool text_is_password; // 0x2d8
-    char pad_2d9[0x2e0 - 0x2d9];
+    int f_2dc;             // 0x2dc
 
   public:
     unsigned int color;           // 0x2e0
@@ -282,13 +354,16 @@ class rglWidget_base
     rglWidget_base *parent; // 0x2e8
 
   private:
-    char pad_2f0[0x2f8 - 0x2f0];
+    void *f_2f0; // 0x2f0
 
   protected:
-    int value_i; // 0x2f8
-    char pad_2fc[4];
+    int value_i;   // 0x2f8
+    int f_2fc;     // 0x2fc
     int f_300;     // 0x300
     float value_f; // 0x304
+    int f_308;     // 0x308
+    float f_30c;   // 0x30c
+    int f_310;     // 0x310
 };
 
 #endif

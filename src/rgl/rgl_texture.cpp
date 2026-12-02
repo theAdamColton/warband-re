@@ -2,6 +2,8 @@
 // pinned layout in rgl_texture.h; handle accessors and the on-demand flag
 // calculation are pinned by the target code.
 
+#include <utility>
+
 #include "rgl_texture.h"
 #include "rgl_gl_common.h"
 #include "rgl_graphics_context.h"
@@ -49,4 +51,46 @@ void rglTexture::delete_full()
 {
     rgl_gc.delete_textures(m_cur_handle);
     m_type = 0;
+}
+
+int rglTexture::init(int type, rglString const &name)
+{
+    using_call_vectors_cs.enter(true);
+    struct guard
+    {
+        ~guard()
+        {
+            using_call_vectors_cs.leave(true);
+        }
+    } g;
+    {
+        directx_thread_call call;
+        call.code = 5;
+        if (this)
+            call.target = this;
+        call.param = type;
+        directx_calls.emplace_back(std::move(call));
+    }
+    return 0;
+}
+
+int rglTexture::restore()
+{
+    using_call_vectors_cs.enter(true);
+    struct guard
+    {
+        ~guard()
+        {
+            using_call_vectors_cs.leave(true);
+        }
+    } g;
+    {
+        directx_thread_call call;
+        call.code = 6;
+        if (this)
+            call.target = this;
+        call.param = 0;
+        directx_calls.emplace_back(std::move(call));
+    }
+    return 0;
 }

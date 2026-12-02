@@ -26,6 +26,8 @@ class rglTexture : public rglResource
     unsigned int get_depth_stencil_handle();
     unsigned int get_top_surface();
     unsigned int get_cur_handle0();
+    int init(int type, rglString const &name);
+    int restore();
     void is_ondemand_texture_calc();
     void delete_full();
     void _delete();

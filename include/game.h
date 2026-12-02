@@ -12,6 +12,7 @@
 #include "language_manager.h"
 #include "party.h"
 #include "rgl_containers.h"
+#include "rgl_random.h"
 #include "rgl_window_manager.h"
 
 #include <vector>
@@ -66,6 +67,28 @@ class Game
     bool run_game_script(int command, int a, int b);
     // Removes a party from the campaign (by its id); defined out of line.
     void detach_party(int id);
+    // Attaches party_a to party_b; defined out of line.
+    void attach_party_to_party(int party_a, int party_b);
+
+    // Detaches a party from its current attachment, then re-attaches it to
+    // one of the special parties (main/first/second) or sets its flag.
+    void quick_attach_party_to_current_battle(int party_no, int target)
+    {
+        if (field_141b8 == party_no || field_141bc == party_no || main_party == party_no)
+            return;
+        if (flag_141c4 == 0)
+            return;
+        Party &party = parties[party_no];
+        if (party.f2a8 >= 0)
+            detach_party(party_no);
+        if (target == 0)
+            attach_party_to_party(party_no, main_party);
+        else if (target == 1)
+            attach_party_to_party(party_no, field_141b8);
+        else if (target == 2)
+            attach_party_to_party(party_no, field_141bc);
+        parties[party_no].flag_2ac = 1;
+    }
 
     // Clear the wounded count of every hero stack in a party.
     // WBRE_WIP _ZN4Game22process_wounded_heroesEi: target calls rglHash_vector::is_valid's split-off lookup (0xebaf00, shared with other callers in its TU); standalone it is fully inlined
@@ -85,6 +108,28 @@ class Game
 
     // Gold amount as display text.
     rglString get_money_string(int amount);
+
+    // Picks a random troop from the upgrade chain of the given troop.
+    int get_random_troop(int troop_no, bool unused);
+
+    // Join cost: script answers if it sets one, otherwise level^2/20+25 scaled by 5x+2
+    // (heroes cost a flat 2). The result is the low 32 bits of basic_game.scratch.
+    int get_troop_join_cost(int troop_no)
+    {
+        if (troop_no < 0)
+            return 0;
+        basic_game.scratch = 0;
+        if (run_game_script(0xd, troop_no, main_party))
+            return basic_game.scratch;
+        basic_game.scratch = 0;
+        if (run_game_script(0xb, troop_no, main_party))
+            return (int)((float)(int)basic_game.scratch * 5.0f + 2.0f);
+        const Troop_kind &troop = troop_kinds[troop_no];
+        if (troop.flags & 0x10)
+            return 2;
+        int level = troop.level;
+        return (int)((float)(level * level / 20 + 25) * 5.0f + 2.0f);
+    }
 
     // Take gold from a troop (never below zero); the player is told what was lost.
     void remove_gold_from_troop(int amount, int troop_no)
@@ -166,7 +211,12 @@ class Game
     int field_14174; // 0x14174
     char pad_14178[0x141a8 - 0x14178];
     Troop_kind *troop_kinds; // 0x141a8 base of the 0x1070-stride troop table
-    char pad_141b0[0x141c8 - 0x141b0];
+    char pad_141b0[0x141b8 - 0x141b0];
+    int field_141b8; // 0x141b8 party id (first special party)
+    int field_141bc; // 0x141bc party id (second special party)
+    char pad_141c0[0x141c4 - 0x141c0];
+    char flag_141c4; // 0x141c4 nonzero: battle attachments are active
+    char pad_141c5[0x141c8 - 0x141c5];
     int conv_sentence_option; // 0x141c8
     char pad_141cc[0x141e0 - 0x141cc];
     int report_gold; // 0x141e0 nonzero: the player is told of gold lost

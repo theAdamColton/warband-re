@@ -11,7 +11,7 @@
 
 #include "../src/rgl/rgl_io.h"
 
-class rglString;
+#include "../src/rgl/rgl_string.h"
 
 // Growable array of script values (global variables, slots); 0x18 bytes.
 class Custom_data
@@ -48,7 +48,8 @@ class Basic_game
     char pad_0[0x800];            // 0x0000
     long scratch;                 // 0x0800 script result register (read back after run_game_script)
     int fixed_point_multiplier;   // 0x0808 scale of script fixed-point values
-    char pad_80c[0x8a8 - 0x80c];  // 0x080c
+    char pad_80c[0x810 - 0x80c];  // 0x080c
+    rglString m_810;              // 0x0810 string buffer used by get_money_string
     Custom_data global_variables; // 0x08a8
     long long registers[128];     // 0x08c0 reg0..reg127
     rglMatrix_frame position_registers[128]; // 0x0cc0 pos0..pos127

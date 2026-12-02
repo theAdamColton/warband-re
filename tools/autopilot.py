@@ -60,11 +60,12 @@ def load_state(path: Path) -> dict:
         try:
             d = json.loads(path.read_text())
             d.setdefault("skipped", {})
+            d.setdefault("trunc_retries", {})
             d.setdefault("stats", {"batches": 0, "merged_prs": 0, "added_funcs": 0})
             return d
         except (OSError, json.JSONDecodeError) as e:
             log(f"warning: resetting unreadable state {path}: {e}")
-    return {"skipped": {}, "stats": {"batches": 0, "merged_prs": 0, "added_funcs": 0}}
+    return {"skipped": {}, "trunc_retries": {}, "stats": {"batches": 0, "merged_prs": 0, "added_funcs": 0}}
 
 
 def save_state(path: Path, st: dict) -> None:
@@ -142,11 +143,13 @@ def pick_batch(
     areas: set[str] | None,
     tiers: list[int],
     skipped_by_tier: dict[str, list[str]],
+    trunc_retries: dict[str, int] | None = None,
     batch_size: int | None,
     slot: tuple[int, int] | None,
     prefer_existing: bool = True,
 ) -> tuple[int, str, str, list[dict], list[str]] | None:
     """Return (tier_max_size, area, cls, funcs, existing_files) or None if queue is empty."""
+    retries = trunc_retries or {}
     for max_sz in tiers:
         skip = set(skipped_by_tier.get(str(max_sz), []))
         pend = [
@@ -168,7 +171,7 @@ def pick_batch(
             continue
 
         # Adaptive batch size by tier if not explicitly overridden
-        bsz = batch_size or (10 if max_sz <= 60 else (8 if max_sz <= 150 else 5))
+        bsz = batch_size or (10 if max_sz <= 60 else (6 if max_sz <= 150 else 4))
 
         scored = []
         for (ar, cl), fns in by_cls.items():
@@ -193,7 +196,8 @@ def pick_batch(
             exist_rank = (
                 0 if (prefer_existing and has_exact) else (1 if (prefer_existing and existing) else 2)
             )
-            sample = fns[:bsz]
+            eff_bsz = max(2, bsz // 2) if retries.get(f"{max_sz}:{ar}:{cl}", 0) > 0 else bsz
+            sample = fns[:eff_bsz]
             med_sz = sample[len(sample) // 2]["size"]
             is_tiny = 0 if len(sample) >= 4 else 1
             scored.append(
@@ -204,7 +208,8 @@ def pick_batch(
         _, ar, cl, sample, existing = scored[0]
         # If the chosen class is tiny (<4 funcs), pack additional small classes from the same area
         # up to bsz so we don't spend a whole PR cycle on a single 2-byte function.
-        if len(sample) < 4 and cl != "<free>":
+        # Avoid re-packing a class that already truncated once.
+        if len(sample) < 4 and cl != "<free>" and retries.get(f"{max_sz}:{ar}:{cl}", 0) == 0:
             classes = [cl]
             seen_files = set(existing)
             all_existing = list(existing)
@@ -235,6 +240,7 @@ def build_prompt(
     cls: str,
     funcs: list[dict],
     existing_files: list[str],
+    vtable_section: str,
     packet: str,
 ) -> str:
     file_hint = (
@@ -247,6 +253,7 @@ def build_prompt(
         f"  {i + 1}. `{u.get('demangled') or u['symbol']}` ({u['size']}B, {u.get('binding')}, {u['addr']})"
         for i, u in enumerate(funcs)
     )
+    vt_block = f"\n## Class Vtable(s)\n{vtable_section}\n" if vtable_section else ""
     return f"""You are a fast, focused decompilation worker on branch `{branch}` (already created from latest `master`).
 
 ## Target batch: `{cls}` (area `{area}`, tier <= {tier}B, {len(funcs)} functions)
@@ -255,17 +262,29 @@ def build_prompt(
 {file_hint}
 
 ## Hard Rules (follow strictly for maximum speed)
-1. **Work smallest-first.** Read existing files for `{cls}` first so you don't break any already-MATCHing function or class layout.
+1. **Work smallest-first and protect existing matches.** Read existing files for `{cls}` first. Never move or rewrite already-MATCHing base-class methods (only add missing fields/declarations) — modifying an existing base method triggers cascading regressions across other TUs.
 2. **Binding rule:** `weak` -> inline in a header (headers compile standalone: include what you use); `global` -> out-of-line in a `.cpp`.
 3. **Inner loop:** Run `uv run tools/gate.py --fix <changed_files>` after every edit (auto-formats + compiles + diffs in <1s).
 4. **3-STRIKE RULE (critical):** If a function does not `MATCH` after **3** edit-gate iterations, STOP fighting it immediately — remove its body (leave declared-only if needed) and move to the next function. Never burn turns writing brute-force scripts or inspecting compiler internals.
 5. **No `WBRE_WIP`** unless a function is needed by a matching caller in the same TU and is ~99% done. Default for non-matching functions: leave declared-only / omitted.
-6. **Need to inspect a callee or another symbol?** Run `uv run tools/inspect_fn.py <name_or_0xaddr> --limit 3` — do NOT write ad-hoc python/objdump scripts.
-7. **Ship early & clean:** Once all functions above are either `MATCH` or skipped, run the full `uv run tools/gate.py --fix` and verify exit 0. Then STOP immediately and print a 2-line summary (matched list, skipped list). Do NOT run `git commit`, `wbre-pr`, or `wbre-pr sync` — the driver automatically commits, syncs onto latest master, and submits your PR.
-
+6. **Need to inspect a callee, vtable, or another symbol?** Run `uv run tools/inspect_fn.py <name_or_0xaddr> --limit 3` or `uv run tools/inspect_fn.py --vtable <Class>` — do NOT write ad-hoc python/objdump/sqlite3 scripts.
+7. **Ship early & clean (CRITICAL):** The driver **DISCARDS the entire batch** if full `uv run tools/gate.py --fix` exits non-zero for **ANY** symbol (including compiler-generated side-effect `D1`/`D2` destructors). Before stopping, revert/remove every non-matching definition (or mark an unavoidable side-effect symbol with `// WBRE_WIP <mangled_sym>: <reason>`) and verify full `uv run tools/gate.py --fix` prints `gate: PASS` (exit 0). Then STOP immediately and print a 2-line summary (matched list, skipped list). Do NOT run `git commit`, `wbre-pr`, or `wbre-pr sync` — the driver automatically commits, syncs onto latest master, and submits your PR.
+{vt_block}
 ## Ground-Truth Function Packet (annotated disassembly + Ghidra reading aid)
 {packet}
 """
+
+
+def extract_gate_failures(gate_out: str, limit: int = 15) -> str:
+    """Pull concise FAIL/MISMATCH/error lines from gate.py output for salvage prompts."""
+    hits = [
+        line
+        for line in gate_out.splitlines()
+        if line.startswith(("FAIL ", "MISMATCH ", "gate: FAIL")) or ": error:" in line
+    ]
+    if not hits:
+        hits = gate_out.splitlines()[-limit:]
+    return "\n".join(hits[:limit])
 
 
 def wait_for_mergeq(branch: str, timeout_s: int = 75) -> tuple[str, str]:
@@ -396,6 +415,7 @@ def main(argv: list[str] | None = None) -> int:
             areas=areas,
             tiers=tiers,
             skipped_by_tier=st["skipped"],
+            trunc_retries=st["trunc_retries"],
             batch_size=a.batch_size,
             slot=slot,
         )
@@ -412,6 +432,15 @@ def main(argv: list[str] | None = None) -> int:
             f"{area}/{cls} ({len(funcs)} funcs, {min(sizes)}..{max(sizes)}B, tier<={tier}B)"
         )
 
+        # Render compact vtable summary for up to 3 distinct classes in this batch
+        batch_classes: list[str] = []
+        for u in funcs:
+            c = inspect_fn.class_of(u.get("demangled") or u["symbol"], u["symbol"])
+            if c != "<free>" and c not in batch_classes:
+                batch_classes.append(c)
+        vt_blocks = [vt for c in batch_classes[:3] if (vt := insp.render_vtable(c))]
+        vtable_section = "\n\n".join(vt_blocks)
+
         packet = "\n\n".join(insp.render_function(u, show_ghidra=True, max_ghidra_lines=40) for u in funcs)
         branch = f"ap-{slugify(cls)}-{st['stats']['batches'] + 1}"
         prompt = build_prompt(
@@ -421,12 +450,13 @@ def main(argv: list[str] | None = None) -> int:
             cls=cls,
             funcs=funcs,
             existing_files=existing_files,
+            vtable_section=vtable_section,
             packet=packet,
         )
 
         if a.dry_run:
-            print("--- DRY RUN PROMPT (first 2500 chars) ---")
-            print(prompt[:2500])
+            print("--- DRY RUN PROMPT (first 3500 chars) ---")
+            print(prompt[:3500])
             print(f"--- total prompt chars: {len(prompt)} ---")
             return 0
 
@@ -451,6 +481,7 @@ def main(argv: list[str] | None = None) -> int:
         ]
         timed_out = False
         pi_rc = -1
+        pi_full_out = ""
         try:
             proc = subprocess.run(
                 pi_cmd,
@@ -461,12 +492,16 @@ def main(argv: list[str] | None = None) -> int:
                 check=False,
             )
             pi_rc = proc.returncode
-            pi_tail = (proc.stdout or proc.stderr or "").strip().splitlines()[-3:]
+            pi_full_out = (proc.stdout or "") + "\n" + (proc.stderr or "")
+            pi_tail = pi_full_out.strip().splitlines()[-3:]
         except subprocess.TimeoutExpired:
             timed_out = True
             pi_tail = [f"TIMEOUT after {a.timeout}s"]
 
         dur = time.time() - b_t0
+        truncated = (pi_rc != 0) and any(
+            k in pi_full_out.lower() for k in ("output token limit", "response was truncated")
+        )
         log(f"  pi finished in {dur:.0f}s (rc={pi_rc}, timeout={timed_out}): {' | '.join(pi_tail)[:180]}")
 
         # Inspect current tree & gate status
@@ -486,6 +521,63 @@ def main(argv: list[str] | None = None) -> int:
             g_ok, new_funcs, _, g_err = run_full_gate(fix=True)
             new_matches = new_funcs - base_funcs
             regressions = base_funcs - new_funcs
+
+            # 1-shot auto-salvage: if pi exited cleanly with >=1 new MATCH but left a gate failure
+            # (e.g. a side-effect D1/D2 destructor or 1 failing function), resume the session once
+            # to clean up ONLY the failing symbols and ship the matches.
+            if (not g_ok or regressions) and not timed_out and pi_rc == 0 and new_matches:
+                fail_summary = extract_gate_failures(g_err)
+                reg_note = (
+                    f"\nRegressions ({len(regressions)} previously-MATCHing symbols broken)."
+                    if regressions
+                    else ""
+                )
+                salvage_prompt = (
+                    f"Full `uv run tools/gate.py --fix` FAILED, so your {len(new_matches)} new MATCH(es) "
+                    f"will be DISCARDED unless you fix this now.{reg_note}\n\n"
+                    f"Failing gate lines:\n{fail_summary}\n\n"
+                    "Remove/revert ONLY the failing definition(s) (or undo the edit causing regressions; "
+                    "do NOT try to match them now). If a compiler-generated side-effect destructor (D1/D2) "
+                    "is failing, either remove the destructor body or mark it `// WBRE_WIP <mangled_sym>: <reason>`. "
+                    "Verify full `uv run tools/gate.py --fix` prints `gate: PASS` (exit 0), then STOP immediately."
+                )
+                log(
+                    f"  salvage: +{len(new_matches)} new matches blocked by gate FAIL "
+                    f"(regressions={len(regressions)}); resuming session for 1 cleanup pass..."
+                )
+                s_t0 = time.time()
+                salvage_cmd = [
+                    "pi",
+                    "-p",
+                    "--no-extensions",
+                    "--model",
+                    a.model,
+                    "--thinking",
+                    a.thinking,
+                    "--session-dir",
+                    str(a.session_dir),
+                    "--continue",
+                    salvage_prompt,
+                ]
+                try:
+                    s_proc = subprocess.run(
+                        salvage_cmd,
+                        cwd=ROOT,
+                        text=True,
+                        capture_output=True,
+                        timeout=min(120, a.timeout),
+                        check=False,
+                    )
+                    s_tail = ((s_proc.stdout or "") + "\n" + (s_proc.stderr or "")).strip().splitlines()[-2:]
+                    log(
+                        f"  salvage finished in {time.time() - s_t0:.0f}s (rc={s_proc.returncode}): {' | '.join(s_tail)[:160]}"
+                    )
+                except subprocess.TimeoutExpired:
+                    log(f"  salvage timed out after {min(120, a.timeout)}s")
+                g_ok, new_funcs, _, g_err = run_full_gate(fix=True)
+                new_matches = new_funcs - base_funcs
+                regressions = base_funcs - new_funcs
+
             if g_ok and new_matches and not regressions:
                 sub_ok, sub_msg = try_submit_pr(branch, f"{area}: match {cls} (+{len(new_matches)} funcs)")
                 if sub_ok:
@@ -516,11 +608,23 @@ def main(argv: list[str] | None = None) -> int:
         still_unmatched = [
             u["symbol"] for u in funcs if u["symbol"] not in after_funcs and u["symbol"] not in after_wip
         ]
-        # Mark every function in this batch that didn't match as skipped for this tier
-        # so we move cleanly through the entire queue without getting stuck in loops.
-        tier_skips = set(st["skipped"].get(str(tier), []))
-        tier_skips.update(still_unmatched)
-        st["skipped"][str(tier)] = sorted(tier_skips)
+        # Don't permanently skip untouched functions on a first output-token truncation;
+        # retry once with a halved batch size instead.
+        tkeys = [f"{tier}:{area}:{c}" for c in (batch_classes or [cls])]
+        if truncated and not merged and all(st["trunc_retries"].get(k, 0) == 0 for k in tkeys):
+            for k in tkeys:
+                st["trunc_retries"][k] = 1
+            log(
+                f"  output truncated on {area}/{cls}; deferring skip and retrying once with halved batch size"
+            )
+        else:
+            for k in tkeys:
+                st["trunc_retries"].pop(k, None)
+            # Mark every function in this batch that didn't match as skipped for this tier
+            # so we move cleanly through the entire queue without getting stuck in loops.
+            tier_skips = set(st["skipped"].get(str(tier), []))
+            tier_skips.update(still_unmatched)
+            st["skipped"][str(tier)] = sorted(tier_skips)
 
         st["stats"]["batches"] += 1
         if merged:

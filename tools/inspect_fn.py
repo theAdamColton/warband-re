@@ -350,6 +350,52 @@ class Inspector:
         ).fetchall()
         return [f"{(d or n)}[slot {idx}]" for d, n, idx in rows]
 
+    def render_vtable(self, cls: str, max_slots: int = 80) -> str | None:
+        """Render a compact vtable slot listing for `cls` if present in symbols.db."""
+        if self.db is None or not cls or cls == "<free>":
+            return None
+        row = self.db.execute(
+            "SELECT addr, demangled, name FROM vtables WHERE demangled = ? LIMIT 1",
+            (f"vtable for {cls}",),
+        ).fetchone()
+        if row is None:
+            return None
+        vt_addr, vt_dem, vt_name = row
+        slots = self.db.execute(
+            "SELECT idx, value, target_func FROM vtable_slots WHERE vtable = ? ORDER BY idx",
+            (vt_addr,),
+        ).fetchall()
+        if not slots:
+            return None
+        lines = [f"=== {vt_dem or vt_name} @ {vt_addr:#x} ({len(slots)} entries; slot 2 == vtbl+0x00) ==="]
+        shown = 0
+        for idx, val, tf in slots:
+            if idx < 2:
+                continue
+            if shown >= max_slots:
+                lines.append(f"  ... ({len(slots) - 2 - shown} more slots)")
+                break
+            shown += 1
+            off = (idx - 2) * 8
+            if tf is not None and tf in self.by_addr:
+                u = self.by_addr[tf]
+                sym = u.get("symbol") or ""
+                dem = u.get("demangled") or sym or f"sub_{tf:x}"
+                dtor_tag = ""
+                if sym.endswith("D0Ev"):
+                    dtor_tag = " [D0]"
+                elif sym.endswith("D1Ev"):
+                    dtor_tag = " [D1]"
+                elif sym.endswith("D2Ev"):
+                    dtor_tag = " [D2]"
+                bind = (u.get("binding") or "l")[0]
+                lines.append(f"  slot {idx:2d} (+0x{off:03x}): {dem}{dtor_tag} ({u['size']}B, {bind})")
+            elif val in self.demangle_by_addr:
+                lines.append(f"  slot {idx:2d} (+0x{off:03x}): {self.demangle_by_addr[val]}")
+            else:
+                lines.append(f"  slot {idx:2d} (+0x{off:03x}): {val:#x}")
+        return "\n".join(lines)
+
     def ghidra_code(self, addr: int, max_lines: int = 45) -> str | None:
         rel = self.ghidra.get(addr)
         if not rel:
@@ -471,6 +517,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("queries", nargs="*", help="symbol, demangled substring, or 0xADDR")
     ap.add_argument("--class", dest="cls", help="exact class name (e.g. rglWidget_base)")
+    ap.add_argument("--vtable", help="print vtable slot layout for exact class name")
     ap.add_argument("--queue", action="store_true", help="list unmatched pending classes/functions")
     ap.add_argument("--area", help="comma-separated areas: rgl,d3d,tinyxml,nv_dds,game")
     ap.add_argument("--max-size", type=int, default=300)
@@ -503,6 +550,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     insp = Inspector()
+    if a.vtable:
+        vt = insp.render_vtable(a.vtable)
+        if not vt:
+            print(f"No vtable found for {a.vtable}.")
+            return 1
+        print(vt)
+        return 0
     if a.cls:
         matched, wip = (set(), set()) if a.all else load_gate_status(a.gate_json)
         funcs = pending_functions(

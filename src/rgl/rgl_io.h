@@ -8,6 +8,7 @@
 #ifndef WBRE_RGL_IO_H
 #define WBRE_RGL_IO_H
 
+#include <cerrno>
 #include <cstdio>
 #include <cstring>
 
@@ -15,12 +16,21 @@
 #include "rgl_string.h"
 
 void rgl_error(const char *fmt, ...);
+extern "C" _IO_FILE *fcaseopen(const char *name, const char *mode);
 
 class rglStream_manip; // manipulator tag, ignored by the stream operators
 
 class rglIO_Stream
 {
   public:
+    rglIO_Stream()
+    {
+        f_a0 = 0;
+        m_auto_flush = false;
+        m_flushed_length = 0;
+        f_ac = false;
+    }
+
     virtual void clear()
     {
         m_b.clear();
@@ -228,6 +238,35 @@ class rglIO_binary_stream : public rglIO_Stream
         memcpy(&v, m_b.data + m_b.cursor, sizeof v);
         m_b.cursor += sizeof v;
         return *this;
+    }
+
+    rglIO_binary_stream &operator>>(rglString &s)
+    {
+        int n;
+        *this >> n;
+        s = "";
+        unsigned int count = n;
+        s.get_front_str(m_b, count);
+        return *this;
+    }
+
+    void seek_forward_string()
+    {
+        int n;
+        *this >> n;
+        m_b.cursor += n;
+    }
+
+    void seek_forward_string(int count)
+    {
+        int i = 0;
+        while (i < count)
+        {
+            int n;
+            *this >> n;
+            m_b.cursor += n;
+            i++;
+        }
     }
 };
 
@@ -494,6 +533,17 @@ class rglIO_Output_text_file_stream : public rglIO_text_stream
     bool error;   // 0x150
     bool open;    // 0x151
     bool discard; // 0x152
+};
+
+// Base class for output binary file streams.
+class rglIO_Output_binary_file_stream : public rglIO_binary_stream
+{
+  public:
+    virtual int open(const char *filename);
+
+    FILE *m_file; // 0x148
+    bool f_150;   // 0x150
+    bool f_151;   // 0x151
 };
 
 // Binary file output stream. operator>> operations are no-ops

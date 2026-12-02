@@ -113,8 +113,15 @@ class rglMeta_mesh
   public:
     ~rglMeta_mesh();
     float get_current_deform_animation_frame();
+    void start_deform_animation(int state, float a, float b, float period);
+    float get_current_deform_animation_progress();
 
-    char pad_0[0x48];
+    float m_deform_a;      // 0x00
+    float m_deform_b;      // 0x04
+    float m_deform_period; // 0x08
+    int m_deform_state;    // 0x0c 0: inactive, 1: play once, 2: loop
+    float m_deform_start;  // 0x10
+    char pad_14[0x48 - 0x14];
     std::vector<rglMesh *> lod_meshes[5]; // 0x48 meshes of each level of detail
     int m_deform_frame_count;             // 0xc0
     int cur_lod;                          // 0xc4

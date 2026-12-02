@@ -4,11 +4,41 @@
 
 #include "rgl_gl_common.h"
 
+extern unsigned long rgl_cur_msec[5]; // per timer type
+
 float rglMeta_mesh::get_current_deform_animation_frame()
 {
     float result = 0.0f;
     if (m_deform_frame_count > 0 && lod_meshes[0].size() > 0)
         result = lod_meshes[0][0]->deform_time_b;
+    return result;
+}
+
+void rglMeta_mesh::start_deform_animation(int state, float a, float b, float period)
+{
+    if (period >= 0.0f)
+    {
+        m_deform_period = period;
+        m_deform_state = state;
+        m_deform_a = a > 0.0f ? a : 0.0f;
+        m_deform_b = b > 0.0f ? b : 0.0f;
+        m_deform_start = (float)(long long)rgl_cur_msec[2] / 100000.0f;
+    }
+}
+
+float rglMeta_mesh::get_current_deform_animation_progress()
+{
+    if (m_deform_state <= 0)
+        return 1.0f;
+    float elapsed = (float)(long long)rgl_cur_msec[2] / 100000.0f - m_deform_start;
+    if (m_deform_state == 2)
+    {
+        while (elapsed >= m_deform_period)
+            elapsed -= m_deform_period;
+    }
+    float result = elapsed / m_deform_period;
+    if (result > 1.0f)
+        result = 1.0f;
     return result;
 }
 

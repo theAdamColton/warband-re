@@ -7,6 +7,7 @@
 #define WBRE_RGL_GL_COMMON_H
 
 #include <cstdarg>
+#include <pthread.h>
 #include <vector>
 
 #include "../../include/rgl_window_manager.h"
@@ -68,13 +69,28 @@ class rglConfig
     int m_at_0xe8; // 0xe8
 };
 
-// Critical section (only the enter/leave entry points are referenced here; the
-// bodies live elsewhere).
+extern "C"
+{
+    int SDL_AtomicGet(int *a);
+    int SDL_AtomicAdd(int *a, int v);
+}
+
+// Critical section: an atomic counter (offset 0) and a pthread mutex (offset 8).
 class rglCritical_section
 {
   public:
+    inline ~rglCritical_section()
+    {
+        pthread_mutex_destroy(&m_mutex);
+    }
+    bool is_hold();
     void enter(bool nested);
     void leave(bool nested);
+
+  private:
+    int m_atomic;
+    char pad_[4];
+    pthread_mutex_t m_mutex;
 };
 
 // A unit of deferred DirectX-thread work queued through directx_calls: an opcode

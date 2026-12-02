@@ -7,6 +7,8 @@
 
 #include "../src/rgl/rgl_string.h"
 
+class rglIO_Stream;
+
 // Opcodes the interpreter handles itself (header_operations.py numbering):
 // block structure (<= 20), script calls and script parameters (< 30).
 enum
@@ -117,6 +119,7 @@ class Statement_block
     {
         delete[] operations;
     }
+    void read(rglIO_Stream &stream);
     // Resolve the block structure (each operation's end_op_no) once.
     void parse();
     // Run the block with no script parameters.

@@ -1,12 +1,9 @@
 #ifndef WBRE_D3D_APP_H
 #define WBRE_D3D_APP_H
 
-struct D3DCAPS9;
+#include "../src/rgl/rgl_gl_common.h"
 
-enum _D3DFORMAT
-{
-    _D3DFMT_none = 0
-};
+struct D3DCAPS9;
 
 class CD3DApplication
 {
@@ -78,13 +75,19 @@ class CD3DApplication
     bool ToggleFullscreen();
 
   private:
-    char _pad_08[20];
-    bool b_1c;
-    bool b_1d;
-    char _pad_1e[3];
-    bool b_21;
-    bool b_22;
-    bool b_23;
+    char _pad_08[4]; // 0x08
+
+  public:
+    int m_0c; // 0x0c
+
+  private:
+    char _pad_10[0x0c]; // 0x10
+    bool b_1c;          // 0x1c
+    bool b_1d;          // 0x1d
+    char _pad_1e[3];    // 0x1e
+    bool b_21;          // 0x21
+    bool b_22;          // 0x22
+    bool b_23;          // 0x23
 };
 
 #endif

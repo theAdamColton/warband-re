@@ -1,9 +1,16 @@
 // CMyD3DApplication: the game's D3D application subclass.
 #include "../../include/my_d3d_app.h"
 
+#include "../rgl/rgl_renderer.h"
+#include "../rgl/rgl_graphics_context.h"
+#include "../rgl/rgl_resource_manager.h"
+#include "../../include/rgl_window_manager.h"
+#include "../rgl/rgl_opengl_effect.h"
+
 bool directx_thread_step_inner(void *);
 void process_all_directx_calls(bool &);
 extern neosmart::neosmart_event_t_ *hEvent_directxcopy_end;
+extern rglOpenGL_effect *g_pEffect;
 
 // WBRE_WIP _ZN17CMyD3DApplicationD0Ev: destructor requires member layout
 // WBRE_WIP _ZN17CMyD3DApplicationD1Ev: destructor requires member layout
@@ -54,4 +61,32 @@ void directx_thread_step(void *param)
         neosmart::SetEvent(hEvent_directxcopy_end);
     bool done = false;
     process_all_directx_calls(done);
+}
+
+bool CMyD3DApplication::InvalidateDeviceObjects_Imp()
+{
+    if (rgl_renderer.m_90)
+    {
+        rgl_rm.return_render_target_texture(rgl_renderer.m_90);
+        rgl_renderer.m_90 = nullptr;
+    }
+    rgl_renderer.m_14 = 0xffffffff;
+    rgl_renderer.m_18 = 0xffffffff;
+    rgl_renderer.m_20 = 0xffffffff;
+    rgl_renderer.m_10 = 0;
+    rgl_gc.invalidate_resources();
+    rgl_rm.invalidate_resources();
+    return false;
+}
+
+bool CMyD3DApplication::RestoreDeviceObjects_Imp()
+{
+    m_100->RestoreDeviceObjects();
+    update_screen_info();
+    rgl_gc.m_e0 = m_0c;
+    rgl_gc.restore_device();
+    rgl_renderer.restore_resources();
+    rgl_rm.restore_resources(g_pEffect);
+    rgl_window_manager.restore_mouse_visible();
+    return false;
 }

@@ -23,6 +23,9 @@ class rglGraphics_context
     int set_depth_stencil_surface(int);
     void set_diffuse_texture_earlyz(int handle);
 
+    void restore_device();
+    void invalidate_resources();
+
     bool check_msaa_supported(_D3DMULTISAMPLE_TYPE, _D3DFORMAT, _D3DFORMAT, bool);
     int set_scissor_rect(const tagRECT *rect);
     void set_alpha_test_mode(int mode);
@@ -30,9 +33,15 @@ class rglGraphics_context
     void update_supported_pure_msaa_array();
 
   private:
-    char pad_a_[0x48];           // 0x00
-    int m_alpha_test_mode;       // 0x48
-    char pad_b1a_[0x108 - 0x4c]; // 0x4c
+    char pad_a_[0x48];        // 0x00
+    int m_alpha_test_mode;    // 0x48
+    char pad_4c[0xe0 - 0x4c]; // 0x4c
+
+  public:
+    int m_e0; // 0xe0
+
+  private:
+    char pad_e4[0x108 - 0xe4]; // 0xe4
 
   public:
     unsigned int m_at_0x108; // 0x108 quad VBO handle

@@ -3,6 +3,7 @@
 
 #include "application.h"
 #include "d3d_app.h"
+#include "d3d_font.h"
 
 namespace neosmart
 {
@@ -20,10 +21,16 @@ class CMyD3DApplication : public CD3DApplication
     bool OneTimeSceneInit();
     bool Render();
     bool FinalCleanup();
-    void launch_game();
-    void update_graphic_settings();
     bool InvalidateDeviceObjects_Imp();
     bool RestoreDeviceObjects_Imp();
+    bool DeleteDeviceObjects();
+    void launch_game();
+    void update_graphic_settings();
+    void update_screen_info();
+
+  private:
+    char _pad_24[0x100 - 0x24]; // 0x24
+    CD3DFont *m_100;            // 0x100
 };
 
 #endif

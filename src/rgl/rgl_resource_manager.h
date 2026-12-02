@@ -15,6 +15,7 @@ class rglMesh;
 class rglMaterial;
 class rglString;
 class rglIO_text_stream;
+class rglOpenGL_effect;
 
 class rglResource_manager
 {
@@ -24,6 +25,9 @@ class rglResource_manager
     void return_depth_stencil_surface(rglTexture *texture);
     void return_render_target_material(rglMaterial *material);
     void delete_shaders();
+    void restore_resources(rglOpenGL_effect *effect);
+    void invalidate_resources();
+    void delete_resources();
     void load_module();
     rglMesh *new_mesh(rglString const &name);
     unsigned long long get_total_rt_memory_usage(rglIO_text_stream &stream);

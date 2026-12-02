@@ -5,8 +5,8 @@
 
 #include "rgl_resource_manager.h"
 #include "rgl_string.h"
+#include "rgl_render_context.h"
 
-class rglRender_context;
 class rglTexture;
 
 struct rglRender_postFX_Node
@@ -32,9 +32,23 @@ class rglRenderer
   public:
     void draw_fullscreen_quad();
     void draw_postFX_node(const rglRender_context *ctx, rglRender_postFX_Node *node);
+    void restore_resources();
 
-    char pad_0[0xd6ac]; // 0x00
-    bool m_d6ac;        // 0xd6ac
+    char pad_0[0x10];               // 0x00
+    int m_10;                       // 0x10
+    int m_14;                       // 0x14
+    int m_18;                       // 0x18
+    char pad_1c[4];                 // 0x1c
+    int m_20;                       // 0x20
+    char pad_24[0x90 - 0x24];       // 0x24
+    rglTexture *m_90;               // 0x90
+    char pad_98[0xc0 - 0x98];       // 0x98
+    char m_contexts[0xc800];        // 0xc0 (128 * 0x320 = 0xc800, ends 0xc8c0)
+    char pad_c8c0[0xcab8 - 0xc8c0]; // 0xc8c0
+    rglOpenGL_effect *m_cab8;       // 0xcab8
+    rglOpenGL_effect *m_cac0;       // 0xcac0
+    char pad_cac8[0xd6ac - 0xcac8]; // 0xcac8
+    bool m_d6ac;                    // 0xd6ac
 };
 
 extern rglRenderer rgl_renderer;

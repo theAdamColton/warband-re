@@ -67,7 +67,7 @@ class rglRender_context
     void *m_at_0x280;  // 0x280 (callback array end)
     char pad8_[0x10];  // 0x288
     int m_at_0x298;    // 0x298
-    char pad9_[0x04];  // 0x29c
+    char pad9_[0x84];  // 0x29c (0x2a0 to 0x320)
 };
 
 #endif

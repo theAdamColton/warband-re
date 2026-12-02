@@ -3,7 +3,7 @@
 
 void CD3DFont::BeginRendering(bool const &)
 {
-    _m0 = 0;
+    _count = 0;
 }
 
 void CD3DFont::EndRendering() {}

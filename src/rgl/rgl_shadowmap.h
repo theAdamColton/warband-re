@@ -22,8 +22,7 @@ class rglShadowmap
 
   private:
     char pad0_[0x20];       // 0x00
-    rglRender_context m_rc; // 0x20
-    char pad1_[0x80];       // 0xa0
+    rglRender_context m_rc; // 0x20 (ends at 0x340)
     rglScene *m_scene;      // 0x340
 };
 

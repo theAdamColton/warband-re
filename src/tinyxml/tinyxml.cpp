@@ -1,4 +1,5 @@
 // TinyXML (zlib licence): tinyxml.cpp / tinyxmlparser.cpp.
+#include <cassert>
 #include <cctype>
 #include <cstdlib>
 #include "tinyxml.h"
@@ -12,6 +13,55 @@ const TiXmlElement *TiXmlNode::FirstChildElement() const
             return node->ToElement();
     }
     return 0;
+}
+
+const TiXmlElement *TiXmlNode::NextSiblingElement() const
+{
+    const TiXmlNode *node;
+    for (node = next; node; node = node->NextSibling())
+    {
+        if (node->ToElement())
+            return node->ToElement();
+    }
+    return 0;
+}
+
+const TiXmlNode *TiXmlNode::IterateChildren(const TiXmlNode *previous) const
+{
+    if (previous == 0)
+        return firstChild;
+    assert(previous->parent == this);
+    return previous->next;
+}
+
+// WBRE_WIP _ZN9TiXmlNodeD1Ev: full destructor body (child cleanup, value cleanup) not yet reconstructed
+// WBRE_WIP _ZN9TiXmlNodeD2Ev: same as D1 (merged for trivial base dtor)
+TiXmlNode::~TiXmlNode() {}
+
+TiXmlHandle TiXmlHandle::FirstChild() const
+{
+    TiXmlNode *child = node ? const_cast<TiXmlNode *>(node->FirstChild()) : 0;
+    if (!child)
+        return TiXmlHandle(0);
+    return TiXmlHandle(child);
+}
+
+TiXmlHandle TiXmlHandle::FirstChildElement() const
+{
+    const TiXmlNode *child = node ? node->FirstChildElement() : 0;
+    TiXmlNode *result = const_cast<TiXmlNode *>(child);
+    if (!result)
+        return TiXmlHandle(0);
+    return TiXmlHandle(result);
+}
+
+TiXmlHandle TiXmlHandle::FirstChildElement(const char *name) const
+{
+    const TiXmlNode *child = node ? node->FirstChildElement(name) : 0;
+    TiXmlNode *result = const_cast<TiXmlNode *>(child);
+    if (!result)
+        return TiXmlHandle(0);
+    return TiXmlHandle(result);
 }
 
 const TiXmlAttribute *TiXmlAttribute::Previous() const

@@ -207,6 +207,9 @@ class TiXmlNode : public TiXmlBase
         return value.c_str();
     }
     const TiXmlElement *FirstChildElement() const;
+    const TiXmlElement *FirstChildElement(const char *name) const;
+    const TiXmlElement *NextSiblingElement() const;
+    const TiXmlNode *IterateChildren(const TiXmlNode *previous) const;
     TiXmlDocument *GetDocument() const;
     virtual ~TiXmlNode();
 
@@ -394,6 +397,24 @@ class TiXmlDeclaration : public TiXmlNode
     TiXmlString version;    // 0x50
     TiXmlString encoding;   // 0x58
     TiXmlString standalone; // 0x60
+};
+
+class TiXmlHandle
+{
+  public:
+    TiXmlHandle() : node(0) {}
+    TiXmlHandle(TiXmlNode *_node) : node(_node) {}
+    TiXmlHandle(const TiXmlHandle &ref) : node(ref.node) {}
+    TiXmlHandle FirstChild() const;
+    TiXmlHandle FirstChildElement() const;
+    TiXmlHandle FirstChildElement(const char *name) const;
+    TiXmlNode *ToNode() const
+    {
+        return node;
+    }
+
+  private:
+    TiXmlNode *node;
 };
 
 class TiXmlPrinter : public TiXmlVisitor

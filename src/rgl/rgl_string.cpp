@@ -6,6 +6,7 @@
 // reproduce under the 5.4.0 match toolchain), so they stay declared in
 // rgl_string.h but undefined.
 
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -196,4 +197,44 @@ void rglString::append(char c)
     data[length] = c;
     data[length + 1] = 0;
     length++;
+}
+
+void rglString::read_file(struct _IO_FILE *file, unsigned int count)
+{
+    unsigned int n = count + 1;
+    if (n != 0)
+        ensure_length_discard_impl(n);
+    unsigned int r = fread(data, 1, count, file);
+    data[r] = 0;
+    length = r;
+}
+
+rglString::rglString(const char *other)
+{
+    capacity = 128;
+    data = inline_storage;
+    length = 0;
+    inline_storage[0] = 0;
+    cursor = 0;
+    unsigned int len = strlen(other);
+    if (len != 0)
+    {
+        ensure_length_discard_impl(len);
+        memcpy(data, other, len + 1);
+        length = len;
+    }
+}
+
+rglString &rglString::operator=(const char *other)
+{
+    int len = (int)strlen(other);
+    if (len != 0)
+    {
+        ensure_length_discard_impl(len);
+        memcpy(data, other, (unsigned int)len);
+    }
+    length = len;
+    if (data != 0)
+        data[len] = 0;
+    cursor = 0;
 }

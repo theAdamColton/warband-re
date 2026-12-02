@@ -14,6 +14,16 @@ struct Note
     bool f_last_bool;        // 0x9C4
 };
 
-inline rglIO_Stream &operator<<(rglIO_Stream &s, const Note &n);
+inline rglIO_Stream &operator<<(rglIO_Stream &s, const Note &n)
+{
+    for (int i = 0; i < 16; ++i)
+    {
+        s << n.f_strings[i];
+        s << n.f_int[i];
+        s << n.f_last_int;
+        s << n.f_last_bool;
+    }
+    return s;
+}
 
 #endif

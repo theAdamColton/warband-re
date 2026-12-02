@@ -2,6 +2,7 @@
 
 #include <assert.h>
 #include <string.h>
+#include <vector>
 
 #include "../../include/game_window.h"
 #include "../../include/rgl_math.h"
@@ -104,4 +105,18 @@ char *mod_direct(const char *arg)
 void post_message_to_screen(const rglString &text, const int &color)
 {
     rgl_window_manager.post_message_line(text, color, false);
+}
+
+// --- SteamWorkshopItem / get_workshop_items ---
+
+struct SteamWorkshopItem
+{
+    int a;
+    int b;
+};
+
+std::vector<SteamWorkshopItem> *get_workshop_items()
+{
+    static std::vector<SteamWorkshopItem> v;
+    return &v;
 }

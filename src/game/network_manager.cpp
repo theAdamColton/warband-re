@@ -9,6 +9,7 @@
 // append_* methods are what the out-of-line getters emit around the calls.
 
 #include <pthread.h>
+#include <vector>
 
 #include "../../include/rgl_math.h"
 
@@ -64,7 +65,7 @@ class Network_buffer
     void append_vec3(rglVec3 const &v, int const &bits, float const &scale, float const &offset);
     void append_string(rglString const &s, int const &bits);
     void append_matrix_frame(rglMatrix_frame const &m, int const &b0, float const &s0, float const &o0,
-                             int const &b1, float const &s1, float const &o1, int const &b2);
+                             int const &b1, float const &s1, float const &o1);
     void append_uint64(unsigned long long const &value, int const &bits);
     int get_event_size_in_bits(MPL_event const &event) const;
 
@@ -96,11 +97,22 @@ class MPL_event
     double double_220_; // 0x220
 };
 
+struct Server_player_agent_data
+{
+    int f0;
+    int f4;
+    int f8;
+    int f12;
+    int f16;
+};
+
 class MBNetPeer
 {
   public:
     void add_to_send_queue(Network_buffer const &buf);
-    char pad_[0x103c8];
+    char pad_[0xeac8];
+    std::vector<Server_player_agent_data> agents_;
+    char pad_end_[0x103c8 - 0xeac8 - 24];
 };
 
 struct Multiplayer_data
@@ -152,6 +164,14 @@ extern float g_c24;
 extern int g_c9c;
 extern int g_c98;
 extern int g_d74;
+extern int g_cec;
+extern int g_ce8;
+extern int g_c64;
+extern float g_c60;
+extern float g_c5c;
+extern int g_c58;
+extern float g_c54;
+extern float g_c50;
 
 class Network_manager
 {
@@ -184,7 +204,7 @@ class Network_manager
     void send_http_request(rglString const &url);
     void send_https_request(rglString const &url);
     void ensure_server_table_size(unsigned int size);
-    void ensure_server_player_agent_data_size(unsigned int size);
+    void ensure_server_player_agent_data_size(int const &player, int const &size);
 
     void get_clear_scene_event(MPL_event &e);
     void get_damage_done_event(MPL_event &e);
@@ -541,5 +561,35 @@ void Network_manager::get_add_jump_event(MPL_event &e, int const &param)
     unsigned int value = (unsigned int)param + 1;
     append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, 10);
     buffer.num_bits_ += 10;
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_module_server_string(MPL_event &e, unsigned int const &a, rglString const &s)
+{
+    e.type = 0x27;
+    Network_buffer buffer;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, a, 7);
+    buffer.num_bits_ += 7;
+    buffer.append_string(s, g_d74);
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_module_client_string(MPL_event &e, unsigned int const &a, rglString const &s)
+{
+    e.type = 0xb;
+    Network_buffer buffer;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, a, 7);
+    buffer.num_bits_ += 7;
+    buffer.append_string(s, g_d74);
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_prop_instance_set_position_event(MPL_event &e, int const &a,
+                                                           rglMatrix_frame const &m)
+{
+    e.type = 0x2e;
+    Network_buffer buffer;
+    buffer.append_int(a, g_cec, g_ce8);
+    buffer.append_matrix_frame(m, g_c64, g_c60, g_c5c, g_c58, g_c54, g_c50);
     e.append_buffer(buffer);
 }

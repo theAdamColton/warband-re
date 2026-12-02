@@ -151,6 +151,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--target", type=Path, help="target executable (default: pinned game binary)")
     ap.add_argument("--units", default=str(wbre_config.DATA / "units.json"), help="units.json, or 'none'")
     ap.add_argument("--out", type=Path, default=ROOT / "build" / "wbre")
+    ap.add_argument(
+        "--include-wip",
+        action="store_true",
+        help="also hook WBRE_WIP functions (default: off)",
+    )
     ap.add_argument("-j", type=int, default=8)
     a = ap.parse_args(argv)
 
@@ -216,8 +221,9 @@ def main(argv: list[str] | None = None) -> int:
                 for n, sz in defined_functions(o).items()
                 if units is None or (n in units and units[n]["category"] not in OUT_OF_SCOPE)
             )
-    for n in wip:
-        symbols.pop(n, None)
+    if not a.include_wip:
+        for n in wip:
+            symbols.pop(n, None)
     entries = resolve(compare.Target(target), units, symbols)
     table = out / "hooks_table.cpp"
     table.write_text(gen_table(entries))
@@ -238,9 +244,15 @@ def main(argv: list[str] | None = None) -> int:
         for s, o, f in jobs
     ]
     (out / "compile_commands.json").write_text(json.dumps(cmds, indent=1))
+    wip_hooked = 0
     for e in entries:
-        print(f"hook {e['addr']:#x} {e['size']:>5}  {e['name']}")
-    print(f"{so} ({len(entries)} hooks)")
+        is_wip = e["symbol"] in wip
+        if is_wip:
+            wip_hooked += 1
+        tag = " [WIP]" if is_wip else ""
+        print(f"hook {e['addr']:#x} {e['size']:>5}  {e['name']}{tag}")
+    wip_note = f", {wip_hooked} WIP" if a.include_wip else ""
+    print(f"{so} ({len(entries)} hooks{wip_note})")
     return 0
 
 

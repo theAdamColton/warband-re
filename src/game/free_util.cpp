@@ -42,11 +42,6 @@ void putch(int c)
     putc(c, stdout);
 }
 
-FILE *TiXmlFOpen(const char *filename, const char *mode)
-{
-    return fopen(filename, mode);
-}
-
 void start_new_operation_block()
 {
     script_error_flag = 0;

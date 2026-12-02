@@ -34,4 +34,19 @@ class rglTable_uint64_cell : public rglTable_cell
     }
 };
 
+class rglTable_player_count_cell : public rglTable_cell
+{
+  public:
+    ~rglTable_player_count_cell() {}
+
+    virtual bool is_smaller_than(rglTable_cell *other) const
+    {
+        if (other->value_i > value_i)
+            return true;
+        if (other->value_i == value_i)
+            return (int)other->value_u64 > (int)value_u64;
+        return false;
+    }
+};
+
 #endif

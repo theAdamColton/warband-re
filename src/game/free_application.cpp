@@ -1,5 +1,13 @@
 // Free functions: application-level stubs.
 
+enum _D3DFORMAT
+{
+    _D3DFMT_none = 0
+};
+enum _D3DMULTISAMPLE_TYPE
+{
+    _D3DMultisample_none = 0
+};
 enum _D3DXIMAGE_FILEFORMAT
 {
     D3DXIFF_BMP = 0,
@@ -8,6 +16,10 @@ enum _D3DXIMAGE_FILEFORMAT
     D3DXIFF_PNG = 3,
     D3DXIFF_TGA = 4
 };
+
+extern bool rgl_need_to_reset_device;
+
+int change_fullscreen_size_requested;
 
 void application_change_object_selection(int);
 void application_save_new_screenshot();
@@ -26,4 +38,28 @@ bool application_is_resolution_supported(int, int, int, bool p4, bool)
 int application_take_screenshot_Imp(const char *, _D3DXIMAGE_FILEFORMAT)
 {
     return 0;
+}
+
+int application_set_aa_settings(bool, bool, _D3DMULTISAMPLE_TYPE)
+{
+    return 0;
+}
+
+const char *get_base_path();
+
+void application_get_settings(bool *p1, _D3DFORMAT *p2)
+{
+    *p1 = true;
+    *p2 = static_cast<_D3DFORMAT>(0x4b);
+}
+
+void change_fullscreen_size_indirect()
+{
+    change_fullscreen_size_requested = 1;
+}
+
+void change_fullscreen_size()
+{
+    change_fullscreen_size_requested = 0;
+    rgl_need_to_reset_device = true;
 }

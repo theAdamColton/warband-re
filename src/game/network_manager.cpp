@@ -8,6 +8,8 @@
 // write pointer, two ints and a trailing pointer; its inline ctor/dtor and the
 // append_* methods are what the out-of-line getters emit around the calls.
 
+#include <pthread.h>
+
 #include "../../include/rgl_math.h"
 
 class rglString
@@ -19,6 +21,21 @@ class rglString
     ~rglString();
     void append(int const &value);
     char const *char_p();
+
+  private:
+    char data_[0x98];
+};
+
+class rglCritical_section
+{
+  public:
+    void enter(bool nested);
+    void leave(bool nested);
+
+  private:
+    int m_atomic;
+    char pad_[4];
+    char m_mutex[40]; // pthread_mutex_t
 };
 
 class MPL_event;
@@ -72,6 +89,20 @@ class MPL_event
     char pad_220[0x228 - 0x220];
 };
 
+class MBNetPeer
+{
+  public:
+    void add_to_send_queue(Network_buffer const &buf);
+    char pad_[0x103c8];
+};
+
+struct Multiplayer_data
+{
+    char pad_0[0x1a8];
+    MBNetPeer players[250];
+};
+extern Multiplayer_data multiplayer_data;
+
 struct Mission
 {
     void multiplayer_callback_write_agent_to_buffer(int agent, Network_buffer &buf);
@@ -82,6 +113,20 @@ extern void append_bits_from_uint32_to_buffer(unsigned int *inline_, int &bit_st
                                               unsigned int const &value, unsigned int const &num_bits);
 extern unsigned int vc_rand_seed;
 extern char g_net_flag;
+extern int num_item_kinds;
+extern int num_mob_kinds;
+struct Game_sounds
+{
+    char pad_[0x10];
+    int sound_array_[1];
+};
+extern Game_sounds game_sounds;
+extern char *cur_game;
+extern void mbnet_initialize();
+extern void *mbnet_host_create(int flag);
+extern void *rgl_begin_thread(void *(*fn)(void *arg), unsigned int stack_size, void *arg);
+extern void *communicate_as_server_search(void *arg);
+extern int get_num_bits_required_for_unsigned_amount(unsigned int value);
 // Serialisation bit-width constants (DAT_01434xxx), passed by reference.
 extern int g_d5c;
 extern int g_d64;
@@ -105,14 +150,29 @@ class Network_manager
 {
   public:
     Network_manager();
-    ~Network_manager();
+    inline ~Network_manager()
+    {
+        reinterpret_cast<rglString *>(reinterpret_cast<char *>(this) + 0x310)->~rglString();
+        if (ptr_2d0_)
+            operator delete(ptr_2d0_);
+        if (ptr_2b0_)
+            operator delete(ptr_2b0_);
+        reinterpret_cast<rglString *>(reinterpret_cast<char *>(this) + 0x218)->~rglString();
+        reinterpret_cast<rglString *>(reinterpret_cast<char *>(this) + 0x180)->~rglString();
+        if (ptr_128_)
+            operator delete(ptr_128_);
+        if (ptr_110_)
+            operator delete(ptr_110_);
+        pthread_mutex_destroy(reinterpret_cast<pthread_mutex_t *>(reinterpret_cast<char *>(this) + 0xa0));
+        pthread_mutex_destroy(reinterpret_cast<pthread_mutex_t *>(reinterpret_cast<char *>(this) + 0x68));
+    }
     void disconnect();
     void stop_network_and_server_search();
     bool network_thread_active();
     int get_new_session_id() const;
     void init_num_bits_required();
-    void start_server_search();
-    void send_unreliable_packet_to_player(void *player, void *data, unsigned int size);
+    void start_server_search(int const &port);
+    bool send_unreliable_packet_to_player(int const &player, Network_buffer const &buf);
     void mbnet_address_to_string(rglString &s, void *addr);
     void send_http_request(rglString const &url);
     void send_https_request(rglString const &url);
@@ -166,18 +226,35 @@ class Network_manager
 
   private:
     char pad_0[0x38];
-    int nb_0xfb_;
-    int nb_5_;
-    int nb_a_;
-    int nb_b_;
-    int nb_c_;
-    int nb_d_;
-    int nb_e_;
-    int nb_f_;
-    char pad_58[0x59 - 0x58];
-    bool connected;
-    char pad_5a[0xe8 - 0x5a];
-    void *thread_; // 0xe8
+    int nb_0xfb_;                // 0x38
+    int nb_5_;                   // 0x3c
+    int nb_a_;                   // 0x40
+    int nb_b_;                   // 0x44
+    int nb_c_;                   // 0x48
+    int nb_d_;                   // 0x4c
+    int nb_e_;                   // 0x50
+    int nb_f_;                   // 0x54
+    char pad_58[1];              // 0x58
+    bool connected;              // 0x59
+    char pad_5a[6];              // 0x5a
+    rglCritical_section crit_;   // 0x60, 48 bytes
+    char pad_90[16];             // 0x90
+    char mutex_a0_[40];          // 0xa0 pthread_mutex_t
+    char pad_c8[8];              // 0xc8
+    void *host_;                 // 0xd0
+    char pad_d8[16];             // 0xd8
+    void *thread_;               // 0xe8
+    char pad_f0[16];             // 0xf0
+    void *ptr_110_;              // 0x110
+    char pad_118[16];            // 0x118
+    void *ptr_128_;              // 0x128
+    char pad_130[0x180 - 0x130]; // 0x130
+    char pad_180[0x98];          // 0x180 rglString
+    char pad_218[0x98];          // 0x218 rglString
+    void *ptr_2b0_;              // 0x2b0
+    char pad_2b8[0x2d0 - 0x2b8]; // 0x2b8
+    void *ptr_2d0_;              // 0x2d0
+    char pad_2d8[0x3a8 - 0x2d8]; // 0x2d8 to end
 };
 
 void Network_manager::disconnect()
@@ -194,6 +271,38 @@ void Network_manager::stop_network_and_server_search()
 bool Network_manager::network_thread_active()
 {
     return thread_ != 0;
+}
+
+// start_server_search: skipped (3 strikes, instruction scheduling)
+
+void Network_manager::init_num_bits_required()
+{
+    nb_0xfb_ = get_num_bits_required_for_unsigned_amount(0xfb);
+    nb_5_ = get_num_bits_required_for_unsigned_amount(5);
+    nb_a_ = get_num_bits_required_for_unsigned_amount(*(unsigned int *)(cur_game + 0x14200));
+    nb_b_ = get_num_bits_required_for_unsigned_amount(*(unsigned int *)(cur_game + 0x141b0) + 1);
+    nb_c_ = get_num_bits_required_for_unsigned_amount((unsigned int)num_item_kinds + 1);
+    nb_d_ = get_num_bits_required_for_unsigned_amount((unsigned int)num_mob_kinds);
+    nb_e_ = get_num_bits_required_for_unsigned_amount(*(unsigned int *)&game_sounds);
+    nb_f_ = get_num_bits_required_for_unsigned_amount(0x1e);
+}
+
+bool Network_manager::send_unreliable_packet_to_player(int const &player, Network_buffer const &buf)
+{
+    struct Lock
+    {
+        rglCritical_section &cs_;
+        Lock(rglCritical_section &c) : cs_(c)
+        {
+            c.enter(true);
+        }
+        ~Lock()
+        {
+            cs_.leave(true);
+        }
+    } lock(crit_);
+    multiplayer_data.players[player].add_to_send_queue(buf);
+    return true;
 }
 
 void Network_manager::get_clear_scene_event(MPL_event &e)

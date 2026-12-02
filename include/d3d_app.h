@@ -57,6 +57,8 @@ class CD3DApplication
     {
         return false;
     }
+    void Cleanup3DEnvironment();
+    void Initialize3DEnvironment();
     bool UserSelectNewDevice();
     unsigned int DisplayErrorMsg(unsigned int, unsigned int);
     void HandlePossibleSizeChange();

@@ -5,6 +5,8 @@ class Application
 {
   public:
     ~Application() {}
+    void FinalCleanup();
+    void OneTimeSceneInit();
 };
 
 #endif

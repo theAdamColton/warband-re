@@ -19,8 +19,18 @@ struct GSClientKick_t
     uint8_t m_data[12];
 };
 
-struct SteamServersConnected_t;
-struct SteamServersDisconnected_t;
+struct GSPolicyResponse_t
+{
+};
+
+struct SteamServersConnected_t
+{
+};
+
+struct SteamServersDisconnected_t
+{
+    uint32_t m_eExitReason;
+};
 
 class Steam_manager
 {
@@ -51,3 +61,13 @@ template size_t CCallback<Steam_manager, GSClientDeny_t, true>::GetCallbackSizeB
 template void CCallback<Steam_manager, GSClientKick_t, true>::Run(void *);
 template void CCallback<Steam_manager, GSClientKick_t, true>::Run(void *, bool, unsigned long long);
 template size_t CCallback<Steam_manager, GSClientKick_t, true>::GetCallbackSizeBytes();
+template void CCallback<Steam_manager, GSPolicyResponse_t, true>::Run(void *);
+template void CCallback<Steam_manager, GSPolicyResponse_t, true>::Run(void *, bool, unsigned long long);
+template size_t CCallback<Steam_manager, GSPolicyResponse_t, true>::GetCallbackSizeBytes();
+template void CCallback<Steam_manager, SteamServersConnected_t, true>::Run(void *);
+template void CCallback<Steam_manager, SteamServersConnected_t, true>::Run(void *, bool, unsigned long long);
+template size_t CCallback<Steam_manager, SteamServersConnected_t, true>::GetCallbackSizeBytes();
+template void CCallback<Steam_manager, SteamServersDisconnected_t, true>::Run(void *);
+template void CCallback<Steam_manager, SteamServersDisconnected_t, true>::Run(void *, bool,
+                                                                              unsigned long long);
+template size_t CCallback<Steam_manager, SteamServersDisconnected_t, true>::GetCallbackSizeBytes();

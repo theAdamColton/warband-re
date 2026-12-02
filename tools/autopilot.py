@@ -228,7 +228,7 @@ def pick_batch(
             continue
 
         # Adaptive batch size by tier if not explicitly overridden
-        bsz = batch_size or (10 if max_sz <= 60 else (6 if max_sz <= 150 else (3 if max_sz <= 300 else 2)))
+        bsz = batch_size or (10 if max_sz <= 60 else (6 if max_sz <= 150 else (2 if max_sz <= 300 else 1)))
 
         scored = []
         for (ar, cl), fns in by_cls.items():
@@ -253,7 +253,7 @@ def pick_batch(
             exist_rank = (
                 0 if (prefer_existing and has_exact) else (1 if (prefer_existing and existing) else 2)
             )
-            eff_bsz = max(2, bsz // 2) if retries.get(f"{max_sz}:{ar}:{cl}", 0) > 0 else bsz
+            eff_bsz = max(1, bsz // 2) if retries.get(f"{max_sz}:{ar}:{cl}", 0) > 0 else bsz
             sample = fns[:eff_bsz]
             med_sz = sample[len(sample) // 2]["size"]
             is_tiny = 0 if len(sample) >= 4 else 1
@@ -266,8 +266,8 @@ def pick_batch(
         # If the chosen class is tiny (<3 funcs), pack at most 1 other small class from the
         # same area with matching header-existence status so batches stay focused (never 4-class
         # mega-prompts that cause overthinking timeouts).
-        pack_cap = min(bsz, 4 if max_sz <= 150 else 3)
-        if len(sample) < 3 and cl != "<free>" and retries.get(f"{max_sz}:{ar}:{cl}", 0) == 0:
+        pack_cap = min(bsz, 4 if max_sz <= 150 else 2)
+        if len(sample) < min(3, pack_cap) and cl != "<free>" and retries.get(f"{max_sz}:{ar}:{cl}", 0) == 0:
             classes = [cl]
             seen_files = set(existing)
             all_existing = list(existing)
@@ -500,7 +500,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--model", default="local/qwen3.8-27b", help="pi --model value")
     ap.add_argument("--thinking", default="low", help="pi --thinking level (off|minimal|low|medium|high)")
     ap.add_argument(
-        "--timeout", type=int, default=600, help="hard timeout per batch in seconds (default 600)"
+        "--timeout", type=int, default=900, help="hard timeout per batch in seconds (default 900)"
     )
     ap.add_argument("--max-batches", type=int, default=0, help="stop after N batches (0 = run until drained)")
     ap.add_argument("--state", type=Path, default=DEFAULT_STATE)

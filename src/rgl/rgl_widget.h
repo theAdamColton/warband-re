@@ -15,6 +15,8 @@ enum rglWindow_event
 class rglWidget_base
 {
   public:
+    virtual ~rglWidget_base();
+
     void start_color_animation(float duration, unsigned int target_color)
     {
         color_anim_duration = duration;
@@ -134,7 +136,7 @@ class rglWidget_base
     }
 
   private:
-    char pad_0[0x18];
+    char pad_8[0x10];              // vptr occupies 0x00-0x08
     int timer_type;                // 0x18
     unsigned long anim_start_msec; // 0x20
     char pad_28[0x78 - 0x28];
@@ -152,8 +154,14 @@ class rglWidget_base
     unsigned int task;           // 0xe4
     rglString tooltip_text;      // 0xe8
     char pad_180[0x1c4 - 0x180];
+
+  protected:
     unsigned int flags; // 0x1c4
-    char pad_1c8[0x230 - 0x1c8];
+    char pad_1c8[0x222 - 0x1c8];
+    bool highlighted; // 0x222
+    char pad_223[0x230 - 0x223];
+
+  private:
     rglString text; // 0x230
     char pad_2c8[0x2d8 - 0x2c8];
     bool text_is_password; // 0x2d8

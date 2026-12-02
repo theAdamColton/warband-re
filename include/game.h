@@ -134,9 +134,11 @@ class Game
     char pad_141cc[0x141e0 - 0x141cc];
     int report_gold; // 0x141e0 nonzero: the player is told of gold lost
     char pad_141e4[0x194f4 - 0x141e4];
-    int trace_scripts;           // 0x194f4 log runs of the script named trace_script_name
-    rglString trace_script_name; // 0x194f8
-    int trace_flags;             // 0x19590 low half of a traced script run's trace argument
+    int trace_scripts;                 // 0x194f4 log runs of the script named trace_script_name
+    rglString trace_script_name;       // 0x194f8
+    int trace_flags;                   // 0x19590 low half of a traced script run's trace argument
+    char pad_19594[0x19634 - 0x19594]; // 0x19594
+    int m_19634;                       // 0x19634
 };
 
 extern Game *cur_game;

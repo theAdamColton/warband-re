@@ -3,6 +3,21 @@
 #include "../../include/callback.h"
 #include "../rgl/rgl_io.h"
 
+class ISteamGameServer
+{
+  public:
+    virtual ~ISteamGameServer() {}
+    virtual void f0() = 0;
+    virtual void f1() = 0;
+    virtual void f2() = 0;
+    virtual void f3() = 0;
+    virtual void f4() = 0;
+    virtual void f5() = 0;
+    virtual void f6() = 0;
+    virtual bool BIsSecure() = 0;
+};
+ISteamGameServer *SteamGameServer();
+
 struct GSClientApprove_t
 {
     uint64_t m_unUniqueGameServer;
@@ -36,11 +51,20 @@ class Steam_manager
 {
   public:
     void OnGSClientApprove(GSClientApprove_t *p);
+    void OnPolicyResponse(GSPolicyResponse_t *p);
     void OnSteamServersConnected(SteamServersConnected_t *p);
     void OnSteamServersDisconnected(SteamServersDisconnected_t *p);
 };
 
 void Steam_manager::OnGSClientApprove(GSClientApprove_t *p) {}
+
+void Steam_manager::OnPolicyResponse(GSPolicyResponse_t *p)
+{
+    if (SteamGameServer()->BIsSecure())
+        rgl_log << "Server is VAC Secure.\n";
+    else
+        rgl_log << "Server is not VAC Secure, disabling anti-cheat and disconnecting from Steam.\n";
+}
 
 void Steam_manager::OnSteamServersConnected(SteamServersConnected_t *p)
 {

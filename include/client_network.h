@@ -7,6 +7,7 @@ class Client_network
 {
   public:
     void apply_player_movement_data();
+    void disconnect_player_immediate(int const &player_no);
 };
 
 extern int client_network_0x40f33f8;

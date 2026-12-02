@@ -11,6 +11,7 @@
 #include "item.h"
 #include "rgl_math.h"
 #include "rgl_quad.h"
+#include "../src/rgl/rgl_fmod.h"
 
 // One entry of the shared `actions` table; 0x148 bytes. The fields the
 // reconstructed code reads sit at 0xa5 (a behaviour flag) and 0x144 (the
@@ -230,10 +231,13 @@ class Agent
     void set_item_2_item_flags_client(const int &flags);
     void set_item_3_item_flags_client(const int &flags);
     void clear_entity_and_meta_mesh_refs_after_removal();
+    void do_single_step_move(const float &dt, const bool &flag);
+    void do_dynamics_havok(const float &dt, const bool &flag);
     void show_head();
     void hide_head();
     void update_weapon_meshes();
     void register_blow(Blow &blow, const bool &flag);
+    static void voice_callback(FMOD_CHANNEL *channel, FMOD_CHANNEL_CALLBACKTYPE type, void *ud1, void *ud2);
 
     bool is_alive() const
     {
@@ -416,7 +420,10 @@ class Agent
     char pad_92b0[0x9340 - 0x92b0]; // 0x92b0
     int death_timer_type;           // 0x9340 rgl_cur_msec index
     unsigned long death_msec;       // 0x9348 time of death
-    char pad_9350[0x9490 - 0x9350]; // 0x9350
+    char pad_9350[0x93a0 - 0x9350]; // 0x9350
+    int voice_channel_a;            // 0x93a0 FMOD channel index of voice sound A (-1 none)
+    int voice_channel_b;            // 0x93a4 FMOD channel index of voice sound B (-1 none)
+    char pad_93a8[0x9490 - 0x93a8]; // 0x93a8
     unsigned long long agent_flags; // 0x9490 bit 40: no sprinting
     char pad_9498[0x94c0 - 0x9498]; // 0x9498 (sizeof(Agent): rglStable_vector stride)
 };

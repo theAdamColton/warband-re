@@ -1410,3 +1410,61 @@ void Agent::check_musket_behaviour(int hand, Item &item, float p3, float p4, flo
         return;
     check_musket_detail(this, item, p3);
 }
+
+void Agent::show_head()
+{
+    if (entity_ptrs[0])
+        *(int *)((char *)entity_ptrs[0] + 0x108) = 0xffff;
+    if (entity_ptrs[1])
+        *(int *)((char *)entity_ptrs[1] + 0x108) = 0xffff;
+    if (entity_ptrs[2])
+        *(int *)((char *)entity_ptrs[2] + 0x108) = 0xffff;
+    if (entity_ptrs[3])
+        *(int *)((char *)entity_ptrs[3] + 0x108) = 0xffff;
+    if (entity_ptrs[21])
+        *(int *)((char *)entity_ptrs[21] + 0x108) = 0xffff;
+    void *obj = entity_ptrs[4];
+    if (obj)
+    {
+        int item_id = item_slot[5].item_id;
+        if (item_id >= 0 && (item_kinds[item_id].properties & 0x8080000000ULL))
+        {
+            char *begin = *(char **)((char *)obj + 0x48);
+            char *end = *(char **)((char *)obj + 0x50);
+            if ((unsigned long)(end - begin) > 0x17)
+            {
+                void *p = *(void **)((char *)begin + 0x10);
+                *(int *)((char *)p + 0x2b8) = 0xffff;
+            }
+        }
+    }
+}
+
+void Agent::hide_head()
+{
+    if (entity_ptrs[0])
+        *(int *)((char *)entity_ptrs[0] + 0x108) = 0x2000;
+    if (entity_ptrs[1])
+        *(int *)((char *)entity_ptrs[1] + 0x108) = 0x2000;
+    if (entity_ptrs[2])
+        *(int *)((char *)entity_ptrs[2] + 0x108) = 0x2000;
+    if (entity_ptrs[3])
+        *(int *)((char *)entity_ptrs[3] + 0x108) = 0x2000;
+    if (entity_ptrs[21])
+        *(int *)((char *)entity_ptrs[21] + 0x108) = 0x2000;
+    void *obj = entity_ptrs[4];
+    if (obj)
+    {
+        int item_id = item_slot[5].item_id;
+        if (item_id >= 0 && (item_kinds[item_id].properties & 0x8080000000ULL))
+        {
+            char *begin = *(char **)((char *)obj + 0x48);
+            char *end = *(char **)((char *)obj + 0x50);
+            if ((unsigned long)(end - begin) > 0x17)
+            {
+                void *p = *(void **)((char *)begin + 0x10);
+                *(int *)((char *)p + 0x2b8) = 0x2000;
+            }
+        }
+    }
+}

@@ -593,3 +593,43 @@ void Network_manager::get_prop_instance_set_position_event(MPL_event &e, int con
     buffer.append_matrix_frame(m, g_c64, g_c60, g_c5c, g_c58, g_c54, g_c50);
     e.append_buffer(buffer);
 }
+
+void Network_manager::get_start_stop_using_item_event(MPL_event &e, int const &a, int const &b)
+{
+    e.type = 0x10;
+    Network_buffer buffer;
+    buffer.append_int(a, g_cec, g_ce8);
+    buffer.append_int(b, 1, 0);
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_change_class_leader_event(MPL_event &e, int const &a, int const &b)
+{
+    e.type = 0x39;
+    Network_buffer buffer;
+    unsigned int value = (unsigned int)a;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, 7);
+    buffer.num_bits_ += 7;
+    buffer.append_int(b, g_d64, g_d60);
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_add_fall_event(MPL_event &e, int const &a, unsigned int const &b)
+{
+    e.flag_21c_ = 1;
+    e.type = 0x3c;
+    Network_buffer buffer;
+    buffer.append_int(a, g_d64, g_d60);
+    buffer.append_uint(b, 1, 0);
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_module_server_int(MPL_event &e, unsigned int const &a, int const &b)
+{
+    e.type = 0x23;
+    Network_buffer buffer;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, a, 7);
+    buffer.num_bits_ += 7;
+    buffer.append_int(b, 32, 0);
+    e.append_buffer(buffer);
+}

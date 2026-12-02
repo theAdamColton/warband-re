@@ -49,7 +49,8 @@ class rglBody_part
     void scale_body(const rglVec3 &s) {}
     void set_frame(const rglMatrix_frame &frame) {}
 
-    char pad_8[8]; // 0x008
+    char pad_8[4]; // 0x008
+    int flags;     // 0x00c
     int entity_id; // 0x010
     char pad_14[0x30 - 0x14];
     rglVec3 box_min_; // 0x030

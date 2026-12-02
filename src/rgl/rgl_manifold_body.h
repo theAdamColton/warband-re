@@ -3,11 +3,24 @@
 #ifndef WBRE_RGL_MANIFOLD_BODY_H
 #define WBRE_RGL_MANIFOLD_BODY_H
 
+#include <vector>
+
 #include "rgl_body_part.h"
+#include "rgl_physics_manager.h"
+
+struct rglBm_face
+{
+    int f_0;
+    int flags;
+    char pad_8[24];
+};
 
 class rglManifold_body : public rglBody_part
 {
   public:
+    rglManifold_body() {}
+    ~rglManifold_body() {}
+
     virtual int body_type() const
     {
         return 4;
@@ -17,6 +30,60 @@ class rglManifold_body : public rglBody_part
         return "manifold";
     }
     virtual void display(rglRender_context *ctx) {}
+
+    void operator=(rglManifold_body const &);
+
+    virtual void set_flags(int const &f, bool const &b)
+    {
+        int n = (int)bm_faces.size();
+        flags = f;
+        for (int i = 0; i < n; i++)
+            bm_faces[i].flags = f;
+        if (!b)
+            return;
+        if (rgl_physics_manager.f_30 == 0 || (f & 0x1b78112) == 0)
+            return;
+        void *entity = rgl_physics_manager.find_entity_with_data(this);
+        if (!entity)
+            return;
+        rgl_physics_manager.set_entity_filter_with_body_flags(entity, flags);
+    }
+
+    virtual void add_flags(int const &f, bool const &b)
+    {
+        int n = (int)bm_faces.size();
+        flags |= f;
+        for (int i = 0; i < n; i++)
+            bm_faces[i].flags |= f;
+        if (!b)
+            return;
+        if (rgl_physics_manager.f_30 == 0 || (f & 0x1b78112) == 0)
+            return;
+        void *entity = rgl_physics_manager.find_entity_with_data(this);
+        if (!entity)
+            return;
+        rgl_physics_manager.set_entity_filter_with_body_flags(entity, flags);
+    }
+
+    virtual void clear_flags(int const &f, bool const &b)
+    {
+        int n = (int)bm_faces.size();
+        flags &= ~f;
+        for (int i = 0; i < n; i++)
+            bm_faces[i].flags &= ~f;
+        if (!b)
+            return;
+        if (rgl_physics_manager.f_30 == 0 || (f & 0x1b78112) == 0)
+            return;
+        void *entity = rgl_physics_manager.find_entity_with_data(this);
+        if (!entity)
+            return;
+        rgl_physics_manager.set_entity_filter_with_body_flags(entity, flags);
+    }
+
+    std::vector<rglVec3> faces;
+    std::vector<rglVec3> mid;
+    std::vector<rglBm_face> bm_faces;
 };
 
 #endif

@@ -1,5 +1,7 @@
 // Free functions: application-level stubs.
 
+#include <vector>
+
 enum _D3DFORMAT
 {
     _D3DFMT_none = 0
@@ -69,4 +71,10 @@ void change_fullscreen_size()
 {
     change_fullscreen_size_requested = 0;
     rgl_need_to_reset_device = true;
+}
+
+struct screen_size;
+std::vector<screen_size *> get_available_screen_sizes_list(bool)
+{
+    return std::vector<screen_size *>();
 }

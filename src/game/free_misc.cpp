@@ -18,10 +18,7 @@ extern void directx_thread_step(void *param);
 
 struct hkVector4f
 {
-    float x;
-    float y;
-    float z;
-    float w;
+    float v[4];
 };
 
 hkVector4f get_hk_vec(const rglVec3 &v);

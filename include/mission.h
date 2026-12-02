@@ -98,6 +98,21 @@ class Mission
     char pad_59cf9[0x59d60 - 0x59cf9];                // 0x59cf9
     int last_key_press; // 0x59d60 0..3: the last of the four direction keys clicked
 
+    int get_num_instances_of_scene_item(int kind_no)
+    {
+        int count = 0;
+        int i = mission_objects.first();
+        while (i < mission_objects.num)
+        {
+            if (mission_objects[i].meta_type == 2)
+                count += (mission_objects[i].sub_kind_no == kind_no);
+            i++;
+            while (i < mission_objects.num && !mission_objects[i].valid)
+                i++;
+        }
+        return count;
+    }
+
     static bool use_true_random_faces;
 
     void set_player_horse_position_client(int agent_no);

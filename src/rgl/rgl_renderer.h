@@ -30,6 +30,7 @@ struct rglRender_postFX_Node
 class rglRenderer
 {
   public:
+    void draw_fullscreen_quad();
     void draw_postFX_node(const rglRender_context *ctx, rglRender_postFX_Node *node);
 
     char pad_0[0xd6ac]; // 0x00

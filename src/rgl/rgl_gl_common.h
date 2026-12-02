@@ -22,6 +22,7 @@ extern void (*__glewGetShaderiv)(unsigned int, unsigned int, int *);
 extern void (*__glewGetProgramiv)(unsigned int, unsigned int, int *);
 extern void (*__glewGetShaderInfoLog)(unsigned int, int, int *, char *);
 extern void (*__glewGetProgramInfoLog)(unsigned int, int, int *, char *);
+extern void (*__glewBindBuffer)(unsigned int, unsigned int);
 extern void (*__glewBlendEquation)(unsigned int);
 extern void (*__glewBlendFunc)(unsigned int, unsigned int);
 
@@ -31,6 +32,7 @@ extern "C"
     void glScissor(unsigned int x, unsigned int y, unsigned int w, unsigned int h);
     void glEnable(unsigned int cap);
     void glDisable(unsigned int cap);
+    void glDrawArrays(unsigned int mode, int first, int count);
     void glTexEnvi(unsigned int target, unsigned int pname, int params);
     void glDeleteTextures(unsigned int n, const unsigned int *);
     void glDeleteBuffers(unsigned int n, const unsigned int *);
@@ -75,6 +77,7 @@ extern "C"
 {
     int SDL_AtomicGet(int *a);
     int SDL_AtomicAdd(int *a, int v);
+    int SDL_AtomicSet(int *a, int v);
 }
 
 // Critical section: an atomic counter (offset 0) and a pthread mutex (offset 8).
@@ -85,14 +88,22 @@ class rglCritical_section
     {
         pthread_mutex_destroy(&m_mutex);
     }
+    inline void initialize()
+    {
+        SDL_AtomicSet(&m_atomic, -1);
+        pthread_mutexattr_init(&m_mutexattr);
+        pthread_mutexattr_settype(&m_mutexattr, 1);
+        pthread_mutex_init(&m_mutex, &m_mutexattr);
+    }
     bool is_hold();
     void enter(bool nested);
     void leave(bool nested);
 
   private:
-    int m_atomic;
-    char pad_[4];
-    pthread_mutex_t m_mutex;
+    int m_atomic;                    // 0x00
+    char pad_[4];                    // 0x04
+    pthread_mutex_t m_mutex;         // 0x08
+    pthread_mutexattr_t m_mutexattr; // 0x30
 };
 
 // A unit of deferred DirectX-thread work queued through directx_calls: an opcode

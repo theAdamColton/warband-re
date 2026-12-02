@@ -30,9 +30,15 @@ class rglGraphics_context
     void update_supported_pure_msaa_array();
 
   private:
-    char pad_a_[0x48];                     // 0x00
-    int m_alpha_test_mode;                 // 0x48
-    char pad_b1_[0x1a0 - 0x4c];            // 0x4c
+    char pad_a_[0x48];           // 0x00
+    int m_alpha_test_mode;       // 0x48
+    char pad_b1a_[0x108 - 0x4c]; // 0x4c
+
+  public:
+    unsigned int m_at_0x108; // 0x108 quad VBO handle
+
+  private:
+    char pad_b1b_[0x1a0 - 0x10c];          // 0x10c
     SamplerState *m_diffuse_sampler_state; // 0x1a0
     char pad_b2_[0x288 - 0x1a8];           // 0x1a8
     void *m_postfx_msaa_src;               // 0x288

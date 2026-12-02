@@ -9,6 +9,10 @@ class rglProgressbar_widget : public rglWidget_base
 {
   public:
     ~rglProgressbar_widget() {}
+
+  private:
+    char pad_308[0x20]; // 0x308
+    bool m_dirty;       // 0x328
 };
 
 #endif

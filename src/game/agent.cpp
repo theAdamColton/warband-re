@@ -1280,3 +1280,27 @@ void Agent::set_item_3_item_flags_client(const int &flags)
     int slot = 3;
     set_item_flags_aux(slot, flags);
 }
+
+bool Agent::is_defend_action(int const &action) const
+{
+    switch (action)
+    {
+    default:
+        return false;
+    case 0x136:
+    case 0x13f:
+    case 0x144:
+    case 0x149:
+    case 0x14e:
+    case 0x153:
+    case 0x158:
+    case 0x15d:
+    case 0x162:
+    case 0x167:
+    case 0x16c:
+    case 0x171:
+    case 0x176:
+    case 0x17b:
+        return true;
+    }
+}

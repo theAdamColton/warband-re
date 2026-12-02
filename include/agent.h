@@ -289,13 +289,15 @@ class Agent
     rglVec3 position; // 0x0044 (read by the script interpreter's try_for_agents)
 
   private:
-    char pad_54[0x74 - 0x54];         // 0x0054
-    float face_heading;               // 0x0074
-    char pad_78[0x88 - 0x78];         // 0x0078
-    rglVec3 body_dir;                 // 0x0088
-    char pad_98[0x120 - 0x98];        // 0x0098
-    int horse_agent_no;               // 0x0120 mount (riders)
-    int rider_agent_no;               // 0x0124 (horses)
+    char pad_54[0x74 - 0x54];  // 0x0054
+    float face_heading;        // 0x0074
+    char pad_78[0x88 - 0x78];  // 0x0078
+    rglVec3 body_dir;          // 0x0088
+    char pad_98[0x120 - 0x98]; // 0x0098
+  public:
+    int horse_agent_no; // 0x0120 mount (riders)
+    int rider_agent_no; // 0x0124 (horses)
+  private:
     char pad_128[0x188 - 0x128];      // 0x0128
     bool has_relation_overrides;      // 0x0188
     std::vector<int> relation_agents; // 0x0190 agents with an overridden relation
@@ -303,21 +305,23 @@ class Agent
     char pad_1c0[0x2a8 - 0x1c0];      // 0x01c0
     int controller;                   // 0x02a8 1: AI
     char pad_2ac[0x2c0 - 0x2ac];      // 0x02ac
-    float height_scale;               // 0x02c0
-    char pad_2c4[0x2d0 - 0x2c4];      // 0x02c4
-    int troop_no;                     // 0x02d0
-    char pad_2d4[0x2e4 - 0x2d4];      // 0x02d4
-    float position_delta[3];          // 0x02e4 eased back towards 0 by readjust_position_delta
-    char pad_2f0[0x30c - 0x2f0];      // 0x02f0
-    bool sprinting;                   // 0x030c
-    bool sprint_requested;            // 0x030d set by check_for_sprinting
-    char pad_30e[0x320 - 0x30e];      // 0x030e
-    int sprint_timer_type;            // 0x0320 rgl_cur_msec index
-    unsigned long sprint_start_msec;  // 0x0328 when sprinting may start
-    char pad_330[0x364 - 0x330];      // 0x0330
-    float couched_lance_readiness;    // 0x0364 0..1
-    int couched_lance_ready;          // 0x0368 set above 0.9 readiness, cleared below 0.01
-    char pad_36c[0x370 - 0x36c];      // 0x036c
+  public:
+    float height_scale; // 0x02c0
+  private:
+    char pad_2c4[0x2d0 - 0x2c4];     // 0x02c4
+    int troop_no;                    // 0x02d0
+    char pad_2d4[0x2e4 - 0x2d4];     // 0x02d4
+    float position_delta[3];         // 0x02e4 eased back towards 0 by readjust_position_delta
+    char pad_2f0[0x30c - 0x2f0];     // 0x02f0
+    bool sprinting;                  // 0x030c
+    bool sprint_requested;           // 0x030d set by check_for_sprinting
+    char pad_30e[0x320 - 0x30e];     // 0x030e
+    int sprint_timer_type;           // 0x0320 rgl_cur_msec index
+    unsigned long sprint_start_msec; // 0x0328 when sprinting may start
+    char pad_330[0x364 - 0x330];     // 0x0330
+    float couched_lance_readiness;   // 0x0364 0..1
+    int couched_lance_ready;         // 0x0368 set above 0.9 readiness, cleared below 0.01
+    char pad_36c[0x370 - 0x36c];     // 0x036c
 
   public:
     rglQuad *ground_quad; // 0x0370 quad the agent stands on
@@ -368,7 +372,9 @@ class Agent
     int field_8b6c;                 // 0x8b6c
     int ai_substate;                // 0x8b70 cleared on entering a new ai_state
     char pad_8b74[0x8bd0 - 0x8b74]; // 0x8b74
-    int field_8bd0;                 // 0x8bd0
+  public:
+    int field_8bd0; // 0x8bd0
+  private:
     char pad_8bd4[0x8bf8 - 0x8bd4]; // 0x8bd4
     int field_8bf8;                 // 0x8bf8
     int field_8bfc;                 // 0x8bfc

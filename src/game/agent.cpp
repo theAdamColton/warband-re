@@ -1253,6 +1253,7 @@ int Agent::attack_control_to_attack_dir(unsigned int control) const
 // the small Agent methods above emit a jmp (tail call) without inlining.
 static int get_class_detail(const Agent *agent);
 static void process_ai_path_detail(Agent *agent, const bool *flag);
+static void update_position_grid_index_detail(Agent *agent);
 
 int Agent::get_class() const
 {
@@ -1384,4 +1385,10 @@ bool Agent::is_defend_action(int const &action) const
     case 0x17b:
         return true;
     }
+}
+
+void Agent::update_position_grid_index()
+{
+    if ((unsigned)(basic_game.mode - 2) <= 1)
+        update_position_grid_index_detail(this);
 }

@@ -23,14 +23,14 @@ class rglEntity;
 // is a float (the stack copy/shuffle moves it with an SSE scalar load).
 struct Party_stack
 {
-    int cur;   // 0x00
-    int troop; // 0x04 troop-kind index into the global troop table
-    int flags; // 0x08 low byte carries the hero/test bits; also read as int &1
-    int f0c;   // 0x0c
-    int cap;   // 0x10 wounded members (at most cur)
-    int f14;   // 0x14
-    float f18; // 0x18
-    int f1c;   // 0x1c
+    int cur;             // 0x00
+    int troop;           // 0x04 troop-kind index into the global troop table
+    int flags;           // 0x08 low byte carries the hero/test bits; also read as int &1
+    int f0c;             // 0x0c
+    int cap;             // 0x10 wounded members (at most cur)
+    int num_upgradeable; // 0x14 members with enough experience to upgrade
+    float xp;            // 0x18 experience toward the next upgrade
+    int f1c;             // 0x1c
 };
 
 class Party
@@ -50,6 +50,7 @@ class Party
     float seeing_range();
     bool can_hide();
     int troop_get_upgrade_xp(int troop) const;
+    void add_experience_to_stack(int stack_no, int xp);
     int get_limit_prisoner_members() const;
     int get_limit_companion_members() const;
     void replace_stacks_with_shifting_down(int from, int to);

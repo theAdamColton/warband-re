@@ -122,7 +122,9 @@ int Party::count_members_in_stack(int stack, int kind) const
 
 // Experience a troop needs to upgrade: the script's answer (default 1000), or
 // a fallback from the per-level experience table.
-int Party::troop_get_upgrade_xp(int troop) const
+// Declared inline: add_experience_to_stack has it inlined twice, and at -O2
+// GCC inlines a function not declared inline only when that shrinks the code.
+static inline int get_upgrade_xp(int troop)
 {
     Game *game = cur_game;
     if (troop < 0)
@@ -131,6 +133,36 @@ int Party::troop_get_upgrade_xp(int troop) const
     if (game->run_game_script(0x2b, troop, 0))
         return basic_game.scratch;
     return (int)(troop_level_xp[game->troop_kinds[troop].level + 3] * 0.006f + 30.0f);
+}
+
+int Party::troop_get_upgrade_xp(int troop) const
+{
+    return get_upgrade_xp(troop);
+}
+
+// Give experience to a stack. A hero troop keeps it itself; otherwise, if the
+// troop can upgrade, it builds up on the stack, each upgrade's worth making one
+// more member upgradeable, and it is dropped once every member is.
+void Party::add_experience_to_stack(int stack_no, int xp)
+{
+    Troop_kind &troop = cur_game->troop_kinds[stacks[stack_no].troop];
+    if (troop.flags & 0x10)
+    {
+        troop.experience += xp;
+        return;
+    }
+    if (troop.upgrade_troop == 0)
+        return;
+    stacks[stack_no].xp += xp;
+    while (stacks[stack_no].xp >= get_upgrade_xp(stacks[stack_no].troop) &&
+           stacks[stack_no].num_upgradeable < stacks[stack_no].cur)
+    {
+        stacks[stack_no].num_upgradeable++;
+        float need = get_upgrade_xp(stacks[stack_no].troop);
+        stacks[stack_no].xp -= need;
+    }
+    if ((float)stacks[stack_no].num_upgradeable >= (float)stacks[stack_no].cur)
+        stacks[stack_no].xp = 0.0f;
 }
 
 // Clamp negative stack sizes to zero and, for non-hero stacks, keep the

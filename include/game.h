@@ -22,13 +22,16 @@ struct Troop_kind
 {
     char pad_0[0x268];
     unsigned long long flags; // 0x268 troop flags (0x10 hero)
-    char pad_a[0x290 - 0x270];
+    char pad_270[0x288 - 0x270];
+    int upgrade_troop; // 0x288 nonzero: the troop can upgrade
+    char pad_28c[0x290 - 0x28c];
     int strength; // 0x290
     char pad_294[0x29c - 0x294];
     int f29c; // 0x29c
     int f2a0; // 0x2a0
-    char pad_c[0x2d8 - 0x2a4];
-    float health; // 0x2d8 hero hit points (percent)
+    char pad_2a4[0x2d4 - 0x2a4];
+    int experience; // 0x2d4 hero experience
+    float health;   // 0x2d8 hero hit points (percent)
     char pad_2dc[0x2e8 - 0x2dc];
     int level; // 0x2e8
     char pad_2ec[0x5f0 - 0x2ec];

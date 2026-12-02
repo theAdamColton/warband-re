@@ -311,20 +311,6 @@ class Network_manager
 };
 extern Network_manager network_manager;
 
-MPL_event::MPL_event()
-{
-    unsigned long long id = *(unsigned int *)((char *)&network_manager + 0x2f8);
-    size_20c_ = 0;
-    int_0c_ = 0;
-    int_210_ = 0;
-    double_220_ = -1.0;
-    int_214_ = 0;
-    flag_218_ = 0;
-    flag_21c_ = 0;
-    f0_ = id;
-    *(unsigned int *)((char *)&network_manager + 0x2f8) = (unsigned int)id + 1;
-}
-
 int Network_manager::get_new_session_id() const
 {
     vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;

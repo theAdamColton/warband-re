@@ -125,3 +125,85 @@ int Mission::get_hold_fire_order_from_group_class(const int &team_no, const int 
 }
 
 template void rglStable_vector<Agent>::next(int &id);
+
+void Mission::set_player_horse_position_client(int agent_no)
+{
+    set_player_position_client(agent_no);
+}
+
+int Mission::get_gap_distance_from_group_class(const int &team_no, const int &group_class)
+{
+    int i = group_class < 9 ? group_class : 0;
+    Group_orders *g = *(Group_orders **)((char *)this + ((long)team_no + 0x537) * 32 + 16);
+    return g[i].gap_distance;
+}
+
+// WBRE_WIP _ZN7Mission29update_last_control_record_dtERKf: layout of the 0x118-stride record array conflicts with member offsets 0x53bd0/0x53bd4
+void Mission::update_last_control_record_dt(const float &dt)
+{
+    int sum = m_53bd0 + m_53bd4;
+    int idx = (sum % 0x400 + 0x3ff) & 0x3ff;
+    *(float *)((char *)this + 0xdbfc + (unsigned)idx * 0x118) = dt;
+}
+
+static const int order_map[8] = {2, 0, 1, 11, 14, 0, 0, 0};
+
+// WBRE_WIP _ZN7Mission26get_order_from_group_classERKiS1_: .rodata table address differs
+int Mission::get_order_from_group_class(const int &team_no, const int &group_class)
+{
+    int i = group_class < 9 ? group_class : 0;
+    Group_orders *g = *(Group_orders **)((char *)this + ((long)team_no + 0x537) * 32 + 16);
+    unsigned v = (unsigned)g[i].field_4;
+    int result = -1;
+    if (v < 5)
+        result = order_map[v];
+    return result;
+}
+
+static const int riding_order_map[8] = {0, 1, 2, 0, 2, 0, 1, 11};
+
+// WBRE_WIP _ZN7Mission33get_riding_order_from_group_classERKiS1_: .rodata table address differs
+int Mission::get_riding_order_from_group_class(const int &team_no, const int &group_class)
+{
+    int i = group_class < 9 ? group_class : 0;
+    Group_orders *g = *(Group_orders **)((char *)this + ((long)team_no + 0x537) * 32 + 16);
+    unsigned v = (unsigned)g[i].field_8;
+    int result = -1;
+    if (v < 3)
+        result = riding_order_map[v];
+    return result;
+}
+
+static const int blunt_order_map[8] = {2, 3, 1, 0, 0, 1, 2, 0};
+
+// WBRE_WIP _ZN7Mission49get_use_only_blunt_weapons_order_from_group_classERKiS1_: .rodata table address differs
+int Mission::get_use_only_blunt_weapons_order_from_group_class(const int &team_no, const int &group_class)
+{
+    int i = group_class < 9 ? group_class : 0;
+    Group_orders *g = *(Group_orders **)((char *)this + ((long)team_no + 0x537) * 32 + 16);
+    unsigned v = (unsigned)g[i].field_c;
+    int result = -1;
+    if (v < 4)
+        result = blunt_order_map[v];
+    return result;
+}
+
+// WBRE_WIP _ZNK7Mission34check_defend_dir_blocks_attack_dirERKiS1_: register allocation differs (ecx/eax vs target eax/edx), block order differs
+bool Mission::check_defend_dir_blocks_attack_dir(const int &defend_dir, const int &attack_dir) const
+{
+    if (defend_dir == 5)
+        return true;
+    if (attack_dir == 2)
+    {
+        if (defend_dir == 1)
+            return true;
+    }
+    else if (attack_dir == 1)
+    {
+        if (defend_dir == 2)
+            return true;
+    }
+    else if (attack_dir == 3)
+        return defend_dir == 3;
+    return (defend_dir | attack_dir) == 0;
+}

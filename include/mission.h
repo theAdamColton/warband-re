@@ -41,13 +41,17 @@ class Mission_object
 // Orders given to one group (troop class) of a team; 0x10c0 bytes.
 struct Group_orders
 {
-    char pad_0[0x10];
+    int field_0;    // 0x00
+    int field_4;    // 0x04
+    int field_8;    // 0x08
+    int field_c;    // 0x0c
     int fire_order; // 0x10 0 fire at will, 1 hold fire (module option 0x184 set)
     char pad_14[0x58 - 0x14];
     int hold_fire; // 0x58 0 none, 1 hold, else release
     char pad_5c[0x98 - 0x5c];
-    int num_special; // 0x98 agents set to this group by set_special_class
-    char pad_9c[0x10c0 - 0x9c];
+    int num_special;  // 0x98 agents set to this group by set_special_class
+    int gap_distance; // 0x9c
+    char pad_a0[0x10c0 - 0xa0];
 };
 
 // One mission team; 0x20 bytes. Holds the orders of its 9 groups.
@@ -85,7 +89,10 @@ class Mission
     Mission_team_count team_counts[8];                // 0xcc88
     char pad_cd48[0xd990 - 0xcd48];                   // 0xcd48
     rglStable_vector<Mission_object> mission_objects; // 0xd990
-    char pad_d9c8[0x59cf8 - 0xd9c8];                  // 0xd9c8
+    char pad_d9c8[0x53bd0 - 0xd9c8];                  // 0xd9c8
+    int m_53bd0;                                      // 0x53bd0
+    int m_53bd4;                                      // 0x53bd4
+    char pad_53bd8[0x59cf8 - 0x53bd8];                // 0x53bd8
     bool m_59cf8;                                     // 0x59cf8
     char pad_59cf9[0x59d60 - 0x59cf9];                // 0x59cf9
     int last_key_press; // 0x59d60 0..3: the last of the four direction keys clicked
@@ -94,6 +101,12 @@ class Mission
 
     void set_player_horse_position_client(int agent_no);
     void set_player_position_client(int agent_no);
+    void update_last_control_record_dt(const float &dt);
+    int get_gap_distance_from_group_class(const int &team_no, const int &group_class);
+    int get_order_from_group_class(const int &team_no, const int &group_class);
+    int get_riding_order_from_group_class(const int &team_no, const int &group_class);
+    int get_use_only_blunt_weapons_order_from_group_class(const int &team_no, const int &group_class);
+    bool check_defend_dir_blocks_attack_dir(const int &defend_dir, const int &attack_dir) const;
 
     bool is_enemy(const int &a, const int &b) const;
     int get_hold_fire_order_from_group_class(const int &team_no, const int &group_class);

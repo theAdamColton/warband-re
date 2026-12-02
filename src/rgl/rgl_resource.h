@@ -18,7 +18,7 @@ class rglResource
         return 0;
     }
 
-  private:
+  public:
     rglString m_name; // 0x08
 };
 

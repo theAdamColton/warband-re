@@ -5,6 +5,7 @@
 #define WBRE_RGL_ENTITY_H
 
 #include <cstddef>
+#include <cstring>
 #include <vector>
 
 #include "../../include/rgl_math.h"
@@ -244,5 +245,10 @@ rglEntity *rglScene::get_entity_with_index(int index) const
 
 // Level of detail forced by the editor (-1: none, -2: freeze).
 extern int edit_mode_lod_quality;
+
+inline unsigned int rgl_compare_meshes_to_abc(rglMesh const *a, rglMesh const *b)
+{
+    return (unsigned int)strcmp(a->m_name.char_p(), b->m_name.char_p()) >> 31;
+}
 
 #endif

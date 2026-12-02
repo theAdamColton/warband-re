@@ -616,6 +616,26 @@ bool Agent::is_attack_ready_right_action(const int &action) const
     }
 }
 
+// Weapon class the AI state forces: melee for states 4, 7 and 8, ranged for
+// 5 and 6.
+void Agent::get_force_weapon_type(bool *melee, bool *ranged)
+{
+    *melee = false;
+    *ranged = false;
+    switch (ai_state)
+    {
+    case 4:
+    case 7:
+    case 8:
+        *melee = true;
+        break;
+    case 5:
+    case 6:
+        *ranged = true;
+        break;
+    }
+}
+
 // Parried reaction actions. GCC folds the comparisons into three bit tests
 // and the value 128 test; the order of the comparisons is what reproduces the
 // target's placement of those tests.

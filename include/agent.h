@@ -87,6 +87,7 @@ class Agent
     void tick_ai(const float &dt);
     int attack_control_to_attack_dir(unsigned int) const;
     int is_attack_parried_action(const int &action) const;
+    void get_force_weapon_type(bool *melee, bool *ranged);
     int is_attack_blocked_action(const int &action) const;
     int get_default_class() const;
     void clear_special_class();

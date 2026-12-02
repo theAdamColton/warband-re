@@ -17,6 +17,7 @@
 
 void rgl_error(const char *fmt, ...);
 extern "C" _IO_FILE *fcaseopen(const char *name, const char *mode);
+unsigned int rgl_file_size(struct _IO_FILE *file);
 
 class rglStream_manip; // manipulator tag, ignored by the stream operators
 
@@ -65,22 +66,10 @@ class rglIO_Stream
     virtual rglIO_Stream &operator>>(float &) = 0;
     virtual rglIO_Stream &operator>>(rglIO_Stream &) = 0;
 
-    virtual void vf_a() {}
-    virtual void vf_b() {}
-
     virtual bool eof()
     {
         return m_b.cursor >= m_b.length;
     }
-
-    virtual bool flush()
-    {
-        return false;
-    }
-
-    virtual void seek_forward(int) {}
-    virtual void seek_forward_string() {}
-    virtual void seek_forward_string(int) {}
 
     virtual void set_auto_flush(bool on)
     {
@@ -91,6 +80,15 @@ class rglIO_Stream
     {
         return m_auto_flush;
     }
+
+    virtual bool flush()
+    {
+        return false;
+    }
+
+    virtual void seek_forward(int) {}
+    virtual void seek_forward_string() {}
+    virtual void seek_forward_string(int) {}
 
     rglString m_a;        // 0x08 file name
     int f_a0;             // 0xa0
@@ -274,11 +272,23 @@ class rglIO_binary_stream : public rglIO_Stream
 class rglIO_Input_binary_file_stream : public rglIO_binary_stream
 {
   public:
-    virtual int open(const char *filename);
+    virtual unsigned char try_open(const char *filename);
+
+    virtual int open(const char *filename)
+    {
+        if (!try_open(filename))
+        {
+            rgl_error("Unable to open file: %s\n", filename);
+            return -1;
+        }
+        return 0;
+    }
+
     virtual bool fail()
     {
         return f_150;
     }
+
     virtual void close()
     {
         f_150 = true;
@@ -293,6 +303,30 @@ class rglIO_Input_binary_file_stream : public rglIO_binary_stream
 class rglInput_binary_file_stream_no_cache : public rglIO_Input_binary_file_stream
 {
   public:
+    // WBRE_WIP _ZN36rglInput_binary_file_stream_no_cache8try_openEPKc: missing 2-byte xor eax,eax in failure path epilogue
+    virtual unsigned char try_open(const char *filename)
+    {
+        m_a = filename;
+        m_file = fcaseopen(filename, "rb");
+        if (m_file == nullptr)
+        {
+            f_150 = true;
+            return 0;
+        }
+        f_150 = false;
+        return 1;
+    }
+
+    virtual int open(const char *filename)
+    {
+        if (!try_open(filename))
+        {
+            rgl_error("Unable to open file: %s\n", filename);
+            return -1;
+        }
+        return 0;
+    }
+
     rglInput_binary_file_stream_no_cache &operator<<(rglStream_manip const &)
     {
         return *this;

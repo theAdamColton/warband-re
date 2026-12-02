@@ -1,10 +1,8 @@
-// Achievement_manager thunks. Each is a forward to the matching wider
-// overload: the two-arg `set_achievement_stat` passes its second argument into
-// the third slot with zero in the middle; the one-arg `get_achievement_stat`
-// appends a zero. The wide overloads themselves are undefined (Steam).
+// Achievement_manager method implementations.
 
 #include "../../include/achievement_manager.h"
 #include "../../include/callback.h"
+#include "../../src/rgl/rgl_gl_common.h"
 
 int Achievement_manager::get_achievement_stat(int a)
 {
@@ -14,6 +12,42 @@ int Achievement_manager::get_achievement_stat(int a)
 void Achievement_manager::set_achievement_stat(int a, int b)
 {
     set_achievement_stat(a, 0, b);
+}
+
+void Achievement_manager::unlock_impl(int idx, bool b)
+{
+    char *p = m_data + idx * 192;
+    p[0x118] = 1;
+    p[0x119] = 1;
+    m_ptr->SetAchievement(reinterpret_cast<rglString *>(p + 0x80)->char_p());
+    check_combinational_achievements();
+    if (b)
+        store_stats();
+}
+
+void Achievement_manager::unlock_achievement(int a, bool b)
+{
+    if (!m_flag || rgl_config.m_0xd0)
+        return;
+    unlock_impl(a, b);
+}
+
+void Achievement_manager::unlock_achievement(int a)
+{
+    if (!m_flag || rgl_config.m_0xd0)
+        return;
+    unlock_impl(a, true);
+}
+
+bool Achievement_manager::request_stats()
+{
+    if (!SteamUserStats())
+        return false;
+    if (!SteamUser())
+        return false;
+    if (!SteamUser()->BIsLoggedIn())
+        return false;
+    return SteamUserStats()->RequestCurrentStats();
 }
 
 template size_t CCallback<Achievement_manager, UserAchievementStored_t, false>::GetCallbackSizeBytes();

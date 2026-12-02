@@ -70,7 +70,9 @@ class rglConfig
     int m_0xac; // 0xac on-demand textures override (non-zero forces true)
     char pad_b0[0xc4 - 0xb0];
     int edit_mode; // 0xc4
-    char pad_c8[0xe8 - 0xc8];
+    char pad_c8[0x08];
+    int m_0xd0; // 0xd0
+    char pad_d4[0xe8 - 0xd4];
     int m_at_0xe8; // 0xe8
 };
 

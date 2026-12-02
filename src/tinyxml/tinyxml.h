@@ -4,6 +4,7 @@
 #define WBRE_TINYXML_H
 
 #include <cstdio>
+#include <cctype>
 #include <cstring>
 
 class TiXmlDocument;
@@ -122,10 +123,33 @@ class TiXmlBase
     static const char *SkipWhiteSpace(const char *p, TiXmlEncoding encoding);
     static bool StringEqual(const char *p, const char *tag, bool ignoreCase, TiXmlEncoding encoding);
     static void EncodeString(const TiXmlString &str, TiXmlString *out);
-    static bool GetEntity(const char *p, char *rep, int *len, TiXmlEncoding encoding);
+    static const char *GetEntity(const char *in, char *value, int *length, TiXmlEncoding encoding);
+    static void ConvertUTF32ToUTF8(unsigned int input, char *output, int *length);
+    static const char *ReadName(const char *p, TiXmlString *name, TiXmlEncoding encoding);
+    static const char *ReadText(const char *in, TiXmlString *text, bool ignoreWhiteSpace, const char *endTag,
+                                bool ignoreCase, TiXmlEncoding encoding);
+    static bool IsWhiteSpace(char c)
+    {
+        return isspace((unsigned char)c) || c == '\n' || c == '\r';
+    }
+    static const char *GetChar(const char *p, char *_value, int *length, TiXmlEncoding encoding);
+    static const int utf8ByteTable[256];
+    static bool condenseWhiteSpace;
 
   protected:
     friend class TiXmlElement;
+    struct Entity
+    {
+        const char *str;
+        unsigned int strLength;
+        char chr;
+    };
+    enum
+    {
+        NUM_ENTITY = 5,
+        MAX_ENTITY_LENGTH = 6
+    };
+    static Entity entity[NUM_ENTITY];
     TiXmlCursor cursor;
     void *userData;
 };
@@ -138,10 +162,11 @@ class TiXmlParsingData
         cursor.row = -1;
         cursor.col = -1;
     }
-    void Stamp(const char *p, TiXmlEncoding encoding);
+    void Stamp(const char *now, TiXmlEncoding encoding);
 
     TiXmlCursor cursor;
-    const char *p;
+    const char *stamp;
+    int tabsize;
 };
 
 class TiXmlNode : public TiXmlBase

@@ -199,6 +199,14 @@ class Agent
     void stop_running_away();
     void check_alarm();
     void decide_ai_simple_behavior();
+    void set_next_action_0_client(const int &action);
+    void set_next_action_1_client(const int &action);
+    void set_item_0_id_client(const int &item_id);
+    void set_item_1_id_client(const int &item_id);
+    void set_item_2_id_client(const int &item_id);
+    void set_item_3_id_client(const int &item_id);
+    void set_item_alternative_usage_0_client(const int &usage);
+    void set_item_alternative_usage_1_client(const int &usage);
 
     bool is_alive() const
     {
@@ -229,6 +237,9 @@ class Agent
   private:
     friend class Agent_group_class;
     friend class Client_network;
+    void set_next_action_client(const int &slot, const int &action);
+    void set_item_id_aux(const int &slot, const int &item_id);
+    void set_item_alternative_usage_client(const int &slot, const int &usage);
 
     char pad_0[0x08]; // 0x0000 (vtable)
 

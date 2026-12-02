@@ -1151,3 +1151,51 @@ void Agent::process_ai_path(bool const &flag)
     if (field_8b58 != 0 && (field_8b6c & 3) != 0)
         process_ai_path_detail(this, &flag);
 }
+
+void Agent::set_next_action_0_client(const int &action)
+{
+    int slot = 0;
+    set_next_action_client(slot, action);
+}
+
+void Agent::set_next_action_1_client(const int &action)
+{
+    int slot = 1;
+    set_next_action_client(slot, action);
+}
+
+void Agent::set_item_0_id_client(const int &item_id)
+{
+    int slot = 0;
+    set_item_id_aux(slot, item_id);
+}
+
+void Agent::set_item_1_id_client(const int &item_id)
+{
+    int slot = 1;
+    set_item_id_aux(slot, item_id);
+}
+
+void Agent::set_item_2_id_client(const int &item_id)
+{
+    int slot = 2;
+    set_item_id_aux(slot, item_id);
+}
+
+void Agent::set_item_3_id_client(const int &item_id)
+{
+    int slot = 3;
+    set_item_id_aux(slot, item_id);
+}
+
+void Agent::set_item_alternative_usage_0_client(const int &usage)
+{
+    int slot = 0;
+    set_item_alternative_usage_client(slot, usage);
+}
+
+void Agent::set_item_alternative_usage_1_client(const int &usage)
+{
+    int slot = 1;
+    set_item_alternative_usage_client(slot, usage);
+}

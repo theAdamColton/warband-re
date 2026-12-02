@@ -101,11 +101,11 @@ void rglString::str_init()
 
 rglString::rglString()
 {
+    data = inline_storage;
     capacity = 128;
     length = 0;
     inline_storage[0] = 0;
     cursor = 0;
-    data = inline_storage;
 }
 
 char *rglString::operator[](unsigned int i) const
@@ -217,6 +217,60 @@ rglString::rglString(const char *other)
         memcpy(data, other, len + 1);
         length = len;
     }
+}
+
+rglString::rglString(const rglString &other)
+{
+    str_init();
+    unsigned int len = other.get_length();
+    if (len != 0)
+    {
+        ensure_length_discard_impl(len);
+        memcpy(data, other.data, len + 1);
+        length = len;
+    }
+}
+
+rglString &rglString::operator=(const rglString &other)
+{
+    int len = other.length;
+    if (len != 0)
+    {
+        ensure_length_discard_impl(len);
+        memcpy(data, other.data, (unsigned int)len);
+    }
+    length = len;
+    if (data != 0)
+        data[len] = 0;
+    cursor = other.cursor;
+}
+
+bool rglString::operator==(const char *other) const
+{
+    if (length == 0 && *other == 0)
+        return true;
+    if (length == 0 || *other == 0)
+        return false;
+    return strcmp(data, other) == 0;
+}
+
+void rglString::append(const rglString &other)
+{
+    if (other.data == 0)
+        return;
+    int newlen = length + other.get_length();
+    if (newlen != 0)
+        ensure_length_impl(newlen);
+    memcpy(data + length, other.data, other.get_length() + 1);
+    length = newlen;
+}
+
+rglString rglString::operator+(const rglString &other) const noexcept
+{
+    rglString r;
+    r = *this;
+    r.append(other);
+    return r;
 }
 
 rglString &rglString::operator=(const char *other)

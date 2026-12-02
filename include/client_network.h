@@ -6,6 +6,7 @@
 #include "basic_game.h"
 
 #include "../src/rgl/rgl_string.h"
+#include "../src/rgl/rgl_snprintf.h"
 
 class Network_player;
 
@@ -14,8 +15,6 @@ struct Client_float2
     float x;
     float y;
 };
-
-int rgl_snprintf(char *buf, unsigned long size, const char *fmt, ...);
 
 class Client_network
 {

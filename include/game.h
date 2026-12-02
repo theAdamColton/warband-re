@@ -6,6 +6,7 @@
 #define WBRE_GAME_H
 
 #include "../src/rgl/rgl_string.h"
+#include "../src/rgl/rgl_snprintf.h"
 #include "achievement_manager.h"
 #include "basic_game.h"
 #include "game_sounds.h"
@@ -55,8 +56,6 @@ class Map_event
     rglString m_18;         // 0x18
     char pad_b0[0x130 - 0xb0];
 };
-
-int rgl_snprintf(char *buf, unsigned long size, const char *fmt, ...);
 
 class Game
 {

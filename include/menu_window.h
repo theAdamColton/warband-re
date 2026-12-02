@@ -8,9 +8,20 @@
 #include "game_window.h"
 #include "rgl_window_manager.h"
 
+extern void *cur_presentation_container;
+
 class Menu_window : public Game_window
 {
   public:
+    ~Menu_window()
+    {
+        void *old = presentation;
+        cur_presentation_container = 0;
+        presentation_backup = old;
+        if (old != 0)
+            delete old;
+    }
+
     void deactivate()
     {
         rgl_window_manager.clear_all();
@@ -27,7 +38,9 @@ class Menu_window : public Game_window
     virtual void setup_menu();
 
   private:
-    void *m_150; // 0x150
+    void *m_150;               // 0x150
+    void *presentation;        // 0x158
+    void *presentation_backup; // 0x160
 };
 
 #endif

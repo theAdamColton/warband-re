@@ -61,6 +61,16 @@ ISteamUtils *SteamUtils();
 struct UserStatsStored_t;   // forward decl
 struct UserStatsReceived_t; // forward decl
 
+// One achievement entry, 192 bytes.
+struct Achievement_entry
+{
+    rglString name;                         // 0x00
+    char unknown[0x98 - sizeof(rglString)]; // 0x08
+    bool achieved;                          // 0x98
+    bool achieved_dirty;                    // 0x99
+    char unknown2[0xc0 - 0x9a];
+};
+
 class Achievement_manager
 {
   public:
@@ -84,11 +94,13 @@ class Achievement_manager
     void store_stats();
 
   private:
-    void unlock_impl(int idx, bool b);
-
-    char m_data[0x3d48];    // embedded entry array (81 * 192 + padding)
-    ISteamUserStats *m_ptr; // 0x3d48
-    bool m_flag;            // 0x3d50
+    char m_head[0x80];
+    Achievement_entry m_achievements[80]; // 0x80
+    char m_tail[0xb8];                    // 0x3c80
+    uint64_t m_server_time;               // 0x3d38
+    ISteamUser *m_user;                   // 0x3d40
+    ISteamUserStats *m_ptr;               // 0x3d48
+    bool m_flag;                          // 0x3d50
 };
 
 extern Achievement_manager achievement_manager;

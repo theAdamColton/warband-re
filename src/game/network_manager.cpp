@@ -106,6 +106,22 @@ struct Server_player_agent_data
     int f16;
 };
 
+struct Server_data_cell
+{
+    int f00;
+    int f04;
+    int f08;
+    int f0c;
+    int f10;
+    int f14;
+    int f18;
+    int f1c;
+    int f20;
+    int f24;
+    int f28;
+    int f2c;
+};
+
 class MBNetPeer
 {
   public:
@@ -119,8 +135,15 @@ struct Multiplayer_data
 {
     char pad_0[0x1a8];
     MBNetPeer players[250];
+    char pad_1_[0x158];
+    std::vector<Server_data_cell> tables_[12];
 };
 extern Multiplayer_data multiplayer_data;
+
+struct Server_network
+{
+    void reset_table_data_to_default(int const &a, int const &b);
+};
 
 struct Mission
 {
@@ -244,6 +267,8 @@ class Network_manager
     void get_add_jump_event(MPL_event &e, int const &param);
     void get_module_server_int(MPL_event &e, unsigned int const &a, int const &b);
     void get_module_client_int(MPL_event &e, unsigned int const &a, int const &b);
+    void get_change_graphics_options_event(MPL_event &e, unsigned int const &a, unsigned int const &b);
+    void ensure_server_table_size(int const &a, int const &b);
     void get_module_server_string(MPL_event &e, unsigned int const &a, rglString const &s);
     void get_module_client_string(MPL_event &e, unsigned int const &a, rglString const &s);
     void get_start_stop_using_item_event(MPL_event &e, int const &a, int const &b);
@@ -633,3 +658,26 @@ void Network_manager::get_module_server_int(MPL_event &e, unsigned int const &a,
     buffer.append_int(b, 32, 0);
     e.append_buffer(buffer);
 }
+
+void Network_manager::get_module_client_int(MPL_event &e, unsigned int const &a, int const &b)
+{
+    e.type = 7;
+    Network_buffer buffer;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, a, 7);
+    buffer.num_bits_ += 7;
+    buffer.append_int(b, 32, 0);
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_change_graphics_options_event(MPL_event &e, unsigned int const &a,
+                                                        unsigned int const &b)
+{
+    e.type = 5;
+    Network_buffer buffer;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, a, 2);
+    buffer.num_bits_ += 2;
+    buffer.append_uint(b, 1, 0);
+    e.append_buffer(buffer);
+}
+
+// ensure_server_table_size(int const&, int const&): 3 strikes (register allocation + resize overhead)

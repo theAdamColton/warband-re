@@ -5,6 +5,20 @@
 
 #include "../../include/rgl_window_manager.h"
 
+rglWidget_base::~rglWidget_base()
+{
+    if (tooltip_state == 2)
+        rgl_window_manager.set_overlay_mesh(0, true);
+    for (int i = 0; i < 10; i++)
+    {
+        if (meshes[i])
+        {
+            delete meshes[i];
+            meshes[i] = 0;
+        }
+    }
+}
+
 void rglWidget_base::add_tooltip(const rglString &text)
 {
     tooltip_text = text;

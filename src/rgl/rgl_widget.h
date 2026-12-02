@@ -7,6 +7,7 @@
 #include "rgl_vec.h"
 
 class rglFont;
+class rglMesh;
 class rglRender_context;
 
 extern unsigned long rgl_cur_msec[5]; // per timer type
@@ -248,7 +249,8 @@ class rglWidget_base
     unsigned int task_condition; // 0xe0
     unsigned int task;           // 0xe4
     rglString tooltip_text;      // 0xe8
-    char pad_180[0x19c - 0x180];
+    int tooltip_state;           // 0x180 2: showing the overlay
+    char pad_184[0x19c - 0x184];
 
   public:
     rglVec2 size;           // 0x19c
@@ -258,8 +260,9 @@ class rglWidget_base
     rglVec2 size_min;       // 0x1bc
 
   protected:
-    unsigned int flags; // 0x1c4
-    char pad_1c8[0x53];
+    unsigned int flags;  // 0x1c4
+    rglMesh *meshes[10]; // 0x1c8
+    char pad_218[3];
     bool f_21b; // 0x21b
     bool f_21c; // 0x21c
     bool f_21d; // 0x21d

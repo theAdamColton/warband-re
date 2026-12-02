@@ -132,3 +132,16 @@ void *grow_to(void *p, unsigned n)
 {
     return std::realloc(p, n);
 }
+
+// Plain defined static (not a .part/.isra clone): called directly from the same section.
+#ifndef STATIC_K
+#define STATIC_K 3
+#endif
+__attribute__((noinline)) static int local_mul(int x)
+{
+    return x * STATIC_K + 1;
+}
+int use_local(int x)
+{
+    return local_mul(x) + local_mul(x + 2);
+}

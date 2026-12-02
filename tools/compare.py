@@ -9,12 +9,12 @@ in a linked target executable (by default the pinned game binary).
   without resolving is never done, so a call to the wrong function fails.
     named symbol      -> target address of that name (symtab/dynsym/PLT)
     own function/section -> same offset inside the target function
-    compiler clone    -> a .part/.isra/.constprop/.cold piece split off this
-                         function (e.g. the assert path in .text.unlikely) is
-                         compared recursively at the address the target calls
+    compiler clone /  -> a .part/.isra/.constprop/.cold piece or defined static
+    defined static       helper in the same .o is compared recursively at the
+                         address the target calls
     .rodata / .data   -> referenced content compared (strings to NUL, merge
                          constants by entsize, otherwise up to the next anchor)
-    static / .bss     -> can't be named in a stripped target: checked for
+    undef static/.bss -> can't be named in a stripped target: checked for
                          consistency (one .o entity <-> one target address),
                          reported as an assumption
 - assert() tolerance (off with --strict): at __assert_fail call sites the
@@ -62,6 +62,7 @@ class Target:
         self.img = Image(path)
         self.by_name: dict[str, set[int]] = {}
         self._sizes: dict[str, set[int]] = {}
+        self._sizes_at: dict[int, set[int]] = {}
         for sec in self.img.section_list:
             if not isinstance(sec, SymbolTableSection):
                 continue
@@ -70,6 +71,8 @@ class Target:
                     self.by_name.setdefault(s.name, set()).add(s["st_value"])
                     if s["st_size"]:
                         self._sizes.setdefault(s.name, set()).add(s["st_size"])
+                        if s["st_info"]["type"] == "STT_FUNC":
+                            self._sizes_at.setdefault(s["st_value"], set()).add(s["st_size"])
         for addr, name in plt_names(self.img).items():
             self.by_name.setdefault(name, set()).add(addr)
         self.func_starts: dict[int, int] = {}
@@ -103,6 +106,12 @@ class Target:
         sizes = self._sizes.get(name, set())
         size = (next(iter(sizes)) if len(sizes) == 1 else None) or self.func_starts.get(addr)
         return (addr, size) if size else None
+
+    def size_at(self, ea: int) -> int | None:
+        if ea in self.func_starts:
+            return self.func_starts[ea]
+        sizes = self._sizes_at.get(ea, set())
+        return next(iter(sizes)) if len(sizes) == 1 else None
 
 
 # ------------------------------------------------------------------- .o side
@@ -233,7 +242,7 @@ class _Ctx:
     tgt: Target
     addr: int
     strict: bool
-    visited: set[str]
+    visited: dict[str, int]
     fwd: dict[tuple, int] = field(default_factory=dict)
     rev: dict[int, tuple] = field(default_factory=dict)
 
@@ -314,10 +323,15 @@ def _assert_args(fn: ObjFunc) -> tuple[set[int], set[int]]:
 
 
 def compare(
-    fn: ObjFunc, tgt: Target, addr: int, size: int, strict: bool = False, _visited: set[str] | None = None
+    fn: ObjFunc,
+    tgt: Target,
+    addr: int,
+    size: int,
+    strict: bool = False,
+    _visited: dict[str, int] | None = None,
 ) -> Result:
     res = Result(fn.name, addr)
-    c = _Ctx(res, fn, tgt, addr, strict, (_visited or set()) | {fn.name})
+    c = _Ctx(res, fn, tgt, addr, strict, {**(_visited or {}), fn.name: addr})
     orig = tgt.img.read(addr, size)
     if len(fn.code) != size:
         res.fail(f"size: ours {len(fn.code)} vs target {size}")
@@ -398,14 +412,19 @@ def _check_ref(c: _Ctx, off, sym, k, ea, where=None, tolerant=False) -> None:
         want = {addr + k}
     else:
         want = {a + k for a in tgt.by_name.get(name, ())}
+    is_local_fn = (
+        stype == "STT_FUNC"
+        and shndx != "SHN_UNDEF"
+        and (_is_clone(name) or sym["st_info"]["bind"] == "STB_LOCAL")
+    )
     if want:
         if ea not in want:
             res.fail(f"{where}: ours {name}{k:+#x}, target {tgt.name_at(ea)} ({ea:#x})")
-        elif stype == "STT_FUNC" and _is_clone(name) and shndx != "SHN_UNDEF":
-            _check_clone(c, where, fn.obj.func(name), ea - k)  # named in the target: bytes too
+        elif is_local_fn:
+            _check_clone(c, where, fn.obj._func(sym), ea - k)  # named in the target: bytes too
         return
-    if stype == "STT_FUNC" and _is_clone(name) and shndx != "SHN_UNDEF":
-        _check_clone(c, where, fn.obj.func(name), ea - k)
+    if is_local_fn:
+        _check_clone(c, where, fn.obj._func(sym), ea - k)
         return
     # Named in the .o but not in the target (stripped static): consistency only.
     if stype == "STT_FUNC" and tgt.func_starts and ea - k not in tgt.func_starts:
@@ -416,28 +435,33 @@ def _check_ref(c: _Ctx, off, sym, k, ea, where=None, tolerant=False) -> None:
 
 
 def _check_clone(c: _Ctx, where: str, clone: ObjFunc, ea: int) -> None:
-    """Compiler-split piece of this function: compare it where the target calls."""
+    """Compiler-split piece or defined static helper: compare it where the target calls."""
     res = c.res
-    if clone.name in c.visited:
+    key = clone.name or f"{clone.section}+{clone.offset:#x}"
+    _consistent(c, where, (key, 0), ea)
+    if key in c.visited:
+        if c.visited[key] != ea:
+            res.fail(f"{where}: {key} maps to {ea:#x} here but {c.visited[key]:#x} earlier")
         return
     starts = c.tgt.func_starts
     if starts and ea not in starts:
-        res.fail(f"{where}: {clone.name} -> {ea:#x} is not a known function start")
+        res.fail(f"{where}: {key} -> {ea:#x} is not a known function start")
         return
-    sub = compare(clone, c.tgt, ea, len(clone.code), c.strict, c.visited)
-    c.visited.add(clone.name)
-    if not starts:
-        res.assumptions.append(f"{where}: {clone.name} assumed at {ea:#x} (not named in target)")
+    size = c.tgt.size_at(ea) or len(clone.code)
+    sub = compare(clone, c.tgt, ea, size, c.strict, c.visited)
+    c.visited[key] = ea
+    if not starts and clone.name not in c.tgt.by_name:
+        res.assumptions.append(f"{where}: {key} assumed at {ea:#x} (not named in target)")
     for f in sub.flags:
         res.flag(f)
-    res.assumptions += [f"{clone.name}: {a}" for a in sub.assumptions]
+    res.assumptions += [f"{key}: {a}" for a in sub.assumptions]
     for p in sub.problems:
         if sub.status == "MISMATCH":
-            res.fail(f"{clone.name} @ {ea:#x}: {p}")
+            res.fail(f"{key} @ {ea:#x}: {p}")
         else:
-            res.problems.append(f"{clone.name} @ {ea:#x}: {p}")
+            res.problems.append(f"{key} @ {ea:#x}: {p}")
     if sub.diff:
-        res.diff += [f"  [{clone.name} @ {ea:#x}]", *sub.diff]
+        res.diff += [f"  [{key} @ {ea:#x}]", *sub.diff]
 
 
 def _consistent(c: _Ctx, where, key, ea) -> None:

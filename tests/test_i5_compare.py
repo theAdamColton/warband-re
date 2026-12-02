@@ -257,3 +257,31 @@ def test_same_section_clone_body_compared(built):
     res = _run(tgt, _cc(d, "grow", "-DGROW=3"), "_Z7reserveP3Bufj")
     assert res.status == "MISMATCH"
     assert any("reserveP3Bufj.part" in p for p in res.problems), compare.render(res)
+
+
+def test_same_section_static_body_compared(built, tmp_path):
+    """Defined static helpers (non-clone STB_LOCAL) called by a function must match
+    byte-for-byte in both unstripped targets and stripped targets like the game binary."""
+    d, tgt = built
+    base_obj = compare.ObjFile(d / "base.o")
+    local_syms = [
+        s.name for s in base_obj.syms if "local_mul" in s.name and s["st_info"]["type"] == "STT_FUNC"
+    ]
+    assert local_syms and all(not compare._is_clone(n) for n in local_syms), local_syms
+    assert _run(tgt, d / "base.o", "_Z9use_locali").status == "MATCH"
+
+    mut = _cc(d, "static_k", "-DSTATIC_K=5")
+    # Unstripped target: _ZL9local_muli is in .symtab, body still checked.
+    res = _run(tgt, mut, "_Z9use_locali")
+    assert res.status == "MISMATCH", compare.render(res)
+    assert any("local_mul" in p for p in res.problems), compare.render(res)
+    # Stripped target (matches mb_warband_linux: .dynsym only, no static symbol).
+    stripped = tmp_path / "target_stripped"
+    stripped.write_bytes((d / "target").read_bytes())
+    subprocess.run(["strip", "--strip-all", str(stripped)], check=True)
+    stgt = compare.Target(stripped)
+    assert all(n not in stgt.by_name for n in local_syms)
+    assert _run(stgt, d / "base.o", "_Z9use_locali").status == "MATCH"
+    sres = _run(stgt, mut, "_Z9use_locali")
+    assert sres.status == "MISMATCH", compare.render(sres)
+    assert any("local_mul" in p for p in sres.problems), compare.render(sres)

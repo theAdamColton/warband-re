@@ -4,8 +4,14 @@
 #define WBRE_RGL_WIDGET_H
 
 #include "rgl_string.h"
+#include "rgl_vec.h"
+
+class rglFont;
 
 extern unsigned long rgl_cur_msec[5]; // per timer type
+extern rglFont *rgl_default_font;
+
+extern float rgl_measure_text_width(float scale, const rglFont *font, const rglString *text);
 
 enum rglWindow_event
 {
@@ -24,6 +30,24 @@ class rglWidget_base
         color_animating = true;
         anim_start_msec = rgl_cur_msec[timer_type];
         color_anim_source = color;
+    }
+
+    void start_size_animation(float duration, const rglVec2 &target)
+    {
+        size_anim_duration = duration;
+        size_anim_start_msec = rgl_cur_msec[size_timer_type];
+        size_anim_target = target;
+        size_animating = true;
+        size_anim_source = size;
+    }
+
+    void start_position_animation(float duration, const rglVec2 &target)
+    {
+        position_anim_duration = duration;
+        position_anim_start_msec = rgl_cur_msec[position_timer_type];
+        position_anim_target = target;
+        position_animating = true;
+        position_anim_source = position;
     }
 
     void add_tooltip(const rglString &text);
@@ -83,6 +107,37 @@ class rglWidget_base
     {
         return 0;
     }
+    virtual void _vpad20() {}
+    virtual void _vpad21() {}
+    virtual void _vpad22() {}
+    virtual void _vpad23() {}
+    virtual void _vpad24() {}
+    virtual void _vpad25() {}
+    virtual void _vpad26() {}
+    virtual void _vpad27() {}
+    virtual void _vpad28() {}
+    virtual void _vpad29() {}
+    virtual void _vpad30() {}
+    virtual void _vpad31() {}
+    virtual void _vpad32() {}
+    virtual void _vpad33() {}
+    virtual void _vpad34() {}
+    virtual void _vpad35() {}
+    virtual void _vpad36() {}
+    virtual void _vpad37() {}
+    virtual void _vpad38() {}
+    virtual void _vpad39() {}
+    virtual void focus_released();
+    virtual void _vpad40() {}
+    virtual void _vpad41() {}
+    virtual void focus_obtained();
+    virtual void _vpad42() {}
+    virtual void _vpad43() {}
+    virtual void _vpad44() {}
+    virtual void _vpad45() {}
+    virtual void _vpad46() {}
+    virtual void _vpad47() {}
+    virtual float get_text_width() const;
 
     bool mark_highlight() const
     {
@@ -163,31 +218,52 @@ class rglWidget_base
     char pad_8[0x10];              // vptr occupies 0x00-0x08
     int timer_type;                // 0x18
     unsigned long anim_start_msec; // 0x20
-    char pad_28[0x78 - 0x28];
-    float color_anim_duration; // 0x78
-    char pad_7c[0xa0 - 0x7c];
+    char pad_28[0x58 - 0x28];
+    int size_timer_type; // 0x58
+    char pad_5c[0x60 - 0x5c];
+    unsigned long size_anim_start_msec; // 0x60
+    int position_timer_type;            // 0x68
+    char pad_6c[0x70 - 0x6c];
+    unsigned long position_anim_start_msec; // 0x70
+    float color_anim_duration;              // 0x78
+    char pad_7c[0x88 - 0x7c];
+    float size_anim_duration;       // 0x88
+    float position_anim_duration;   // 0x8c
+    rglVec2 position_anim_target;   // 0x90
+    rglVec2 size_anim_target;       // 0x98
     unsigned int color_anim_target; // 0xa0
-    char pad_a4[0xc0 - 0xa4];
+    char pad_a4[0xb0 - 0xa4];
+    rglVec2 position_anim_source;   // 0xb0
+    rglVec2 size_anim_source;       // 0xb8
     unsigned int color_anim_source; // 0xc0
     char pad_c4[0xd0 - 0xc4];
     bool color_animating; // 0xd0
-    char pad_d1[0xd8 - 0xd1];
+    char pad_d1[0xd4 - 0xd1];
+    bool size_animating;     // 0xd4
+    bool position_animating; // 0xd5
+    char pad_d6[0xd8 - 0xd6];
     unsigned int events; // 0xd8
     char pad_dc[0xe0 - 0xdc];
     unsigned int task_condition; // 0xe0
     unsigned int task;           // 0xe4
     rglString tooltip_text;      // 0xe8
-    char pad_180[0x1c4 - 0x180];
+    char pad_180[0x19c - 0x180];
+    rglVec2 size;     // 0x19c
+    rglVec2 position; // 0x1a4
+    char pad_1ac[0x1c4 - 0x1ac];
 
   protected:
     unsigned int flags; // 0x1c4
     char pad_1c8[0x222 - 0x1c8];
     bool highlighted; // 0x222
-    char pad_223[0x230 - 0x223];
+    char pad_223[0x228 - 0x223];
+    rglFont *m_font; // 0x228
 
   private:
     rglString text; // 0x230
-    char pad_2c8[0x2d8 - 0x2c8];
+    char pad_2c8[0x2d0 - 0x2c8];
+    float m_font_size; // 0x2d0
+    char pad_2d4[0x2d8 - 0x2d4];
     bool text_is_password; // 0x2d8
     char pad_2d9[0x2e0 - 0x2d9];
     unsigned int color;           // 0x2e0

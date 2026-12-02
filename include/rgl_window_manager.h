@@ -7,6 +7,8 @@
 
 #include "../src/rgl/rgl_string.h"
 
+class rglWidget_base;
+
 struct rglWindow_manager
 {
     // Add a line to the on-screen message log.
@@ -16,8 +18,8 @@ struct rglWindow_manager
     void build_debug_objects_mesh();
     void clear_all();
 
-    char pad_0[0x18]; // 0x00
-    void *m_18;       // 0x18
+    char pad_0[0x18];     // 0x00
+    rglWidget_base *m_18; // 0x18 focused widget
     char pad_20[0xc3c - 0x20];
     int m_client_height;          // 0xc3c
     char pad_c40[0xc48 - 0xc40];  // 0xc40

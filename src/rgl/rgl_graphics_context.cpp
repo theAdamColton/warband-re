@@ -141,66 +141,9 @@ void rglGraphics_context::update_supported_postfx_msaa_array()
 // Shared tail-call target for set_sampler_state and set_diffuse_texture_earlyz:
 // binds a texture and configures sampler state from the SamplerState table entry.
 // 521B in the target; not yet in scope for the gate (no symbol).
-extern "C"
-{
-    void glBindTexture(unsigned int target, unsigned int texture);
-    void glTexParameteri(unsigned int target, unsigned int pname, int param);
-    void glTexEnvf(unsigned int target, unsigned int pname, float param);
-    void glTexParameterf(unsigned int target, unsigned int pname, float param);
-}
-extern void (*__glewActiveTexture)(unsigned int);
-unsigned int d3d_texture_address_mode_to_gl_texture_address_mode(int);
-
+// Defined at 0xe4da20 in the original TU; forward-declared so set_sampler_state tail-calls it.
 static void set_texture_sampler(rglGraphics_context *ctx, int unit, int handle, SamplerState *state,
-                                unsigned int flags)
-{
-    unsigned int *s = (unsigned int *)state;
-    (*__glewActiveTexture)((unsigned int)unit + 0x84c0);
-    glBindTexture(0x84c0, (unsigned int)handle);
-    if (s[2] == 0 || (flags & 1) != 0)
-    {
-        if (s[0] < 2)
-            glTexParameteri(0x84c0, 0x2801, 0x2600);
-        else if (s[0] == 2)
-            glTexParameteri(0x84c0, 0x2801, 0x2601);
-        else if (s[0] == 3)
-        {
-            glTexParameteri(0x84c0, 0x2801, 0x2601);
-            glTexParameterf(*(float *)(ctx + 0xf0), 0x84c0, 0x84fe);
-        }
-    }
-    else
-    {
-        if (s[0] == 3)
-        {
-            glTexParameteri(0x84c0, 0x2801, 0x2703);
-            glTexParameterf(*(float *)(ctx + 0xf0), 0x84c0, 0x84fe);
-        }
-        else if (s[0] == 1)
-            glTexParameteri(0x84c0, 0x2801, 0x2701);
-        else if (s[0] == 2)
-            glTexParameteri(0x84c0, 0x2801, 0x2703);
-        else if (s[0] == 3)
-        {
-            glTexParameteri(0x84c0, 0x2801, 0x2703);
-            glTexParameterf(*(float *)(ctx + 0xf0), 0x84c0, 0x84fe);
-        }
-    }
-    unsigned int t = s[1];
-    if (t < 2)
-        glTexParameteri(0x84c0, 0x2800, 0x2600);
-    else if (t == 2)
-        glTexParameteri(0x84c0, 0x2800, 0x2601);
-    else if (t == 3)
-    {
-        glTexParameteri(0x84c0, 0x2800, 0x2601);
-        glTexParameterf(*(float *)(ctx + 0xf0), 0x84c0, 0x84fe);
-    }
-    unsigned int am = d3d_texture_address_mode_to_gl_texture_address_mode((int)s[3]);
-    glTexParameteri(0x84c0, 0x2802, (int)am);
-    glTexParameteri(0x84c0, 0x2803, (int)am);
-    glTexEnvf(s[5], 0x8500, 1.0f);
-}
+                                unsigned int flags);
 
 void rglGraphics_context::set_sampler_state(int unit, int handle, SamplerState *state, unsigned int flags)
 {

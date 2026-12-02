@@ -1099,22 +1099,6 @@ class Agent_group
     void *class_data; // 0x08 base of class entries (0x10c0 stride)
 };
 
-static void recompute_class_leader_event(int *, int *, int *);
-
-// WBRE_WIP _ZN11Agent_group25set_class_leader_agent_idERKiS1_: logic matches; mode check encoding (sub/cmp/jbe vs cmp/jbe) and cold-block placement differ
-void Agent_group::set_class_leader_agent_id(const int &class_idx, const int &agent_id)
-{
-    int *entry = (int *)((char *)class_data + (long)class_idx * 0x10c0);
-    if (agent_id == *entry)
-        return;
-    *entry = agent_id;
-    if (agent_id != -1)
-        *(int *)((char *)entry + 0x5c) = agent_id;
-    if ((unsigned)(basic_game.mode - 2) <= 1 || field_0 > 0xf9)
-        return;
-    recompute_class_leader_event((int *)this, (int *)&class_idx, (int *)&agent_id);
-}
-
 bool Agent_group::is_valid_group()
 {
     if (!basic_game.mode)

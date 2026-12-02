@@ -57,9 +57,12 @@ class ISteamUtils
     virtual uint32_t GetAppID() = 0;
 };
 
-ISteamUserStats *SteamUserStats();
-ISteamUser *SteamUser();
-ISteamUtils *SteamUtils();
+extern "C"
+{
+    ISteamUserStats *SteamUserStats();
+    ISteamUser *SteamUser();
+    ISteamUtils *SteamUtils();
+}
 
 struct UserStatsStored_t;   // forward decl
 struct UserStatsReceived_t; // forward decl

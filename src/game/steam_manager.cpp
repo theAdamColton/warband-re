@@ -16,7 +16,7 @@ class ISteamGameServer
     virtual void f6() = 0;
     virtual bool BIsSecure() = 0;
 };
-ISteamGameServer *SteamGameServer();
+extern "C" ISteamGameServer *SteamGameServer();
 
 struct GSClientApprove_t
 {

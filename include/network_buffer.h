@@ -16,7 +16,7 @@ inline void append_bits_from_uint32_to_buffer(unsigned int *buffer, int &pos, un
                                               unsigned int const &bits)
 {
     unsigned int word = pos >> 5;
-    int shift = pos & 0x1f;
+    unsigned int shift = pos & 0x1f;
     if (shift == 0)
         buffer[word] = value;
     else
@@ -39,20 +39,14 @@ inline void append_bits_from_uint32_to_buffer(unsigned int *buffer, int &pos, un
 class Network_buffer
 {
   public:
-    void ensure_capacity(int bits)
+    // Grows the storage (doubling) until it holds needed bits.
+    void ensure_capacity(int const &needed)
     {
-        if (num_bits_ + bits > capacity_bits_)
-            grow(num_bits_ + bits);
-    }
-
-    void grow(int needed)
-    {
+        if (needed > capacity_bits_)
         {
-            int cap = capacity_bits_;
-            while (needed > cap)
-                cap += cap;
-            capacity_bits_ = cap;
-            unsigned char *p = new unsigned char[cap >> 3];
+            while (needed > capacity_bits_)
+                capacity_bits_ += capacity_bits_;
+            unsigned char *p = new unsigned char[capacity_bits_ >> 3];
             int bytes = num_bits_ >> 3;
             if (num_bits_ & 7)
                 bytes++;
@@ -66,7 +60,7 @@ class Network_buffer
 
     void append_int(int const &value, int const &bits, int const &offset)
     {
-        ensure_capacity(bits);
+        ensure_capacity(num_bits_ + bits);
         unsigned int nbits = bits;
         if (offset != 0)
         {
@@ -83,7 +77,7 @@ class Network_buffer
 
     void append_uint(unsigned int const &value, int const &bits, int const &offset)
     {
-        ensure_capacity(bits);
+        ensure_capacity(num_bits_ + bits);
         unsigned int nbits = bits;
         if (offset != 0)
         {
@@ -97,7 +91,7 @@ class Network_buffer
 
     void append_uint16(unsigned short const &value, int const &bits, int const &offset)
     {
-        ensure_capacity(bits);
+        ensure_capacity(num_bits_ + bits);
         unsigned int nbits = bits;
         if (offset != 0)
         {
@@ -108,6 +102,33 @@ class Network_buffer
         {
             unsigned int v = value;
             append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, v, nbits);
+        }
+        num_bits_ += bits;
+    }
+
+    // Variable-length index: 4-bit groups, each followed by a continue bit.
+    void append_table_index_adder(int const &value)
+    {
+        int bits = 5;
+        for (unsigned int t = value; t > 15; t >>= 4)
+            bits += 5;
+        ensure_capacity(num_bits_ + bits);
+        unsigned int v = value;
+        const unsigned int four = 4;
+        const unsigned int one = 1;
+        const unsigned int zero = 0;
+        bool more = true;
+        while (more)
+        {
+            append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, v, four);
+            v >>= 4;
+            if (v != 0)
+                append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, one, one);
+            else
+            {
+                append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, zero, one);
+                more = false;
+            }
         }
         num_bits_ += bits;
     }

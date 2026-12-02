@@ -88,6 +88,7 @@ class Agent
     int attack_control_to_attack_dir(unsigned int) const;
     int is_attack_parried_action(const int &action) const;
     void get_force_weapon_type(bool *melee, bool *ranged);
+    float move_speed() const;
     int is_attack_blocked_action(const int &action) const;
     int get_default_class() const;
     void clear_special_class();
@@ -201,7 +202,9 @@ class Agent
     char pad_a08[0xa10 - 0xa08];      // 0x0a08
     int field_a10;                    // 0x0a10 nonzero: the off hand holds nothing usable
     int alternate_mode[4];            // 0x0a14 per slot: use the item's alternative (next) kind
-    char pad_a24[0xa38 - 0xa24];      // 0x0a24
+    char pad_a24[0xa30 - 0xa24];      // 0x0a24
+    float equipment_weight;           // 0x0a30 total weight carried
+    char pad_a34[0xa38 - 0xa34];      // 0x0a34
     Agent_input_subobj *input;        // 0x0a38
     char pad_a40[0xa78 - 0xa40];      // 0x0a40
     int field_a78;                    // 0x0a78

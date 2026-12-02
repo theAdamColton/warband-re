@@ -636,6 +636,18 @@ void Agent::get_force_weapon_type(bool *melee, bool *ranged)
     }
 }
 
+// Speed factor from encumbrance: 1 - 0.08 * weight / (strength + 10), at
+// least 0; horses always move at full speed.
+float Agent::move_speed() const
+{
+    if (type == 1)
+        return 1.0f;
+    float speed = 1.0f - equipment_weight * 0.08f / (float)(cur_game->troop_kinds[troop_no].strength + 10);
+    if (speed < 0.0f)
+        speed = 0.0f;
+    return speed;
+}
+
 // Parried reaction actions. GCC folds the comparisons into three bit tests
 // and the value 128 test; the order of the comparisons is what reproduces the
 // target's placement of those tests.

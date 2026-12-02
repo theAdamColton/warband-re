@@ -17,7 +17,9 @@ struct Troop_kind
 {
     char pad_0[0x268];
     unsigned long long flags; // 0x268 troop flags (0x10 hero)
-    char pad_a[0x29c - 0x270];
+    char pad_a[0x290 - 0x270];
+    int strength; // 0x290
+    char pad_294[0x29c - 0x294];
     int f29c; // 0x29c
     int f2a0; // 0x2a0
     char pad_c[0x2d8 - 0x2a4];

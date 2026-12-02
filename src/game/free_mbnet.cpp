@@ -3,7 +3,13 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <unistd.h>
+
+struct MBNetAddress
+{
+    char pad[0x10];
+};
 
 extern "C"
 {
@@ -33,3 +39,5 @@ extern "C"
         return 0;
     }
 }
+
+int mbnet_socket_create_tcp(const MBNetAddress *);

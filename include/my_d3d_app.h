@@ -22,6 +22,8 @@ class CMyD3DApplication : public CD3DApplication
     bool FinalCleanup();
     void launch_game();
     void update_graphic_settings();
+    bool InvalidateDeviceObjects_Imp();
+    bool RestoreDeviceObjects_Imp();
 };
 
 #endif

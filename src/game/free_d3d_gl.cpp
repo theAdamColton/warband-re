@@ -10,3 +10,5 @@ unsigned int d3d_blend_to_gl_blend(_D3DBLEND blend)
         return 1;
     return table[i];
 }
+
+unsigned int d3d_texture_address_mode_to_gl_texture_address_mode(_D3DTEXTUREADDRESS);

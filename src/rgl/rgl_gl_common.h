@@ -176,11 +176,16 @@ struct _D3DCMPFUNC
 {
     int value;
 };
+struct _D3DTEXTUREADDRESS
+{
+    int value;
+};
 
 // D3D enum -> GL enum bridges (defined by the D3D translation unit).
 unsigned int d3d_blend_to_gl_blend(_D3DBLEND);
 unsigned int d3d_blend_op_to_gl_blend_op(_D3DBLENDOP);
 unsigned int d3d_comp_func_to_gl_comp_func(_D3DCMPFUNC);
+unsigned int d3d_texture_address_mode_to_gl_texture_address_mode(_D3DTEXTUREADDRESS);
 
 // Reads the windowed/fullscreen and backbuffer-format application settings.
 void application_get_settings(bool *, _D3DFORMAT *);

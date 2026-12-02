@@ -5,6 +5,8 @@
 // WBRE_WIP _ZN17CMyD3DApplicationD1Ev: destructor requires member layout
 // WBRE_WIP _ZN17CMyD3DApplicationD2Ev: destructor requires member layout
 
+CMyD3DApplication application;
+
 void CMyD3DApplication::launch_game() {}
 
 int CMyD3DApplication::FindBestFullscreenMode(bool, bool)
@@ -34,4 +36,10 @@ bool CMyD3DApplication::Render()
 {
     neosmart::SetEvent(hEvent_directx);
     return false;
+}
+
+void refresh_video_memory_Imp()
+{
+    application.InvalidateDeviceObjects_Imp();
+    application.RestoreDeviceObjects_Imp();
 }

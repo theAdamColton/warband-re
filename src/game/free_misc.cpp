@@ -24,6 +24,13 @@ struct hkVector4f
 
 hkVector4f get_hk_vec(const rglVec3 &v);
 
+// --- move_speed_map ---
+
+float move_speed_map(float a, float b)
+{
+    return a * (1.5f - (1.0f - b) * a) / 1.5f;
+}
+
 // --- failedAssert ---
 
 void failedAssert(const char *file, unsigned int line, const char *msg)

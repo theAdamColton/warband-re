@@ -165,6 +165,17 @@ bool Party::can_hide()
     return true;
 }
 
+// Map sight radius: the module's base range scaled by 10% per Spotting level
+// (skill 13), halved at night (before 4:00 or from 20:00).
+float Party::seeing_range()
+{
+    float range = (get_skill_level(13) * 0.1f + 1.0f) * module_ini_options.f_a8;
+    float hour = fmodf((float)(long long)rgl_cur_msec[1] / 100000.0f, 24.0f);
+    if (!(hour >= 4.0f && hour < 20.0f))
+        range *= 0.5f;
+    return range;
+}
+
 // Members of the given kind over all stacks (see count_members_in_stack).
 int Party::count_members(int kind) const
 {

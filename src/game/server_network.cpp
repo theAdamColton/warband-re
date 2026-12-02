@@ -51,6 +51,7 @@ class Server_network
     void add_auth_code(const int &code);
     bool is_auth_code_valid(const int &code);
     void broadcast_event_to_players_on_map(const MPL_event &event);
+    void broadcast_event_to_players_on_map_except_player(const MPL_event &event, const int &except);
     void broadcast_event_to_all_players(const MPL_event &event);
     float get_network_player_priority_multiplier(const int &a, const int &b) const;
     void process_viewing_presentation_event(const int &player_idx, const unsigned int &value);
@@ -178,6 +179,16 @@ bool Server_network::can_view_message(const int &sender, const int &receiver)
     if (r.status == 2 && r.team_chat_state == 1)
         return !(cur_mission->agents.is_valid(r.agent_no) && cur_mission->agents[r.agent_no].is_alive());
     return false;
+}
+
+void Server_network::broadcast_event_to_players_on_map_except_player(const MPL_event &event,
+                                                                     const int &except)
+{
+    for (int i = 1; i < 250; i++)
+    {
+        if (except != i)
+            network_players[i].add_event_to_send(event);
+    }
 }
 
 // Queue an event for every player slot but the server's own (0), skipping

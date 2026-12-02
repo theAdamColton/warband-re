@@ -65,6 +65,7 @@ class rglString
     void get_no_extension(rglString &out, char c) const;
     void get_no_path(rglString &out, const rglString &sep) const;
     rglString get_url_decoded() const;
+    rglString get_url_encoded(const bool &keep_query) const noexcept;
     bool has_more_tokens();
     void move_cursor_to_next_char(const char &c);
     void next_token_str(rglString &out);

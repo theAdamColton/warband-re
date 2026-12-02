@@ -232,3 +232,74 @@ rglString &rglString::operator=(const char *other)
         data[len] = 0;
     cursor = 0;
 }
+
+// Characters kept verbatim by get_url_encoded: a 256-entry table that the
+// original indexes with a (signed) char through its midpoint.
+namespace
+{
+template <int... I> struct Index_seq
+{
+};
+template <int N, int... I> struct Make_index_seq : Make_index_seq<N - 1, N - 1, I...>
+{
+};
+template <int... I> struct Make_index_seq<0, I...>
+{
+    typedef Index_seq<I...> type;
+};
+
+constexpr char url_table_entry(int j)
+{
+    return j < 128 ? (j < 50 || (j >= 64 && j < 102))
+                   : ((j >= 128 + '0' && j <= 128 + '9') || (j >= 128 + 'A' && j <= 128 + 'Z') ||
+                      (j >= 128 + 'a' && j <= 128 + 'z'));
+}
+
+struct Url_table
+{
+    char v[256];
+    template <int... I> constexpr Url_table(Index_seq<I...>) : v{url_table_entry(I)...} {}
+};
+
+const Url_table url_table((Make_index_seq<256>::type()));
+} // namespace
+
+rglString rglString::get_url_encoded(const bool &keep_query) const noexcept
+{
+    if (length > 0)
+    {
+        const char hex[17] = "0123456789ABCDEF";
+        const char *p = data;
+        char *out = new char[length * 3];
+        const char *end = p + length;
+        char *o = out;
+        if (keep_query)
+        {
+            for (; p < end; p++)
+            {
+                *o++ = *p;
+                if (*p == '?')
+                {
+                    p++;
+                    break;
+                }
+            }
+        }
+        for (; p < end; p++)
+        {
+            if ((url_table.v + 128)[*p])
+                *o++ = *p;
+            else
+            {
+                *o++ = '%';
+                *o++ = hex[*p >> 4];
+                *o++ = hex[*p & 15];
+            }
+        }
+        *o = 0;
+        rglString tmp(out);
+        delete[] out;
+        return rglString(tmp);
+    }
+    return rglString(*this);
+}

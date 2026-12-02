@@ -135,6 +135,33 @@ bool TiXmlDeclaration::Accept(TiXmlVisitor *visitor) const
     return visitor->Visit(*this);
 }
 
+// WBRE_WIP _ZNK16TiXmlDeclaration6CopyToEPS_: needed by matching operator=; 4B register scheduling diff
+void TiXmlDeclaration::CopyTo(TiXmlDeclaration *other) const
+{
+    const char *s = value.c_str();
+    other->value.assign(s, strlen(s));
+    other->userData = userData;
+    other->cursor = cursor;
+    other->version.assign(version.c_str(), version.size());
+    other->encoding.assign(encoding.c_str(), encoding.size());
+    other->standalone.assign(standalone.c_str(), standalone.size());
+}
+
+TiXmlDeclaration &TiXmlDeclaration::operator=(const TiXmlDeclaration &copy)
+{
+    TiXmlDeclaration *node = static_cast<TiXmlDeclaration *>(firstChild);
+    while (node)
+    {
+        TiXmlDeclaration *next = static_cast<TiXmlDeclaration *>(node->next);
+        delete node;
+        node = next;
+    }
+    firstChild = 0;
+    lastChild = 0;
+    copy.CopyTo(this);
+    return *this;
+}
+
 bool TiXmlUnknown::Accept(TiXmlVisitor *visitor) const
 {
     return visitor->Visit(*this);

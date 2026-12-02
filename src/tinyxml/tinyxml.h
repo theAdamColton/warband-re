@@ -162,27 +162,27 @@ class TiXmlNode : public TiXmlBase
     {
         return 0;
     }
-    TiXmlDocument *ToDocument()
+    virtual TiXmlDocument *ToDocument()
     {
         return 0;
     }
-    TiXmlElement *ToElement()
+    virtual TiXmlElement *ToElement()
     {
         return 0;
     }
-    TiXmlComment *ToComment()
+    virtual TiXmlComment *ToComment()
     {
         return 0;
     }
-    TiXmlUnknown *ToUnknown()
+    virtual TiXmlUnknown *ToUnknown()
     {
         return 0;
     }
-    TiXmlText *ToText()
+    virtual TiXmlText *ToText()
     {
         return 0;
     }
-    TiXmlDeclaration *ToDeclaration()
+    virtual TiXmlDeclaration *ToDeclaration()
     {
         return 0;
     }
@@ -385,6 +385,9 @@ class TiXmlUnknown : public TiXmlNode
     ~TiXmlUnknown() {}
 };
 
+// WBRE_WIP _ZN16TiXmlDeclarationD1Ev: compiler branch ordering for TiXmlString member destruction
+// WBRE_WIP _ZN16TiXmlDeclarationD0Ev: same as D1 (compiler branch ordering)
+// WBRE_WIP _ZN16TiXmlDeclarationD2Ev: same as D1 (merged for trivial base dtor)
 class TiXmlDeclaration : public TiXmlNode
 {
   public:
@@ -396,7 +399,16 @@ class TiXmlDeclaration : public TiXmlNode
     {
         return this;
     }
-    bool Accept(TiXmlVisitor *visitor) const;
+    virtual void Print(FILE *cfile, int depth) const
+    {
+        Print(cfile, depth, 0);
+    }
+    virtual TiXmlNode *Clone() const;
+    virtual bool Accept(TiXmlVisitor *visitor) const;
+    virtual void Print(FILE *cfile, int depth, TiXmlString *str) const;
+    void CopyTo(TiXmlDeclaration *other) const;
+    TiXmlDeclaration &operator=(const TiXmlDeclaration &copy);
+    ~TiXmlDeclaration() {}
 
   private:
     TiXmlString version;    // 0x50

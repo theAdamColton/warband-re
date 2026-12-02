@@ -10,18 +10,17 @@
 
 // Steam callback payload structures.
 
-struct UserAchievementStored_t
-{
-    uint32_t m_nGameID;
-    int32_t m_bReserved1;
-    int32_t m_eResult;
-    int32_t m_bReserved2;
-    int32_t m_nAchievementID;
-    char m_pchDescription[128];
-};
-
 // Steam packs callback structs to 4 bytes on Linux.
 #pragma pack(push, 4)
+struct UserAchievementStored_t
+{
+    uint64_t m_nGameID;              // 0x00
+    bool m_bGroupAchievement;        // 0x08
+    char m_rgchAchievementName[128]; // 0x09
+    uint32_t m_nCurProgress;         // 0x8c
+    uint32_t m_nMaxProgress;         // 0x90
+};
+
 struct UserStatsReceived_t
 {
     uint64_t m_nGameID;     // 0x00

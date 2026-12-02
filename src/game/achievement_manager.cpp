@@ -93,6 +93,24 @@ void Achievement_manager::OnUserStatsReceived(UserStatsReceived_t *r)
     }
 }
 
+void Achievement_manager::OnAchievementStored(UserAchievementStored_t *s)
+{
+    char buf[128];
+    if (s->m_nGameID != m_game_id)
+        return;
+    if (s->m_nMaxProgress == 0)
+    {
+        snprintf(buf, sizeof buf, "Achievement '%s' unlocked!", s->m_rgchAchievementName);
+        rgl_log.write(buf);
+    }
+    else
+    {
+        snprintf(buf, sizeof buf, "Achievement '%s' progress callback, (%d,%d)\n", s->m_rgchAchievementName,
+                 s->m_nCurProgress, s->m_nMaxProgress);
+        rgl_log.write(buf);
+    }
+}
+
 bool Achievement_manager::request_stats()
 {
     if (!SteamUserStats())

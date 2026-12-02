@@ -63,6 +63,7 @@ ISteamUtils *SteamUtils();
 
 struct UserStatsStored_t;   // forward decl
 struct UserStatsReceived_t; // forward decl
+struct UserAchievementStored_t;
 
 // One achievement entry, 192 bytes.
 struct Achievement_entry
@@ -91,6 +92,7 @@ class Achievement_manager
     void initialize();
     int get_achievement_stat_of_bool_array(int a, int b);
     void OnUserStatsStored(UserStatsStored_t *s);
+    void OnAchievementStored(UserAchievementStored_t *s);
     void OnUserStatsReceived(UserStatsReceived_t *r);
     int get_sum_of_bool_array(int a);
     ~Achievement_manager();

@@ -257,6 +257,13 @@ class Network_manager
     char pad_2d8[0x3a8 - 0x2d8]; // 0x2d8 to end
 };
 
+int Network_manager::get_new_session_id() const
+{
+    vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+    int v = (vc_rand_seed >> 16) & 0x7fff;
+    return v % 4000 + 1;
+}
+
 void Network_manager::disconnect()
 {
     connected = false;

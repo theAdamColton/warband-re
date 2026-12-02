@@ -92,6 +92,88 @@ class Agent
     bool do_predict_movement() const;
     bool camera_attachable();
     void check_for_sprinting();
+    // Classify an attack action id: which is 0 or 1 within its action pair (-1
+    // for a non-attack action), type is the attack class 1..3 (0 if none).
+    static void get_attack_action_info(const int &action, int &which, int &type)
+    {
+        which = -1;
+        type = 0;
+        switch (action)
+        {
+        case 200:
+        case 220:
+        case 255:
+        case 270:
+        case 280:
+        case 305:
+            type = 1;
+            which = 0;
+            return;
+        case 201:
+        case 221:
+        case 256:
+        case 271:
+        case 281:
+        case 306:
+            type = 1;
+            which = 1;
+            return;
+        case 205:
+        case 225:
+        case 260:
+        case 275:
+        case 285:
+        case 300:
+            type = 2;
+            which = 0;
+            return;
+        case 206:
+        case 226:
+        case 261:
+        case 276:
+        case 286:
+        case 301:
+            type = 2;
+            which = 1;
+            return;
+        case 210:
+        case 235:
+        case 265:
+        case 290:
+        case 478:
+        case 484:
+            type = 3;
+            which = 0;
+            return;
+        case 211:
+        case 236:
+        case 266:
+        case 291:
+        case 479:
+        case 485:
+            type = 3;
+            which = 1;
+            return;
+        case 215:
+        case 230:
+        case 240:
+        case 245:
+        case 250:
+        case 295:
+        case 489:
+            which = 0;
+            return;
+        case 216:
+        case 231:
+        case 241:
+        case 246:
+        case 251:
+        case 296:
+        case 490:
+            which = 1;
+            return;
+        }
+    }
     void check_cheer();
     int is_attack_blocked_action(const int &action) const;
     int get_default_class() const;

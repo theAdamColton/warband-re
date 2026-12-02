@@ -9,6 +9,7 @@
 
 #include "../../include/rgl_math.h"
 #include "rgl_scene.h"
+#include "rgl_string.h"
 #include "rgl_texture.h"
 
 class rglIO_Stream;
@@ -119,7 +120,7 @@ class rglEntity
     {
         return 0;
     }
-    virtual const char *entity_type_name() const;
+    virtual rglString entity_type_name() const;
     virtual void start();
     virtual void compute_radius();
     virtual const float *radius() const

@@ -231,7 +231,7 @@ def pick_batch(
             continue
 
         # Adaptive batch size by tier if not explicitly overridden
-        bsz = batch_size or (10 if max_sz <= 60 else (6 if max_sz <= 150 else 4))
+        bsz = batch_size or (10 if max_sz <= 60 else (6 if max_sz <= 150 else (3 if max_sz <= 300 else 2)))
 
         scored = []
         for (ar, cl), fns in by_cls.items():
@@ -340,15 +340,74 @@ def build_prompt(
 ## Hard Rules (follow strictly for maximum speed)
 1. **Work smallest-first and protect existing matches.** Read existing files for `{cls}` first. Never move or rewrite already-MATCHing base-class methods (only add missing fields/declarations) — modifying an existing base method triggers cascading regressions across other TUs.
 2. **Binding rule:** `weak` -> inline in a header (headers compile standalone: include what you use); `global` -> out-of-line in a `.cpp`.
-3. **Inner loop:** Run `uv run tools/gate.py --fix <changed_files>` after every edit (auto-formats + compiles + diffs in <1s).
+3. **Inner loop & checkpoints:** Run `uv run tools/gate.py --fix <changed_files>` after every edit (auto-formats + compiles + diffs in <1s). As soon as a function matches and `gate.py --fix <changed_files>` prints `gate: PASS`, checkpoint it immediately with `git add src include && git commit -m "wip: match <func>"` before starting the next function — that way a later mismatch or timeout never loses completed work.
 4. **3-STRIKE RULE (critical):** If a function does not `MATCH` after **3** edit-gate iterations, STOP fighting it immediately — remove its body (leave declared-only if needed) and move to the next function. Never burn turns writing brute-force scripts or inspecting compiler internals.
 5. **No `WBRE_WIP`** unless a function is needed by a matching caller in the same TU and is ~99% done. Default for non-matching functions: leave declared-only / omitted.
 6. **Need to inspect a callee, vtable, or another symbol?** Run `uv run tools/inspect_fn.py <name_or_0xaddr> --limit 3` or `uv run tools/inspect_fn.py --vtable <Class>` — do NOT write ad-hoc python/objdump/sqlite3 scripts.
-7. **Ship early & clean (CRITICAL):** The driver **DISCARDS the entire batch** if full `uv run tools/gate.py --fix` exits non-zero for **ANY** symbol (including compiler-generated side-effect `D1`/`D2` destructors). Before stopping, revert/remove every non-matching definition (or mark an unavoidable side-effect symbol with `// WBRE_WIP <mangled_sym>: <reason>`) and verify full `uv run tools/gate.py --fix` prints `gate: PASS` (exit 0). Then STOP immediately and print a 2-line summary (matched list, skipped list). Do NOT run `git commit`, `wbre-pr`, or `wbre-pr sync` — the driver automatically commits, syncs onto latest master, and submits your PR.
+7. **Ship early & clean (CRITICAL):** The driver **DISCARDS uncommitted edits** if full `uv run tools/gate.py --fix` exits non-zero for **ANY** symbol (including compiler-generated side-effect `D1`/`D2` destructors). Before stopping, revert/remove every non-matching definition (or mark an unavoidable side-effect symbol with `// WBRE_WIP <mangled_sym>: <reason>`) and verify full `uv run tools/gate.py --fix` prints `gate: PASS` (exit 0). Then STOP immediately and print a 2-line summary (matched list, skipped list). Do NOT run `wbre-pr` or `wbre-pr sync` — the driver automatically squashes checkpoints, syncs onto latest master, and submits your PR.
 {vt_block}
 ## Ground-Truth Function Packet (annotated disassembly + Ghidra reading aid)
 {packet}
 """
+
+
+def session_saw_target_match(session_dir: Path, since_ts: float, target_syms: set[str]) -> set[str]:
+    """Scan session JSONLs modified since `since_ts` for any target symbol that printed MATCH."""
+    if not target_syms or not session_dir.is_dir():
+        return set()
+    hits: set[str] = set()
+    for p in session_dir.glob("*.jsonl"):
+        try:
+            if p.stat().st_mtime < since_ts - 1.0:
+                continue
+            with p.open() as fh:
+                for line in fh:
+                    if "MATCH " not in line:
+                        continue
+                    try:
+                        d = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if d.get("type") != "message":
+                        continue
+                    msg = d.get("message", {})
+                    if msg.get("role") != "toolResult":
+                        continue
+                    content = msg.get("content", "")
+                    if isinstance(content, str):
+                        txt = content
+                    elif isinstance(content, list):
+                        txt = "\n".join(x.get("text", "") for x in content if isinstance(x, dict))
+                    else:
+                        continue
+                    for tl in txt.splitlines():
+                        m = re.match(r"^\s*MATCH\s+(\S+)", tl)
+                        if m and m.group(1) in target_syms:
+                            hits.add(m.group(1))
+        except OSError:
+            continue
+    return hits
+
+
+def recover_last_clean_checkpoint(merge_base: str, base_funcs: set[str]) -> tuple[bool, set[str], str] | None:
+    """Discard dirty edits and walk back checkpoint commits until one passes gate cleanly."""
+    ahead = int(sh(["git", "rev-list", "--count", f"{merge_base}..HEAD"]).stdout.strip() or "0")
+    if ahead <= 0:
+        return None
+    # First discard only dirty working-tree changes to test HEAD.
+    sh(["git", "checkout", "--", "."])
+    sh(["git", "clean", "-fd", "--", "src", "include"])
+    for step in range(ahead):
+        if step > 0:
+            sh(["git", "reset", "--hard", "HEAD~1"])
+            sh(["git", "clean", "-fd", "--", "src", "include"])
+        ok, new_f, _, err = run_full_gate(fix=True)
+        if ok and (new_f - base_funcs) and not (base_funcs - new_f):
+            log(
+                f"  checkpoint recovery: restored HEAD~{step} with +{len(new_f - base_funcs)} clean MATCH(es)"
+            )
+            return ok, new_f, err
+    return None
 
 
 def extract_gate_failures(gate_out: str, limit: int = 15) -> str:
@@ -385,19 +444,22 @@ def wait_for_mergeq(branch: str, timeout_s: int = 75) -> tuple[str, str]:
 
 
 def try_submit_pr(branch: str, commit_msg: str) -> tuple[bool, str]:
-    """Ensure changes are committed, synced if master moved, and pushed via `wbre-pr`."""
-    # Check if there are uncommitted edits in src/ or include/
+    """Squash any wip checkpoints + uncommitted edits into one commit, sync, and push via `wbre-pr`."""
     dirty = sh(["git", "status", "--porcelain", "--", "src", "include"]).stdout.strip()
-    if dirty:
-        sh(["git", "add", "--", "src", "include"])
-        r = sh(["git", "commit", "-m", commit_msg])
-        if r.returncode != 0:
-            return False, f"git commit failed: {r.stderr.strip()}"
+    merge_base = sh(["git", "merge-base", "origin/master", "HEAD"]).stdout.strip()
+    ahead = int(sh(["git", "rev-list", "--count", f"{merge_base}..HEAD"]).stdout.strip() or "0")
+    if not dirty and ahead == 0:
+        return False, "no changes ahead of origin/master"
 
-    # Check if branch is ahead of origin/master
-    ahead = sh(["git", "rev-list", "--count", "origin/master..HEAD"]).stdout.strip()
-    if not ahead or int(ahead) == 0:
-        return False, "no commits ahead of origin/master"
+    # Squash checkpoint commits (if any) + working-tree edits into a single clean commit.
+    if ahead > 0:
+        sh(["git", "reset", "--soft", merge_base])
+    sh(["git", "add", "--", "src", "include"])
+    if sh(["git", "diff", "--cached", "--quiet", "--", "src", "include"]).returncode == 0:
+        return False, "no staged changes in src/ or include/"
+    r = sh(["git", "commit", "-m", commit_msg])
+    if r.returncode != 0:
+        return False, f"git commit failed: {r.stderr.strip()}"
 
     for attempt in range(3):
         r = sh(["wbre-pr"])
@@ -601,29 +663,62 @@ def main(argv: list[str] | None = None) -> int:
             g_ok, new_funcs, _, g_err = run_full_gate(fix=True)
             new_matches = new_funcs - base_funcs
             regressions = base_funcs - new_funcs
+            merge_base = sh(["git", "merge-base", "origin/master", "HEAD"]).stdout.strip()
+            ckpt_count = int(sh(["git", "rev-list", "--count", f"{merge_base}..HEAD"]).stdout.strip() or "0")
 
-            # 1-shot auto-salvage: if pi exited cleanly with >=1 new MATCH but left a gate failure
-            # (e.g. a side-effect D1/D2 destructor or 1 failing function), resume the session once
-            # to clean up ONLY the failing symbols and ship the matches.
-            if (not g_ok or regressions) and not timed_out and pi_rc == 0 and new_matches:
+            # Fast path on timeout: if pi already checkpointed clean commits and dirty work
+            # has no visible new matches (e.g. broke compile on next function), immediately
+            # roll back dirty edits to the last clean checkpoint instead of discarding everything.
+            if (not g_ok or regressions) and timed_out and ckpt_count > 0 and not new_matches:
+                rec = recover_last_clean_checkpoint(merge_base, base_funcs)
+                if rec is not None:
+                    g_ok, new_funcs, g_err = rec
+                    new_matches = new_funcs - base_funcs
+                    regressions = base_funcs - new_funcs
+
+            # 1-shot auto-salvage: if gate failed (or regressed), resume once to drop ONLY the
+            # broken/incomplete edits when we have evidence of completed work:
+            #   - gate already sees >=1 new MATCH (normal exit OR timeout), OR
+            #   - pi timed out with dirty edits after matching >=1 target symbol in its session.
+            dirty_src = bool(sh(["git", "status", "--porcelain", "--", "src", "include"]).stdout.strip())
+            saw_target = (
+                session_saw_target_match(a.session_dir, b_t0, {u["symbol"] for u in funcs})
+                if (timed_out and dirty_src and not new_matches)
+                else set()
+            )
+            should_salvage = (not g_ok or regressions) and (
+                (bool(new_matches) and (timed_out or pi_rc == 0))
+                or (timed_out and dirty_src and bool(saw_target))
+            )
+            if should_salvage:
                 fail_summary = extract_gate_failures(g_err)
                 reg_note = (
                     f"\nRegressions ({len(regressions)} previously-MATCHing symbols broken)."
                     if regressions
                     else ""
                 )
+                matched_note = (
+                    f"your {len(new_matches)} new MATCH(es)"
+                    if new_matches
+                    else f"the target symbol(s) you already matched ({', '.join(sorted(saw_target)[:4])})"
+                )
+                cause_note = (
+                    "You hit the batch timeout mid-edit, leaving a gate failure"
+                    if timed_out
+                    else "Full `uv run tools/gate.py --fix` FAILED"
+                )
                 salvage_prompt = (
-                    f"Full `uv run tools/gate.py --fix` FAILED, so your {len(new_matches)} new MATCH(es) "
-                    f"will be DISCARDED unless you fix this now.{reg_note}\n\n"
+                    f"{cause_note}, so {matched_note} will be DISCARDED unless you clean this up now.{reg_note}\n\n"
                     f"Failing gate lines:\n{fail_summary}\n\n"
-                    "Remove/revert ONLY the failing definition(s) (or undo the edit causing regressions; "
-                    "do NOT try to match them now). If a compiler-generated side-effect destructor (D1/D2) "
+                    "Remove/revert ONLY the incomplete or failing definition(s) (or undo the edit causing regressions; "
+                    "do NOT try to match anything new now). If a compiler-generated side-effect destructor (D1/D2) "
                     "is failing, either remove the destructor body or mark it `// WBRE_WIP <mangled_sym>: <reason>`. "
                     "Verify full `uv run tools/gate.py --fix` prints `gate: PASS` (exit 0), then STOP immediately."
                 )
                 log(
-                    f"  salvage: +{len(new_matches)} new matches blocked by gate FAIL "
-                    f"(regressions={len(regressions)}); resuming session for 1 cleanup pass..."
+                    f"  salvage: {'timeout ' if timed_out else ''}gate FAIL "
+                    f"(new_matches={len(new_matches)}, saw_target={len(saw_target)}, regressions={len(regressions)}); "
+                    "resuming session for 1 cleanup pass..."
                 )
                 s_t0 = time.time()
                 salvage_cmd = [
@@ -658,6 +753,15 @@ def main(argv: list[str] | None = None) -> int:
                 new_matches = new_funcs - base_funcs
                 regressions = base_funcs - new_funcs
 
+            # Final safety net: if gate still fails after salvage (or salvage didn't run),
+            # fall back to the last clean checkpoint commit if pi made any.
+            if (not g_ok or regressions) and ckpt_count > 0:
+                rec = recover_last_clean_checkpoint(merge_base, base_funcs)
+                if rec is not None:
+                    g_ok, new_funcs, g_err = rec
+                    new_matches = new_funcs - base_funcs
+                    regressions = base_funcs - new_funcs
+
             if g_ok and new_matches and not regressions:
                 sub_ok, sub_msg = try_submit_pr(branch, f"{area}: match {cls} (+{len(new_matches)} funcs)")
                 if sub_ok:
@@ -688,10 +792,15 @@ def main(argv: list[str] | None = None) -> int:
         still_unmatched = [
             u["symbol"] for u in funcs if u["symbol"] not in after_funcs and u["symbol"] not in after_wip
         ]
-        # Don't permanently skip untouched functions on a first output-token truncation;
-        # retry once with a halved batch size instead.
+        # Don't permanently skip untouched functions when a timed-out batch still merged
+        # partial progress (guaranteed to terminate because `merged` strictly shrinks the queue),
+        # or on a first output-token truncation (retry once with halved batch size).
         tkeys = [f"{tier}:{area}:{c}" for c in (batch_classes or [cls])]
-        if truncated and not merged and all(st["trunc_retries"].get(k, 0) == 0 for k in tkeys):
+        if timed_out and merged:
+            log(
+                f"  partial timeout merge (+{added}); leaving {len(still_unmatched)} remaining function(s) unskipped"
+            )
+        elif truncated and not merged and all(st["trunc_retries"].get(k, 0) == 0 for k in tkeys):
             for k in tkeys:
                 st["trunc_retries"][k] = 1
             log(

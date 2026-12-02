@@ -27,6 +27,23 @@ class Yes_no_window : public Game_window
         rgl_window_manager.m_4e99 = 1;
     }
 
+    void setup_simple_question(rglString const &a, rglString const &b, rglString const &c, int *d)
+    {
+        str_318.clear();
+        m_20 = a;
+        if (yes_no_ru_flag)
+        {
+            basic_game.subprocess_text_for_ru(m_20);
+        }
+        str_3b0 = b;
+        str_448 = c;
+        field_1b0 = (long long)d;
+        field_1b8 = 0;
+        field_1d0 = 0;
+        field_308 = 0;
+        m_8 = 1;
+    }
+
     void setup_message(rglString const &a, rglString const &b)
     {
         str_318 = a;

@@ -12,6 +12,7 @@ class Game_screen
     ~Game_screen() {}
 
     void set_active_window(int window_id);
+    void pop_active_window();
 
   private:
     char pad_0[0x100];

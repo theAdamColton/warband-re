@@ -43,7 +43,64 @@ void rglResource_manager::return_render_target_material(rglMaterial *material)
     *(unsigned int *)(reinterpret_cast<char *>(material) + 0xa0) = 0;
 }
 
+int rglResource_manager::delete_resources()
+{
+    for (auto it = m_rt_textures.begin(); it != m_rt_textures.end(); ++it)
+        (*it)->_delete();
+    auto end = m_ondemand_textures.end();
+    auto it = m_ondemand_textures.begin();
+    while (it != end)
+    {
+        rglTexture *tex = *it;
+        tex->m_level = 0;
+        tex->m_flags = 0;
+        tex->m_num_handles = 0;
+        tex->m_at_0xc0 = 0;
+        tex->m_at_0xc4 = 0;
+        tex->m_at_0xc8 = 0;
+        tex->m_loaded = 0;
+        ++it;
+    }
+    return 0;
+}
+
 void rglResource_manager::delete_shaders() {}
+
+void rglResource_manager::restore_hlsl_techniques()
+{
+    using_call_vectors_cs.enter(true);
+    struct guard
+    {
+        ~guard()
+        {
+            using_call_vectors_cs.leave(true);
+        }
+    } g;
+    {
+        directx_thread_call call;
+        call.code = 10;
+        call.param = 0;
+        directx_calls.emplace_back(std::move(call));
+    }
+}
+
+void rglResource_manager::update_shader_quality()
+{
+    using_call_vectors_cs.enter(true);
+    struct guard
+    {
+        ~guard()
+        {
+            using_call_vectors_cs.leave(true);
+        }
+    } g;
+    {
+        directx_thread_call call;
+        call.code = 11;
+        call.param = 0;
+        directx_calls.emplace_back(std::move(call));
+    }
+}
 
 void rglResource_manager::load_module() {}
 

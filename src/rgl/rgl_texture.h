@@ -10,6 +10,8 @@
 
 class rglTexture : public rglResource
 {
+    friend class rglResource_manager;
+
   public:
     virtual ~rglTexture()
     {
@@ -26,6 +28,7 @@ class rglTexture : public rglResource
     unsigned int get_cur_handle0();
     void is_ondemand_texture_calc();
     void delete_full();
+    void _delete();
     void _delete_Imp();
 
     // Any of the animation flag bits (0x0f000000) is set.
@@ -41,7 +44,10 @@ class rglTexture : public rglResource
     unsigned int m_level;         // 0xb4
     unsigned int m_flags;         // 0xb8
     int m_num_handles;            // 0xbc
-    char pad3_[0x18];             // 0xc0
+    int m_at_0xc0;                // 0xc0
+    int m_at_0xc4;                // 0xc4
+    int m_at_0xc8;                // 0xc8
+    char pad3_[0x0c];             // 0xcc
     int *m_handles;               // 0xd8
     unsigned int m_depth_stencil; // 0xe0
     unsigned int m_surface;       // 0xe4

@@ -25,9 +25,11 @@ class rglResource_manager
     void return_depth_stencil_surface(rglTexture *texture);
     void return_render_target_material(rglMaterial *material);
     void delete_shaders();
+    void restore_hlsl_techniques();
+    void update_shader_quality();
     void restore_resources(rglOpenGL_effect *effect);
     void invalidate_resources();
-    void delete_resources();
+    int delete_resources();
     void load_module();
     rglMesh *new_mesh(rglString const &name);
     unsigned long long get_total_rt_memory_usage(rglIO_text_stream &stream);
@@ -81,11 +83,15 @@ class rglResource_manager
 
     char pad_[0x70];                                  // 0x00
     int m_mesh_index_in_order[256];                   // 0x70
-    char pad_470[0x4a8 - 0x70 - 256 * 4];             // 0x470
+    char pad_470[0x478 - 0x470];                      // 0x470
+    std::vector<rglTexture *> m_rt_textures;          // 0x478 (24 bytes, ends 0x490)
+    char pad_490[0x4a8 - 0x490];                      // 0x490
     std::vector<void *> m_shader_objects;             // 0x4a8 (24 bytes, ends 0x4c0)
     char pad_4c0[0x4d8 - 0x4c0];                      // 0x4c0
     std::vector<rglMaterial *> m_materials;           // 0x4d8
-    char pad_4f0[0x590 - 0x4f0];                      // 0x4f0
+    char pad_4f0[0x538 - 0x4f0];                      // 0x4f0
+    std::vector<rglTexture *> m_ondemand_textures;    // 0x538 (24 bytes, ends 0x550)
+    char pad_550[0x590 - 0x550];                      // 0x550
     rglMaterial *m_default_material;                  // 0x590
     rglMaterial *m_ui_font_material;                  // 0x598
     char pad_5a0[0x5a8 - 0x5a0];                      // 0x5a0

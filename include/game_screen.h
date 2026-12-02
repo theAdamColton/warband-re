@@ -11,9 +11,13 @@ class Game_screen
   public:
     ~Game_screen() {}
 
+    void set_active_window(int window_id);
+
   private:
     char pad_0[0x100];
     std::deque<int> m_100;
 };
+
+extern Game_screen game_screen;
 
 #endif

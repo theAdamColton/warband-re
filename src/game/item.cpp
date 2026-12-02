@@ -1,8 +1,5 @@
-// Item out-of-line (global) method. See include/item.h for the class layout
-// and the shared `item_kinds` / `Item_kind` declarations. The remaining Item
-// methods (kind-dispatching getters, jump-table accessors, and the inline
-// weak forms) are left undefined: they either rely on per-`kind` dispatch
-// that is not byte-stable, or were emitted by an older compiler.
+// Item out-of-line (global) methods. See include/item.h for the class layout
+// and the shared `item_kinds` / `Item_kind` declarations.
 
 #include "../../include/item.h"
 #include "../../src/rgl/rgl_resource_manager.h"

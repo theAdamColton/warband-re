@@ -1,9 +1,5 @@
 // Reconstructed Party methods (campaign-map party). See include/party.h for the
-// class layout. Only the methods that converge against the target are defined
-// here; the rest are declared in the header and left out of line.
-//
-// Build flags are those used for the binary: -O2 -fstack-protector-strong
-// -D_FORTIFY_SOURCE=2, non-PIC.
+// class layout.
 
 #include "../../include/game.h" // Party, rglQuad, Party_stack, Troop_kind, Map_event, cur_game
 #include "../../include/basic_game.h"

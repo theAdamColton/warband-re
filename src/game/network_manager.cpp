@@ -348,8 +348,6 @@ bool Network_manager::network_thread_active()
     return thread_ != 0;
 }
 
-// start_server_search: skipped (3 strikes, instruction scheduling)
-
 void Network_manager::init_num_bits_required()
 {
     nb_0xfb_ = get_num_bits_required_for_unsigned_amount(0xfb);
@@ -679,5 +677,3 @@ void Network_manager::get_change_graphics_options_event(MPL_event &e, unsigned i
     buffer.append_uint(b, 1, 0);
     e.append_buffer(buffer);
 }
-
-// ensure_server_table_size(int const&, int const&): 3 strikes (register allocation + resize overhead)

@@ -1,10 +1,4 @@
 // rglString: the engine's own string class.
-//
-// Only the members that byte-match the target's 5.4.0 objects are defined
-// here. The remaining members of the class live in 4.7.3 objects in the
-// target (their CMOV/branch/register idiom and 32-bit size_t do not
-// reproduce under the 5.4.0 match toolchain), so they stay declared in
-// rgl_string.h but undefined.
 
 #include <cstdio>
 #include <cstdlib>

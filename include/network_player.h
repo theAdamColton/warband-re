@@ -19,14 +19,10 @@ class Network_player
     void pick_item_up(int const &a, int const &b);
     bool item_slot_is_picked_up(int const &a) const;
     void reset_bought_item_ids();
-
-    // declared, undefined (blocked: reference multiplayer/network state)
     void set_active_state(int state);
     void add_event_to_send(MPL_event const &event);
     void add_event_to_send_include_semi_active(MPL_event const &event);
     bool item_is_default(int const &id) const;
-
-    // declared, undefined (blocked: large reset method)
     void reset();
 
     int status; // 0x0000

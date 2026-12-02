@@ -94,3 +94,26 @@ int rglTexture::restore()
     }
     return 0;
 }
+
+extern unsigned long rgl_cur_msec[5];
+
+int rglTexture::_delete()
+{
+    using_call_vectors_cs.enter(true);
+    struct guard
+    {
+        ~guard()
+        {
+            using_call_vectors_cs.leave(true);
+        }
+    } g;
+    {
+        directx_thread_call call;
+        call.code = 7;
+        if (this)
+            call.target = this;
+        call.param = 0;
+        directx_calls.emplace_back(std::move(call));
+    }
+    return 0;
+}

@@ -33,4 +33,6 @@ class Achievement_manager
     void set_achievement_stat_of_bool_array(int a, int b, int c);
 };
 
+extern Achievement_manager achievement_manager;
+
 #endif

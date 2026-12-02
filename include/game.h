@@ -6,6 +6,7 @@
 #define WBRE_GAME_H
 
 #include "../src/rgl/rgl_string.h"
+#include "achievement_manager.h"
 #include "basic_game.h"
 #include "game_sounds.h"
 #include "language_manager.h"
@@ -31,7 +32,7 @@ struct Troop_kind
     char pad_2dc[0x2e8 - 0x2dc];
     int level; // 0x2e8
     char pad_2ec[0x5f0 - 0x2ec];
-    int gold; // 0x5f0
+    unsigned int gold; // 0x5f0
     char pad_5f4[0x1070 - 0x5f4];
 };
 
@@ -95,6 +96,34 @@ class Game
             rgl_window_manager.post_message_line(rglString(buf), -1, false);
             rglSound_properties props;
             game_sounds.play_sound_code(9, &props, 0);
+        }
+    }
+
+    // Give gold to a troop (never below zero). For troop 0 (the player),
+    // report the gain, run game script 49, and if it leaves reg0 at zero,
+    // unlock achievement 49 once the troop holds 100000 gold or more.
+    void add_gold_to_troop(int amount, int troop_no)
+    {
+        Troop_kind &troop = troop_kinds[troop_no];
+        int gold = troop.gold + amount;
+        if (gold < 0)
+            gold = 0;
+        troop.gold = gold;
+        if (troop_no == 0)
+        {
+            if (report_gold && amount != 0)
+            {
+                char buf[512];
+                rgl_snprintf(buf, sizeof buf,
+                             language_manager.get_text(rglString("ui_you_got_value")).char_p(),
+                             get_money_string(amount).char_p());
+                rgl_window_manager.post_message_line(rglString(buf), -1, false);
+                rglSound_properties props;
+                game_sounds.play_sound_code(10, &props, 0);
+            }
+            run_game_script(49, 0, 0);
+            if ((int)basic_game.registers[0] == 0 && troop_kinds[troop_no].gold >= 100000)
+                achievement_manager.unlock_achievement(49);
         }
     }
 

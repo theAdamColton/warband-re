@@ -178,13 +178,7 @@ def find_existing_files(cls: str, area: str) -> list[str]:
         return []
     r = sh(["rg", "-l", "--fixed-strings", base_cls, "src", "include"])
     files = sorted(line.strip() for line in r.stdout.splitlines() if line.strip())
-    if files:
-        return files[:8]
-    # Fallback: show files in the area's directory so worker knows naming convention
-    area_dir = ROOT / "src" / area
-    if area_dir.is_dir():
-        return sorted(str(p.relative_to(ROOT)) for p in area_dir.iterdir() if p.is_file())[:8]
-    return []
+    return files[:8]
 
 
 def slot_matches(key: str, slot: tuple[int, int] | None) -> bool:
@@ -202,6 +196,7 @@ def pick_batch(
     *,
     areas: set[str] | None,
     tiers: list[int],
+    min_size: int = 0,
     skipped_by_tier: dict[str, list[str]],
     trunc_retries: dict[str, int] | None = None,
     batch_size: int | None,
@@ -210,12 +205,14 @@ def pick_batch(
 ) -> tuple[int, str, str, list[dict], list[str]] | None:
     """Return (tier_max_size, area, cls, funcs, existing_files) or None if queue is empty."""
     retries = trunc_retries or {}
+    # Accumulate skips across all tiers so a function skipped at a lower tier is not
+    # re-attempted on every higher tier until the user passes --reset-skips.
+    all_skipped = {sym for syms in skipped_by_tier.values() for sym in syms}
     for max_sz in tiers:
-        skip = set(skipped_by_tier.get(str(max_sz), []))
         pend = [
             u
             for u in inspect_fn.pending_functions(units, matched, wip, areas=areas, max_size=max_sz)
-            if u["symbol"] not in skip
+            if u["size"] >= min_size and u["symbol"] not in all_skipped
         ]
         if not pend:
             continue
@@ -266,17 +263,21 @@ def pick_batch(
 
         scored.sort(key=lambda x: x[0])
         _, ar, cl, sample, existing = scored[0]
-        # If the chosen class is tiny (<4 funcs), pack additional small classes from the same area
-        # up to bsz so we don't spend a whole PR cycle on a single 2-byte function.
-        # Avoid re-packing a class that already truncated once.
-        if len(sample) < 4 and cl != "<free>" and retries.get(f"{max_sz}:{ar}:{cl}", 0) == 0:
+        # If the chosen class is tiny (<3 funcs), pack at most 1 other small class from the
+        # same area with matching header-existence status so batches stay focused (never 4-class
+        # mega-prompts that cause overthinking timeouts).
+        pack_cap = min(bsz, 4 if max_sz <= 150 else 3)
+        if len(sample) < 3 and cl != "<free>" and retries.get(f"{max_sz}:{ar}:{cl}", 0) == 0:
             classes = [cl]
             seen_files = set(existing)
             all_existing = list(existing)
+            first_exist = bool(existing)
             for _, ar2, cl2, sample2, existing2 in scored[1:]:
-                if ar2 != ar or cl2 == "<free>" or len(sample) + len(sample2) > bsz:
+                if ar2 != ar or cl2 == "<free>" or len(sample) + len(sample2) > pack_cap:
                     continue
-                if len(sample2) > 4:
+                if bool(existing2) != first_exist:
+                    continue
+                if len(sample2) > 2:
                     continue
                 sample.extend(sample2)
                 classes.append(cl2)
@@ -284,10 +285,10 @@ def pick_batch(
                     if p not in seen_files:
                         seen_files.add(p)
                         all_existing.append(p)
-                if len(sample) >= bsz - 1:
+                if len(classes) >= 2 or len(sample) >= pack_cap:
                     break
-            cl = "+".join(classes[:3]) + (f"+{len(classes) - 3}more" if len(classes) > 3 else "")
-            existing = all_existing[:10]
+            cl = "+".join(classes)
+            existing = all_existing[:8]
         return max_sz, ar, cl, sample, existing
     return None
 
@@ -338,7 +339,7 @@ def build_prompt(
 {ref_hint}
 
 ## Hard Rules (follow strictly for maximum speed)
-1. **Work smallest-first and protect existing matches.** Read existing files for `{cls}` first. Never move or rewrite already-MATCHing base-class methods (only add missing fields/declarations) — modifying an existing base method triggers cascading regressions across other TUs.
+1. **Work ONE function at a time (smallest first) and edit early.** Read existing files for `{cls}` first, then implement function #1 and run `gate.py --fix <changed_files>` within your first 2-3 turns — do NOT plan the whole batch in your head before compiling (let GCC give you real diffs fast). Never move or rewrite already-MATCHing base-class methods (only add missing fields/declarations) — modifying an existing base method triggers cascading regressions across other TUs.
 2. **Binding rule:** `weak` -> inline in a header (headers compile standalone: include what you use); `global` -> out-of-line in a `.cpp`.
 3. **Inner loop & checkpoints:** Run `uv run tools/gate.py --fix <changed_files>` after every edit (auto-formats + compiles + diffs in <1s). As soon as a function matches and `gate.py --fix <changed_files>` prints `gate: PASS`, checkpoint it immediately with `git add src include && git commit -m "wip: match <func>"` before starting the next function — that way a later mismatch or timeout never loses completed work.
 4. **3-STRIKE RULE (critical):** If a function does not `MATCH` after **3** edit-gate iterations, STOP fighting it immediately — remove its body (leave declared-only if needed) and move to the next function. Never burn turns writing brute-force scripts or inspecting compiler internals.
@@ -493,6 +494,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--areas", default="rgl,d3d,tinyxml,nv_dds,game", help="comma-separated areas to work")
     ap.add_argument("--tiers", default="60,150,300", help="size tiers in bytes, processed in order")
+    ap.add_argument("--min-size", type=int, default=0, help="minimum function size in bytes (default 0)")
     ap.add_argument("--batch-size", type=int, default=None, help="override functions per batch")
     ap.add_argument("--slot", help="optional shard K/N (0-indexed, e.g. 0/2 or 1/2) by class hash")
     ap.add_argument("--model", default="local/qwen3.8-27b", help="pi --model value")
@@ -528,7 +530,8 @@ def main(argv: list[str] | None = None) -> int:
 
     log(
         f"autopilot start: sandbox={os.environ.get('SANDBOX', 'host')} areas={sorted(areas)} "
-        f"tiers={tiers} model={a.model} thinking={a.thinking} timeout={a.timeout}s slot={slot} ref={ref_root}"
+        f"tiers={tiers} min_size={a.min_size} model={a.model} thinking={a.thinking} "
+        f"timeout={a.timeout}s slot={slot} ref={ref_root}"
     )
 
     batches_this_run = 0
@@ -553,6 +556,7 @@ def main(argv: list[str] | None = None) -> int:
             base_wip,
             areas=areas,
             tiers=tiers,
+            min_size=a.min_size,
             skipped_by_tier=st["skipped"],
             trunc_retries=st["trunc_retries"],
             batch_size=a.batch_size,

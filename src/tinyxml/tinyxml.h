@@ -211,6 +211,11 @@ class TiXmlNode : public TiXmlBase
     const TiXmlElement *NextSiblingElement() const;
     const TiXmlNode *IterateChildren(const TiXmlNode *previous) const;
     TiXmlDocument *GetDocument() const;
+    void CopyTo(TiXmlNode *other) const;
+    void Clear();
+    const TiXmlNode *FirstChild(const char *name) const;
+    const TiXmlNode *LastChild(const char *name) const;
+    const TiXmlNode *NextSibling(const char *name) const;
     virtual ~TiXmlNode();
 
   protected:

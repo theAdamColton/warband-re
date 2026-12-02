@@ -180,3 +180,33 @@ TiXmlString operator+(const char *lhs, const TiXmlString &rhs)
     result.append(rhs.c_str(), rhs.size());
     return result;
 }
+
+const TiXmlNode *TiXmlNode::FirstChild(const char *name) const
+{
+    for (const TiXmlNode *node = firstChild; node; node = node->next)
+    {
+        if (strcmp(node->value.c_str(), name) == 0)
+            return node;
+    }
+    return 0;
+}
+
+const TiXmlNode *TiXmlNode::LastChild(const char *name) const
+{
+    for (const TiXmlNode *node = lastChild; node; node = node->prev)
+    {
+        if (strcmp(node->value.c_str(), name) == 0)
+            return node;
+    }
+    return 0;
+}
+
+const TiXmlNode *TiXmlNode::NextSibling(const char *name) const
+{
+    for (const TiXmlNode *node = next; node; node = node->next)
+    {
+        if (strcmp(node->value.c_str(), name) == 0)
+            return node;
+    }
+    return 0;
+}

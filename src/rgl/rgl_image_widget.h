@@ -8,6 +8,7 @@
 class rglImage_widget : public rglWidget_base
 {
   public:
+    ~rglImage_widget() {}
     virtual int get_type()
     {
         return 4;

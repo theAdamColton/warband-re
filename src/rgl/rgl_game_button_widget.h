@@ -8,6 +8,7 @@
 class rglGame_button_widget : public rglButton_base
 {
   public:
+    ~rglGame_button_widget() {}
     virtual int get_type()
     {
         return 10;

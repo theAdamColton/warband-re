@@ -23,27 +23,43 @@
 // Named fields at their absolute offsets; the rest is opaque padding.
 struct Troop_kind
 {
+    int get_skill_level(int skill) const
+    {
+        return (skill_levels[skill / 8] >> (skill % 8 * 4)) & 0xf;
+    }
+
     char pad_0[0x268];
     unsigned long long flags; // 0x268 troop flags (0x10 hero)
     char pad_270[0x288 - 0x270];
     int upgrade_troop; // 0x288 nonzero: the troop can upgrade
     char pad_28c[0x290 - 0x28c];
-    int strength;   // 0x290
-    int f294;       // 0x294
-    int f298;       // 0x298
-    int f29c;       // 0x29c
-    int f2a0[6];    // 0x2a0 (24 bytes)
-    float f2b8[7];  // 0x2b8 (28 bytes)
-    int experience; // 0x2d4 hero experience
-    float health;   // 0x2d8 hero hit points (percent)
-    int f2dc;       // 0x2dc
-    int f2e0;       // 0x2e0
-    int f2e4;       // 0x2e4
-    int level;      // 0x2e8
+    int strength;                 // 0x290
+    int f294;                     // 0x294
+    int f298;                     // 0x298
+    int f29c;                     // 0x29c
+    unsigned int skill_levels[6]; // 0x2a0 4-bit skill levels, eight per word
+    float f2b8[7];                // 0x2b8 (28 bytes)
+    int experience;               // 0x2d4 hero experience
+    float health;                 // 0x2d8 hero hit points (percent)
+    int f2dc;                     // 0x2dc
+    int f2e0;                     // 0x2e0
+    int f2e4;                     // 0x2e4
+    int level;                    // 0x2e8
     char pad_2ec[0x5f0 - 0x2ec];
     unsigned int gold; // 0x5f0
     char pad_5f4[0x1070 - 0x5f4];
 };
+
+// A skill kind; 0x1e0 bytes.
+struct Skill
+{
+    char pad_0[0x1cc];
+    int max_level; // 0x1cc
+    char pad_1d0[0x1d8 - 0x1d0];
+    unsigned int flags; // 0x1d8 (0x10: the party leader's level adds a bonus)
+    char pad_1dc[0x1e0 - 0x1dc];
+};
+extern Skill skills[42];
 
 // A battle / map event; 0x130 bytes.
 class Map_event
@@ -104,6 +120,28 @@ class Game
                     stack.cap = 0;
             }
         }
+    }
+
+    // A troop's level in a skill: the stored level, plus the game script's
+    // modifier when asked for, clamped to the skill's maximum.
+    int troop_get_skill_level(const int &troop_no, const int &skill, bool use_script)
+    {
+        int level = troop_kinds[troop_no].get_skill_level(skill);
+        if (use_script)
+        {
+            basic_game.scratch = 0;
+            run_game_script(0x1b, troop_no, skill);
+            level += (int)basic_game.scratch;
+        }
+        int result = 0;
+        if (level >= 0)
+        {
+            int max = skills[skill].max_level;
+            if (level > max)
+                level = max;
+            result = level;
+        }
+        return result;
     }
 
     // Gold amount as display text.

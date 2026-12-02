@@ -42,8 +42,6 @@ struct Module_ini_options
 };
 extern Module_ini_options module_ini_options;
 
-extern int skills[]; // skills[235] @ 0x3ac, skills[355] @ 0x58c
-
 // Small game-state helpers reached by tail call; the originals live elsewhere.
 float get_visibility_helper();
 
@@ -253,4 +251,53 @@ void Party::terminate_party()
         map_entity = 0;
     }
     flags |= 0x100;
+}
+
+// A hero too badly hurt to fight (the player has a separate threshold).
+static inline bool troop_is_wounded(int troop)
+{
+    Troop_kind &k = cur_game->troop_kinds[troop];
+    if (troop == cur_game->player_troop)
+        return k.health < module_ini_options.min_player_health_to_fight;
+    return k.health < module_ini_options.min_hero_health_to_fight;
+}
+
+// The party's level in a skill: the best of its fit heroes; for leader skills
+// the leader's own level adds a bonus on top.
+// WBRE_WIP _ZNK5Party15get_skill_levelEi: 32 bytes short; GCC rotates the hero loop (latch after the body, not
+// before it) and hoists the leader's troop address above the player check; otherwise instruction-identical
+int Party::get_skill_level(int skill) const
+{
+    int best = 0;
+    if (num_stacks != 0)
+    {
+        int leader_level = 0;
+        if (!troop_is_wounded(stacks[0].troop))
+            leader_level = cur_game->troop_get_skill_level(stacks[0].troop, skill,
+                                                           stacks[0].troop == cur_game->player_troop);
+        best = leader_level;
+        for (int i = 1; i < num_stacks; i++)
+        {
+            const Party_stack &s = stacks[i];
+            if ((cur_game->troop_kinds[s.troop].flags & 0x10) && s.flags == 0 && !troop_is_wounded(s.troop))
+            {
+                int level = cur_game->troop_get_skill_level(s.troop, skill,
+                                                            stacks[0].troop == cur_game->player_troop);
+                if (level > best)
+                    best = level;
+            }
+        }
+        if (skills[skill].flags & 0x10)
+        {
+            if (leader_level >= 2)
+                best++;
+            if (leader_level >= 5)
+                best++;
+            if (leader_level >= 8)
+                best++;
+            if (leader_level >= 10)
+                best++;
+        }
+    }
+    return best;
 }

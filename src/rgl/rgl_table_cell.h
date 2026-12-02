@@ -30,9 +30,17 @@ class rglTable_cell : public rglWidget_base
 class rglTable_int_cell : public rglTable_cell
 {
   public:
+    ~rglTable_int_cell() {}
+
     virtual bool is_smaller_than(rglTable_cell *other) const
     {
         return other->value_i > value_i;
+    }
+    virtual rglString get_value_text() const
+    {
+        rglString s;
+        s.append(value_i);
+        return s;
     }
 };
 

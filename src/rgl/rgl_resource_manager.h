@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "rgl_gl_common.h"
+#include "rgl_string.h"
 
 class rglTexture;
 class rglMesh;
@@ -32,6 +33,39 @@ class rglResource_manager
     int get_first_mesh_index_in_order(char const &c);
     void init_shaders();
 
+  public:
+    rglMaterial *get_material(rglString const &name);
+
+    rglMaterial *get_default_material()
+    {
+        if (!m_default_material)
+        {
+            rglString name("default");
+            m_default_material = get_material(name);
+        }
+        return m_default_material;
+    }
+
+    rglMaterial *get_ui_font_material()
+    {
+        if (!m_ui_font_material)
+        {
+            rglString name("ui_font");
+            m_ui_font_material = get_material(name);
+        }
+        return m_ui_font_material;
+    }
+
+    rglMaterial *get_ui_font_background_material()
+    {
+        if (!m_ui_font_background_material)
+        {
+            rglString name("ui_font_background");
+            m_ui_font_background_material = get_material(name);
+        }
+        return m_ui_font_background_material;
+    }
+
   private:
     void update_material_shaders();
     void process_stream(rglString const &name, int flag, bool b);
@@ -42,7 +76,12 @@ class rglResource_manager
     int m_mesh_index_in_order[256];                   // 0x70
     char pad_470[0x4a8 - 0x70 - 256 * 4];             // 0x470
     std::vector<void *> m_shader_objects;             // 0x4a8 (24 bytes, ends 0x4c0)
-    char pad_4c0[0x760 - 0x4c0];                      // 0x4c0
+    char pad_4c0[0x590 - 0x4c0];                      // 0x4c0
+    rglMaterial *m_default_material;                  // 0x590
+    rglMaterial *m_ui_font_material;                  // 0x598
+    char pad_5a0[0x5a8 - 0x5a0];                      // 0x5a0
+    rglMaterial *m_ui_font_background_material;       // 0x5a8
+    char pad_5b0[0x760 - 0x5b0];                      // 0x5b0
     std::vector<rglTexture *> m_full_loaded_textures; // 0x760
 };
 

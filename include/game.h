@@ -51,6 +51,22 @@ class Game
     // Removes a party from the campaign (by its id); defined out of line.
     void detach_party(int id);
 
+    // Clear the wounded count of every hero stack in a party.
+    // WBRE_WIP _ZN4Game22process_wounded_heroesEi: target calls rglHash_vector::is_valid's split-off lookup (0xebaf00, shared with other callers in its TU); standalone it is fully inlined
+    void process_wounded_heroes(int party_no)
+    {
+        if (parties.is_valid(party_no))
+        {
+            Party &party = parties[party_no];
+            for (int i = 0; i < party.num_stacks; i++)
+            {
+                Party_stack &stack = party.stacks[i];
+                if ((troop_kinds[stack.troop].flags & 0x10) && stack.cap != 0)
+                    stack.cap = 0;
+            }
+        }
+    }
+
     // Wage of a troop: the game script's answer if it sets one,
     // otherwise level^2 / 20 + 25 (heroes are paid nothing).
     int get_troop_wage(int troop_no)

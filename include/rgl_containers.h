@@ -59,9 +59,41 @@ template <class T> class rglHash_vector
     // Advance id to the next id in use.
     void next(int &id);
 
-    void *hash_table[10007];   // 0x00000
-    rglStable_vector<T> items; // 0x138b8
-    int end_id;                // 0x138f0
+    // Whether id is a live element: looked up in the hash table (direct slot,
+    // then id % 10007 probed in steps of 79, at most 1000 times).
+    int is_valid(unsigned int id)
+    {
+        if (id >= (unsigned int)end_id)
+            return 0;
+        int h;
+        if (id <= 10006 && hash_table[id].id == id)
+            h = id;
+        else
+        {
+            h = id % 10007;
+            int tries = 0;
+            while (hash_table[h].id != id && tries < 1000)
+            {
+                h = (h + 79) % 10007;
+                tries++;
+            }
+            if (tries == 1000)
+                return 0;
+        }
+        int index = hash_table[h].index;
+        if (index < 0)
+            return 0;
+        return items[index].valid == 1;
+    }
+
+    struct Hash_entry
+    {
+        unsigned int id; // 0x0
+        int index;       // 0x4 slot in items, -1 if none
+    };
+    Hash_entry hash_table[10007]; // 0x00000
+    rglStable_vector<T> items;    // 0x138b8
+    int end_id;                   // 0x138f0
 };
 
 #endif

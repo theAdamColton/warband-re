@@ -68,7 +68,8 @@ class Party
     // Data members (public: script.cpp and other methods reach attached_parties;
     // access specifiers do not change layout or codegen). Offsets are absolute
     // from the object start.
-    char pad_0[0xc];                   // 0x0000 vtable + pad
+    char pad_0[0x8];                   // 0x0000 vtable
+    int valid;                         // 0x0008 slot in use (rglHash_vector)
     int id;                            // 0x000c
     char pad_c[0x230 - 0x10];          // 0x0010..0x0230 rglString members, pads
     int visibility;                    // 0x0230

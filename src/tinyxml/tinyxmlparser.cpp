@@ -75,8 +75,19 @@ const char *TiXmlBase::SkipWhiteSpace(const char *p, TiXmlEncoding encoding)
     return p;
 }
 
-// WBRE_WIP _ZN9TiXmlBase11StringEqualEPKcS1_b13TiXmlEncoding: 276 vs 306 bytes; kept only because ReadText's match depends on it being visible
-bool TiXmlBase::StringEqual(const char *p, const char *tag, bool ignoreCase, TiXmlEncoding /*encoding*/)
+static inline int ToLower(int v, TiXmlEncoding encoding)
+{
+    if (encoding == TIXML_ENCODING_UTF8)
+    {
+        return tolower(v);
+    }
+    else
+    {
+        return tolower(v);
+    }
+}
+
+bool TiXmlBase::StringEqual(const char *p, const char *tag, bool ignoreCase, TiXmlEncoding encoding)
 {
     TIXML_ASSERT(p, "p", 541);
     TIXML_ASSERT(tag, "tag", 542);
@@ -86,24 +97,31 @@ bool TiXmlBase::StringEqual(const char *p, const char *tag, bool ignoreCase, TiX
         return false;
     }
 
+    const char *q = p;
+
     if (ignoreCase)
     {
-        while (*p && *tag && tolower(*p) == tolower(*tag))
+        while (*q && *tag && ToLower(*q, encoding) == ToLower(*tag, encoding))
         {
-            ++p;
+            ++q;
             ++tag;
         }
-        return *tag == 0;
+
+        if (*tag == 0)
+            return true;
     }
     else
     {
-        while (*p && *tag && *p == *tag)
+        while (*q && *tag && *q == *tag)
         {
-            ++p;
+            ++q;
             ++tag;
         }
-        return *tag == 0;
+
+        if (*tag == 0)
+            return true;
     }
+    return false;
 }
 
 void TiXmlBase::ConvertUTF32ToUTF8(unsigned int input, char *output, int *length)

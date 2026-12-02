@@ -36,6 +36,15 @@ struct Mission_template
 };
 extern Mission_template *mission_templates;
 
+// Inlined into the agent loops here as in mission.cpp; other files call the
+// out-of-line copy.
+template <class T> inline void rglStable_vector<T>::next(int &id)
+{
+    id++;
+    while (id < num && !(*this)[id].valid)
+        id++;
+}
+
 // Skin (race) entry of the face generator; 0x478 bytes.
 struct Skin
 {
@@ -744,6 +753,26 @@ void Agent::make_voice(const bool &flag, const int &voice)
         if (sound >= 0)
             make_voice_sound(flag, sound, false);
     }
+}
+
+// Enemies (other than horses) going after this agent; one on foot counts
+// once, a mounted one twice.
+int Agent::get_number_of_enemies_following()
+{
+    int count = 0;
+    rglStable_vector<Agent> &agents = cur_mission->agents;
+    for (int i = agents.first(); i < agents.num; agents.next(i))
+    {
+        Agent &agent = agents[i];
+        if (agent.type == 1)
+            continue;
+        if (!is_enemy(agent))
+            continue;
+        int add = agent.horse_agent_no < 0 ? 1 : 2;
+        if (agent.follow_agent_no == no)
+            count += add;
+    }
+    return count;
 }
 
 // Parried reaction actions. GCC folds the comparisons into three bit tests

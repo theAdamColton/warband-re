@@ -177,6 +177,7 @@ class Agent
         }
     }
     void check_cheer();
+    int get_number_of_enemies_following();
     void make_voice_sound(const bool &flag, const int &sound, bool alt_channel);
     void make_voice(const bool &flag, const int &voice);
     int is_attack_blocked_action(const int &action) const;
@@ -319,7 +320,9 @@ class Agent
     unsigned char alarm_flag;         // 0x0ac8 bit 0: alarm active
     char pad_ac9[0xacc - 0xac9];      // 0x0ac9
     int ai_state;                     // 0x0acc AI behavior state
-    char pad_ad0[0x8b58 - 0xad0];     // 0x0ad0
+    char pad_ad0[0xb48 - 0xad0];      // 0x0ad0
+    int follow_agent_no;              // 0x0b48 agent this one is going after
+    char pad_b4c[0x8b58 - 0xb4c];     // 0x0b4c
     int field_8b58;                   // 0x8b58
     char pad_8b5c[0x8b60 - 0x8b5c];   // 0x8b5c
     int field_8b60;                   // 0x8b60

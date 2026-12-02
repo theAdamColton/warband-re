@@ -23,11 +23,12 @@ struct Item_kind
     unsigned long long properties;   // 0xcb0 low byte: item type
     unsigned long long capabilities; // 0xcb8 bits 36..39: ranged reload kind
     char pad_cc0[0xcd0 - 0xcc0];
-    int hit_points; // 0xcd0
-    char pad_cd4[0xcd8 - 0xcd4];
-    int speed_rating; // 0xcd8
-    int horse_speed;  // 0xcdc
-    char pad_ce0[0xce8 - 0xce0];
+    int hit_points;             // 0xcd0
+    int difficulty;             // 0xcd4
+    int speed_rating;           // 0xcd8
+    int horse_speed;            // 0xcdc
+    int head_armor_val;         // 0xce0
+    int body_armor_val;         // 0xce4
     int accuracy_val;           // 0xce8
     float weight;               // 0xcec
     int missile_len;            // 0xcf0 (Missile::missile_length casts this int to float)
@@ -85,6 +86,144 @@ class Item
         };
     };
 };
+
+// WBRE_WIP _ZNK4Item13get_meta_meshEv: GCC applies jump-inversion peephole (jl instead of jge), changing code layout
+// Tail-calls Item_kind::get_meta_mesh_for_modifier with the modifier (kind).
+inline int Item::get_meta_mesh() const
+{
+    if (item_id < 0)
+        return 0;
+    if (item_id >= num_item_kinds)
+        return 0;
+    return item_kinds[item_id].get_meta_mesh_for_modifier(kind);
+}
+
+// Item difficulty adjusted by the modifier; 0 without an item or difficulty.
+inline int Item::get_difficulty() const
+{
+    if (item_id < 0)
+        return 0;
+    int difficulty = item_kinds[item_id].difficulty;
+    if (difficulty != 0)
+    {
+        int k = kind;
+        if ((item_kinds[item_id].properties & 0xff) == 1)
+        {
+            if (k == 0x21)
+                return difficulty - 1;
+            if (k == 0x20)
+                return difficulty + 1;
+            if (k == 0x24)
+                difficulty += 2;
+        }
+        else
+        {
+            if (k == 0x12)
+                return difficulty + 1;
+            if (k == 0x13)
+                return difficulty + 2;
+            if (k == 0x11)
+                difficulty += 4;
+        }
+    }
+    return difficulty;
+}
+
+// WBRE_WIP _ZNK4Item10head_armorEv: GCC if-converts the v<0 branch (cmovns) and uses memory compare for bounds check; target uses register compare and branch
+inline int Item::head_armor() const
+{
+    if (item_id < 0)
+        return 0;
+    int v = item_kinds[item_id].head_armor_val;
+    if (v != 0)
+    {
+        int k = kind;
+        switch (k)
+        {
+        case 1:
+            v -= 4;
+            break;
+        case 2:
+        case 0x15:
+            v -= 3;
+            break;
+        case 5:
+        case 0x16:
+            v -= 2;
+            break;
+        case 7:
+            v -= 1;
+            break;
+        case 0x12:
+        case 0x1a:
+            v += 3;
+            break;
+        case 0x18:
+            v += 1;
+            break;
+        case 0x19:
+            v += 2;
+            break;
+        case 0x1b:
+            v += 4;
+            break;
+        case 0x1d:
+            v += 6;
+            break;
+        }
+        if (v < 0)
+            return 0;
+    }
+    return v;
+}
+
+// WBRE_WIP _ZNK4Item10body_armorEv: GCC if-converts the v<0 branch (cmovns) and uses memory compare for bounds check; target uses register compare and branch
+inline int Item::body_armor() const
+{
+    if (item_id < 0)
+        return 0;
+    int v = item_kinds[item_id].body_armor_val;
+    if (v != 0)
+    {
+        int k = kind;
+        switch (k)
+        {
+        case 1:
+            v -= 4;
+            break;
+        case 2:
+        case 0x15:
+            v -= 3;
+            break;
+        case 5:
+        case 0x16:
+            v -= 2;
+            break;
+        case 7:
+            v -= 1;
+            break;
+        case 0x12:
+        case 0x1a:
+            v += 3;
+            break;
+        case 0x18:
+            v += 1;
+            break;
+        case 0x19:
+            v += 2;
+            break;
+        case 0x1b:
+            v += 4;
+            break;
+        case 0x1d:
+            v += 6;
+            break;
+        }
+        if (v < 0)
+            return 0;
+    }
+    return v;
+}
 
 // WBRE_WIP _ZNK4Item8max_ammoEv: n is spilled across floorf and the epilogue is shrink-wrapped (target keeps n in rbx), 147 vs 140 bytes
 // Ammo capacity; the large bag modifier (42) adds 13%, rounded, at least 1.

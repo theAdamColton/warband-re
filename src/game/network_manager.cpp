@@ -79,14 +79,17 @@ class MPL_event
   public:
     MPL_event();
     void append_buffer(Network_buffer const &buffer);
-    char f0_[8];
+    long long f0_;       // 0x0
     unsigned short type; // 0x8
-    char pad_a[0x20c - 0xA];
-    int size_20c_; // 0x20c
-    char pad_210[0x218 - 0x210];
-    int flag_218_; // 0x218
-    int flag_21c_; // 0x21c
-    char pad_220[0x228 - 0x220];
+    char pad_a[2];       // 0xA
+    int int_0c_;         // 0xC
+    char pad_10[0x20c - 0x10];
+    int size_20c_;      // 0x20c
+    int int_210_;       // 0x210
+    int int_214_;       // 0x214
+    int flag_218_;      // 0x218
+    int flag_21c_;      // 0x21c
+    double double_220_; // 0x220
 };
 
 class MBNetPeer
@@ -254,8 +257,24 @@ class Network_manager
     void *ptr_2b0_;              // 0x2b0
     char pad_2b8[0x2d0 - 0x2b8]; // 0x2b8
     void *ptr_2d0_;              // 0x2d0
-    char pad_2d8[0x3a8 - 0x2d8]; // 0x2d8 to end
+    char pad_2d8[0x2f8 - 0x2d8]; // 0x2d8
+    char pad_300[0x3a8 - 0x300]; // 0x300 to end
 };
+extern Network_manager network_manager;
+
+MPL_event::MPL_event()
+{
+    unsigned long long id = *(unsigned int *)((char *)&network_manager + 0x2f8);
+    size_20c_ = 0;
+    int_0c_ = 0;
+    int_210_ = 0;
+    double_220_ = -1.0;
+    int_214_ = 0;
+    flag_218_ = 0;
+    flag_21c_ = 0;
+    f0_ = id;
+    *(unsigned int *)((char *)&network_manager + 0x2f8) = (unsigned int)id + 1;
+}
 
 int Network_manager::get_new_session_id() const
 {

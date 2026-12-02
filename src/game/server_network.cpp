@@ -17,7 +17,9 @@ class Network_player
     void add_event_to_send(const MPL_event &e);
 
     int status;                      // 0x00000 (2 = active)
-    char pad_4[0x20 - 0x04];         // 0x00004
+    char pad_4[0x14 - 0x4];          // 0x00004
+    int troop_no;                    // 0x00014
+    char pad_18[0x20 - 0x18];        // 0x00018
     bool disconnecting;              // 0x00020
     char pad_21[0xf384 - 0x21];      // 0x00021
     int agent_no;                    // 0x0f384
@@ -29,6 +31,30 @@ class Network_player
     std::vector<MPL_event> events;   // 0x0f408 queued for sending
     char pad_f420[0x103c8 - 0xf420]; // 0x0f420
 };
+
+class Network_manager
+{
+  public:
+    void get_server_settings_event(MPL_event &e, int const &a, int const &b, int const &c);
+    void get_notify_change_troop_event(MPL_event &e, int const &a, int const &b);
+    void get_notify_change_team_event(MPL_event &e, int const &a, int const &b);
+
+    int f0;
+    int f4;
+    int f8;
+    int fc;
+    int f10;
+    int f14;
+    int f18;
+    int f1c;
+    int f20;
+    int f24;
+    int f28;
+    int f2c;
+    int f30;
+    int f34;
+};
+extern Network_manager network_manager;
 
 struct Multiplayer_data
 {
@@ -56,6 +82,10 @@ class Server_network
     void item_use_approved(const int &param);
     bool can_view_team_message(const int &sender, const int &receiver);
     bool can_view_message(const int &sender, const int &receiver);
+    void process_server_settings_change_event(const int &a, const int &b, const int &c);
+    void process_troop_change_event(const int &a, const int &b);
+    void process_team_change_event(const int &a, const int &b);
+    void force_kill_player_agent(Network_player &p);
 
   private:
     int table_data;
@@ -198,5 +228,39 @@ void Server_network::broadcast_event_to_all_players(const MPL_event &event)
         Network_player &p = multiplayer_data.players[i];
         if (!p.disconnecting && (basic_game.mode == 1 || p.status != 0))
             p.events.push_back(event);
+    }
+}
+
+void Server_network::process_server_settings_change_event(const int &a, const int &b, const int &c)
+{
+    network_manager.f14 = a;
+    network_manager.f0 = b;
+    network_manager.f1c = c;
+    if ((unsigned)(basic_game.mode - 2) <= 1u)
+    {
+        MPL_event event;
+        network_manager.get_server_settings_event(event, network_manager.f14, network_manager.f0,
+                                                  network_manager.f1c);
+        for (Network_player *p = network_players; p != network_players + 249; p++)
+            p->add_event_to_send(event);
+    }
+}
+
+void Server_network::process_troop_change_event(const int &a, const int &b)
+{
+    if (network_players[a].troop_no != b)
+    {
+        if (b == -1 || b < *(int *)((char *)cur_game + 0x141b0))
+        {
+            bool b2 = basic_game.mode != 1;
+            network_players[a].troop_no = b;
+            if (b2)
+            {
+                MPL_event event;
+                network_manager.get_notify_change_troop_event(event, a, b);
+                for (Network_player *p = network_players; p != network_players + 249; p++)
+                    p->add_event_to_send(event);
+            }
+        }
     }
 }

@@ -8,6 +8,9 @@
 
 class Game_screen
 {
+  public:
+    ~Game_screen() {}
+
   private:
     char pad_0[0x100];
     std::deque<int> m_100;

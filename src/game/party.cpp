@@ -200,6 +200,19 @@ int Party::get_stack_with_member_rank(int rank, int kind)
     return -1;
 }
 
+void Party::leave_battle()
+{
+    if (f2a8 >= 0 && flag_2ac)
+    {
+        cur_game->detach_party(id);
+        return;
+    }
+    if (visibility < 0)
+        return;
+    unsigned v = (unsigned)visibility;
+    (cur_game->events[v >> 4] + (v & 0xf))->terminate();
+}
+
 // Mark the party terminated and remove its map entity. An empty party with
 // flag 0x400 is left alone.
 void Party::terminate_party()

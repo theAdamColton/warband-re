@@ -233,6 +233,8 @@ class TiXmlAttribute : public TiXmlBase
     virtual const char *Parse(const char *p, TiXmlParsingData *data, TiXmlEncoding encoding);
     int IntValue() const;
     double DoubleValue() const;
+    void SetIntValue(int value);
+    void SetDoubleValue(double value);
     TiXmlDocument *GetDocument() const
     {
         return document;
@@ -288,6 +290,11 @@ class TiXmlElement : public TiXmlNode
     }
     void ClearThis();
     ~TiXmlElement();
+    TiXmlElement &operator=(const TiXmlElement &copy);
+    const char *GetText() const;
+    void SetAttribute(const char *name, int value);
+    void SetDoubleAttribute(const char *name, double value);
+    void CopyTo(TiXmlElement *other) const;
 
   private:
     TiXmlAttributeSet attributeSet; // 0x50

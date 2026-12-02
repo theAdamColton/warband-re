@@ -160,3 +160,23 @@ TiXmlString operator+(const TiXmlString &lhs, const TiXmlString &rhs)
     result.append(rhs.c_str(), rhs.size());
     return result;
 }
+
+TiXmlString operator+(const TiXmlString &lhs, const char *rhs)
+{
+    TiXmlString result;
+    unsigned long len = strlen(rhs);
+    result.reserve(len + lhs.size());
+    result.append(lhs.c_str(), lhs.size());
+    result.append(rhs, len);
+    return result;
+}
+
+TiXmlString operator+(const char *lhs, const TiXmlString &rhs)
+{
+    TiXmlString result;
+    unsigned long len = strlen(lhs);
+    result.reserve(len + rhs.size());
+    result.append(lhs, len);
+    result.append(rhs.c_str(), rhs.size());
+    return result;
+}

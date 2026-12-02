@@ -1480,3 +1480,35 @@ int Agent::is_musket_ready_action(const int &action) const
     }
     return false;
 }
+
+// Whether this agent was updated by the server this tick: horses and horses'
+// riders are always updated (their positions come from the server), while
+// other human agents are only updated in modes 0 and 2.
+
+// Clear the input pointer, all entity pointer slots, and (if this agent is
+// the player on a server) re-show the head entities that were hidden by
+// update_weapon_meshes.
+void Agent::clear_entity_and_meta_mesh_refs_after_removal()
+{
+    input = 0;
+    if (no == cur_mission->player_agent_no)
+    {
+        if (basic_game.mode != 0)
+            show_head();
+    }
+    for (int i = 0; i < 28; i++)
+        entity_ptrs[i] = 0;
+}
+
+// Record a blow: clamp damage to 1000, compute damage if the flag is set,
+// and store the blow if it is more severe than the last one recorded.
+void Agent::register_blow(Blow &blow, const bool &flag)
+{
+    blow.damage = blow.damage < 1000.0f ? blow.damage : 1000.0f;
+    if (flag)
+        compute_blow_damage(blow);
+    if (last_blow_valid != 0 && last_blow.severity > blow.severity)
+        return;
+    last_blow = blow;
+    last_blow_valid = 1;
+}

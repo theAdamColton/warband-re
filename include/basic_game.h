@@ -56,8 +56,9 @@ class Basic_game
     char pad_regs_end[0x7ce8 - 0xcc0 - 128 * sizeof(rglMatrix_frame)];
     struct Map_scene *map_scene; // 0x7ce8 campaign map
     char pad_7cf0[0x7e30 - 0x7cf0];
-    int mode; // 0x7e30 1 = dedicated/listen server hosting (all players get events)
-    char pad_7e34[0x7f64 - 0x7e34];
+    int mode;                   // 0x7e30 1 = dedicated/listen server hosting (all players get events)
+    unsigned int bit_masks[33]; // 0x7e34 (1 << n) - 1
+    char pad_7eb8[0x7f64 - 0x7eb8];
     int conv_script_result; // 0x7f64
     char pad_7f68[0x81d0 - 0x7f68];
     bool m_81d0; // 0x81d0

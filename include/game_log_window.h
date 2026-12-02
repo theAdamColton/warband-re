@@ -4,7 +4,6 @@
 #ifndef WBRE_GAME_LOG_WINDOW_H
 #define WBRE_GAME_LOG_WINDOW_H
 
-#include "../src/rgl/rgl_string.h"
 #include "game_window.h"
 #include "rgl_window_manager.h"
 
@@ -28,11 +27,6 @@ class Game_log_window : public Game_window
 
   private:
     void create_window(bool show);
-
-    int m_8; // 0x08
-    char pad_c[0x14];
-    rglString m_20; // 0x20
-    rglString m_b8; // 0xb8
 };
 
 #endif

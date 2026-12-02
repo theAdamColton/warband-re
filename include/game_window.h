@@ -1,9 +1,10 @@
 // Reconstructed Game_window: the polymorphic base for game windows.
-// Virtual methods are empty / constant in the base; derived classes
-// hide them with non-virtual same-name methods.
+// Has two rglString members and two int fields initialized in the constructor.
 
 #ifndef WBRE_GAME_WINDOW_H
 #define WBRE_GAME_WINDOW_H
+
+#include "../src/rgl/rgl_string.h"
 
 class rglTab_widget;
 class rglIO_Stream;
@@ -11,6 +12,14 @@ class rglIO_Stream;
 class Game_window
 {
   public:
+    Game_window()
+    {
+        m_8 = 0;
+        m_c = 99;
+    }
+
+    virtual ~Game_window() {}
+
     virtual void deactivate() {}
     virtual void activate() {}
     virtual void activate(rglTab_widget *tab) {}
@@ -27,6 +36,15 @@ class Game_window
     {
         return false;
     }
+
+  protected:
+    int m_8; // 0x08
+    int m_c; // 0x0c
+
+  private:
+    char pad_10[0x10]; // 0x10
+    rglString m_20;    // 0x20
+    rglString m_b8;    // 0xb8
 };
 
 #endif

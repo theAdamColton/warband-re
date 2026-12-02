@@ -49,6 +49,34 @@ class rglComposite_body : public rglBody_part
         }
         refresh_min_max();
     }
+    virtual void add_flags(int const &f, bool const &update)
+    {
+        flags |= f;
+        for (int i = 0; i < part_count_; ++i)
+        {
+            parts_[i]->add_flags(f, false);
+        }
+        if (!update || rgl_physics_manager.f_30 == 0 || !(f & 0x1b78112))
+            return;
+        void *e = rgl_physics_manager.find_entity_with_data(this);
+        if (e == 0)
+            return;
+        rgl_physics_manager.set_entity_filter_with_body_flags(e, flags);
+    }
+    virtual void clear_flags(int const &f, bool const &update)
+    {
+        flags &= ~f;
+        for (int i = 0; i < part_count_; ++i)
+        {
+            parts_[i]->clear_flags(f, false);
+        }
+        if (!update || rgl_physics_manager.f_30 == 0 || !(f & 0x1b78112))
+            return;
+        void *e = rgl_physics_manager.find_entity_with_data(this);
+        if (e == 0)
+            return;
+        rgl_physics_manager.set_entity_filter_with_body_flags(e, flags);
+    }
 
   private:
     rglBody_part **parts_; // 0x050

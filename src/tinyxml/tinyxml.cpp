@@ -4,6 +4,22 @@
 #include <cstdlib>
 #include "tinyxml.h"
 
+// The original keeps its asserts (no NDEBUG); the line numbers are those of tinyxml.cpp.
+#define TIXML_ASSERT(expr, text, line)                                                                       \
+    (static_cast<bool>(expr) ? void(0) : __assert_fail(text, __FILE__, line, __ASSERT_FUNCTION))
+
+TiXmlNode::~TiXmlNode()
+{
+    TiXmlNode *node = firstChild;
+    TiXmlNode *temp = 0;
+    while (node)
+    {
+        temp = node;
+        node = node->next;
+        delete temp;
+    }
+}
+
 const TiXmlElement *TiXmlNode::FirstChildElement() const
 {
     const TiXmlNode *node;
@@ -33,10 +49,6 @@ const TiXmlNode *TiXmlNode::IterateChildren(const TiXmlNode *previous) const
     assert(previous->parent == this);
     return previous->next;
 }
-
-// WBRE_WIP _ZN9TiXmlNodeD1Ev: full destructor body (child cleanup, value cleanup) not yet reconstructed
-// WBRE_WIP _ZN9TiXmlNodeD2Ev: same as D1 (merged for trivial base dtor)
-TiXmlNode::~TiXmlNode() {}
 
 TiXmlHandle TiXmlHandle::FirstChild() const
 {
@@ -271,4 +283,65 @@ void TiXmlAttributeSet::Remove(TiXmlAttribute *attribute)
         }
     }
     assert(0);
+}
+
+const TiXmlAttribute *TiXmlAttribute::Next() const
+{
+    // We are using knowledge of the sentinel. The sentinel
+    // have a value or name.
+    if (next->value.empty() && next->name.empty())
+        return 0;
+    return next;
+}
+
+// WBRE_WIP _ZNK12TiXmlElement5PrintEP8_IO_FILEi: matches with -fno-builtin on this TU (keeps fprintf(f, "    ") as
+// __fprintf_chk); needed here so TiXmlElement's vtable is emitted and FirstChildElement isn't speculatively devirtualized
+void TiXmlElement::Print(FILE *cfile, int depth) const
+{
+    int i;
+    TIXML_ASSERT(cfile, "cfile", 805);
+    for (i = 0; i < depth; i++)
+    {
+        fprintf(cfile, "    ");
+    }
+
+    fprintf(cfile, "<%s", value.c_str());
+
+    const TiXmlAttribute *attrib;
+    for (attrib = attributeSet.First(); attrib; attrib = attrib->Next())
+    {
+        fprintf(cfile, " ");
+        attrib->Print(cfile, depth);
+    }
+
+    TiXmlNode *node;
+    if (!firstChild)
+    {
+        fprintf(cfile, " />");
+    }
+    else if (firstChild == lastChild && firstChild->ToText())
+    {
+        fprintf(cfile, ">");
+        firstChild->Print(cfile, depth + 1);
+        fprintf(cfile, "</%s>", value.c_str());
+    }
+    else
+    {
+        fprintf(cfile, ">");
+
+        for (node = firstChild; node; node = node->next)
+        {
+            if (!node->ToText())
+            {
+                fprintf(cfile, "\n");
+            }
+            node->Print(cfile, depth + 1);
+        }
+        fprintf(cfile, "\n");
+        for (i = 0; i < depth; ++i)
+        {
+            fprintf(cfile, "    ");
+        }
+        fprintf(cfile, "</%s>", value.c_str());
+    }
 }

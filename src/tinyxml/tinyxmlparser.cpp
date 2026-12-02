@@ -7,15 +7,6 @@
 #define TIXML_ASSERT(expr, text, line)                                                                       \
     (static_cast<bool>(expr) ? void(0) : __assert_fail(text, __FILE__, line, __ASSERT_FUNCTION))
 
-const TiXmlAttribute *TiXmlAttribute::Next() const
-{
-    // We are using knowledge of the sentinel. The sentinel
-    // have a value or name.
-    if (next->value.empty() && next->name.empty())
-        return 0;
-    return next;
-}
-
 int TiXmlBase::IsAlpha(unsigned char anyByte, TiXmlEncoding /*encoding*/)
 {
     if (anyByte < 127)
@@ -444,4 +435,52 @@ void TiXmlParsingData::Stamp(const char *now, TiXmlEncoding encoding)
     assert(cursor.col >= -1);
     stamp = p;
     assert(stamp);
+}
+
+const char *TiXmlText::Parse(const char *p, TiXmlParsingData *data, TiXmlEncoding encoding)
+{
+    value = "";
+    TiXmlDocument *document = GetDocument();
+
+    if (data)
+    {
+        data->Stamp(p, encoding);
+        cursor = data->cursor;
+    }
+
+    const char *const startTag = "<![CDATA[";
+    const char *const endTag = "]]>";
+
+    if (cdata || StringEqual(p, startTag, false, encoding))
+    {
+        cdata = true;
+
+        if (!StringEqual(p, startTag, false, encoding))
+        {
+            if (document)
+                document->SetError(TIXML_ERROR_PARSING_CDATA, p, data, encoding);
+            return 0;
+        }
+        p += strlen(startTag);
+
+        while (p && *p && !StringEqual(p, endTag, false, encoding))
+        {
+            value += *p;
+            ++p;
+        }
+
+        TiXmlString dummy;
+        p = ReadText(p, &dummy, false, endTag, false, encoding);
+        return p;
+    }
+    else
+    {
+        bool ignoreWhite = true;
+
+        const char *end = "<";
+        p = ReadText(p, &value, ignoreWhite, end, false, encoding);
+        if (p && *p)
+            return p - 1;
+        return 0;
+    }
 }

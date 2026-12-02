@@ -40,7 +40,8 @@ enum XMLError
     TIXML_ERROR_PARSING_COMMENT,
     TIXML_ERROR_PARSING_DECLARATION,
     TIXML_ERROR_PARSING_TEXT,
-    TIXML_ERROR_PARSING_ATTRIBUTE
+    TIXML_ERROR_PARSING_ATTRIBUTE,
+    TIXML_ERROR_PARSING_CDATA
 };
 
 class TiXmlString
@@ -84,7 +85,7 @@ class TiXmlString
     void reserve(unsigned long newCap);
     ~TiXmlString()
     {
-        if (rep_ && rep_ != &nullrep_)
+        if (rep_ != &nullrep_)
             delete[] rep_;
     }
 
@@ -317,6 +318,10 @@ class TiXmlAttributeSet
     TiXmlAttribute *FindOrCreate(const char *name);
     void Add(TiXmlAttribute *attribute);
     void Remove(TiXmlAttribute *attribute);
+    const TiXmlAttribute *First() const
+    {
+        return (sentinel.next == &sentinel) ? 0 : sentinel.next;
+    }
 
   private:
     TiXmlAttribute sentinel; // 0x00
@@ -422,8 +427,9 @@ class TiXmlText : public TiXmlNode
         return this;
     }
     virtual void Print(FILE *cfile, int depth) const;
+    virtual const char *Parse(const char *p, TiXmlParsingData *data, TiXmlEncoding encoding);
     bool Accept(TiXmlVisitor *visitor) const;
-    bool isBlank; // 0x50
+    bool cdata; // 0x50
     ~TiXmlText() {}
 };
 
@@ -443,9 +449,6 @@ class TiXmlUnknown : public TiXmlNode
     ~TiXmlUnknown() {}
 };
 
-// WBRE_WIP _ZN16TiXmlDeclarationD1Ev: compiler branch ordering for TiXmlString member destruction
-// WBRE_WIP _ZN16TiXmlDeclarationD0Ev: same as D1 (compiler branch ordering)
-// WBRE_WIP _ZN16TiXmlDeclarationD2Ev: same as D1 (merged for trivial base dtor)
 class TiXmlDeclaration : public TiXmlNode
 {
   public:
@@ -497,9 +500,6 @@ class TiXmlHandle
     TiXmlNode *node;
 };
 
-// WBRE_WIP _ZN12TiXmlPrinterD1Ev: GCC branch reordering in inlined TiXmlString dtor
-// WBRE_WIP _ZN12TiXmlPrinterD0Ev: same as D1
-// WBRE_WIP _ZN12TiXmlPrinterD2Ev: same as D1
 class TiXmlPrinter : public TiXmlVisitor
 {
   public:

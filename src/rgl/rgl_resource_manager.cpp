@@ -43,6 +43,26 @@ void rglResource_manager::return_render_target_material(rglMaterial *material)
     *(unsigned int *)(reinterpret_cast<char *>(material) + 0xa0) = 0;
 }
 
+int rglResource_manager::invalidate_resources()
+{
+    for (auto it = m_rt_textures.begin(); it != m_rt_textures.end(); ++it)
+    {
+        rglTexture *tex = *it;
+        if (tex->m_loaded != 0 && tex->m_level - 1 <= 2)
+            tex->_delete_Imp();
+    }
+    m_at_0x580 = 0;
+    m_at_0x588 = 0;
+    m_default_material = 0;
+    m_ui_font_material = 0;
+    m_at_0x5a0 = 0;
+    m_ui_font_background_material = 0;
+    m_at_0x5b0 = 0;
+    m_at_0x5b8 = 0;
+    m_at_0x5c8 = 0;
+    return 0;
+}
+
 int rglResource_manager::delete_resources()
 {
     for (auto it = m_rt_textures.begin(); it != m_rt_textures.end(); ++it)

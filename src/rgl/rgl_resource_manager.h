@@ -28,7 +28,8 @@ class rglResource_manager
     void restore_hlsl_techniques();
     void update_shader_quality();
     void restore_resources(rglOpenGL_effect *effect);
-    void invalidate_resources();
+    int invalidate_resources();
+    void update_full_loaded_textures();
     int delete_resources();
     void load_module();
     rglMesh *new_mesh(rglString const &name);
@@ -91,12 +92,18 @@ class rglResource_manager
     std::vector<rglMaterial *> m_materials;           // 0x4d8
     char pad_4f0[0x538 - 0x4f0];                      // 0x4f0
     std::vector<rglTexture *> m_ondemand_textures;    // 0x538 (24 bytes, ends 0x550)
-    char pad_550[0x590 - 0x550];                      // 0x550
+    char pad_550[0x580 - 0x550];                      // 0x550
+    void *m_at_0x580;                                 // 0x580
+    void *m_at_0x588;                                 // 0x588
     rglMaterial *m_default_material;                  // 0x590
     rglMaterial *m_ui_font_material;                  // 0x598
-    char pad_5a0[0x5a8 - 0x5a0];                      // 0x5a0
+    void *m_at_0x5a0;                                 // 0x5a0
     rglMaterial *m_ui_font_background_material;       // 0x5a8
-    char pad_5b0[0x5d8 - 0x5b0];                      // 0x5b0
+    void *m_at_0x5b0;                                 // 0x5b0
+    void *m_at_0x5b8;                                 // 0x5b8
+    char pad_5c0[0x5c8 - 0x5c0];                      // 0x5c0
+    void *m_at_0x5c8;                                 // 0x5c8
+    char pad_5d0[0x5d8 - 0x5d0];                      // 0x5d0
     rglMesh *m_fallback_mesh;                         // 0x5d8 ("battle_track")
     char pad_5e0[0x760 - 0x5e0];                      // 0x5e0
     std::vector<rglTexture *> m_full_loaded_textures; // 0x760

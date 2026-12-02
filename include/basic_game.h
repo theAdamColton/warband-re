@@ -49,7 +49,8 @@ class Basic_game
     int mode; // 0x7e30 1 = dedicated/listen server hosting (all players get events)
     char pad_7e34[0x7f64 - 0x7e34];
     int conv_script_result; // 0x7f64
-    char pad_7f68[0x81d1 - 0x7f68];
+    char pad_7f68[0x81d0 - 0x7f68];
+    bool m_81d0; // 0x81d0
     bool m_81d1; // 0x81d1
 
     void subprocess_text_for_ru(rglString &s);

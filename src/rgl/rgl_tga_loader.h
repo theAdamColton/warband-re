@@ -20,7 +20,7 @@ class rglTGA_loader
   private:
     short width;                 // 0x00
     short height;                // 0x02
-    unsigned short bpp;          // 0x04
+    short bpp;                   // 0x04
     unsigned int size;           // 0x08
     unsigned char image_type;    // 0x0c
     char pad_[3];                // 0x0d

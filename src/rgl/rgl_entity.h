@@ -15,6 +15,7 @@
 #include "rgl_texture.h"
 
 class rglIO_Stream;
+class rglParticle_system;
 class rglRender_context;
 struct rglRender_prerequisites;
 
@@ -246,7 +247,9 @@ class rglEntity
     char pad_173;      // 0x173
     float lod_quality; // 0x174
     int flags;         // 0x178 bits 4..7: fixed level of detail + 1 (0: by distance)
-    char pad_17c[0x338 - 0x17c];
+    char pad_17c[0x318 - 0x17c];
+    std::vector<rglParticle_system *> m_particle_systems; // 0x318
+    char pad_330[0x338 - 0x330];
     rglEntity_body *body; // 0x338 (type 9 only)
 };
 

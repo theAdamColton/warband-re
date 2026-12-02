@@ -5,6 +5,7 @@
 #define WBRE_RGL_STRATEGIC_ENTITY_H
 
 #include "rgl_entity.h"
+#include "rgl_particle_system.h"
 
 class rglStrategic_entity : public rglEntity
 {
@@ -25,6 +26,21 @@ class rglStrategic_entity : public rglEntity
     virtual int re_plot_body() const
     {
         return 1;
+    }
+    virtual void add_particle_system(rglParticle_system *ps)
+    {
+        m_particle_systems.push_back(ps);
+    }
+    virtual void clear_particle_systems();
+    virtual void stop_particle_systems();
+    virtual int get_particle_system_by_tag(int tag)
+    {
+        int result = -1;
+        long n = (long)m_particle_systems.size();
+        for (long i = 0; i != n; i++)
+            if (m_particle_systems[i]->m_tag == tag)
+                result = (int)i;
+        return result;
     }
 };
 

@@ -21,6 +21,8 @@ class rglString
     char const *char_p();
 };
 
+class MPL_event;
+
 class Network_buffer
 {
   public:
@@ -43,6 +45,7 @@ class Network_buffer
     void append_matrix_frame(rglMatrix_frame const &m, int const &b0, float const &s0, float const &o0,
                              int const &b1, float const &s1, float const &o1, int const &b2);
     void append_uint64(unsigned long long const &value, int const &bits);
+    int get_event_size_in_bits(MPL_event const &event) const;
 
     int f0_;
     int f1_;
@@ -61,7 +64,9 @@ class MPL_event
     void append_buffer(Network_buffer const &buffer);
     char f0_[8];
     unsigned short type; // 0x8
-    char pad_a[0x218 - 0xA];
+    char pad_a[0x20c - 0xA];
+    int size_20c_; // 0x20c
+    char pad_210[0x218 - 0x210];
     int flag_218_; // 0x218
     int flag_21c_; // 0x21c
     char pad_220[0x228 - 0x220];
@@ -351,4 +356,9 @@ void Network_manager::get_notify_change_troop_event(MPL_event &e, int const &a, 
     buffer.append_int(a, nb_0xfb_, g_d5c);
     buffer.append_int(b, nb_b_, g_d04);
     e.append_buffer(buffer);
+}
+
+int Network_buffer::get_event_size_in_bits(MPL_event const &event) const
+{
+    return event.size_20c_ + 0x13;
 }

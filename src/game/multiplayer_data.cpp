@@ -1,13 +1,5 @@
 // Multiplayer_data out-of-line methods.
 
-#include <vector>
-
-struct rglVec2
-{
-    float x;
-    float y;
-};
-
 struct rglVec3
 {
     float x;
@@ -21,18 +13,7 @@ class rglString
   public:
     rglString &operator=(char const *s);
     void append(int const &value);
-    int cursor;
-    char *data;
-    int capacity;
-    int length;
-    char inline_storage[24];
-};
-
-class MPL_event
-{
-  public:
-    MPL_event();
-    char pad[0x228];
+    char data_[20];
 };
 
 class rglCritical_section
@@ -40,13 +21,41 @@ class rglCritical_section
   public:
     void enter(bool nested);
     void leave(bool nested);
+    char pad_[48];
 };
+
+class Network_manager
+{
+  public:
+    void ensure_server_table_size(const int &a, const int &b);
+    char pad_0[0x60];
+    rglCritical_section crit_;
+    char pad_end_[8];
+};
+
+extern Network_manager network_manager;
+
+struct Basic_game
+{
+    char pad_[0x829c];
+    int server_table_widths[4];
+};
+
+extern Basic_game basic_game;
 
 class Multiplayer_data
 {
-    char pad[0xfdb5c4];
+    char pad[0xfdb300];
+    void *tables_[12];
+    rglString server_name_;
+    int server_name_initialized_;
+    char pad_end_[0xfdb5c4 - 0xfdb378];
 
   public:
+    void init_server_name();
+    void edit_server_value_without_update(const int &a, const int &b, const int &c, const int &val);
+    void edit_server_value_without_update(const int &a, const int &b, const int &c, const rglVec3 &v);
+    rglVec3 get_server_vec3_value(const int &a, const int &b, const int &c) const;
     void disconnect_player_later(const int &player_idx);
     int get_player_with_agent_id(const int &agent_id);
 };
@@ -76,4 +85,15 @@ int Multiplayer_data::get_player_with_agent_id(const int &agent_id)
         p += 0x103c8;
     }
     return -1;
+}
+
+void Multiplayer_data::init_server_name()
+{
+    if (server_name_initialized_ == 0)
+    {
+        server_name_ = "Server";
+        vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+        int val = (vc_rand_seed >> 16) & 0x7fff;
+        server_name_.append(val % 9999 + 1);
+    }
 }

@@ -34,6 +34,10 @@ class rglString
     int begins_with(const rglString &other) const;
     int substring_equals(const int &start, const int &end, const rglString &other) const;
     void capitalize_initial();
+    int get_length() const
+    {
+        return length;
+    }
 
     void replace_underscores_with_spaces();
     void replace_spaces_with_underscores();

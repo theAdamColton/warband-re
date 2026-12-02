@@ -14,6 +14,7 @@ struct rglWindow_manager
     void set_mouse_visible(bool visible);
     void restore_mouse_visible();
     void build_debug_objects_mesh();
+    void clear_all();
 
     char pad_[0xc3c];            // 0x00
     int m_client_height;         // 0xc3c

@@ -1,16 +1,17 @@
 // Free functions: miscellaneous game helpers.
 
 #include <assert.h>
-
-extern "C"
-{
-    unsigned long long SDL_GetPerformanceFrequency();
-}
+#include <string.h>
 
 #include "../../include/game_window.h"
 #include "../../include/rgl_math.h"
 #include "../rgl/rgl_gl_common.h"
 #include "../rgl/rgl_postfx_params.h"
+#include "../rgl/rgl_render_context.h"
+#include "../rgl/rgl_renderer.h"
+
+extern rglString mod_dir;
+extern void directx_thread_step(void *param);
 
 // --- get_hk_vec ---
 
@@ -61,3 +62,48 @@ void delete_game_windows();
 // --- DXUtil_Timer_Init ---
 
 void DXUtil_Timer_Init();
+
+// --- finish_directx_calls_Imp ---
+
+void finish_directx_calls_Imp()
+{
+    bool done = false;
+    directx_thread_step(&done);
+}
+
+// --- get_input_rt_from_node ---
+
+class rglTexture;
+
+rglTexture *get_input_rt_from_node(const rglRender_context *ctx, const rglRender_postFX_Node *node, int index)
+{
+    int input = ((const int *)((const char *)node + 0xac))[index];
+    if (input == -2)
+        return 0;
+    if (input == -1)
+        return ctx->m_rt_0x00;
+    if (input == -3)
+        return ctx->m_rt_0x08;
+    void **arr = (void **)(*(void **)((const char *)ctx + 0x20));
+    void *val = arr[input];
+    return (rglTexture *)*(void **)val;
+}
+
+// --- mod_direct ---
+
+static char mod_direct_buf[0x100];
+
+char *mod_direct(const char *arg)
+{
+    mod_direct_buf[0] = 0;
+    strncpy(mod_direct_buf, mod_dir.char_p(), 0xff);
+    strncat(mod_direct_buf, arg, 0xff);
+    return mod_direct_buf;
+}
+
+// --- post_message_to_screen ---
+
+void post_message_to_screen(const rglString &text, const int &color)
+{
+    rgl_window_manager.post_message_line(text, color, false);
+}

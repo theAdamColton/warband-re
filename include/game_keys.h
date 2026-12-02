@@ -9,6 +9,8 @@
 class Game_keys
 {
   public:
+    ~Game_keys() {}
+
     int keys[104][2]; // 0x0 per control: primary and secondary key (-1: none); 0x340 bytes
 
     bool clicked(int control) const

@@ -282,6 +282,65 @@ class rglInput_binary_file_stream_no_cache : public rglIO_binary_stream
     {
         return *this;
     }
+
+    rglInput_binary_file_stream_no_cache &operator>>(unsigned char &v)
+    {
+        fread(&v, 1, 1, m_file);
+        return *this;
+    }
+
+    rglInput_binary_file_stream_no_cache &operator>>(int &v)
+    {
+        fread(&v, sizeof v, 1, m_file);
+        return *this;
+    }
+
+    rglInput_binary_file_stream_no_cache &operator>>(long long &v)
+    {
+        fread(&v, sizeof v, 1, m_file);
+        return *this;
+    }
+
+    rglInput_binary_file_stream_no_cache &operator>>(unsigned int &v)
+    {
+        fread(&v, sizeof v, 1, m_file);
+        return *this;
+    }
+
+    rglInput_binary_file_stream_no_cache &operator>>(unsigned long long &v)
+    {
+        fread(&v, sizeof v, 1, m_file);
+        return *this;
+    }
+
+    rglInput_binary_file_stream_no_cache &operator>>(bool &v)
+    {
+        fread(&v, 1, 1, m_file);
+        return *this;
+    }
+
+    rglInput_binary_file_stream_no_cache &operator>>(float &v)
+    {
+        fread(&v, sizeof v, 1, m_file);
+        return *this;
+    }
+
+    bool eof()
+    {
+        if (m_file == nullptr)
+            return true;
+        return feof(m_file);
+    }
+
+    virtual void close()
+    {
+        if (m_file != nullptr)
+            fclose(m_file);
+        f_150 = true;
+    }
+
+    FILE *m_file; // 0x148
+    bool f_150;   // 0x150
 };
 
 class rglIO_text_stream : public rglIO_Stream

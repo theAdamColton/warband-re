@@ -81,10 +81,14 @@ class rglString
     void ensure_length_impl(unsigned int);
     void ensure_length_discard_impl(unsigned int);
 
-    int cursor;                // 0x00
-    char *data;                // 0x08
-    int capacity;              // 0x10
-    int length;                // 0x14
+    int cursor;   // 0x00
+    char *data;   // 0x08
+    int capacity; // 0x10
+
+  public:
+    int length; // 0x14
+
+  private:
     char inline_storage[0x80]; // 0x18
 };
 

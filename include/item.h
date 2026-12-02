@@ -35,6 +35,7 @@ struct Item_kind
     unsigned char horse_charge; // 0xcf8
     char pad_c[0xd28 - 0xcf9];
     int get_meta_mesh_for_modifier(int kind);
+    bool is_auto_refilled() const;
 };
 
 extern Item_kind *item_kinds;

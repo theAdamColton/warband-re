@@ -26,10 +26,20 @@ class Network_player
     void add_event_to_send_include_semi_active(MPL_event const &event);
     bool item_is_default(int const &id) const;
 
+    // declared, undefined (blocked: large reset method)
+    void reset();
+
     int status; // 0x0000
 
   private:
-    char pad_4[0x1c];                // 0x0004
+    char pad_4[0x4]; // 0x0004
+
+  public:
+    int disconnect_timer_type;     // 0x0008 rgl_cur_msec index
+    unsigned long disconnect_msec; // 0x0010
+
+  private:
+    char pad_18[0x20 - 0x18];        // 0x0018
     char disconnecting;              // 0x0020
     char pad_21[0xf377];             // 0x0021
     int team_chat_state;             // 0xf398

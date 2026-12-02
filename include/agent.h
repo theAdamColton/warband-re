@@ -177,6 +177,7 @@ class Agent
         }
     }
     void check_cheer();
+    float calculate_encumberance() const;
     int get_number_of_enemies_following();
     void make_voice_sound(const bool &flag, const int &sound, bool alt_channel);
     void make_voice(const bool &flag, const int &voice);
@@ -315,38 +316,38 @@ class Agent
     int timer_type;                   // 0x0990 rgl_cur_msec index
     unsigned long class_change_msec;  // 0x0998 set_special_class time + 1500 s
     char pad_9a0[0x9a4 - 0x9a0];      // 0x09a0
-    Item item_slot[4];                // 0x09a4 weapon slots (cur_ammo bits 8..11: reload progress)
-    char pad_9c4[0xa00 - 0x9c4];      // 0x09c4
-    int wielded[2];                   // 0x0a00 item slot held in each hand (-1 none)
-    char pad_a08[0xa10 - 0xa08];      // 0x0a08
-    int field_a10;                    // 0x0a10 nonzero: the off hand holds nothing usable
-    int alternate_mode[4];            // 0x0a14 per slot: use the item's alternative (next) kind
-    char pad_a24[0xa30 - 0xa24];      // 0x0a24
-    float equipment_weight;           // 0x0a30 total weight carried
-    char pad_a34[0xa38 - 0xa34];      // 0x0a34
-    Agent_input_subobj *input;        // 0x0a38
-    char pad_a40[0xa78 - 0xa40];      // 0x0a40
-    int field_a78;                    // 0x0a78
-    char pad_a7c[0xac8 - 0xa7c];      // 0x0a7c
-    unsigned char alarm_flag;         // 0x0ac8 bit 0: alarm active
-    char pad_ac9[0xacc - 0xac9];      // 0x0ac9
-    int ai_state;                     // 0x0acc AI behavior state
-    char pad_ad0[0xb48 - 0xad0];      // 0x0ad0
-    int follow_agent_no;              // 0x0b48 agent this one is going after
-    char pad_b4c[0x8b58 - 0xb4c];     // 0x0b4c
-    int field_8b58;                   // 0x8b58
-    char pad_8b5c[0x8b60 - 0x8b5c];   // 0x8b5c
-    int field_8b60;                   // 0x8b60
-    unsigned char field_8b64;         // 0x8b64
-    char pad_8b65[0x8b6c - 0x8b65];   // 0x8b65
-    int field_8b6c;                   // 0x8b6c
-    int ai_substate;                  // 0x8b70 cleared on entering a new ai_state
-    char pad_8b74[0x8bd0 - 0x8b74];   // 0x8b74
-    int field_8bd0;                   // 0x8bd0
-    char pad_8bd4[0x8bf8 - 0x8bd4];   // 0x8bd4
-    int field_8bf8;                   // 0x8bf8
-    int field_8bfc;                   // 0x8bfc
-    char pad_8c00[0x909c - 0x8c00];   // 0x8c00
+    Item item_slot[8];            // 0x09a4 4 weapon slots (cur_ammo bits 8..11: reload progress), then armour
+    char pad_9e4[0xa00 - 0x9e4];  // 0x09e4
+    int wielded[2];               // 0x0a00 item slot held in each hand (-1 none)
+    char pad_a08[0xa10 - 0xa08];  // 0x0a08
+    int field_a10;                // 0x0a10 nonzero: the off hand holds nothing usable
+    int alternate_mode[4];        // 0x0a14 per slot: use the item's alternative (next) kind
+    char pad_a24[0xa30 - 0xa24];  // 0x0a24
+    float equipment_weight;       // 0x0a30 total weight carried
+    char pad_a34[0xa38 - 0xa34];  // 0x0a34
+    Agent_input_subobj *input;    // 0x0a38
+    char pad_a40[0xa78 - 0xa40];  // 0x0a40
+    int field_a78;                // 0x0a78
+    char pad_a7c[0xac8 - 0xa7c];  // 0x0a7c
+    unsigned char alarm_flag;     // 0x0ac8 bit 0: alarm active
+    char pad_ac9[0xacc - 0xac9];  // 0x0ac9
+    int ai_state;                 // 0x0acc AI behavior state
+    char pad_ad0[0xb48 - 0xad0];  // 0x0ad0
+    int follow_agent_no;          // 0x0b48 agent this one is going after
+    char pad_b4c[0x8b58 - 0xb4c]; // 0x0b4c
+    int field_8b58;               // 0x8b58
+    char pad_8b5c[0x8b60 - 0x8b5c]; // 0x8b5c
+    int field_8b60;                 // 0x8b60
+    unsigned char field_8b64;       // 0x8b64
+    char pad_8b65[0x8b6c - 0x8b65]; // 0x8b65
+    int field_8b6c;                 // 0x8b6c
+    int ai_substate;                // 0x8b70 cleared on entering a new ai_state
+    char pad_8b74[0x8bd0 - 0x8b74]; // 0x8b74
+    int field_8bd0;                 // 0x8bd0
+    char pad_8bd4[0x8bf8 - 0x8bd4]; // 0x8bd4
+    int field_8bf8;                 // 0x8bf8
+    int field_8bfc;                 // 0x8bfc
+    char pad_8c00[0x909c - 0x8c00]; // 0x8c00
   public:
     int agent_class;                // 0x909c
     int field_90a0;                 // 0x90a0

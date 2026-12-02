@@ -775,6 +775,51 @@ int Agent::get_number_of_enemies_following()
     return count;
 }
 
+// Total weight carried. Ammo counts by the share still left; a shield counts
+// only while it has hit points, and with two or more such shields each counts
+// a further four times its weight.
+// WBRE_WIP _ZNK5Agent22calculate_encumberanceEv: the inlined Item::max_ammo (itself WIP) puts its bonus path out of line and hoists the result move
+float Agent::calculate_encumberance() const
+{
+    float total = 0.0f;
+    int num_shields = 0;
+    for (int i = 0; i < 8; i++)
+    {
+        const Item &item = item_slot[i];
+        if (item.item_id < 0)
+            continue;
+        const Item_kind &kind = item_kinds[item.item_id];
+        int type = kind.properties & 0xff;
+        float weight = kind.weight;
+        if (type == 10 || type == 18 || type == 5 || type == 6)
+        {
+            int max = item.max_ammo();
+            weight *= (float)(max - (item.cur_ammo & 0xff)) / (float)max;
+        }
+        else if (type == 7)
+        {
+            if (item.cur_ammo & 0xffff)
+                num_shields++;
+            else
+                weight = 0.0f;
+        }
+        total += weight;
+    }
+    if (num_shields > 1)
+    {
+        for (int i = 0; i < 8; i++)
+        {
+            const Item &item = item_slot[i];
+            if (item.item_id < 0)
+                continue;
+            const Item_kind &kind = item_kinds[item.item_id];
+            if ((kind.properties & 0xff) == 7)
+                total += (item.cur_ammo & 0xffff) ? kind.weight * 4.0f : 0.0f;
+        }
+    }
+    return total;
+}
+
 // Parried reaction actions. GCC folds the comparisons into three bit tests
 // and the value 128 test; the order of the comparisons is what reproduces the
 // target's placement of those tests.

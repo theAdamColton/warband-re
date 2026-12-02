@@ -28,8 +28,8 @@ struct Item_kind
     int speed_rating; // 0xcd8
     int horse_speed;  // 0xcdc
     char pad_ce0[0xce8 - 0xce0];
-    int accuracy_val; // 0xce8
-    char pad_b[0xcf0 - 0xcec];
+    int accuracy_val;           // 0xce8
+    float weight;               // 0xcec
     int missile_len;            // 0xcf0 (Missile::missile_length casts this int to float)
     int max_ammo;               // 0xcf4
     unsigned char horse_charge; // 0xcf8

@@ -25,6 +25,14 @@ class Map_window : public Game_window
         field_308 = -1;
         string_270 = "";
     }
+    virtual void save_state(rglIO_Stream &stream) const
+    {
+        stream << vec_43c;
+        stream << vec_44c;
+        stream << f_45c;
+        stream << f_460;
+        stream << f_464;
+    }
     virtual void load_state(rglIO_Stream &stream)
     {
         stream >> vec_43c;

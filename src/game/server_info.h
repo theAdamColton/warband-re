@@ -4,19 +4,30 @@
 #ifndef WBRE_SERVER_INFO_H
 #define WBRE_SERVER_INFO_H
 
-#include <cstddef>
-
-class rglString
-{
-  public:
-    ~rglString();
-
-  private:
-    char data_[0x98];
-};
+#include "../rgl/rgl_string.h"
 
 struct Server_info
 {
+    inline Server_info()
+    {
+        f_328 = 0;
+        f_330 = 0;
+        f_338 = 0;
+        f_98 = 0;
+        f_9c = -1;
+        f_a0 = -1;
+        f_a8 = 0;
+        f_a4 = -1;
+        f_310 = 0;
+        f_314 = 0;
+        f_318 = 0;
+        f_31c = 0;
+        f_320 = 0;
+        f_324 = 0;
+        f_340 = 0;
+        f_344 = 0;
+    }
+
     ~Server_info()
     {
         if (f_328)

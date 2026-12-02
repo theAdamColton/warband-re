@@ -5,6 +5,7 @@
 #define WBRE_GAME_KEYS_H
 
 #include "../src/rgl/rgl_keys.h"
+#include "../src/rgl/rgl_string.h"
 
 class Game_keys
 {
@@ -21,6 +22,8 @@ class Game_keys
                 result = true;
         return result;
     }
+
+    void get_control_assignment(int control, rglString &result, bool &out);
 };
 
 extern Game_keys game_keys;

@@ -130,9 +130,9 @@ class rglWidget_base
     virtual void _vpad38() {}
     virtual void _vpad39() {}
     virtual void focus_released();
-    virtual void _vpad40() {}
-    virtual void _vpad41() {}
     virtual void focus_obtained();
+    virtual void update_text();
+    virtual void set_text_color(const unsigned int &c);
     virtual void _vpad42();
     virtual void _vpad43() {}
     virtual void _vpad44() {}
@@ -189,11 +189,6 @@ class rglWidget_base
     float get_value_f()
     {
         return value_f;
-    }
-
-    void set_text_color(const unsigned int &c)
-    {
-        color = c;
     }
 
     void set_highlight_text_color(const unsigned int &c)
@@ -259,7 +254,7 @@ class rglWidget_base
     rglVec2 layout_size;    // 0x1b4
     rglVec2 size_min;       // 0x1bc
 
-  protected:
+  public:
     unsigned int flags;  // 0x1c4
     rglMesh *meshes[10]; // 0x1c8
     char pad_218[3];
@@ -278,6 +273,8 @@ class rglWidget_base
     char pad_2d4[0x2d8 - 0x2d4];
     bool text_is_password; // 0x2d8
     char pad_2d9[0x2e0 - 0x2d9];
+
+  public:
     unsigned int color;           // 0x2e0
     unsigned int highlight_color; // 0x2e4
 

@@ -12,7 +12,7 @@ class rglCheck_box_widget : public rglWidget_base
     {
         rglWidget_base::set_text_color(c);
         if (m_child)
-            m_child->focus_obtained();
+            m_child->set_text_color(c);
     }
 
     void set_highlight_text_color(const unsigned int &c)
@@ -26,5 +26,10 @@ class rglCheck_box_widget : public rglWidget_base
     char pad_308[0x3d8 - 0x308];
     rglWidget_base *m_child; // 0x3d8
 };
+
+inline void rglWidget_base::set_text_color(const unsigned int &c)
+{
+    color = c;
+}
 
 #endif

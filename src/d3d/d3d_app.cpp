@@ -53,6 +53,8 @@ const char *MultisampleTypeToString(_D3DMULTISAMPLE_TYPE type)
     }
 }
 
+double DXUtil_Timer(int);
+
 bool CD3DApplication::UserSelectNewDevice()
 {
     return false;
@@ -76,6 +78,15 @@ bool CD3DApplication::Create1(void *)
     return false;
 }
 
+bool CD3DApplication::Create2(void *)
+{
+    DXUtil_Timer(1);
+    OneTimeSceneInit();
+    Initialize3DEnvironment();
+    Pause(false);
+    return false;
+}
+
 bool CD3DApplication::ChooseInitialD3DSettings()
 {
     return false;
@@ -94,4 +105,25 @@ bool CD3DApplication::ToggleFullscreen()
 int CD3DApplication::FindBestWindowedMode(bool, bool)
 {
     return 1;
+}
+
+bool CD3DApplication::ForceWindowed()
+{
+    if (b_1c)
+        return false;
+    b_1c = true;
+    Pause(true);
+    Cleanup3DEnvironment();
+    Initialize3DEnvironment();
+    Pause(false);
+    return false;
+}
+
+bool CD3DApplication::Initialize3DEnvironment_Imp()
+{
+    InitDeviceObjects();
+    b_21 = true;
+    RestoreDeviceObjects();
+    b_22 = true;
+    return false;
 }

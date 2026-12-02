@@ -10,6 +10,8 @@
 class Game_log_window : public Game_window
 {
   public:
+    ~Game_log_window() {}
+
     bool full_screen()
     {
         return true;

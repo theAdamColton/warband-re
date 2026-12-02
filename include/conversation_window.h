@@ -10,6 +10,8 @@
 class Conversation_window : public Game_window
 {
   public:
+    ~Conversation_window() {}
+
     bool full_screen()
     {
         return true;

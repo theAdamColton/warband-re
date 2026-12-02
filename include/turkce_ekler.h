@@ -12,16 +12,21 @@ class TurkceEkler
   public:
     rglString m_0; // 0x00
 
-    char harfUnlu(const rglString &s);
-    char harfUnluInce(const rglString &s);
-    char harfUnluKalin(const rglString &s);
+    int harfUnlu(const rglString &s);
+    int harfUnluInce(const rglString &s);
+    int harfUnluKalin(const rglString &s);
+    void ilkHarf(const rglString &s);
     TurkceEkler *iyelikEkiSeslisi(const rglString &s);
     void iyelikEkiSeslisiStr(const rglString &s);
+    int unlu_ile_baslar(const rglString &s);
 
   private:
-    static rglString o_;
-    static rglString u_;
+    static rglString c_;
+    static rglString g_;
     static rglString i_;
+    static rglString o_;
+    static rglString s_;
+    static rglString u_;
 };
 
 #endif

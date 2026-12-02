@@ -25,15 +25,18 @@ struct Troop_kind
     char pad_270[0x288 - 0x270];
     int upgrade_troop; // 0x288 nonzero: the troop can upgrade
     char pad_28c[0x290 - 0x28c];
-    int strength; // 0x290
-    char pad_294[0x29c - 0x294];
-    int f29c; // 0x29c
-    int f2a0; // 0x2a0
-    char pad_2a4[0x2d4 - 0x2a4];
+    int strength;   // 0x290
+    int f294;       // 0x294
+    int f298;       // 0x298
+    int f29c;       // 0x29c
+    int f2a0[6];    // 0x2a0 (24 bytes)
+    float f2b8[7];  // 0x2b8 (28 bytes)
     int experience; // 0x2d4 hero experience
     float health;   // 0x2d8 hero hit points (percent)
-    char pad_2dc[0x2e8 - 0x2dc];
-    int level; // 0x2e8
+    int f2dc;       // 0x2dc
+    int f2e0;       // 0x2e0
+    int f2e4;       // 0x2e4
+    int level;      // 0x2e8
     char pad_2ec[0x5f0 - 0x2ec];
     unsigned int gold; // 0x5f0
     char pad_5f4[0x1070 - 0x5f4];

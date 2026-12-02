@@ -31,3 +31,16 @@ bool Basic_game::is_valid_username(const rglString &name)
     }
     return true;
 }
+
+bool Basic_game::is_valid_password(const rglString &name)
+{
+    if (name.get_length() > 49)
+        return false;
+    for (int i = 0; i < name.get_length(); i++)
+    {
+        if ((*name[i] < 'a' || *name[i] > 'z') && (*name[i] < 'A' || *name[i] > 'Z') &&
+            (*name[i] < '0' || *name[i] > '9') && *name[i] != '_')
+            return false;
+    }
+    return true;
+}

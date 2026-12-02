@@ -16,6 +16,8 @@ class Party_window : public Game_window
             delete m_158;
     }
 
+    void deactivate();
+
     bool full_screen()
     {
         return true;

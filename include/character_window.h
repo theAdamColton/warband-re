@@ -26,11 +26,24 @@ class Character_window : public Game_window
         }
     }
 
+    void restore_stats();
+
     ~Character_window() {}
 
   private:
     char pad_150[0x608 - 0x150]; // 0x150
     rglScene *scene;             // 0x608
+    char pad_610[0x8c4 - 0x610];
+    int f_8c4;
+    int f_8c8;
+    int f_8cc;
+    int f_8d0;
+    float f_8d4[7];
+    float f_8f0;
+    int f_8f4;
+    int f_8f8;
+    int f_8fc;
+    int f_900[6];
 };
 
 #endif

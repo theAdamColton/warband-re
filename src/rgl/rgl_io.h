@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "../../include/rgl_math.h"
 #include "rgl_string.h"
 
 void rgl_error(const char *fmt, ...);
@@ -701,5 +702,11 @@ class rglOutput_text_file_stream : public rglIO_text_stream
 
 // The engine log (rgl_log.txt).
 extern rglIO_Output_text_file_stream rgl_log;
+
+inline rglIO_Stream &operator<<(rglIO_Stream &s, const rglVec3 &v)
+{
+    s << v.x << v.y << v.z;
+    return s;
+}
 
 #endif

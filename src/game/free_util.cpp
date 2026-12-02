@@ -1,5 +1,6 @@
 // Free functions: utility stubs.
 
+#include <dirent.h>
 #include <stdio.h>
 #include <string>
 #include <vector>
@@ -39,4 +40,19 @@ FILE *TiXmlFOpen(const char *filename, const char *mode)
 void start_new_operation_block()
 {
     script_error_flag = 0;
+}
+
+bool path_is_directory(const char *path)
+{
+    DIR *dir = opendir(path);
+    if (!dir)
+        return false;
+    struct dirent *entry = readdir(dir);
+    if (entry && entry->d_type == DT_DIR)
+    {
+        closedir(dir);
+        return true;
+    }
+    closedir(dir);
+    return false;
 }

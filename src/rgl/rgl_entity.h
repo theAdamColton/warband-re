@@ -29,13 +29,21 @@ class rglShader : public rglResource
     int index; // 0x0b0
 };
 
-class rglMaterial
+class rglMaterial : public rglResource
 {
   public:
-    char pad_0[0xac];
-    int index;          // 0x0ac
+    virtual ~rglMaterial() {}
+    virtual int resource_type()
+    {
+        return 3;
+    }
+
+    char pad_a0[0xac - 0xa0]; // 0xa0
+    int index;                // 0x0ac
     unsigned int flags; // 0x0b0 bit 16: no sorting; bits 8..10: blend mode; bits 24..27: render order - 8
-    char pad_b4[0x168 - 0xb4];
+    char pad_b4[0xb8 - 0xb4];
+    rglString m_at_0xb8; // 0xb8
+    char pad_150[0x168 - 0x150];
     rglShader *shader;       // 0x168
     rglTexture *textures[5]; // 0x170 (null: unused slot)
 
@@ -99,10 +107,12 @@ class rglMesh : public rglResource
 class rglMeta_mesh
 {
   public:
+    float get_current_deform_animation_frame();
+
     char pad_0[0x48];
     std::vector<rglMesh *> lod_meshes[5]; // 0x48 meshes of each level of detail
-    char pad_c0[0xc4 - 0xc0];
-    int cur_lod; // 0xc4
+    int m_deform_frame_count;             // 0xc0
+    int cur_lod;                          // 0xc4
 };
 
 // Meshes and meta meshes drawn together.

@@ -4,6 +4,14 @@
 
 #include "rgl_gl_common.h"
 
+float rglMeta_mesh::get_current_deform_animation_frame()
+{
+    float result = 0.0f;
+    if (m_deform_frame_count > 0 && lod_meshes[0].size() > 0)
+        result = lod_meshes[0][0]->deform_time_b;
+    return result;
+}
+
 // LOD quality of each fixed level of detail.
 static const float lod_qualities[] = {
     1.0f, 0.010000000707805157f, 0.002500000176951289f, 0.0006250000442378223f, 0.00015625001105945557f,

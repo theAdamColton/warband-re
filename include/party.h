@@ -15,6 +15,8 @@
 
 #include <vector>
 
+class rglEntity;
+
 #include "rgl_quad.h"
 
 // One entry of the party's stack array (Party::stacks); 0x20 bytes. Offset 0x18
@@ -66,24 +68,13 @@ class Party
     // Data members (public: script.cpp and other methods reach attached_parties;
     // access specifiers do not change layout or codegen). Offsets are absolute
     // from the object start.
-    char pad_0[0xc];             // 0x0000 vtable + pad
-    int id;                      // 0x000c
-    char pad_c[0x230 - 0x10];    // 0x0010..0x0230 rglString members, pads
-    int visibility;              // 0x0230
-    int f234;                    // 0x0234
-    char pad_238[0x258 - 0x238]; // 0x0238..0x0258
-    union
-    { // 0x0258
-        unsigned int flags_u32;
-        struct
-        {
-            char b0;
-            unsigned char b1; // offset 0x259: flag-tested
-            char b2;
-            char b3;
-        };
-    } flags;
-    char pad_25c[0x260 - 0x25c];       // 0x025c..0x0260
+    char pad_0[0xc];                   // 0x0000 vtable + pad
+    int id;                            // 0x000c
+    char pad_c[0x230 - 0x10];          // 0x0010..0x0230 rglString members, pads
+    int visibility;                    // 0x0230
+    int f234;                          // 0x0234
+    char pad_238[0x258 - 0x238];       // 0x0238..0x0258
+    unsigned long long flags;          // 0x0258 party flags (0x100 terminated, 0x400 kept when empty)
     Party_stack *stacks;               // 0x0260 heap array of num_stacks entries
     char pad_268[0x278 - 0x268];       // 0x0268..0x0278
     int num_stacks;                    // 0x0278
@@ -106,7 +97,7 @@ class Party
     char pad_5394[0x5398 - 0x5394];    // 0x5394..0x5398
     rglQuad *move_quad;                // 0x5398
     char pad_53a0[0x53b8 - 0x53a0];    // 0x53a0..0x53b8
-    void *m53b8;                       // 0x53b8
+    rglEntity *map_entity;             // 0x53b8 the party's entity in the map scene
     char pad_53c0[0x53d8 - 0x53c0];    // 0x53c0..0x53d8
     void *m53d8;                       // 0x53d8
     char pad_53e0[0x5410 - 0x53e0];    // 0x53e0..0x5410

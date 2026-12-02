@@ -7,6 +7,8 @@
 
 #include "../../include/game.h" // Party, rglQuad, Party_stack, Troop_kind, Map_event, cur_game
 #include "../../include/basic_game.h"
+#include "../rgl/rgl_entity.h"
+#include "../rgl/rgl_scene.h"
 
 // External state and helpers that live in other translation units.
 extern const int troop_level_xp[];
@@ -185,4 +187,18 @@ int Party::get_stack_with_member_rank(int rank, int kind)
             return i;
     }
     return -1;
+}
+
+// Mark the party terminated and remove its map entity. An empty party with
+// flag 0x400 is left alone.
+void Party::terminate_party()
+{
+    if (f234 <= 0 && (flags & 0x400))
+        return;
+    if (map_entity)
+    {
+        ((rglScene *)basic_game.map_scene)->do_remove(map_entity->m_index);
+        map_entity = 0;
+    }
+    flags |= 0x100;
 }

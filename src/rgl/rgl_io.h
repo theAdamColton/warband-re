@@ -364,6 +364,12 @@ class rglInput_binary_file_stream_no_cache : public rglIO_Input_binary_file_stre
 class rglIO_text_stream : public rglIO_Stream
 {
   public:
+    void check_has_tokens()
+    {
+        if (!m_b.has_more_tokens())
+            rgl_error("Unexpected End of File while reading file: %s", m_a.char_p());
+    }
+
     rglIO_text_stream &operator<<(rglStream_manip const &)
     {
         return *this;
@@ -548,14 +554,38 @@ class rglOutput_binary_file_stream_auto_flush : public rglIO_binary_stream
 
     rglOutput_binary_file_stream_auto_flush &operator<<(rglString const &);
     rglOutput_binary_file_stream_auto_flush &operator<<(char const *);
-    rglOutput_binary_file_stream_auto_flush &operator<<(unsigned char const &);
+
+    rglOutput_binary_file_stream_auto_flush &operator<<(unsigned char const &v)
+    {
+        if (open)
+        {
+            m_bytes_written += v;
+            fwrite(&v, 1, 1, m_file);
+        }
+        return *this;
+    }
+
     rglOutput_binary_file_stream_auto_flush &operator<<(int const &);
     rglOutput_binary_file_stream_auto_flush &operator<<(unsigned int const &);
     rglOutput_binary_file_stream_auto_flush &operator<<(long long const &);
     rglOutput_binary_file_stream_auto_flush &operator<<(unsigned long long const &);
-    rglOutput_binary_file_stream_auto_flush &operator<<(bool const &);
+
+    rglOutput_binary_file_stream_auto_flush &operator<<(bool const &v)
+    {
+        if (open)
+        {
+            m_bytes_written += (unsigned char)v;
+            fwrite(&v, 1, 1, m_file);
+        }
+        return *this;
+    }
+
     rglOutput_binary_file_stream_auto_flush &operator<<(float const &);
-    rglOutput_binary_file_stream_auto_flush &operator<<(rglIO_Stream const &);
+
+    rglOutput_binary_file_stream_auto_flush &operator<<(rglIO_Stream const &)
+    {
+        return *this;
+    }
 
     rglOutput_binary_file_stream_auto_flush &operator>>(rglStream_manip const &)
     {

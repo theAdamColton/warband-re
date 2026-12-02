@@ -90,3 +90,26 @@ bool CMyD3DApplication::RestoreDeviceObjects_Imp()
     rgl_window_manager.restore_mouse_visible();
     return false;
 }
+
+bool CMyD3DApplication::DeleteDeviceObjects()
+{
+    rgl_rm.delete_resources();
+    if (rgl_renderer.m_cac0)
+    {
+        delete rgl_renderer.m_cac0;
+        rgl_renderer.m_cac0 = nullptr;
+    }
+    if (rgl_renderer.m_cab8)
+    {
+        delete rgl_renderer.m_cab8;
+        rgl_renderer.m_cab8 = nullptr;
+    }
+    rglRender_context *ctx = (rglRender_context *)rgl_renderer.m_contexts;
+    rglRender_context *end = (rglRender_context *)(rgl_renderer.m_contexts + sizeof(rgl_renderer.m_contexts));
+    do
+    {
+        ctx->cleanup();
+        ctx = (rglRender_context *)((char *)ctx + sizeof(rglRender_context));
+    } while (ctx != end);
+    return false;
+}

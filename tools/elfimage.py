@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from bisect import bisect_right
 from pathlib import Path
+from threading import Lock
 
 from elftools.elf.elffile import ELFFile
 from elftools.elf.relocation import RelocationSection
@@ -25,12 +26,18 @@ class Image:
             if s["sh_addr"] and s["sh_type"] != "SHT_NOBITS"
         )
         self._range_starts = [r[0] for r in self._ranges]
-        self._data = {}
+        self._data: dict[str, bytes] = {}
+        self._lock = Lock()
 
     def data(self, name: str) -> bytes:
-        if name not in self._data:
-            self._data[name] = self.sections[name].data()
-        return self._data[name]
+        d = self._data.get(name)
+        if d is None:
+            with self._lock:
+                d = self._data.get(name)
+                if d is None:
+                    d = self.sections[name].data()
+                    self._data[name] = d
+        return d
 
     def section_of(self, addr: int):
         i = bisect_right(self._range_starts, addr) - 1

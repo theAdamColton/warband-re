@@ -76,7 +76,14 @@ def save_state(path: Path, st: dict) -> None:
 def reset_to_master() -> str:
     """Fetch origin/master and hard-reset working tree cleanly (preserving build/ and .venv/)."""
     sh(["git", "rebase", "--abort"])
-    sh(["git", "fetch", "-q", "origin", "master"], check=True)
+    for attempt in range(5):
+        r = sh(["git", "fetch", "-q", "origin", "master"])
+        if r.returncode == 0:
+            break
+        if attempt == 4:
+            raise subprocess.CalledProcessError(r.returncode, r.args, r.stdout, r.stderr)
+        log(f"warning: git fetch failed (attempt {attempt + 1}/5): {r.stderr.strip()[:120]}; retrying...")
+        time.sleep(2 * (attempt + 1))
     sh(["git", "checkout", "-q", "-f", "-B", "master", "origin/master"], check=True)
     sh(["git", "clean", "-qfdx", "-e", ".venv", "-e", "build/"])
     # Prune old local autopilot branches to avoid clutter

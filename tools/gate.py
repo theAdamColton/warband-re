@@ -255,7 +255,8 @@ def main(argv: list[str] | None = None) -> int:
                 todo, ex.map(lambda j: check_file(*j, tgt, units), todo), strict=True
             ):
                 results[key] = res
-                (CACHE / f"{key}.json").write_text(json.dumps(res))
+                if res["ok"]:
+                    (CACHE / f"{key}.json").write_text(json.dumps(res))
     funcs: set[str] = set()  # an inline function is emitted by its header and by every user
     wip: set[str] = set()
     for src, _flags, key in jobs:

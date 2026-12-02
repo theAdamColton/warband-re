@@ -16,6 +16,12 @@ class Loading_window : public Game_window
     {
         return true;
     }
+
+  private:
+    char pad_150[0x38]; // 0x150
+    rglString m_188;    // 0x188
+    rglString m_220;    // 0x220
+    rglString m_2b8;    // 0x2b8
 };
 
 #endif

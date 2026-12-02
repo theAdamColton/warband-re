@@ -5,6 +5,11 @@
 #include "../rgl/rgl_string.h"
 #include "../../include/game_sounds.h"
 
+Game_sounds::~Game_sounds()
+{
+    delete[] m_8;
+}
+
 void Game_sounds::play_sound_code(int code, rglSound_properties *props, const int &id)
 {
     if (rgl_config.m_at_0xe8 == 0)

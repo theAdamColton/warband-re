@@ -4,6 +4,8 @@
 #ifndef WBRE_GAME_SOUNDS_H
 #define WBRE_GAME_SOUNDS_H
 
+#include "../src/rgl/rgl_string.h"
+
 // Per-play sound settings passed with a play request.
 struct rglSound_properties
 {
@@ -26,14 +28,22 @@ struct rglSound_properties
     int m_24;   // 0x24
 };
 
+struct sound_entry
+{
+    rglString m_string;        // 0x00
+    char pad_98[0x1a0 - 0x98]; // 0x98
+};
+
 class Game_sounds
 {
   public:
+    ~Game_sounds();
     void play_sound_no(int sound_id, rglSound_properties *props, const int &id);
     void play_sound_code(int code, rglSound_properties *props, const int &id);
 
   private:
-    char pad_0[0x10];   // 0x00
+    int m_0;            // 0x00
+    sound_entry *m_8;   // 0x08
     int sound_array[1]; // 0x10 array of sound ids indexed by code
 };
 

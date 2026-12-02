@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "../../include/rgl_math.h"
+#include "rgl_resource.h"
 #include "rgl_scene.h"
 #include "rgl_string.h"
 #include "rgl_texture.h"
@@ -45,12 +46,21 @@ class rglMaterial
     }
 };
 
-class rglMesh
+class rglMesh : public rglResource
 {
   public:
-    void update_sorting_key();
+    virtual ~rglMesh();
+    virtual int resource_type()
+    {
+        return 1;
+    }
+    virtual void update_sorting_key();
 
-    char pad_0[0xb0];
+    void set_base_mesh(rglMesh *m);
+    void check_deform_to_time();
+    int render(rglRender_context *ctx, rglMatrix_frame const &frame);
+
+    char pad_a0[0xb0 - 0xa0];
     rglMesh *base_mesh; // 0x0b0 shares its vertex/face data when the own flags are clear
     char pad_b8[0x150 - 0xb8];
     rglMaterial *material; // 0x150
@@ -59,7 +69,11 @@ class rglMesh
     char pad_168[0x230 - 0x168];
     bool has_own_vertices; // 0x230
     bool has_own_faces;    // 0x231
-    char pad_232[0x2bc - 0x232];
+    char pad_232[0x258 - 0x232];
+    float deform_time_a; // 0x258
+    float deform_time_b; // 0x25c
+    char pad_260[0x2b8 - 0x260];
+    int render_flags; // 0x2b8
     int face_data_id; // 0x2bc
     char pad_2c0[0x2e4 - 0x2c0];
     int vertex_data_id; // 0x2e4

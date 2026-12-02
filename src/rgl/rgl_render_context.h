@@ -53,15 +53,21 @@ class rglRender_context
     rglRender_callback *m_at_0x78; // 0x78
     char pad5_[0x1a8];             // 0x80
     void *m_at_0x228;              // 0x228
-    char pad6_[0x28];              // 0x230
-    void *m_at_0x258;              // 0x258 (scene array begin)
-    void *m_at_0x260;              // 0x260 (scene array end)
-    char pad7_[0x10];              // 0x268
-    void *m_at_0x278;              // 0x278 (callback array begin)
-    void *m_at_0x280;              // 0x280 (callback array end)
-    char pad8_[0x10];              // 0x288
-    int m_at_0x298;                // 0x298
-    char pad9_[0x04];              // 0x29c
+    char pad6a_[0x14];             // 0x230
+
+  public:
+    int m_at_0x244; // 0x244
+
+  private:
+    char pad6b_[0x10]; // 0x248
+    void *m_at_0x258;  // 0x258 (scene array begin)
+    void *m_at_0x260;  // 0x260 (scene array end)
+    char pad7_[0x10];  // 0x268
+    void *m_at_0x278;  // 0x278 (callback array begin)
+    void *m_at_0x280;  // 0x280 (callback array end)
+    char pad8_[0x10];  // 0x288
+    int m_at_0x298;    // 0x298
+    char pad9_[0x04];  // 0x29c
 };
 
 #endif

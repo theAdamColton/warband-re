@@ -3,6 +3,10 @@
 #include "../../include/achievement_manager.h"
 #include "../../include/callback.h"
 #include "../../src/rgl/rgl_gl_common.h"
+#include "../../src/rgl/rgl_io.h"
+
+#include <cstdio>
+#include <utility>
 
 int Achievement_manager::get_achievement_stat(int a)
 {
@@ -56,6 +60,39 @@ void Achievement_manager::unlock_achievement(int idx, bool b)
     }
 }
 
+// WBRE_WIP _ZN19Achievement_manager19OnUserStatsReceivedEP19UserStatsReceived_t: 2 bytes off, stats-loop exit
+// cmp operands swapped (cmp rbx,r14 vs cmp r14,rbx; SSA-version canonicalization order)
+void Achievement_manager::OnUserStatsReceived(UserStatsReceived_t *r)
+{
+    char buf[128];
+    if (!m_ptr || r->m_nGameID != m_game_id)
+        return;
+    if (r->m_eResult == 1)
+    {
+        rgl_log.write("Received stats and achievements from Steam\n");
+        m_flag = true;
+        for (int i = 0; i < 81; i++)
+            m_ptr->GetAchievement(m_achievements[i].name.char_p(), &m_achievements[i].achieved);
+        for (int i = 0; i < 81; i++)
+        {
+            for (int j = 0; j < m_achievements[i].num_stats; j++)
+            {
+                int value;
+                sprintf(buf, "%s_%d", m_achievements[i].name.char_p(), j);
+                if (m_ptr->GetStat(buf, &value))
+                    m_achievements[i].stats.push_back(value);
+                else
+                    m_achievements[i].stats.push_back(-1);
+            }
+        }
+    }
+    else
+    {
+        snprintf(buf, sizeof buf, "RequestStats - failed, %d\n", r->m_eResult);
+        rgl_log.write(buf);
+    }
+}
+
 bool Achievement_manager::request_stats()
 {
     if (!SteamUserStats())
@@ -74,7 +111,7 @@ void Achievement_manager::initialize()
     if (SteamUtils())
     {
         ISteamUtils *utils = SteamUtils();
-        m_server_time = utils->GetServerRealTime() & 0xffffff;
+        m_game_id = utils->GetAppID() & 0xffffff;
     }
     m_flag = false;
     request_stats();

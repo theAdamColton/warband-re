@@ -20,15 +20,15 @@ struct UserAchievementStored_t
     char m_pchDescription[128];
 };
 
+// Steam packs callback structs to 4 bytes on Linux.
+#pragma pack(push, 4)
 struct UserStatsReceived_t
 {
-    uint32_t m_nGameID;
-    int32_t m_bReserved1;
-    int32_t m_eResult;
-    int32_t m_bReserved2;
-    bool m_bOK;
-    char _pad[3];
+    uint64_t m_nGameID;     // 0x00
+    int32_t m_eResult;      // 0x08
+    uint64_t m_steamIDUser; // 0x0c
 };
+#pragma pack(pop)
 
 struct UserStatsStored_t
 {

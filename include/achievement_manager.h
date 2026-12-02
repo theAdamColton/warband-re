@@ -6,11 +6,14 @@
 #define WBRE_ACHIEVEMENT_MANAGER_H
 
 #include <cstdint>
+#include <vector>
 
 #include "../src/rgl/rgl_string.h"
 
 // Minimal Steam interface: ISteamUserStats. Vtable offsets must match:
 //   vfunc 0 (0x00): RequestCurrentStats
+//   vfunc 1 (0x08): GetStat(char*, int*)
+//   vfunc 6 (0x30): GetAchievement(char*, bool*)
 //   vfunc 3 (0x18): SetStat(char*, int)
 //   vfunc 7 (0x38): SetAchievement(char*)
 //   vfunc 10 (0x50): StoreStats
@@ -18,12 +21,12 @@ class ISteamUserStats
 {
   public:
     virtual bool RequestCurrentStats() = 0;
-    virtual bool f1() = 0;
+    virtual bool GetStat(char *name, int *value) = 0;
     virtual bool f2() = 0;
     virtual void SetStat(char *name, int value) = 0;
     virtual void f4() = 0;
     virtual bool f5() = 0;
-    virtual bool f6() = 0;
+    virtual bool GetAchievement(char *name, bool *achieved) = 0;
     virtual void SetAchievement(char *name) = 0;
     virtual void f8() = 0;
     virtual void f9() = 0;
@@ -43,7 +46,7 @@ class ISteamUtils
 {
   public:
     virtual void *f0() = 0;
-    virtual bool f1() = 0;
+    virtual bool GetStat(char *name, int *value) = 0;
     virtual int f2() = 0;
     virtual uint32_t f3() = 0;
     virtual uint32_t f4() = 0;
@@ -51,7 +54,7 @@ class ISteamUtils
     virtual float f6() = 0;
     virtual bool f7() = 0;
     virtual void f8(bool) = 0;
-    virtual uint32_t GetServerRealTime() = 0;
+    virtual uint32_t GetAppID() = 0;
 };
 
 ISteamUserStats *SteamUserStats();
@@ -64,11 +67,13 @@ struct UserStatsReceived_t; // forward decl
 // One achievement entry, 192 bytes.
 struct Achievement_entry
 {
-    rglString name;                         // 0x00
-    char unknown[0x98 - sizeof(rglString)]; // 0x08
-    bool achieved;                          // 0x98
-    bool achieved_dirty;                    // 0x99
-    char unknown2[0xc0 - 0x9a];
+    char unknown[8]; // 0x00
+    rglString name;  // 0x08
+    char unknown2[0xa0 - 8 - sizeof(rglString)];
+    bool achieved;          // 0xa0
+    bool achieved_dirty;    // 0xa1
+    int num_stats;          // 0xa4
+    std::vector<int> stats; // 0xa8
 };
 
 class Achievement_manager
@@ -94,10 +99,9 @@ class Achievement_manager
     void store_stats();
 
   private:
-    char m_head[0x80];
-    Achievement_entry m_achievements[80]; // 0x80
-    char m_tail[0xb8];                    // 0x3c80
-    uint64_t m_server_time;               // 0x3d38
+    char m_head[0x78];
+    Achievement_entry m_achievements[81]; // 0x78
+    uint64_t m_game_id;                   // 0x3d38
     ISteamUser *m_user;                   // 0x3d40
     ISteamUserStats *m_ptr;               // 0x3d48
     bool m_flag;                          // 0x3d50

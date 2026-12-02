@@ -128,7 +128,10 @@ class MBNetPeer
     void add_to_send_queue(Network_buffer const &buf);
     char pad_[0xeac8];
     std::vector<Server_player_agent_data> agents_;
-    char pad_end_[0x103c8 - 0xeac8 - 24];
+    char pad_mid_[0x9e2];
+    short s0_;
+    short s2_;
+    char pad_end_[0xf02];
 };
 
 struct Multiplayer_data
@@ -173,6 +176,10 @@ extern int get_num_bits_required_for_unsigned_amount(unsigned int value);
 extern int g_d5c;
 extern int g_d64;
 extern int g_d60;
+extern int g_d10;
+extern int g_d14;
+extern int g_d08;
+extern int g_d0c;
 extern int g_d58;
 extern int g_d04;
 extern int g_d00;
@@ -269,6 +276,8 @@ class Network_manager
     void get_module_client_int(MPL_event &e, unsigned int const &a, int const &b);
     void get_change_graphics_options_event(MPL_event &e, unsigned int const &a, unsigned int const &b);
     void ensure_server_table_size(int const &a, int const &b);
+    void get_module_server_2_int(MPL_event &e, unsigned int const &a, int const &b, int const &c);
+    void get_player_data_event(MPL_event &e, int const &player);
     void get_module_server_string(MPL_event &e, unsigned int const &a, rglString const &s);
     void get_module_client_string(MPL_event &e, unsigned int const &a, rglString const &s);
     void get_start_stop_using_item_event(MPL_event &e, int const &a, int const &b);
@@ -570,6 +579,17 @@ void Network_manager::get_add_jump_event(MPL_event &e, int const &param)
     unsigned int value = (unsigned int)param + 1;
     append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, 10);
     buffer.num_bits_ += 10;
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_module_server_2_int(MPL_event &e, unsigned int const &a, int const &b, int const &c)
+{
+    e.type = 0x24;
+    Network_buffer buffer;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, a, 7);
+    buffer.num_bits_ += 7;
+    buffer.append_int(b, 32, 0);
+    buffer.append_int(c, 32, 0);
     e.append_buffer(buffer);
 }
 

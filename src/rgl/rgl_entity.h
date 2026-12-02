@@ -48,6 +48,8 @@ class rglMaterial : public rglResource
     char pad_150[0x168 - 0x150];
     rglShader *shader;       // 0x168
     rglTexture *textures[5]; // 0x170 (null: unused slot)
+    char pad_198[0x1a0 - 0x198];
+    int f_1a0; // 0x1a0
 
     bool has_animated_texture() const
     {
@@ -109,6 +111,7 @@ class rglMesh : public rglResource
 class rglMeta_mesh
 {
   public:
+    ~rglMeta_mesh();
     float get_current_deform_animation_frame();
 
     char pad_0[0x48];

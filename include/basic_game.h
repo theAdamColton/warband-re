@@ -47,6 +47,8 @@ class Basic_game
     struct Map_scene *map_scene; // 0x7ce8 campaign map
     char pad_7cf0[0x7e30 - 0x7cf0];
     int mode; // 0x7e30 1 = dedicated/listen server hosting (all players get events)
+    char pad_7e34[0x81d1 - 0x7e34];
+    bool m_81d1; // 0x81d1
 
     void subprocess_text_for_ru(rglString &s);
     void subprocess_text_for_ru(char *s);

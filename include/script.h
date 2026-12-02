@@ -113,6 +113,10 @@ class Operation
 class Statement_block
 {
   public:
+    ~Statement_block()
+    {
+        delete[] operations;
+    }
     // Resolve the block structure (each operation's end_op_no) once.
     void parse();
     // Run the block with no script parameters.

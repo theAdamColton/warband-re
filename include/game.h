@@ -30,15 +30,17 @@ struct Troop_kind
     char pad_d[0x1070 - 0x2ec];
 };
 
-// A battle / map event; 0x130 bytes. Only terminate() is referenced (by
-// Party::leave_battle); the rest of the layout is unneeded for the code here.
+// A battle / map event; 0x130 bytes.
 class Map_event
 {
   public:
+    virtual ~Map_event() {}
     void terminate();
 
   private:
-    char pad_0[0x130];
+    char pad_8[0x18 - 0x8]; // 0x08
+    rglString m_18;         // 0x18
+    char pad_b0[0x130 - 0xb0];
 };
 
 class Game

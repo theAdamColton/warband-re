@@ -226,6 +226,7 @@ class Agent
 
   private:
     friend class Agent_group_class;
+    friend class Client_network;
 
     char pad_0[0x08]; // 0x0000 (vtable)
 

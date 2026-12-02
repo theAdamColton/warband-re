@@ -85,8 +85,15 @@ class Mission
     Mission_team_count team_counts[8];                // 0xcc88
     char pad_cd48[0xd990 - 0xcd48];                   // 0xcd48
     rglStable_vector<Mission_object> mission_objects; // 0xd990
-    char pad_d9c8[0x59d60 - 0xd9c8];                  // 0xd9c8
+    char pad_d9c8[0x59cf8 - 0xd9c8];                  // 0xd9c8
+    bool m_59cf8;                                     // 0x59cf8
+    char pad_59cf9[0x59d60 - 0x59cf9];                // 0x59cf9
     int last_key_press; // 0x59d60 0..3: the last of the four direction keys clicked
+
+    static bool use_true_random_faces;
+
+    void set_player_horse_position_client(int agent_no);
+    void set_player_position_client(int agent_no);
 
     bool is_enemy(const int &a, const int &b) const;
     int get_hold_fire_order_from_group_class(const int &team_no, const int &group_class);

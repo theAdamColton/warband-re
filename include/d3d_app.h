@@ -49,6 +49,14 @@ class CD3DApplication
     {
         return false;
     }
+    virtual bool DeleteDeviceObjects()
+    {
+        return false;
+    }
+    virtual bool FinalCleanup()
+    {
+        return false;
+    }
     bool UserSelectNewDevice();
     unsigned int DisplayErrorMsg(unsigned int, unsigned int);
     void HandlePossibleSizeChange();

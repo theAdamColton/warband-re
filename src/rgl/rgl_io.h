@@ -13,6 +13,8 @@
 
 #include "rgl_string.h"
 
+void rgl_error(const char *fmt, ...);
+
 class rglStream_manip; // manipulator tag, ignored by the stream operators
 
 class rglIO_Stream
@@ -228,9 +230,27 @@ class rglIO_binary_stream : public rglIO_Stream
     }
 };
 
+// Base class for input binary file streams: provides file handle, open/fail/close.
+class rglIO_Input_binary_file_stream : public rglIO_binary_stream
+{
+  public:
+    virtual int open(const char *filename);
+    virtual bool fail()
+    {
+        return f_150;
+    }
+    virtual void close()
+    {
+        f_150 = true;
+    }
+
+    FILE *m_file; // 0x148
+    bool f_150;   // 0x150
+};
+
 // Input binary file stream without caching. operator<< operations are no-ops
 // (cannot write to an input stream).
-class rglInput_binary_file_stream_no_cache : public rglIO_binary_stream
+class rglInput_binary_file_stream_no_cache : public rglIO_Input_binary_file_stream
 {
   public:
     rglInput_binary_file_stream_no_cache &operator<<(rglStream_manip const &)
@@ -338,9 +358,6 @@ class rglInput_binary_file_stream_no_cache : public rglIO_binary_stream
             fclose(m_file);
         f_150 = true;
     }
-
-    FILE *m_file; // 0x148
-    bool f_150;   // 0x150
 };
 
 class rglIO_text_stream : public rglIO_Stream
@@ -401,7 +418,7 @@ class rglIO_text_stream : public rglIO_Stream
 
 // Input binary file stream with caching. operator<< operations are no-ops
 // (cannot write to an input stream).
-class rglInput_binary_file_stream : public rglIO_binary_stream
+class rglInput_binary_file_stream : public rglIO_Input_binary_file_stream
 {
   public:
     rglInput_binary_file_stream &operator<<(rglStream_manip const &)

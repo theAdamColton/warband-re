@@ -31,6 +31,11 @@ class rglRenderer
 {
   public:
     void draw_postFX_node(const rglRender_context *ctx, rglRender_postFX_Node *node);
+
+    char pad_0[0xd6ac]; // 0x00
+    bool m_d6ac;        // 0xd6ac
 };
+
+extern rglRenderer rgl_renderer;
 
 #endif

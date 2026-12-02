@@ -26,6 +26,11 @@ struct rglWindow_manager
     bool m_mouse_visible;         // 0xc48
     char pad_c49[0x4e99 - 0xc49]; // 0xc49
     bool m_4e99;                  // 0x4e99
+    char pad_4e9a[0x4ea0 - 0x4e9a];
+    bool m_4ea0; // 0x4ea0
+    bool m_4ea1; // 0x4ea1
+    char pad_4ea2[0xfeb8 - 0x4ea2];
+    float m_feb8; // 0xfeb8
 };
 
 extern rglWindow_manager rgl_window_manager;

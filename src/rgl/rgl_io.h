@@ -739,4 +739,10 @@ inline rglIO_Stream &operator<<(rglIO_Stream &s, const rglVec3 &v)
     return s;
 }
 
+__attribute__((noinline)) inline rglIO_Stream &operator>>(rglIO_Stream &s, rglVec3 &v)
+{
+    s >> v.x >> v.y >> v.z;
+    return s;
+}
+
 #endif

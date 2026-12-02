@@ -5,9 +5,26 @@
 #ifndef WBRE_RGL_CONTAINERS_H
 #define WBRE_RGL_CONTAINERS_H
 
+#include <cstddef>
 #include <vector>
 
 void rgl_error(const char *fmt, ...);
+
+// Deletes every non-null element of a vector of owned pointers and nulls the
+// slot (the vector keeps its size). Always inlined into its users.
+template <class T> inline void rgl_delete_elements(std::vector<T *> &v)
+{
+    size_t i = 0;
+    while (i < v.size())
+    {
+        if (v[i])
+        {
+            delete v[i];
+            v[i] = 0;
+        }
+        i++;
+    }
+}
 
 // Slot vector whose elements never move: storage is a list of 16-element
 // chunks, and an id addresses chunks[id >> 4][id & 15]. Elements carry an

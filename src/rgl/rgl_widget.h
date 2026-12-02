@@ -4,6 +4,7 @@
 #define WBRE_RGL_WIDGET_H
 
 #include "rgl_string.h"
+#include "rgl_timer.h"
 #include "rgl_vec.h"
 
 class rglFont;
@@ -18,19 +19,6 @@ extern float rgl_measure_text_width(float scale, const rglFont *font, const rglS
 enum rglWindow_event
 {
     RGL_WINDOW_EVENT_NONE = 0
-};
-
-// A start time against one of the rgl_cur_msec clocks.
-struct rglTimer
-{
-    rglTimer()
-    {
-        type = 0;
-        start_msec = rgl_cur_msec[0];
-    }
-
-    int type;
-    unsigned long start_msec;
 };
 
 class rglWidget_base
@@ -200,8 +188,8 @@ class rglWidget_base
     virtual void _vpad35() {}
     virtual void _vpad36() {}
     virtual void _vpad37() {}
-    virtual void _vpad38() {}
-    virtual void _vpad39() {}
+    virtual bool handle_event(rglWindow_event e);
+    virtual void handle_tasks();
     virtual void focus_released();
     virtual void focus_obtained();
     virtual void update_text();

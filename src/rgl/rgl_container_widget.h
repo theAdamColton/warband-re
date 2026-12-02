@@ -13,6 +13,14 @@
 class rglContainer_widget : public rglWidget_base
 {
   public:
+    virtual ~rglContainer_widget()
+    {
+        for (std::vector<rglWidget_base *>::iterator it = m_children.begin(); it != m_children.end(); ++it)
+            if (*it)
+                delete *it;
+        m_children.clear();
+    }
+
     virtual void update_child(rglWidget_base *child)
     {
         float x = child->local_position.x + position.x;
@@ -42,7 +50,11 @@ class rglContainer_widget : public rglWidget_base
             update_child(*it);
     }
 
-    char pad_314[0x3b0 - 0x314];
+    virtual bool handle_event(rglWindow_event e);
+    virtual void handle_tasks();
+
+    char pad_314[0x318 - 0x314];
+    rglString m_318;                          // 0x318
     std::vector<rglWidget_base *> m_children; // 0x3b0
 };
 

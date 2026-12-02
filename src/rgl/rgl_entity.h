@@ -100,7 +100,8 @@ class rglMesh : public rglResource
     char pad_2e8[0x37c - 0x2e8];
     int render_order;               // 0x37c
     unsigned long long sorting_key; // 0x380
-    char pad_388[0x3c9 - 0x388];
+    char pad_388[0x3c8 - 0x388];
+    bool is_shared;         // 0x3c8 owned elsewhere: meta meshes don't delete it on clear
     bool sorting_key_valid; // 0x3c9
 
     bool has_animated_texture() const
@@ -109,6 +110,19 @@ class rglMesh : public rglResource
             return material->has_animated_texture();
         return false;
     }
+};
+
+// A level-of-detail mesh group; owns its meshes (destructor in rgl_mesh_lod.h).
+class rglMesh_lod
+{
+  public:
+    ~rglMesh_lod();
+
+    void render(rglRender_context *ctx, rglMatrix_frame const &frame);
+
+    void deform_to_time(float const &time);
+
+    std::vector<rglMesh *> meshes;
 };
 
 class rglMeta_mesh
@@ -125,9 +139,11 @@ class rglMeta_mesh
     int m_deform_state;    // 0x0c 0: inactive, 1: play once, 2: loop
     float m_deform_start;  // 0x10
     char pad_14[0x48 - 0x14];
-    std::vector<rglMesh *> lod_meshes[5]; // 0x48 meshes of each level of detail
-    int m_deform_frame_count;             // 0xc0
-    int cur_lod;                          // 0xc4
+    rglMesh_lod lods[5]; // 0x48 meshes of each level of detail
+    int num_lods;        // 0xc0
+    int cur_lod;         // 0xc4
+    char pad_c8[0x110 - 0xc8];
+    rglString name; // 0x110
 };
 
 // Meshes and meta meshes drawn together.
@@ -139,7 +155,7 @@ static inline bool has_animated_texture(const std::vector<rglMesh *> &meshes,
             return true;
     for (size_t i = 0; i < meta_meshes.size(); i++)
     {
-        const std::vector<rglMesh *> &lod = meta_meshes[i]->lod_meshes[meta_meshes[i]->cur_lod];
+        const std::vector<rglMesh *> &lod = meta_meshes[i]->lods[meta_meshes[i]->cur_lod].meshes;
         for (size_t j = 0; j < lod.size(); j++)
             if (lod[j]->has_animated_texture())
                 return true;

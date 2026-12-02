@@ -2,6 +2,9 @@
 
 #include "../../include/rgl_window_manager.h"
 #include "../../include/basic_game.h"
+#include "rgl_gl_common.h"
+#include "rgl_mesh_lod.h"
+#include "rgl_popup.h"
 
 struct rglSound_properties;
 class rglSound
@@ -67,4 +70,46 @@ void rglWindow_manager::play_click_sound()
     props.m_8 = m_4e9c;
     rglSound *sound = rgl_sound_manager.get_sound(m_4e9c);
     sound->play_sound(reinterpret_cast<rglSound_properties *>(&props));
+}
+
+template <class T> static inline void rgl_safe_delete(T *&p)
+{
+    if (p)
+    {
+        delete p;
+        p = 0;
+    }
+}
+
+// WBRE_WIP _ZN17rglWindow_manager9clear_allEv: same size; only compare-operand order in the
+// inlined child/popup delete loops and one hoisted zeroing in the lod destroy differ
+void rglWindow_manager::clear_all()
+{
+    basic_game.m_81d0 = true;
+    m_ff3c = true;
+    m_ff3d = true;
+    m_c00 = 0.75f;
+    m_18 = 0;
+    m_c08.start_msec = rgl_cur_msec[m_c08.type] - 100000;
+    m_c18.start_msec = rgl_cur_msec[m_c18.type] - 100000;
+    m_c28.start_msec = rgl_cur_msec[m_c28.type] - 100000;
+    m_overlay_start_msec = rgl_cur_msec[m_overlay_timer_type] - 100000;
+    rgl_delete_elements(m_popups);
+    m_popups.erase(m_popups.begin(), m_popups.end());
+    rgl_safe_delete(m_c50);
+    set_overlay_mesh(0, true);
+    if (m_c78)
+        delete m_c78;
+    m_c78 = 0;
+    m_4e94 = 0;
+    m_4e99 = false;
+    m_4d28 = 0;
+    m_4958 = 0;
+    m_4ea1 = false;
+    m_4ea2 = false;
+    m_4ea0 = rgl_config.m_0x150 != 0;
+    m_26c = 0;
+    m_4ea3 = true;
+    m_c49 = true;
+    m_c58 = -1.0f;
 }

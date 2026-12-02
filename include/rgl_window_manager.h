@@ -5,10 +5,14 @@
 #ifndef WBRE_RGL_WINDOW_MANAGER_H
 #define WBRE_RGL_WINDOW_MANAGER_H
 
+#include <vector>
+
 #include "../src/rgl/rgl_entity.h"
 #include "../src/rgl/rgl_string.h"
+#include "../src/rgl/rgl_timer.h"
 
 class rglWidget_base;
+class rglPopup;
 
 extern unsigned long rgl_cur_msec[5]; // per timer type
 
@@ -48,39 +52,58 @@ struct rglWindow_manager
         m_overlay_4e90 = 0;
     }
 
-    char pad_0[0x18];     // 0x00
-    rglWidget_base *m_18; // 0x18 focused widget
-    char pad_20[0xc3c - 0x20];
-    int m_client_height;                // 0xc3c
-    char pad_c40[0xc48 - 0xc40];        // 0xc40
+    std::vector<rglPopup *> m_popups; // 0x00
+    rglWidget_base *m_18;             // 0x18 focused widget
+    char pad_20[0x26c - 0x20];
+    int m_26c; // 0x26c
+    char pad_270[0xc00 - 0x270];
+    float m_c00;         // 0xc00
+    rglTimer m_c08;      // 0xc08
+    rglTimer m_c18;      // 0xc18
+    rglTimer m_c28;      // 0xc28
+    int m_c38;           // 0xc38
+    int m_client_height; // 0xc3c
+    char pad_c40[0xc48 - 0xc40];
     bool m_mouse_visible;               // 0xc48
-    char pad_c49[0xc60 - 0xc49];        // 0xc49
+    bool m_c49;                         // 0xc49
+    rglMeta_mesh *m_c50;                // 0xc50
+    float m_c58;                        // 0xc58
     rglMesh *m_overlay_mesh;            // 0xc60
     int m_overlay_timer_type;           // 0xc68
-    char pad_c6c[0xc70 - 0xc6c];        // 0xc6c
     unsigned long m_overlay_start_msec; // 0xc70
-    char pad_c78[0x1050 - 0xc78];
+    rglMesh *m_c78;                     // 0xc78
+    char pad_c80[0x1050 - 0xc80];
     rglString m_overlay_lines[80]; // 0x1050
     char pad_3fd0[0x42a0 - 0x3fd0];
     int m_overlay_42a0;   // 0x42a0
     int m_overlay_42a4;   // 0x42a4
     float m_overlay_42a8; // 0x42a8
-    char pad_42ac[0x4e6c - 0x42ac];
+    char pad_42ac[0x4958 - 0x42ac];
+    int m_4958; // 0x4958
+    char pad_495c[0x4d28 - 0x495c];
+    int m_4d28; // 0x4d28
+    char pad_4d2c[0x4e6c - 0x4d2c];
     unsigned int m_overlay_color;    // 0x4e6c
     unsigned int m_overlay_bg_color; // 0x4e70
     char pad_4e74[0x4e90 - 0x4e74];
     int m_overlay_4e90; // 0x4e90
-    char pad_4e94[0x4e99 - 0x4e94];
+    int m_4e94;         // 0x4e94
+    char pad_4e98[0x4e99 - 0x4e98];
     bool m_4e99; // 0x4e99
     char pad_4e9a[0x4e9c - 0x4e9a];
     int m_4e9c;  // 0x4e9c click sound id
     bool m_4ea0; // 0x4ea0
     bool m_4ea1; // 0x4ea1
-    char pad_4ea2[0x4ea8 - 0x4ea2];
+    bool m_4ea2; // 0x4ea2
+    bool m_4ea3; // 0x4ea3
+    char pad_4ea4[0x4ea8 - 0x4ea4];
     int m_mouse_wheel; // 0x4ea8 accumulated wheel delta this frame
     char pad_4eac[0xfeb8 - 0x4eac];
     float m_feb8; // 0xfeb8
-    char pad_febc[0xff50 - 0xfebc];
+    char pad_febc[0xff3c - 0xfebc];
+    bool m_ff3c; // 0xff3c
+    bool m_ff3d; // 0xff3d
+    char pad_ff3e[0xff50 - 0xff3e];
     int m_ff50;           // 0xff50 msg head
     int m_ff54;           // 0xff54 msg tail
     rglString m_ff58[32]; // 0xff58 msg strings (32 * 0x98 = 0x1300)

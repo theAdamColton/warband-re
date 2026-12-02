@@ -1,0 +1,16 @@
+// rglPopup: a top-level container widget owned by the window manager.
+
+#ifndef WBRE_RGL_POPUP_H
+#define WBRE_RGL_POPUP_H
+
+#include "rgl_container_widget.h"
+
+class rglPopup : public rglContainer_widget
+{
+  public:
+    virtual ~rglPopup() {}
+
+    virtual bool handle_event(rglWindow_event e);
+};
+
+#endif

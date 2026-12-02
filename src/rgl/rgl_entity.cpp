@@ -9,8 +9,8 @@ extern unsigned long rgl_cur_msec[5]; // per timer type
 float rglMeta_mesh::get_current_deform_animation_frame()
 {
     float result = 0.0f;
-    if (m_deform_frame_count > 0 && lod_meshes[0].size() > 0)
-        result = lod_meshes[0][0]->deform_time_b;
+    if (num_lods > 0 && lods[0].meshes.size() > 0)
+        result = lods[0].meshes[0]->deform_time_b;
     return result;
 }
 

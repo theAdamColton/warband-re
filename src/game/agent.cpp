@@ -3339,3 +3339,100 @@ void Agent::set_movement_dirf_client(const float &angle)
         d += 6.2831855f;
     face_heading += d;
 }
+
+// Sets the look direction angle (clamped to +-100 pi, then wrapped), tracks
+// how fast the look is turning, keeps the look pitch and moves the change
+// into the pending look yaw.
+// WBRE_EQUIV _ZN5Agent20set_look_dirf_serverERKf: register allocation differs
+void Agent::set_look_dirf_server(const float &angle)
+{
+    float old = look_yaw_extra;
+    float d = old - angle;
+    while (d > 3.1415927f)
+        d -= 6.2831855f;
+    while (d < -3.1415927f)
+        d += 6.2831855f;
+    look_yaw += d;
+    look_yaw_extra = angle < -314.15927f ? -314.15927f : (angle > 314.15927f ? 314.15927f : angle);
+    float now = (float)(long long)rgl_cur_msec[2] / 100000.0f;
+    float elapsed = now - look_turn_time;
+    look_turn_time = now;
+    float decay = (0.5f - elapsed) * 2.0f;
+    decay = decay < 0.0f ? 0.0f : decay;
+    look_turn_rate = decay * look_turn_rate + fabsf(old - look_yaw_extra) * rgl_dt[2];
+    look_turn_rate = look_turn_rate > 1.0f ? 1.0f : look_turn_rate;
+    while (look_yaw_extra < -3.1415927f)
+        look_yaw_extra += 6.2831855f;
+    while (look_yaw_extra > 3.1415927f)
+        look_yaw_extra -= 6.2831855f;
+    float s;
+    float c;
+    sincosf(look_yaw_extra, &s, &c);
+    look_dir.x = c * 0.0f - s;
+    look_dir.y = s * 0.0f + c;
+    look_dir.z = look_dir.z < -0.999f ? -0.999f : (look_dir.z >= 0.999f ? 0.999f : look_dir.z);
+    float h = sqrtf(look_dir.x * look_dir.x + look_dir.y * look_dir.y);
+    float t = sqrtf(1.0f - look_dir.z * look_dir.z);
+    if (h < t - 1e-7f || t + 1e-7f < h)
+    {
+        if (h > 1e-9f)
+        {
+            float k = t / h;
+            look_dir.x *= k;
+            look_dir.y *= k;
+        }
+        else
+        {
+            look_dir.y = t;
+            look_dir.x = 0.0f;
+        }
+    }
+}
+
+// Client side of set_look_dirf_server: the yaw change is taken after the
+// angle is clamped and wrapped.
+// WBRE_EQUIV _ZN5Agent20set_look_dirf_clientERKf: register allocation differs
+void Agent::set_look_dirf_client(const float &angle)
+{
+    float old = look_yaw_extra;
+    look_yaw_extra = angle < -314.15927f ? -314.15927f : (angle > 314.15927f ? 314.15927f : angle);
+    float now = (float)(long long)rgl_cur_msec[2] / 100000.0f;
+    float elapsed = now - look_turn_time;
+    look_turn_time = now;
+    float decay = (0.5f - elapsed) * 2.0f;
+    decay = decay < 0.0f ? 0.0f : decay;
+    look_turn_rate = decay * look_turn_rate + fabsf(old - look_yaw_extra) * rgl_dt[2];
+    look_turn_rate = look_turn_rate > 1.0f ? 1.0f : look_turn_rate;
+    while (look_yaw_extra < -3.1415927f)
+        look_yaw_extra += 6.2831855f;
+    while (look_yaw_extra > 3.1415927f)
+        look_yaw_extra -= 6.2831855f;
+    float s;
+    float c;
+    sincosf(look_yaw_extra, &s, &c);
+    look_dir.x = c * 0.0f - s;
+    look_dir.y = s * 0.0f + c;
+    look_dir.z = look_dir.z < -0.999f ? -0.999f : (look_dir.z >= 0.999f ? 0.999f : look_dir.z);
+    float h = sqrtf(look_dir.x * look_dir.x + look_dir.y * look_dir.y);
+    float t = sqrtf(1.0f - look_dir.z * look_dir.z);
+    if (h < t - 1e-7f || t + 1e-7f < h)
+    {
+        if (h > 1e-9f)
+        {
+            float k = t / h;
+            look_dir.x *= k;
+            look_dir.y *= k;
+        }
+        else
+        {
+            look_dir.y = t;
+            look_dir.x = 0.0f;
+        }
+    }
+    float d = old - look_yaw_extra;
+    while (d > 3.1415927f)
+        d -= 6.2831855f;
+    while (d < -3.1415927f)
+        d += 6.2831855f;
+    look_yaw += d;
+}

@@ -15,6 +15,7 @@ class rglWidget_base;
 class rglPopup;
 
 extern unsigned long rgl_cur_msec[5]; // per timer type
+extern float rgl_dt[5];               // frame time in seconds, per timer type
 
 struct rglWindow_manager
 {

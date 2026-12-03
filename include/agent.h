@@ -411,6 +411,8 @@ class Agent
     void set_look_dir_z_server(const float &z);
     void set_look_dir_z_client(const float &z);
     void set_movement_dirf_client(const float &angle);
+    void set_look_dirf_server(const float &angle);
+    void set_look_dirf_client(const float &angle);
     int get_weapon_wield_index(const int &slot, const bool &off_hand) const;
     void get_ground_height_at(const rglVec3 &pos, float &height, rglQuad *&quad);
     void stop_running_away();
@@ -664,7 +666,8 @@ class Agent
     char pad_945c[0x9474 - 0x945c]; // 0x945c
     float look_yaw_extra;           // 0x9474
     rglVec3 look_dir;               // 0x9478 facing direction (z is the look pitch's sine)
-    char pad_9488[0x9490 - 0x9488]; // 0x9488
+    float look_turn_rate;           // 0x9488 recent look turning, 0..1
+    float look_turn_time;           // 0x948c time of the last look update (seconds)
     unsigned long long agent_flags; // 0x9490 bit 40: no sprinting
     char pad_9498[0x94c0 - 0x9498]; // 0x9498 (sizeof(Agent): rglStable_vector stride)
 };

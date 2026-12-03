@@ -144,9 +144,30 @@ class rglWidget_base
     virtual void tick(float);
     virtual void _vpad8() {}
     virtual void _vpad9() {}
-    virtual void _vpad10() {}
-    virtual void _vpad11() {}
-    virtual void _vpad12() {}
+    virtual void start_alpha_animation(float duration, unsigned int target)
+    {
+        f_7c = duration;
+        alpha_anim_target = target;
+        f_d1 = true;
+        timer_28.start_msec = rgl_cur_msec[timer_28.type];
+        alpha_anim_source = color;
+    }
+    virtual void start_hilight_color_animation(float duration, unsigned int target)
+    {
+        f_80 = duration;
+        hilight_color_anim_target = target;
+        f_d2 = true;
+        timer_38.start_msec = rgl_cur_msec[timer_38.type];
+        hilight_color_anim_source = highlight_color;
+    }
+    virtual void start_hilight_alpha_animation(float duration, unsigned int target)
+    {
+        f_84 = duration;
+        hilight_alpha_anim_target = target;
+        f_d3 = true;
+        timer_48.start_msec = rgl_cur_msec[timer_48.type];
+        hilight_alpha_anim_source = highlight_color;
+    }
     virtual void _vpad13() {}
     virtual void _vpad14() {}
     virtual void render(rglRender_context *ctx, float &time, const rglVec2 &a, const rglVec2 &b);
@@ -301,33 +322,37 @@ class rglWidget_base
     }
 
   private:
-    rglTimer timer_08;              // 0x08
-    rglTimer anim_timer;            // 0x18 color animation
-    rglTimer timer_28;              // 0x28
-    rglTimer timer_38;              // 0x38
-    rglTimer timer_48;              // 0x48
-    rglTimer size_timer;            // 0x58
-    rglTimer position_timer;        // 0x68
-    float color_anim_duration;      // 0x78
-    float f_7c;                     // 0x7c
-    float f_80;                     // 0x80
-    float f_84;                     // 0x84
-    float size_anim_duration;       // 0x88
-    float position_anim_duration;   // 0x8c
-    rglVec2 position_anim_target;   // 0x90
-    rglVec2 size_anim_target;       // 0x98
-    unsigned int color_anim_target; // 0xa0
-    char pad_a4[0xb0 - 0xa4];
-    rglVec2 position_anim_source;   // 0xb0
-    rglVec2 size_anim_source;       // 0xb8
-    unsigned int color_anim_source; // 0xc0
-    char pad_c4[0xd0 - 0xc4];
-    bool color_animating;    // 0xd0
-    bool f_d1;               // 0xd1
-    bool f_d2;               // 0xd2
-    bool f_d3;               // 0xd3
-    bool size_animating;     // 0xd4
-    bool position_animating; // 0xd5
+    rglTimer timer_08;                      // 0x08
+    rglTimer anim_timer;                    // 0x18 color animation
+    rglTimer timer_28;                      // 0x28
+    rglTimer timer_38;                      // 0x38
+    rglTimer timer_48;                      // 0x48
+    rglTimer size_timer;                    // 0x58
+    rglTimer position_timer;                // 0x68
+    float color_anim_duration;              // 0x78
+    float f_7c;                             // 0x7c
+    float f_80;                             // 0x80
+    float f_84;                             // 0x84
+    float size_anim_duration;               // 0x88
+    float position_anim_duration;           // 0x8c
+    rglVec2 position_anim_target;           // 0x90
+    rglVec2 size_anim_target;               // 0x98
+    unsigned int color_anim_target;         // 0xa0
+    unsigned int alpha_anim_target;         // 0xa4
+    unsigned int hilight_color_anim_target; // 0xa8
+    unsigned int hilight_alpha_anim_target; // 0xac
+    rglVec2 position_anim_source;           // 0xb0
+    rglVec2 size_anim_source;               // 0xb8
+    unsigned int color_anim_source;         // 0xc0
+    unsigned int alpha_anim_source;         // 0xc4
+    unsigned int hilight_color_anim_source; // 0xc8
+    unsigned int hilight_alpha_anim_source; // 0xcc
+    bool color_animating;                   // 0xd0
+    bool f_d1;                              // 0xd1
+    bool f_d2;                              // 0xd2
+    bool f_d3;                              // 0xd3
+    bool size_animating;                    // 0xd4
+    bool position_animating;                // 0xd5
     char pad_d6[0xd8 - 0xd6];
     unsigned int events;         // 0xd8
     int f_dc;                    // 0xdc

@@ -305,7 +305,7 @@ bool Agent::enemies_sighted()
 // Picks the agent passing test_agent with the best score: nearer is better,
 // agents already attacked by many are worse, and when mounted, agents within
 // 40 m ahead of us are preferred. -1 when there is none.
-// WBRE_EQUIV _ZN5Agent12select_agentEjf: loop layout of the inlined stable-vector walk and stack frame size differ, 797 vs 800 bytes
+// WBRE_WIP _ZN5Agent12select_agentEjf: loop layout of the inlined stable-vector walk and stack frame size differ, 797 vs 800 bytes [demoted seed=0x8f3c553f212855a: run #43 (m4:0x42200008=1): stop mismatch: target=fault:0x8 vs ours=pages]
 int Agent::select_agent(unsigned int flags, float max_dist)
 {
     int best = -1;

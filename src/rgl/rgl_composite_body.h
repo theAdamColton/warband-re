@@ -29,7 +29,7 @@ class rglComposite_body : public rglBody_part
     {
         return "composite_body";
     }
-    // WBRE_EQUIV _ZNK17rglComposite_body4copyEv: identical instructions; GCC schedule/register allocation (r13/r14 swap, loop increment placement) differs
+    // WBRE_WIP _ZNK17rglComposite_body4copyEv: identical instructions; GCC schedule/register allocation (r13/r14 swap, loop increment placement) differs [demoted seed=0xd1e6fa1edd6b1f94: run #8 (rand): stop mismatch: target=noreturn:_Unwind_Resume vs ours=fault_fetch:0xcafe0000]
     virtual rglBody_part *copy() const
     {
         rglComposite_body *body = new rglComposite_body;

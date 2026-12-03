@@ -3237,3 +3237,105 @@ bool Agent::can_equip(const Item &item) const
     }
     return false;
 }
+
+// Eases the agent's slope towards the pitch of the ground quad along the
+// facing direction; except on steep-allowed quads (flag 0x10) it is limited
+// to +-0.34 rad. Horses and other non-human agents only.
+// WBRE_EQUIV _ZN5Agent13compute_slopeEf: register allocation differs
+void Agent::compute_slope(float dt)
+{
+    if (type == 0 || !ground_quad)
+        return;
+    const rglVec3 &n = ground_quad->vertices[4];
+    float cx = n.y * facing.z - n.z * facing.y;
+    float cy = n.z * facing.x - facing.z * n.x;
+    float cz = facing.y * n.x - facing.x * n.y;
+    float dx = n.y * cz - n.z * cy;
+    float dy = n.z * cx - cz * n.x;
+    float dz = cy * n.x - cx * n.y;
+    float len = sqrtf(dz * dz + (dy * dy + dx * dx));
+    float s = 0.0f;
+    if (len > 1e-10f)
+        s = 1.0f / len * dz;
+    float target = asinf(s);
+    slope += (target - slope) * 8.0f * dt;
+    if (!(ground_quad->flags & 0x10))
+    {
+        if (slope < -0.34f)
+            slope = -0.34f;
+        else
+            slope = slope >= 0.34f ? 0.34f : slope;
+    }
+}
+
+// Sets the look pitch (sine, limited to +-0.999) and rescales the horizontal
+// part of the look direction to keep it unit length.
+void Agent::set_look_dir_z_server(const float &z)
+{
+    look_dir.z = z < -0.999f ? -0.999f : (z >= 0.999f ? 0.999f : z);
+    float h = sqrtf(look_dir.x * look_dir.x + look_dir.y * look_dir.y);
+    float t = sqrtf(1.0f - look_dir.z * look_dir.z);
+    if (h < t - 1e-7f || t + 1e-7f < h)
+    {
+        if (h > 1e-9f)
+        {
+            float s = t / h;
+            look_dir.x *= s;
+            look_dir.y *= s;
+        }
+        else
+        {
+            look_dir.y = t;
+            look_dir.x = 0.0f;
+        }
+    }
+}
+
+// Client side of set_look_dir_z_server: the pitch change is also taken
+// off the pending look pitch.
+// WBRE_EQUIV _ZN5Agent21set_look_dir_z_clientERKf: the target has a stack guard and a different block layout
+void Agent::set_look_dir_z_client(const float &z)
+{
+    look_pitch += look_dir.z - z;
+    look_dir.z = z < -0.999f ? -0.999f : (z >= 0.999f ? 0.999f : z);
+    float h = sqrtf(look_dir.x * look_dir.x + look_dir.y * look_dir.y);
+    float t = sqrtf(1.0f - look_dir.z * look_dir.z);
+    if (h < t - 1e-7f || t + 1e-7f < h)
+    {
+        if (h > 1e-9f)
+        {
+            float s = t / h;
+            look_dir.x *= s;
+            look_dir.y *= s;
+        }
+        else
+        {
+            look_dir.y = t;
+            look_dir.x = 0.0f;
+        }
+    }
+}
+
+// Sets the movement direction angle (wrapped to [-pi, pi]) and facing, and
+// moves the change into the pending face heading.
+void Agent::set_movement_dirf_client(const float &angle)
+{
+    float old = face_angle;
+    face_angle = angle;
+    while (face_angle < -3.1415927f)
+        face_angle += 6.2831855f;
+    while (face_angle > 3.1415927f)
+        face_angle -= 6.2831855f;
+    float s;
+    float c;
+    sincosf(face_angle, &s, &c);
+    facing.z = 0.0f;
+    facing.y = s * 0.0f + c;
+    facing.x = c * 0.0f - s;
+    float d = old - face_angle;
+    while (d > 3.1415927f)
+        d -= 6.2831855f;
+    while (d < -3.1415927f)
+        d += 6.2831855f;
+    face_heading += d;
+}

@@ -407,6 +407,10 @@ class Agent
     int get_wielded_item(const int &hand) const;
     void get_shield_info(int slot, int &hp, int &max_hp) const;
     bool can_equip(const Item &item) const;
+    void compute_slope(float dt);
+    void set_look_dir_z_server(const float &z);
+    void set_look_dir_z_client(const float &z);
+    void set_movement_dirf_client(const float &angle);
     int get_weapon_wield_index(const int &slot, const bool &off_hand) const;
     void get_ground_height_at(const rglVec3 &pos, float &height, rglQuad *&quad);
     void stop_running_away();
@@ -641,7 +645,9 @@ class Agent
     int ride_rotation_kind;         // 0x9234 bits 12-15 of the riding action id
     float body_rotation;            // 0x9238 upper body yaw relative to the movement direction
     bool body_rotation_active;      // 0x923c still turning towards the target
-    char pad_923d[0x9260 - 0x923d]; // 0x923d
+    char pad_923d[0x9244 - 0x923d]; // 0x923d
+    float slope;                    // 0x9244 smoothed ground pitch along the facing (radians)
+    char pad_9248[0x9260 - 0x9248]; // 0x9248
     int sprint_energy;              // 0x9260 sprinting needs > 0
     char pad_9264[0x92a8 - 0x9264]; // 0x9264
     float hit_points_f;             // 0x92a8

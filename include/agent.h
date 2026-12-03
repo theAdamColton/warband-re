@@ -405,6 +405,9 @@ class Agent
     void refresh_label();
     void set_group_no_client(const int &group_no);
     int get_wielded_item(const int &hand) const;
+    void get_shield_info(int slot, int &hp, int &max_hp) const;
+    bool can_equip(const Item &item) const;
+    int get_weapon_wield_index(const int &slot, const bool &off_hand) const;
     void get_ground_height_at(const rglVec3 &pos, float &height, rglQuad *&quad);
     void stop_running_away();
     void check_alarm();

@@ -3116,3 +3116,124 @@ void Agent::add_stun(float duration)
         make_voice(flag, voice);
     }
 }
+
+// Hit points of the shield in the given slot (-1: the off hand's), as
+// (current, maximum); -1 for both when there is no shield there.
+// WBRE_EQUIV _ZNK5Agent15get_shield_infoEiRiS0_: the modifier switch is a compare chain, not a jump table
+void Agent::get_shield_info(int slot, int &hp, int &max_hp) const
+{
+    if (slot == -1)
+        slot = wielded[1];
+    hp = -1;
+    max_hp = -1;
+    if (slot < 0)
+        return;
+    const Item &item = item_slot[slot];
+    if (item.item_id < 0)
+        return;
+    const Item_kind &k = item_kinds[item.item_id];
+    if ((unsigned char)k.properties != 7)
+        return;
+    int max = k.hit_points;
+    if (max != 0)
+    {
+        // Same modifier adjustment as Item::max_hitpoints.
+        int m = item.kind;
+        if (m == 1)
+            max -= 56;
+        else if (m == 5)
+            max -= 26;
+        else if (m == 0x12)
+            max += 10;
+        else if (m == 0x19)
+            max += 47;
+        else if (m == 0x1b)
+            max += 83;
+        else if (m == 0x1d)
+            max += 155;
+        else if (m == 0x20)
+            max += 5;
+        if (max < 1)
+            max = 1;
+    }
+    max_hp = max;
+    hp = (unsigned short)item.cur_ammo;
+}
+
+// Hand to wield the weapon in the given slot with: 1 for a shield with hit
+// points left (off hand), 0 for a weapon, -1 when it can't be wielded now
+// (broken shield, empty thrown stack, two-handed-only or no-horseback item
+// while riding).
+// WBRE_EQUIV _ZNK5Agent22get_weapon_wield_indexERKiRKb: register allocation differs
+int Agent::get_weapon_wield_index(const int &slot, const bool &off_hand) const
+{
+    if (slot < 0)
+        return -1;
+    const Item &item = item_slot[slot];
+    if (item.item_id < 0)
+        return -1;
+    unsigned long long props = item_kinds[item.item_id].properties;
+    int type = props & 0xff;
+    if (type == 7)
+    {
+        if ((!off_hand || !field_a10) && (horse_agent_no < 0 || !(props & 0x10000000)))
+            return (unsigned short)item.cur_ammo == 0 ? -1 : 1;
+        return -1;
+    }
+    if (horse_agent_no >= 0 && (props & 0x10000000))
+        return -1;
+    if (type != 10)
+        return (props >> 22) & 1 ? 0 : -1;
+    return item.max_ammo() - (item.cur_ammo & 0xff) < 1 ? -1 : 0;
+}
+
+// Whether the agent may pick up the item: it must not be flagged as
+// unusable, the troop's relevant attribute or skill must meet the item's
+// difficulty, and ammunition needs a matching weapon among the weapon slots.
+// WBRE_EQUIV _ZNK5Agent9can_equipERK4Item: block layout differs
+bool Agent::can_equip(const Item &item) const
+{
+    Item_kind &k = item_kinds[item.item_id];
+    if (k.properties & 0x2000000000ULL)
+        return false;
+    const Troop_kind &troop = cur_game->troop_kinds[troop_no];
+    int attr;
+    int skill;
+    k.get_relevant_char_property(attr, skill);
+    int level;
+    if (attr >= 0)
+        level = (&troop.strength)[attr];
+    else if (skill >= 0)
+    {
+        level = troop.get_skill_level(skill);
+        if (skills[skill].max_level < level)
+            level = skills[skill].max_level;
+    }
+    else
+        level = 0;
+    if (level < item.get_difficulty())
+        return false;
+    unsigned char type = k.properties;
+    if (type != 5 && type != 6 && type != 0x12)
+        return true;
+    for (int i = 0; i < 4; i++)
+    {
+        int id = item_slot[i].item_id;
+        if (id < 0)
+            continue;
+        unsigned char t = item_kinds[id].properties;
+        if (type == 5)
+        {
+            if (t == 8)
+                return true;
+        }
+        else if (type == 6)
+        {
+            if (t == 9)
+                return true;
+        }
+        else if ((unsigned char)(t - 16) < 2)
+            return true;
+    }
+    return false;
+}

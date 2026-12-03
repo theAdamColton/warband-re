@@ -333,6 +333,10 @@ class Agent
     float calculate_encumberance() const;
     int get_number_of_enemies_following();
     void make_voice_sound(const bool &flag, const int &sound, bool alt_channel);
+    rglVec3 get_current_velocity_vec() const;
+    void make_sound(const bool &flag, const int &sound, const int &priority, const float &pitch_variation);
+    void play_sound(const bool &flag, int channel, const bool &positional, const int &sound,
+                    const int &priority, const rglVec3 &pos, const float &pitch);
     void make_voice(const bool &flag, const int &voice);
     void add_stun(float);
     int is_attack_blocked_action(const int &action) const;
@@ -525,9 +529,10 @@ class Agent
     Agent_input_subobj *input;    // 0x0a38
     char pad_a40[0xa78 - 0xa40];  // 0x0a40
     int field_a78;                // 0x0a78
-    char pad_a7c[0xac8 - 0xa7c];  // 0x0a7c
-    unsigned char alarm_flag;     // 0x0ac8 bit 0: alarm active
-    char pad_ac9[0xacc - 0xac9];  // 0x0ac9
+    char pad_a7c[0xac0 - 0xa7c];  // 0x0a7c
+    int field_ac0;                // 0x0ac0 cleared when the alarm is raised
+    char pad_ac4[0xac8 - 0xac4];  // 0x0ac4
+    unsigned int alarm_flags;     // 0x0ac8 bit 0: alarm active
     int ai_state;                 // 0x0acc AI behavior state
     char pad_ad0[0xb48 - 0xad0];  // 0x0ad0
     int follow_agent_no;          // 0x0b48 agent this one is going after

@@ -368,3 +368,60 @@ void Agent::select_destination(rglVec3 &dest, rglQuad *&quad, const rglVec3 &cen
         tries++;
     } while (tries != 32 && !found);
 }
+
+// Our horizontal velocity (the mount's when riding), rotated into the body
+// frame's parent space when we have an input controller.
+rglVec3 Agent::get_current_velocity_vec() const
+{
+    rglVec3 v;
+    if (horse_agent_no < 0)
+    {
+        v.x = kick_vel_x;
+        v.y = kick_vel_y;
+    }
+    else
+    {
+        Agent &horse = cur_mission->agents[horse_agent_no];
+        v.x = horse.kick_vel_x;
+        v.y = horse.kick_vel_y;
+    }
+    v.z = 0.0f;
+    if (input)
+        return ((const rglMat3 &)body_dir).transform_to_parent(v);
+    return v;
+}
+
+// Eye height: 1.5 m scaled; a riding human adds most of the mount's height.
+float Agent::get_eye_height() const
+{
+    if (type == 0)
+    {
+        if (cur_mission->agents.is_valid(horse_agent_no))
+            return height_scale * 1.5f + cur_mission->agents[horse_agent_no].height_scale * 0.9f;
+        return height_scale * 1.5f;
+    }
+    return height_scale * 1.5f;
+}
+
+// Plays sound at our mouth, with the pitch randomly varied by up to
+// pitch_variation (up or down).
+// WBRE_EQUIV _ZN5Agent10make_soundERKbRKiS3_RKf: xmm register choice for the pitch variation/1.0 and placement of the cold pitch-down block after __stack_chk_fail differ; 366 vs 372 bytes
+void Agent::make_sound(const bool &flag, const int &sound, const int &priority, const float &pitch_variation)
+{
+    if (input)
+    {
+        float pitch = 1.0f;
+        if (pitch_variation > 0.001f)
+        {
+            float r = ((float)(vc_rand() % 15817) / 15817.0f - 0.5f) * 2.0f * pitch_variation;
+            if (r > 0.001f)
+                pitch = 1.0f + r;
+            else if (r < -0.001f)
+                pitch = 1.0f / (1.0f - r);
+        }
+        rglVec3 pos = input->frame.o;
+        pos.z += get_eye_height() - 0.3f;
+        bool positional = true;
+        play_sound(flag, 0, positional, sound, priority, pos, pitch);
+    }
+}

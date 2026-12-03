@@ -20,11 +20,17 @@ extern Action *actions; // shared action table (0x148-byte entries)
 
 struct Module_ini_options
 {
-    char pad_0[0x188];
+    char pad_0[0x130];
+    float armor_soak_factor[3];      // 0x130 against cut, pierce, blunt
+    float armor_reduction_factor[3]; // 0x13c against cut, pierce, blunt
+    char pad_148[0x188 - 0x148];
     int field_188; // 0x188
     char pad_18c[0x190 - 0x18c];
     int field_190; // 0x190 nonzero: alternative athletics/agility speed formula
     int field_194; // 0x194
+    char pad_198[0x22c - 0x198];
+    float extra_penetration_factor_soak;      // 0x22c
+    float extra_penetration_factor_reduction; // 0x230
 };
 extern Module_ini_options module_ini_options;
 
@@ -1868,6 +1874,171 @@ void Agent::clear_entity_and_meta_mesh_refs_after_removal()
 
 // Record a blow: clamp damage to 1000, compute damage if the flag is set,
 // and store the blow if it is more severe than the last one recorded.
+// WBRE_EQUIV _ZNK5Agent19compute_blow_damageER4Blow: instruction scheduling of the three random rolls and the armour-index zero differ (487 vs 500 insns)
+// Armour soak and reduction for a blow: fills in the absorbed amount and the
+// remaining damage (severity). A missile hitting a shield carried on the back
+// adds the shield's armour.
+void Agent::compute_blow_damage(Blow &blow) const
+{
+    int idx = 0;
+    float raw = blow.damage;
+    float armor_val;
+    if (type == 1)
+        armor_val = (float)armor[1];
+    else
+    {
+        if (blow.bone != 9)
+            idx = (unsigned)(blow.bone - 1) < 6 ? 2 : 1;
+        armor_val = (float)armor[idx];
+        if (type == 0)
+        {
+            Item shield = get_shield_on_back();
+            if (shield.item_id >= 0 && blow.valid)
+            {
+                const Item_kind &kind = item_kinds[shield.item_id];
+                rglMatrix_frame holster;
+                int bone, flags;
+                kind.get_holster_frame(holster, bone, flags);
+                rglSkeleton *sk = input->skeleton;
+                if (!sk->frames_valid)
+                    sk->setup_frames();
+                rglMatrix_frame bone_frame = sk->bones[bone].frame;
+                rglMatrix_frame local = bone_frame.transform_to_parent(holster);
+                rglMatrix_frame world = frame.transform_to_parent(local);
+                world.rot_s.normalize();
+                world.rot_f.normalize();
+                world.rot_u.normalize();
+                const rglTrueVec3 &d = blow.missile_dir;
+                if (world.rot_u.x * d.x + world.rot_u.y * d.y + world.rot_u.z * d.z < -0.5f)
+                {
+                    const rglTrueVec3 &c = blow.missile_pos;
+                    float p1x = c.x + d.x * 4.0f;
+                    float p1y = c.y + d.y * 4.0f;
+                    float p1z = c.z + d.z * 4.0f;
+                    float p0x = c.x - d.x * 4.0f;
+                    float p0y = c.y - d.y * 4.0f;
+                    float p0z = c.z - d.z * 4.0f;
+                    float dx = p1x - p0x;
+                    float dy = p1y - p0y;
+                    float dz = p1z - p0z;
+                    float len = sqrtf(dx * dx + dy * dy + dz * dz);
+                    float n = sqrtf(dx * dx + dy * dy + dz * dz);
+                    if (n > 0.0f)
+                    {
+                        float inv = 1.0f / n;
+                        dx *= inv;
+                        dy *= inv;
+                        dz *= inv;
+                    }
+                    else
+                    {
+                        dx = 0.0f;
+                        dy = 1.0f;
+                        dz = 0.0f;
+                    }
+                    const rglVec3 &o = world.o;
+                    float t = (o.x - p0x) * dx + (o.y - p0y) * dy + (o.z - p0z) * dz;
+                    float qx, qy, qz;
+                    if (t < 0.0f)
+                    {
+                        qx = p0x;
+                        qy = p0y;
+                        qz = p0z;
+                    }
+                    else if (t > len)
+                    {
+                        qx = p1x;
+                        qy = p1y;
+                        qz = p1z;
+                    }
+                    else
+                    {
+                        qx = dx * t + p0x;
+                        qy = dy * t + p0y;
+                        qz = dz * t + p0z;
+                    }
+                    qx -= o.x;
+                    qy -= o.y;
+                    qz -= o.z;
+                    if (sqrtf(qx * qx + qy * qy + qz * qz) < kind.missile_len * 0.01f)
+                    {
+                        armor_val += shield.body_armor() + 10;
+                        if (no == cur_mission->player_agent_no)
+                            rgl_window_manager.post_message_line(
+                                language_manager.get_text(rglString("ui_hit_shield_on_back")), -1, false);
+                    }
+                }
+            }
+        }
+    }
+
+    float soak, reduction;
+    int dt = blow.damage_type;
+    if (dt == 0)
+    {
+        soak = module_ini_options.armor_soak_factor[0] * armor_val;
+        reduction = armor_val * module_ini_options.armor_reduction_factor[0];
+    }
+    else if (dt == 1)
+    {
+        soak = module_ini_options.armor_soak_factor[1] * armor_val;
+        reduction = armor_val * module_ini_options.armor_reduction_factor[1];
+    }
+    else if (dt == 2)
+    {
+        soak = module_ini_options.armor_soak_factor[2] * armor_val;
+        reduction = armor_val * module_ini_options.armor_reduction_factor[2];
+    }
+    else
+    {
+        soak = 0.0f;
+        reduction = 0.0f;
+    }
+    if (blow.item_kind >= 0 && (item_kinds[blow.item_kind].properties & (1ull << 44)))
+    {
+        soak *= module_ini_options.extra_penetration_factor_soak;
+        reduction *= module_ini_options.extra_penetration_factor_reduction;
+    }
+    soak *= (float)(vc_rand() % 15817) / 15817.0f * 0.55f + 0.45f;
+    raw = ((float)(vc_rand() % 15817) / 15817.0f * 0.1f + 0.9f) * raw;
+    float excess = raw - soak;
+    if (0.0f > excess)
+        excess = 0.0f;
+    float e = expf(reduction * 0.014f * ((float)(vc_rand() % 15817) / 15817.0f * 0.55f + 0.45f));
+    float absorbed = 0.0f;
+    if (!(reduction < 0.0001f))
+        absorbed = (1.0f - 1.0f / e) * excess;
+    absorbed += soak;
+    float f = floorf(absorbed);
+    int i = (int)f;
+    int a;
+    if (absorbed - f <= 0.5f)
+        a = i;
+    else
+        a = i + 1;
+    blow.absorbed = a;
+    float dmg = raw - (float)a;
+    blow.severity = dmg;
+    if ((type == 1 && blow.bone == 7) || (type == 0 && blow.bone == 9))
+    {
+        dmg *= 1.2f;
+        blow.severity = dmg;
+        if (blow.item_kind >= 0)
+        {
+            unsigned char t = item_kinds[blow.item_kind].properties;
+            if ((unsigned char)(t - 16) < 2 || (unsigned char)(t - 8) < 3)
+                dmg *= 1.75f;
+        }
+    }
+    else if (type == 0 && ((unsigned)(blow.bone - 1) < 2 || (unsigned)(blow.bone - 4) < 2))
+        dmg *= 0.9f;
+    if (0.0f > dmg)
+        dmg = 0.0f;
+    else
+        dmg = dmg >= 500.0f ? 500.0f : dmg;
+    blow.severity = dmg;
+}
+
 void Agent::register_blow(Blow &blow, const bool &flag)
 {
     blow.damage = blow.damage < 1000.0f ? blow.damage : 1000.0f;

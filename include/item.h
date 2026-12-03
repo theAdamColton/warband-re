@@ -18,6 +18,8 @@
 #include "../src/rgl/rgl_string.h"
 #include "language_manager.h"
 
+struct rglMatrix_frame;
+
 // One entry of the global item-data table; 0xd28 bytes. Named fields sit at
 // their absolute offsets; the rest is opaque padding.
 struct Item_kind
@@ -54,6 +56,7 @@ struct Item_kind
     void get_relevant_char_property(int &a, int &b);
     void *get_meta_mesh_for_modifier(int kind);
     bool is_auto_refilled() const;
+    void get_holster_frame(rglMatrix_frame &frame, int &bone, int &flags) const;
     const rglString *get_plural_name() const;
 };
 
@@ -146,102 +149,6 @@ inline int Item::get_difficulty() const
         }
     }
     return difficulty;
-}
-
-// WBRE_EQUIV _ZNK4Item10head_armorEv: GCC if-converts the v<0 branch (cmovns) and uses memory compare for bounds check; target uses register compare and branch
-inline int Item::head_armor() const
-{
-    if (item_id < 0)
-        return 0;
-    int v = item_kinds[item_id].head_armor_val;
-    if (v != 0)
-    {
-        int k = kind;
-        switch (k)
-        {
-        case 1:
-            v -= 4;
-            break;
-        case 2:
-        case 0x15:
-            v -= 3;
-            break;
-        case 5:
-        case 0x16:
-            v -= 2;
-            break;
-        case 7:
-            v -= 1;
-            break;
-        case 0x12:
-        case 0x1a:
-            v += 3;
-            break;
-        case 0x18:
-            v += 1;
-            break;
-        case 0x19:
-            v += 2;
-            break;
-        case 0x1b:
-            v += 4;
-            break;
-        case 0x1d:
-            v += 6;
-            break;
-        }
-        if (v < 0)
-            return 0;
-    }
-    return v;
-}
-
-// WBRE_EQUIV _ZNK4Item10body_armorEv: GCC if-converts the v<0 branch (cmovns) and uses memory compare for bounds check; target uses register compare and branch
-inline int Item::body_armor() const
-{
-    if (item_id < 0)
-        return 0;
-    int v = item_kinds[item_id].body_armor_val;
-    if (v != 0)
-    {
-        int k = kind;
-        switch (k)
-        {
-        case 1:
-            v -= 4;
-            break;
-        case 2:
-        case 0x15:
-            v -= 3;
-            break;
-        case 5:
-        case 0x16:
-            v -= 2;
-            break;
-        case 7:
-            v -= 1;
-            break;
-        case 0x12:
-        case 0x1a:
-            v += 3;
-            break;
-        case 0x18:
-            v += 1;
-            break;
-        case 0x19:
-            v += 2;
-            break;
-        case 0x1b:
-            v += 4;
-            break;
-        case 0x1d:
-            v += 6;
-            break;
-        }
-        if (v < 0)
-            return 0;
-    }
-    return v;
 }
 
 // WBRE_EQUIV _ZNK4Item8max_ammoEv: n is spilled across floorf and the epilogue is shrink-wrapped (target keeps n in rbx), 147 vs 140 bytes

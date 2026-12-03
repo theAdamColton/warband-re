@@ -53,10 +53,33 @@ struct Agent_input_inner
     char pad_0[0x70];
     void *elems; // 0x70
 };
+// Skeleton bone (0x248 bytes); its frame relative to the skeleton is at 0x88.
+struct rglBone
+{
+    char pad_0[0x88];
+    rglMatrix_frame frame; // 0x88
+    char pad_c8[0x248 - 0xc8];
+};
+
+// Minimal rglSkeleton: the bone array and the frames-valid flag.
+struct rglSkeleton
+{
+    char pad_0[0x8];
+    rglBone *bones; // 0x08
+    char pad_10[0x8c - 0x10];
+    bool frames_valid; // 0x8c setup_frames() has run
+
+    void setup_frames();
+};
+
 struct Agent_input_subobj
 {
     char pad_0[0x338];
-    Agent_input_inner *inner; // 0x338
+    union
+    {
+        Agent_input_inner *inner; // 0x338
+        rglSkeleton *skeleton;    // 0x338
+    };
 };
 
 // A blow (hit) recorded on an agent; 0x88 bytes.
@@ -67,10 +90,17 @@ struct Blow
     int bone;                 // 0x38 0 abdomen, 7 spine, 9 head
     char pad_3c[0x40 - 0x3c]; // 0x3c
     float damage;             // 0x40 clamped to 1000
-    float severity;           // 0x44
-    char pad_48[0x60 - 0x48]; // 0x48
+    float severity;           // 0x44 damage after armour
+    int absorbed;             // 0x48 damage absorbed by armour
+    int damage_type;          // 0x4c 0 cut, 1 pierce, 2 blunt
+    int item_kind;            // 0x50 weapon item kind (-1: none)
+    char pad_54[0x60 - 0x54]; // 0x54
     bool valid;               // 0x60
-    char pad_61[0x88 - 0x61]; // 0x61
+    char pad_61[0x64 - 0x61]; // 0x61
+    rglTrueVec3 missile_dir;  // 0x64
+    char pad_70[0x74 - 0x70]; // 0x70
+    rglTrueVec3 missile_pos;  // 0x74
+    char pad_80[0x88 - 0x80]; // 0x80
 };
 
 class Agent
@@ -303,15 +333,17 @@ class Agent
     rglVec3 position; // 0x0044 (read by the script interpreter's try_for_agents)
 
   private:
-    char pad_54[0x74 - 0x54];  // 0x0054
-    float face_heading;        // 0x0074
-    float look_yaw;            // 0x0078 added to the body heading for the look direction
-    float look_pitch;          // 0x007c
-    char pad_80[0x88 - 0x80];  // 0x0080
-    rglVec3 body_dir;          // 0x0088 body frame side axis
-    rglVec3 body_fwd;          // 0x0098 body frame forward axis
-    rglVec3 body_up;           // 0x00a8 body frame up axis
-    char pad_b8[0x120 - 0xb8]; // 0x00b8
+    char pad_54[0x74 - 0x54];    // 0x0054
+    float face_heading;          // 0x0074
+    float look_yaw;              // 0x0078 added to the body heading for the look direction
+    float look_pitch;            // 0x007c
+    char pad_80[0x88 - 0x80];    // 0x0080
+    rglVec3 body_dir;            // 0x0088 body frame side axis
+    rglVec3 body_fwd;            // 0x0098 body frame forward axis
+    rglVec3 body_up;             // 0x00a8 body frame up axis
+    char pad_b8[0xc8 - 0xb8];    // 0x00b8
+    rglMatrix_frame frame;       // 0x00c8 render frame
+    char pad_108[0x120 - 0x108]; // 0x0108
   public:
     int horse_agent_no; // 0x0120 mount (riders)
     int rider_agent_no; // 0x0124 (horses)
@@ -383,7 +415,7 @@ class Agent
     char pad_a08[0xa10 - 0xa08];  // 0x0a08
     int field_a10;                // 0x0a10 nonzero: the off hand holds nothing usable
     int alternate_mode[4];        // 0x0a14 per slot: use the item's alternative (next) kind
-    char pad_a24[0xa30 - 0xa24];  // 0x0a24
+    int armor[3];                 // 0x0a24 head, body, leg armour
     float equipment_weight;       // 0x0a30 total weight carried
     char pad_a34[0xa38 - 0xa34];  // 0x0a34
     Agent_input_subobj *input;    // 0x0a38

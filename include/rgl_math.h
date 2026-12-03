@@ -64,6 +64,9 @@ struct rglMatrix_frame
     rglVec3 rot_u; // 0x20 up axis
     rglVec3 o;     // 0x30 origin
 
+    // This frame applied to a frame given relative to it.
+    rglMatrix_frame transform_to_parent(const rglMatrix_frame &child) const;
+
     // Unit axes at the origin.
     void identity()
     {

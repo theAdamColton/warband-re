@@ -163,9 +163,10 @@ class rglWidget_base
         events = ev & ~((unsigned int)e);
         return (ev & (unsigned int)e) != 0;
     }
-    virtual int get_type()
+    virtual void add_event(rglWindow_event e)
     {
-        return 0;
+        events |= (unsigned int)e;
+        f_dc |= (unsigned int)e;
     }
     virtual void _vpad20() {}
     virtual void _vpad21() {}
@@ -201,6 +202,14 @@ class rglWidget_base
     virtual void _vpad46() {}
     virtual void _vpad47() {}
     virtual float get_text_width() const;
+    virtual void _vpad48() {}
+    virtual void _vpad49() {}
+    virtual void _vpad50() {}
+    virtual void _vpad51() {}
+    virtual int get_type()
+    {
+        return 0;
+    }
 
     bool mark_highlight() const
     {
@@ -349,7 +358,7 @@ class rglWidget_base
     int f_2fc;     // 0x2fc
     int f_300;     // 0x300
     float value_f; // 0x304
-    int f_308;     // 0x308
+    float f_308;   // 0x308
     float f_30c;   // 0x30c
     int f_310;     // 0x310
 };

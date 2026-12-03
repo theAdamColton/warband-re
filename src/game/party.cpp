@@ -301,3 +301,5 @@ int Party::get_skill_level(int skill) const
     }
     return best;
 }
+
+template rglStable_vector<Map_event>::~rglStable_vector();

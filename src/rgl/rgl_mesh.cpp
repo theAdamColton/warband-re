@@ -10,6 +10,12 @@
 // Static helpers (same TU, not matched individually).
 static void check_deform_impl(rglMesh *m);
 
+// The heavy mesh-drawing body render() delegates to: a large static in the
+// original, reconstructed separately. Left undefined here so render() keeps its
+// real call site; the comparator treats the (unnamed-in-target) call target as
+// an assumption.
+extern void wbre_mesh_render_body(rglMesh *mesh, rglRender_context *ctx, rglMatrix_frame const &frame);
+
 void rglMesh::set_base_mesh(rglMesh *m)
 {
     base_mesh = m;
@@ -22,6 +28,14 @@ void rglMesh::check_deform_to_time()
     if (deform_time_b == deform_time_a)
         return;
     check_deform_impl(this);
+}
+
+int rglMesh::render(rglRender_context *ctx, rglMatrix_frame const &frame)
+{
+    if (__builtin_expect(ctx->m_at_0x244 & render_flags, 1) == 0)
+        return 0;
+    wbre_mesh_render_body(this, ctx, frame);
+    return 0;
 }
 
 void rglMesh::clear_with_swap()

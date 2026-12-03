@@ -44,6 +44,14 @@ int rglSound::get_culture() const
     return (flags & 0xff000) >> 12;
 }
 
+float rglSound::get_priority() const
+{
+    int p = (flags & 0xf0) >> 4;
+    if (__builtin_expect(p, 0))
+        return (float)p * 0.0625f;
+    return 0.3125f;
+}
+
 float rglSound::get_frequency() const
 {
     return frequency;

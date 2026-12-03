@@ -306,6 +306,7 @@ class Network_manager
     void get_horse_retreat_event(MPL_event &e, int const &param);
     void get_add_kick_event(MPL_event &e, int const &param);
     void get_request_server_info_event(MPL_event &e, int const &param);
+    void get_request_to_join_denied_event(MPL_event &e, int const &param);
     void get_add_jump_event(MPL_event &e, int const &param);
     void get_module_server_int(MPL_event &e, unsigned int const &a, int const &b);
     void get_module_client_int(MPL_event &e, unsigned int const &a, int const &b);
@@ -627,6 +628,20 @@ void Network_manager::get_request_server_info_event(MPL_event &e, int const &par
     unsigned int value = (unsigned short)param;
     append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, 16);
     buffer.num_bits_ += 16;
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_request_to_join_denied_event(MPL_event &e, int const &param)
+{
+    e.type = 0x3f;
+    Network_buffer buffer;
+    {
+        unsigned int value = 0;
+        unsigned int bits = 1;
+        append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, bits);
+    }
+    buffer.num_bits_ += 1;
+    buffer.append_int(param, 32, 0);
     e.append_buffer(buffer);
 }
 

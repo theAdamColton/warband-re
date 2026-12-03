@@ -441,6 +441,8 @@ class Agent
     void set_look_dirf_client(const float &angle);
     void start_parry_action(int current);
     void match_move_dir_with_look_dir(float dt);
+    void set_movement_dirf_restricted(const float &dir, const float &dt);
+    float handle_turning(const float &dt);
     int get_weapon_wield_index(const int &slot, const bool &off_hand) const;
     void get_ground_height_at(const rglVec3 &pos, float &height, rglQuad *&quad);
     void stop_running_away();
@@ -777,7 +779,8 @@ class Agent
     float look_turn_rate;               // 0x9488 recent look turning, 0..1
     float look_turn_time;               // 0x948c time of the last look update (seconds)
     unsigned long long agent_flags;     // 0x9490 bit 40: no sprinting
-    char pad_9498[0x94c0 - 0x9498];     // 0x9498 (sizeof(Agent): rglStable_vector stride)
+    bool face_look_dir;                 // 0x9498 snap the heading to look_yaw_extra when turning
+    char pad_9499[0x94c0 - 0x9499];     // 0x9499 (sizeof(Agent): rglStable_vector stride)
 };
 
 #endif

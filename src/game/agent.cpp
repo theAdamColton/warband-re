@@ -3605,6 +3605,66 @@ void Agent::match_move_dir_with_look_dir(float dt)
     face_angle = atan2f(-facing.x, facing.y);
 }
 
+// WBRE_EQUIV _ZN5Agent14handle_turningERKf: register allocation and block order differ
+float Agent::handle_turning(const float &dt)
+{
+    float old_angle = face_angle;
+    if (status - 4U <= 1 || action_slot[0].state == 0x8d || action_slot[0].channel == 0x8d)
+        return face_angle - old_angle;
+    if ((float)(long long)(rgl_cur_msec[integrate_timer_type] - integrate_msec) / 100000.0f < 0.0f)
+        return face_angle - old_angle;
+    if (action_slot[0].state - 0x14U <= 4)
+        return face_angle - old_angle;
+    if (controller == 2)
+    {
+        if (horse_agent_no != -1)
+            return face_angle - old_angle;
+        if (basic_game.mode != 0)
+        {
+            float dir = look_yaw_extra;
+            set_movement_dirf_restricted(dir, dt);
+            return face_angle - old_angle;
+        }
+        if (face_look_dir)
+        {
+            float a = look_yaw_extra;
+            face_angle = a;
+            while (a < -3.1415927f)
+            {
+                a += 6.2831855f;
+                face_angle = a;
+            }
+            while (a > 3.1415927f)
+            {
+                a -= 6.2831855f;
+                face_angle = a;
+            }
+            float s, c;
+            sincosf(a, &s, &c);
+            facing.z = 0;
+            facing.y = s * 0.0f + c;
+            facing.x = 0.0f * c - s;
+            return face_angle - old_angle;
+        }
+        if (agent_class == 0 && field_90a0 == 0 && !(agent_flags & 0xfffffeff00000000ULL) &&
+            !alt_crossbow_stance)
+            return face_angle - old_angle;
+    }
+    else
+    {
+        if (type == 1 || horse_agent_no != -1)
+            return face_angle - old_angle;
+        if (basic_game.mode != 0 && (basic_game.mode == 1 || controller == 0))
+        {
+            float dir = look_yaw_extra;
+            set_movement_dirf_restricted(dir, dt);
+            return face_angle - old_angle;
+        }
+    }
+    match_move_dir_with_look_dir(dt);
+    return face_angle - old_angle;
+}
+
 // Quiver mesh layout as touched here: a meta mesh holds per-LOD mesh lists
 // whose ammo-count vertex keys bound how many projectiles are drawn.
 struct Quiver_mesh

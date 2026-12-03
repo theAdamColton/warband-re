@@ -44,3 +44,17 @@ int rglTGA_loader::LoadRawData()
     memcpy(data, p + offset, (size_t)size);
     return 1;
 }
+
+void rglTGA_loader::BGRtoRGB()
+{
+    unsigned char *p = data;
+    int total = (int)width * (int)height;
+    int stride = bpp / 8;
+    for (int i = 0; i != total; i++)
+    {
+        unsigned char tmp = p[0];
+        p[0] = p[2];
+        p[2] = tmp;
+        p += stride;
+    }
+}

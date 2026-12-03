@@ -120,11 +120,6 @@ class rglWidget_base
 
     void add_tooltip(const rglString &text);
 
-    void set_tooltip_text(const rglString &text)
-    {
-        tooltip_text = text;
-    }
-
     void get_text(rglString &out) const
     {
         out = text;
@@ -135,8 +130,14 @@ class rglWidget_base
     void set_size_min(const rglVec2 &s);
 
     // Virtual functions in vtable order (placeholders fill unknown slots).
-    virtual void _vpad1() {}
-    virtual void _vpad2() {}
+    virtual void set_tooltip_text(const rglString &text)
+    {
+        tooltip_text = text;
+    }
+    virtual bool mark_highlight() const
+    {
+        return false;
+    }
     virtual void tick_tooltip();
     virtual void _vpad4() {}
     virtual void _vpad5() {}
@@ -260,11 +261,6 @@ class rglWidget_base
     virtual int get_type()
     {
         return 0;
-    }
-
-    bool mark_highlight() const
-    {
-        return false;
     }
 
     void set_task_condition(unsigned int v)

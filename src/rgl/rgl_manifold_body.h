@@ -6,16 +6,16 @@
 #include <vector>
 
 #include "rgl_body_part.h"
+#include "rgl_io.h"
 #include "rgl_physics_manager.h"
 
 struct rglBm_face
 {
     int f_0;
     int flags;
-    char pad_8[24];
+    int index_count;
+    int indices[5];
 };
-
-class rglIO_Stream;
 
 class rglManifold_body : public rglBody_part
 {
@@ -34,6 +34,27 @@ class rglManifold_body : public rglBody_part
         return "manifold";
     }
     virtual void display(rglRender_context *ctx) {}
+
+    virtual void write(rglIO_Stream &stream) const
+    {
+        int n = (int)faces.size();
+        stream << n;
+        for (int i = 0; i < n; i++)
+        {
+            const rglVec3 &v = faces[i];
+            stream << v.x << v.y << v.z;
+        }
+        int m = (int)bm_faces.size();
+        stream << m;
+        for (int i = 0; i < m; i++)
+        {
+            stream << bm_faces[i].f_0;
+            stream << bm_faces[i].flags;
+            stream << bm_faces[i].index_count;
+            for (int j = 0; j < bm_faces[i].index_count; j++)
+                stream << bm_faces[i].indices[j];
+        }
+    }
 
     void operator=(rglManifold_body const &);
 

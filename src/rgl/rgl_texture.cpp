@@ -47,10 +47,63 @@ void rglTexture::is_ondemand_texture_calc()
     }
 }
 
+void rglTexture::update(rglTexture const *other, int type, rglString const &name)
+{
+    directx_buffer_cs.leave(true);
+    directx_cs.enter(true);
+    directx_buffer_cs.enter(true);
+    _delete_Imp();
+    m_flags = other->m_flags;
+    m_num_handles = other->m_num_handles;
+    m_at_0xc0 = other->m_at_0xc0;
+    m_at_0xc4 = other->m_at_0xc4;
+    m_at_0xc8 = other->m_at_0xc8;
+    m_at_0xcc = other->m_at_0xcc;
+    m_at_0xd0 = other->m_at_0xd0;
+    m_at_0xd4 = other->m_at_0xd4;
+    init_Imp(type, name);
+    directx_cs.leave(true);
+}
+
 void rglTexture::delete_full()
 {
     rgl_gc.delete_textures(m_cur_handle);
     m_type = 0;
+}
+
+int rglTexture::_delete_Imp()
+{
+    if (m_loaded != 0)
+    {
+        if ((int)m_cube >= 0)
+            rgl_gc.delete_textures(m_cube);
+        if ((int)m_surface >= 0)
+            rgl_gc.delete_textures(m_surface);
+        if (m_handles && m_num_handles > 0)
+        {
+            for (int i = 0; i < m_num_handles; i++)
+            {
+                if ((int)m_handles[i] >= 0)
+                    rgl_gc.delete_textures(m_handles[i]);
+            }
+        }
+        if ((int)m_depth_stencil >= 0)
+            rgl_gc.delete_render_buffers(m_depth_stencil);
+        m_loaded = 0;
+    }
+    m_0x10c = 0;
+    if (m_cur_handle != 0)
+    {
+        rgl_gc.delete_textures(m_cur_handle);
+        m_type = 0;
+    }
+    if (m_handles)
+    {
+        delete[] m_handles;
+        m_handles = 0;
+    }
+    m_num_handles = 0;
+    return 0;
 }
 
 int rglTexture::init(int type, rglString const &name)

@@ -29,11 +29,13 @@ class rglTexture : public rglResource
     unsigned int get_cur_handle(float t);
     void add_to_load_queue();
     int init(int type, rglString const &name);
+    int init_Imp(int type, rglString const &name);
     int restore();
     void is_ondemand_texture_calc();
     void delete_full();
     int _delete();
-    void _delete_Imp();
+    int _delete_Imp();
+    void update(rglTexture const *other, int type, rglString const &name);
 
     // Any of the animation flag bits (0x0f000000) is set.
     bool is_animated() const
@@ -51,7 +53,9 @@ class rglTexture : public rglResource
     int m_at_0xc0;                // 0xc0
     int m_at_0xc4;                // 0xc4
     int m_at_0xc8;                // 0xc8
-    char pad3_[0x0c];             // 0xcc
+    int m_at_0xcc;                // 0xcc
+    int m_at_0xd0;                // 0xd0
+    int m_at_0xd4;                // 0xd4
     int *m_handles;               // 0xd8
     unsigned int m_depth_stencil; // 0xe0
     unsigned int m_surface;       // 0xe4
@@ -61,6 +65,8 @@ class rglTexture : public rglResource
     unsigned int m_cur_handle;    // 0xf8
     char pad5_[0x04];             // 0xfc
     unsigned long m_0x100;        // 0x100
+    char pad6_[0x04];             // 0x108
+    int m_0x10c;                  // 0x10c
 };
 
 #endif

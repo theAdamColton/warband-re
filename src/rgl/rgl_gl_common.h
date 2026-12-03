@@ -217,6 +217,8 @@ void application_get_settings(bool *, _D3DFORMAT *);
 extern rglConfig rgl_config;
 extern rglGraphics_context rgl_gc;
 extern rglCritical_section using_call_vectors_cs;
+extern rglCritical_section directx_cs;
+extern rglCritical_section directx_buffer_cs;
 extern std::vector<directx_thread_call> directx_calls;
 
 #endif

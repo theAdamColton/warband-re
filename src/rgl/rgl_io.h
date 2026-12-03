@@ -695,8 +695,40 @@ class rglOutput_binary_file_stream_auto_flush : public rglIO_binary_stream
 
     rglOutput_binary_file_stream_auto_flush &operator<<(int const &);
     rglOutput_binary_file_stream_auto_flush &operator<<(unsigned int const &);
-    rglOutput_binary_file_stream_auto_flush &operator<<(long long const &);
-    rglOutput_binary_file_stream_auto_flush &operator<<(unsigned long long const &);
+
+    rglOutput_binary_file_stream_auto_flush &operator<<(long long const &v)
+    {
+        if (open)
+        {
+            m_bytes_written += (unsigned char)v;
+            m_bytes_written += (unsigned char)(v >> 8);
+            m_bytes_written += (unsigned char)(v >> 16);
+            m_bytes_written += (unsigned char)(v >> 24);
+            m_bytes_written += (unsigned char)(v >> 32);
+            m_bytes_written += (unsigned char)(v >> 40);
+            m_bytes_written += (unsigned char)(v >> 48);
+            m_bytes_written += (unsigned char)(v >> 56);
+            fwrite(&v, 8, 1, m_file);
+        }
+        return *this;
+    }
+
+    rglOutput_binary_file_stream_auto_flush &operator<<(unsigned long long const &v)
+    {
+        if (open)
+        {
+            m_bytes_written += (unsigned char)v;
+            m_bytes_written += (unsigned char)(v >> 8);
+            m_bytes_written += (unsigned char)(v >> 16);
+            m_bytes_written += (unsigned char)(v >> 24);
+            m_bytes_written += (unsigned char)(v >> 32);
+            m_bytes_written += (unsigned char)(v >> 40);
+            m_bytes_written += (unsigned char)(v >> 48);
+            m_bytes_written += (unsigned char)(v >> 56);
+            fwrite(&v, 8, 1, m_file);
+        }
+        return *this;
+    }
 
     rglOutput_binary_file_stream_auto_flush &operator<<(bool const &v)
     {

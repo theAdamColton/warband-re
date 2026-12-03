@@ -6,6 +6,7 @@
 
 #include "../src/rgl/rgl_string.h"
 #include "game.h"
+#include "item.h"
 
 static int troop_min(int a, int b)
 {
@@ -22,6 +23,26 @@ class Troop
     }
 
     const rglString *get_plural_name() const;
+
+    // WBRE_EQUIV _ZNK5Troop9can_equipERK4Item: only register allocation differs (this/item in rbp/rbx and level/required in edx/ecx are swapped); identical code otherwise
+    bool can_equip(const Item &item) const
+    {
+        int attr;
+        int skill;
+        item_kinds[item.item_id].get_relevant_char_property(attr, skill);
+        int level;
+        if (attr >= 0)
+            level = (&strength)[attr];
+        else if (skill >= 0)
+        {
+            level = get_skill_level(skill);
+            if (skills[skill].max_level < level)
+                level = skills[skill].max_level;
+        }
+        else
+            level = 0;
+        return level >= item.get_difficulty();
+    }
 
     int get_skill_level(int skill) const
     {

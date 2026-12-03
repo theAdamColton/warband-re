@@ -481,6 +481,7 @@ class Agent
     float get_weapon_quality(const Item &item, float dist, bool a, bool b) const;
     float get_weapon_mode_rating(int mode, float dist, bool a, bool b, bool &keep) const;
     void update_weapons_if_necessary(const int *wielded);
+    void equip_next_weapon(int hand);
     void do_dynamics_havok(const float &dt, const bool &flag);
     void show_head();
     void hide_head();

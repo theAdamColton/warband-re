@@ -4678,6 +4678,62 @@ void Agent::set_item_flags_aux(const int &slot, const int &flags)
     }
 }
 
+// WBRE_EQUIV _ZN5Agent17equip_next_weaponEi: register allocation and block order differ
+// Cycles `hand` to the next weapon slot it can wield, skipping slots that
+// hold the same item in the same state as the current one. The off hand
+// wraps to empty.
+void Agent::equip_next_weapon(int hand)
+{
+    int w[2];
+    w[0] = wielded[0];
+    w[1] = wielded[1];
+    if (hand != 0 && wielded[0] >= 0 && field_a10 != 0)
+    {
+        w[0] = -1;
+        if (w[1] >= 0)
+        {
+            update_weapons_if_necessary(w);
+            return;
+        }
+    }
+    int cur = wielded[hand];
+    int i = w[hand];
+    bool found;
+    int n = 0;
+    do
+    {
+        i = (i + 1) % 4;
+        w[hand] = i;
+        const Item &a = item_slot[cur];
+        const Item &b = item_slot[i];
+        if (cur >= 0 && a.item_id >= 0 && a.item_id == b.item_id &&
+            ((item_kinds[i].properties & 0xff) != 7 || (short)a.cur_ammo == (short)b.cur_ammo) &&
+            a.kind == b.kind)
+        {
+            found = false;
+            if ((item_kinds[a.item_id].properties & 0xff) != 10)
+            {
+                int left_b = b.max_ammo() - b.b0;
+                int left_a = a.max_ammo() - a.b0;
+                if (left_a != left_b)
+                    goto check;
+            }
+        }
+        else
+        {
+        check:
+            bool main_free = w[0] >= 0;
+            found = get_weapon_wield_index(w[hand], main_free) == hand;
+        }
+        n++;
+    } while (n < 4 && !found);
+    if (hand != 0 && cur >= i)
+        w[hand] = -1;
+    else if (!found)
+        w[hand] = cur;
+    update_weapons_if_necessary(w);
+}
+
 // WBRE_EQUIV _ZN5Agent27update_weapons_if_necessaryEPKi: the client-side flag switches are if-chains here (jump tables in the target) and agent_flags is or'd as a qword; loop registers differ
 // Switches the wielded slots to want[0] (right hand) and want[1] (left hand)
 // if they differ. A multiplayer client only flags the change for the server.

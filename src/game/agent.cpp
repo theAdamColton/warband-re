@@ -1808,11 +1808,11 @@ int Agent::select_melee_target()
             rating = 100.0 / (dist + 20.0);
             rating = rating < 100.0f ? rating : 100.0f;
         }
-        Item weapon = cur_mission->agents[agent_no].get_weapon_item(0);
+        Item weapon = cur_mission->agents[ai_cache[i].agent_no].get_weapon_item(0);
         if (weapon.item_id >= 0)
         {
-            unsigned char kind = item_kinds[weapon.item_id].properties & 0xff;
-            if ((unsigned char)(kind - 8) < 3 || (unsigned char)(kind - 16) < 2)
+            int kind = item_kinds[weapon.item_id].properties & 0xff;
+            if ((unsigned)(kind - 8) < 3 || (unsigned)(kind - 16) < 2)
                 rating *= 1.5f;
         }
         const Agent &target = cur_mission->agents[ai_cache[i].agent_no];
@@ -1828,7 +1828,7 @@ int Agent::select_melee_target()
         else
             rating *= 1.0f / ((float)target.num_attackers + 4.0f);
         rating *= (float)(vc_rand() % 15817) / 15817.0f * 0.2f + 1.0f;
-        if (rating <= best)
+        if (!(rating > best))
             continue;
         best = rating;
         selected = ai_cache[i].agent_no;
@@ -3931,6 +3931,50 @@ static inline float trigger_elapsed(int timer_type, unsigned long msec)
     return (float)(long long)(rgl_cur_msec[timer_type] - msec) / 100000.0f;
 }
 
+// Runs the current mission template's triggers listening for event id
+// (rearming expired ones, firing delayed consequences).
+static inline void run_mission_triggers(int event)
+{
+    Mission_template &mt = mission_templates[cur_mission->mission_template_no];
+    for (int i = 0; i < mt.num_triggers; i++)
+    {
+        Mission_trigger &t = mt.triggers[i];
+        if (t.status == 2)
+        {
+            if (trigger_elapsed(t.rearm_timer_type, t.rearm_msec) >= t.rearm_interval)
+            {
+                t.status = 0;
+                t.check_msec = rgl_cur_msec[t.check_timer_type];
+            }
+            else
+                continue;
+        }
+        if (t.status == 0)
+        {
+            float v = t.check_interval;
+            if (!(-0.1f >= v))
+                continue;
+            float f = floorf(v);
+            int id = v - f <= 0.5f ? (int)f : (int)f + 1;
+            if (id != event)
+                continue;
+            if (t.conditions.run(id))
+            {
+                t.status = 2;
+                t.rearm_msec = rgl_cur_msec[t.rearm_timer_type];
+                t.consequences.run(id);
+                continue;
+            }
+        }
+        if (t.status == 1 && trigger_elapsed(t.delay_timer_type, t.delay_msec) >= t.delay)
+        {
+            t.status = 2;
+            t.rearm_msec = rgl_cur_msec[t.rearm_timer_type];
+            t.consequences.run(event);
+        }
+    }
+}
+
 // Knocks the agent down (or plays its struck animation when mounted),
 // fires the mission template's ti_on_agent_knocked_down triggers and
 // restores its hit points.
@@ -3965,47 +4009,34 @@ void Agent::become_knocked_down(const int &killer_agent_no)
         basic_game.trigger_params[0] = no;
         basic_game.trigger_params[1] = killer_agent_no;
         basic_game.trigger_params[2] = 0;
-        Mission_template &mt = mission_templates[cur_mission->mission_template_no];
-        for (int i = 0; i < mt.num_triggers; i++)
-        {
-            Mission_trigger &t = mt.triggers[i];
-            if (t.status == 2)
-            {
-                if (trigger_elapsed(t.rearm_timer_type, t.rearm_msec) >= t.rearm_interval)
-                {
-                    t.status = 0;
-                    t.check_msec = rgl_cur_msec[t.check_timer_type];
-                }
-                else
-                    continue;
-            }
-            if (t.status == 0)
-            {
-                float v = t.check_interval;
-                if (!(-0.1f >= v))
-                    continue;
-                float f = floorf(v);
-                int id = v - f <= 0.5f ? (int)f : (int)f + 1;
-                if (id != -27)
-                    continue;
-                if (t.conditions.run(id))
-                {
-                    t.status = 2;
-                    t.rearm_msec = rgl_cur_msec[t.rearm_timer_type];
-                    t.consequences.run(id);
-                    continue;
-                }
-            }
-            if (t.status == 1 && trigger_elapsed(t.delay_timer_type, t.delay_msec) >= t.delay)
-            {
-                t.status = 2;
-                t.rearm_msec = rgl_cur_msec[t.rearm_timer_type];
-                t.consequences.run(-27);
-            }
-        }
+        run_mission_triggers(-27);
     }
     hit_points_f = hit_points_base;
     hit_points_i = (int)ceilf(hit_points_base);
+}
+
+// Switches the item slot held in a hand, firing the mission template's
+// ti_on_item_unwielded / ti_on_item_wielded triggers.
+// WBRE_EQUIV _ZN5Agent16set_wielded_itemERKiS1_: register allocation and block layout differ
+void Agent::set_wielded_item(const int &hand, const int &slot)
+{
+    int old = wielded[hand];
+    if (old == slot)
+        return;
+    if (old >= 0 && item_slot[old].item_id >= 0)
+    {
+        basic_game.trigger_params[1] = item_slot[old].item_id;
+        basic_game.trigger_params[0] = no;
+        run_mission_triggers(-58);
+    }
+    wielded[hand] = slot;
+    int cur = wielded[hand];
+    if (cur >= 0 && item_slot[cur].item_id >= 0)
+    {
+        basic_game.trigger_params[1] = item_slot[cur].item_id;
+        basic_game.trigger_params[0] = no;
+        run_mission_triggers(-57);
+    }
 }
 
 // Decays the look turning rate and picks the standing action for the

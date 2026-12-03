@@ -60,16 +60,34 @@ struct rglMesh_deform
     char d[6]; // 6 bytes
 }; // 6
 
+struct rglShader_stage
+{
+    int f_0;
+    unsigned int f_4;
+    unsigned int f_8;
+    unsigned int f_c;
+    char pad_10[4];
+};
+
 class rglShader : public rglResource
 {
   public:
+    virtual ~rglShader();
     virtual int resource_type()
     {
         return 4;
     }
+    virtual void read(rglIO_Stream &);
+    virtual void write(rglIO_Stream &);
 
-    char pad_ac[0xb0 - 0xac];
+    unsigned int f_ac;
     int index; // 0x0b0
+    unsigned int f_b4;
+    int f_b8;                     // 0x0b8 count of m_uniform_names (max 3)
+    rglString m_uniform_names[3]; // 0x0c0
+    rglString f_288;              // 0x288
+    rglShader_stage m_stages[4];  // 0x320
+    int f_370;                    // 0x370 count of m_stages (max 4)
 };
 
 class rglMaterial : public rglResource

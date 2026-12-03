@@ -9,6 +9,7 @@
 #include "rgl_resource_manager.h"
 #include "rgl_string.h"
 #include "rgl_entity.h"
+#include "rgl_shader_extra.h"
 #include "rgl_texture.h"
 
 // Local definition matching the global module_ini_options; only the flag at

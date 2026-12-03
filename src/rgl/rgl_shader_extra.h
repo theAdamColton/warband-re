@@ -3,6 +3,8 @@
 #ifndef WBRE_RGL_SHADER_EXTRA_H
 #define WBRE_RGL_SHADER_EXTRA_H
 
+#include "rgl_entity.h"
+#include "rgl_io.h"
 #include "rgl_resource.h"
 
 class rglSkeleton_model : public rglResource
@@ -53,5 +55,24 @@ class rglHLSLTechnique : public rglResource
     int m_alpha_test_shadow;   // 0xc8
     char pad_cc[0x684 - 0xcc]; // arrays etc
 };
+
+inline void rglShader::write(rglIO_Stream &stream)
+{
+    stream << m_name;
+    stream << f_ac;
+    stream << f_b4;
+    stream << f_288;
+    stream << f_b8;
+    for (int i = 0; i < f_b8; i++)
+        stream << m_uniform_names[i];
+    stream << f_370;
+    for (int i = 0; i < f_370; i++)
+    {
+        stream << m_stages[i].f_0;
+        stream << m_stages[i].f_4;
+        stream << m_stages[i].f_8;
+        stream << m_stages[i].f_c;
+    }
+}
 
 #endif

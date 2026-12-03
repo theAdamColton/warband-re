@@ -581,7 +581,23 @@ class rglIO_text_stream : public rglIO_Stream
         return *this;
     }
 
-    rglIO_text_stream &operator>>(rglString &);
+    rglIO_text_stream &operator>>(rglString &out)
+    {
+        rglString local;
+        check_has_tokens();
+        if (f_a0 == 1)
+        {
+            m_b.next_token_str(local);
+            if (!local.same_as(out))
+                rgl_error("format broken");
+            f_a0 = 0;
+        }
+        else
+        {
+            m_b.next_token_str(out);
+        }
+        return *this;
+    }
 
     rglIO_text_stream &operator>>(unsigned char &v)
     {

@@ -308,6 +308,7 @@ class Network_manager
     void get_viewing_presentation_event(MPL_event &e, unsigned int const &param);
     void get_delete_mission_object_event(MPL_event &e, int const &param);
     void get_missile_make_invisible_event(MPL_event &e, int const &param);
+    void get_missile_stick_on_static_event(MPL_event &e, int const &param, rglMatrix_frame const &m);
     void get_item_use_approve_event(MPL_event &e, int const &param);
     void get_stop_animation_event(MPL_event &e, int const &param);
     void get_pick_up_item_event(MPL_event &e, int const &param);
@@ -514,7 +515,7 @@ void Network_manager::get_create_new_agent_event(MPL_event &e, int const &param)
 void Network_manager::get_create_new_missile_event(MPL_event &e, int const &param)
 {
     e.type = 0x06;
-    Network_buffer buffer;
+    Network_buffer buffer(0);
     buffer.append_int(param, g_c9c, g_c98);
     cur_mission->multiplayer_callback_write_missile_to_buffer(param, buffer);
     e.append_buffer(buffer);
@@ -706,6 +707,23 @@ void Network_manager::get_prop_instance_set_position_event(MPL_event &e, int con
     buffer.append_int(a, g_cec, g_ce8);
     buffer.append_matrix_frame(m, g_c64, g_c60, g_c5c, g_c58, g_c54, g_c50);
     e.append_buffer(buffer);
+}
+
+void Network_manager::get_missile_stick_on_static_event(MPL_event &e, int const &param,
+                                                        rglMatrix_frame const &m)
+{
+    if (m.o.x > -50.0f && m.o.y > -50.0f && m.o.z > -50.0f)
+    {
+        e.type = 8;
+        Network_buffer buffer(0);
+        buffer.append_int(param, g_c9c, g_c98);
+        buffer.append_matrix_frame(m, g_c64, g_c60, g_c5c, g_c58, g_c54, g_c50);
+        e.append_buffer(buffer);
+    }
+    else
+    {
+        get_missile_make_invisible_event(e, param);
+    }
 }
 
 void Network_manager::get_start_stop_using_item_event(MPL_event &e, int const &a, int const &b)

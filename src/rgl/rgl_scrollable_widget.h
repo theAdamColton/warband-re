@@ -17,6 +17,20 @@ class rglScrollable_widget : public rglWidget_base
         return 8;
     }
 
+    virtual void update_child(rglWidget_base *child)
+    {
+        float y = position.y + child->local_position.y;
+        float x = position.x + child->local_position.x;
+        child->position.y = y;
+        child->position.x = x;
+        if (child == f_830)
+        {
+            child->position.x -= f_838;
+            child->position.y -= f_83c;
+        }
+        child->update_children();
+    }
+
     void presentation_set_alpha(unsigned int alpha)
     {
         unsigned int a = alpha << 24;
@@ -32,6 +46,8 @@ class rglScrollable_widget : public rglWidget_base
     rglWidget_base *f_820; // 0x820
     char pad_828[2];
     rglContainer_widget *f_830; // 0x830
+    float f_838;                // 0x838
+    float f_83c;                // 0x83c
 };
 
 class rglTable_widget : public rglContainer_widget

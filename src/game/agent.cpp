@@ -2678,7 +2678,7 @@ void Agent::set_ai_move_mode_hold()
 {
     field_8b6c = 0;
     field_8b64 = 0;
-    field_8b60 = 0;
+    num_path_points = 0;
     field_8b58 = 0;
     field_a78 = 0;
 }
@@ -4239,6 +4239,46 @@ void Agent::set_foot_action_for_client()
     l.z = v.x * body_up.x + v.y * body_up.y + v.z * body_up.z;
     if (l.x + l.y + l.z < 1000.0f)
         set_human_walk_animation((const rglVec2 &)l, walk_anim_speed);
+}
+
+// WBRE_EQUIV _ZN5Agent24set_ai_move_target_pointERK7rglVec3P15rglAI_mesh_face: path-end address lands in rdx instead of rax and the two sqrtf fallback blocks are emitted in the opposite order
+// Points the AI at a new move target. Keeps the current path when the face
+// changes but the old destination is already close to the new target.
+void Agent::set_ai_move_target_point(const rglVec3 &target, rglAI_mesh_face *face)
+{
+    float end_dist;
+    float dist;
+    if (num_path_points > 0)
+    {
+        rglVec3 d = path_points[num_path_points - 1].pos - target;
+        end_dist = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
+        rglVec3 e = target - position;
+        dist = sqrtf(e.x * e.x + e.y * e.y + e.z * e.z);
+    }
+    else
+    {
+        end_dist = 1.0f;
+        dist = 0.0f;
+    }
+    if (get_ai_face() != face)
+    {
+        if (field_8b58 != 0 && (end_dist < dist * 0.12f || face == move_target_face))
+        {
+            field_a78 = 0;
+            goto keep_path;
+        }
+        field_a78 = 1;
+    }
+    field_8b58 = 0;
+keep_path:
+    follow_agent_no = -1;
+    move_target = target;
+    move_target_face = face;
+    formation_target.x = 0.0f;
+    formation_target.y = 0.0f;
+    formation_target.z = 0.0f;
+    field_8b6c = 1;
+    field_8b64 = 0;
 }
 
 // One physics step: gravity (unless a pending integrate is due), velocity

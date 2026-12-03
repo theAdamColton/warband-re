@@ -160,6 +160,14 @@ struct Attack_rec
 
 class rglBody_part;
 class rglCapsule;
+class rglAI_mesh_face;
+
+// One point of an agent's AI path; 0x18 bytes.
+struct Agent_path_point
+{
+    char pad_0[0x8]; // 0x00
+    rglVec3 pos;     // 0x08
+};
 
 // One entry of an agent's nearby-agent cache, kept sorted by distance; 0x38 bytes.
 struct Agent_cache_record
@@ -457,6 +465,11 @@ class Agent
     void try_equip_weapon(const int &slot);
     void set_currently_being_used_item_id(const int &id);
     void set_aisb(int state);
+    rglAI_mesh_face *get_ai_face();
+    void set_ai_move_target_point(const rglVec3 &target, rglAI_mesh_face *face);
+    void select_and_set_formation_pos(const rglVec3 &pos, const float &radius);
+    void select_and_set_destination_with_limit(const rglVec3 &pos, const float &radius, rglAI_mesh_face *face,
+                                               const int &limit);
     void set_foot_action_for_client();
     void set_human_walk_animation(const rglVec2 &vel, const float &speed);
     void auto_select_weapon_mode();
@@ -627,38 +640,45 @@ class Agent
     int timer_type;                   // 0x0990 rgl_cur_msec index
     unsigned long class_change_msec;  // 0x0998 set_special_class time + 1500 s
     char pad_9a0[0x9a4 - 0x9a0];      // 0x09a0
-    Item item_slot[8];            // 0x09a4 4 weapon slots (cur_ammo bits 8..11: reload progress), then armour
-    char pad_9e4[0xa00 - 0x9e4];  // 0x09e4
-    int wielded[2];               // 0x0a00 item slot held in each hand (-1 none)
-    char pad_a08[0xa10 - 0xa08];  // 0x0a08
-    int field_a10;                // 0x0a10 nonzero: the off hand holds nothing usable
-    int alternate_mode[4];        // 0x0a14 per slot: use the item's alternative (next) kind
-    int armor[3];                 // 0x0a24 head, body, leg armour
-    float equipment_weight;       // 0x0a30 total weight carried
-    char pad_a34[0xa38 - 0xa34];  // 0x0a34
-    Agent_input_subobj *input;    // 0x0a38
-    char pad_a40[0xa78 - 0xa40];  // 0x0a40
-    int field_a78;                // 0x0a78
-    char pad_a7c[0xac0 - 0xa7c];  // 0x0a7c
-    float ai_state_timer;         // 0x0ac0 time left in the AI state (cleared when the alarm is raised)
-    char pad_ac4[0xac8 - 0xac4];  // 0x0ac4
-    unsigned int alarm_flags;     // 0x0ac8 bit 0: alarm active
-    int ai_state;                 // 0x0acc AI behavior state
-    char pad_ad0[0xb48 - 0xad0];  // 0x0ad0
-    int follow_agent_no;          // 0x0b48 agent this one is going after
-    char pad_b4c[0x8b58 - 0xb4c]; // 0x0b4c
-    int field_8b58;               // 0x8b58
-    char pad_8b5c[0x8b60 - 0x8b5c]; // 0x8b5c
-    int field_8b60;                 // 0x8b60
-    unsigned char field_8b64;       // 0x8b64
-    char pad_8b65[0x8b6c - 0x8b65]; // 0x8b65
-    int field_8b6c;                 // 0x8b6c
-    int ai_substate;                // 0x8b70 cleared on entering a new ai_state
-    float formation_file;           // 0x8b74 sideways offset in the formation
-    float formation_rank;           // 0x8b78 forward offset in the formation
-    float formation_jitter_x;       // 0x8b7c
-    float formation_jitter_y;       // 0x8b80
-    char pad_8b84[0x8bd0 - 0x8b84]; // 0x8b84
+    Item item_slot[8];           // 0x09a4 4 weapon slots (cur_ammo bits 8..11: reload progress), then armour
+    char pad_9e4[0xa00 - 0x9e4]; // 0x09e4
+    int wielded[2];              // 0x0a00 item slot held in each hand (-1 none)
+    char pad_a08[0xa10 - 0xa08]; // 0x0a08
+    int field_a10;               // 0x0a10 nonzero: the off hand holds nothing usable
+    int alternate_mode[4];       // 0x0a14 per slot: use the item's alternative (next) kind
+    int armor[3];                // 0x0a24 head, body, leg armour
+    float equipment_weight;      // 0x0a30 total weight carried
+    char pad_a34[0xa38 - 0xa34]; // 0x0a34
+    Agent_input_subobj *input;   // 0x0a38
+    char pad_a40[0xa44 - 0xa40]; // 0x0a40
+    rglVec3 move_target;         // 0x0a44 point the AI is moving to
+    rglVec3 formation_target;    // 0x0a54 group formation position (zeroed for a plain move target)
+    char pad_a64[0xa68 - 0xa64]; // 0x0a64
+    rglAI_mesh_face *move_target_face;  // 0x0a68 AI mesh face of move_target
+    char pad_a70[0xa78 - 0xa70];        // 0x0a70
+    int field_a78;                      // 0x0a78
+    char pad_a7c[0xac0 - 0xa7c];        // 0x0a7c
+    float ai_state_timer;               // 0x0ac0 time left in the AI state (cleared when the alarm is raised)
+    char pad_ac4[0xac8 - 0xac4];        // 0x0ac4
+    unsigned int alarm_flags;           // 0x0ac8 bit 0: alarm active
+    int ai_state;                       // 0x0acc AI behavior state
+    char pad_ad0[0xb48 - 0xad0];        // 0x0ad0
+    int follow_agent_no;                // 0x0b48 agent this one is going after
+    char pad_b4c[0x2b50 - 0xb4c];       // 0x0b4c
+    Agent_path_point path_points[1024]; // 0x2b50 AI path, last point = destination
+    char pad_8b50[0x8b58 - 0x8b50];     // 0x8b50
+    int field_8b58;                     // 0x8b58
+    char pad_8b5c[0x8b60 - 0x8b5c];     // 0x8b5c
+    int num_path_points;                // 0x8b60
+    unsigned char field_8b64;           // 0x8b64
+    char pad_8b65[0x8b6c - 0x8b65];     // 0x8b65
+    int field_8b6c;                     // 0x8b6c
+    int ai_substate;                    // 0x8b70 cleared on entering a new ai_state
+    float formation_file;               // 0x8b74 sideways offset in the formation
+    float formation_rank;               // 0x8b78 forward offset in the formation
+    float formation_jitter_x;           // 0x8b7c
+    float formation_jitter_y;           // 0x8b80
+    char pad_8b84[0x8bd0 - 0x8b84];     // 0x8b84
   public:
     int field_8bd0; // 0x8bd0
   private:

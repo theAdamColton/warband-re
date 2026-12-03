@@ -11,6 +11,7 @@
 #include "../src/rgl/rgl_string.h"
 
 class rglScene;
+class rglAI_mesh_face;
 
 // A scene-prop instance placed in the mission; 0x2b8 bytes.
 class Mission_object
@@ -50,10 +51,11 @@ struct Group_orders
     char pad_14[0x58 - 0x14];
     int hold_fire; // 0x58 0 none, 1 hold, else release
     char pad_5c[0x60 - 0x5c];
-    rglVec3 position; // 0x60 formation anchor
-    char pad_70[0x88 - 0x70];
-    float dir_x; // 0x88 formation facing
-    float dir_y; // 0x8c
+    rglVec3 position;                // 0x60 formation anchor
+    rglVec3 formation_pos;           // 0x70 position agents of the group are sent to
+    rglAI_mesh_face *formation_face; // 0x80 AI mesh face of formation_pos
+    float dir_x;                     // 0x88 formation facing
+    float dir_y;                     // 0x8c
     char pad_90[0x98 - 0x90];
     int num_special;  // 0x98 agents set to this group by set_special_class
     int gap_distance; // 0x9c spacing between ranks/files

@@ -2022,11 +2022,12 @@ def check_equiv(
     ret_kind: str | None = None,
     seed_base: int | None = None,
     seeds_file: Path | None = SEEDS_FILE,
+    trials: int = 1,
 ) -> EquivResult:
-    """Verify behavioral equivalence using pinned regression seeds (if any) + a fresh random seed.
+    """Verify behavioral equivalence using pinned regression seeds (if any) + fresh random seed(s).
 
     Pass an explicit `seed_base` to reproduce a specific run deterministically; omit it
-    to draw a fresh cryptographic random 64-bit seed on every call.
+    to draw `trials` fresh cryptographic random 64-bit seeds on every call.
     """
     if syms is None:
         syms = SymIndex(tgt, wbre_config.DATA)
@@ -2049,18 +2050,44 @@ def check_equiv(
             if r.status != "EQUIV":
                 return r
 
-    actual_seed = secrets.randbits(64) if seed_base is None else (seed_base & 0xFFFFFFFFFFFFFFFF)
-    return _check_equiv_once(
-        fn,
-        tgt,
-        addr,
-        size,
-        syms=syms,
-        runs=runs,
-        budget_ms=budget_ms,
-        ret_kind=ret_kind,
-        seed_base=actual_seed,
-    )
+    if seed_base is not None:
+        return _check_equiv_once(
+            fn,
+            tgt,
+            addr,
+            size,
+            syms=syms,
+            runs=runs,
+            budget_ms=budget_ms,
+            ret_kind=ret_kind,
+            seed_base=seed_base & 0xFFFFFFFFFFFFFFFF,
+        )
+
+    n_trials = max(1, trials)
+    last: EquivResult | None = None
+    total_ms = 0.0
+    total_runs = 0
+    for _ in range(n_trials):
+        r = _check_equiv_once(
+            fn,
+            tgt,
+            addr,
+            size,
+            syms=syms,
+            runs=runs,
+            budget_ms=budget_ms,
+            ret_kind=ret_kind,
+            seed_base=secrets.randbits(64),
+        )
+        total_ms += r.elapsed_ms
+        total_runs += r.runs
+        if r.status != "EQUIV":
+            return r
+        last = r
+    assert last is not None
+    last.elapsed_ms = total_ms
+    last.runs = total_runs
+    return last
 
 
 def render(res: EquivResult) -> str:

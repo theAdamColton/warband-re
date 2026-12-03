@@ -44,7 +44,6 @@ class rglTexture : public rglResource
     }
 
   private:
-    char pad1_[0x0c];             // 0xa0 end of the rglResource base
     unsigned char m_loaded;       // 0xac
     char pad2_[0x07];             // 0xad
     unsigned int m_level;         // 0xb4

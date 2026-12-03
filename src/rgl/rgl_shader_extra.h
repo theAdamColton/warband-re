@@ -42,7 +42,6 @@ class rglHLSLTechnique : public rglResource
     }
 
   private:
-    char pad_a0[0x0c];         // 0xa0
     unsigned char m_restored;  // 0xac
     char pad_ad[3];            // 0xad
     int m_flags;               // 0xb0

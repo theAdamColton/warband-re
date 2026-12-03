@@ -27,7 +27,7 @@ class rglBody : public rglResource
     }
 
   private:
-    char pad_a0[0xb0 - 0xa0];
+    char pad_ac[0xb0 - 0xac];
     rglPhysics_object *m_body; // 0xb0
 };
 

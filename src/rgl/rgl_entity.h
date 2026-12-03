@@ -68,7 +68,7 @@ class rglShader : public rglResource
         return 4;
     }
 
-    char pad_a0[0xb0 - 0xa0];
+    char pad_ac[0xb0 - 0xac];
     int index; // 0x0b0
 };
 
@@ -81,8 +81,7 @@ class rglMaterial : public rglResource
         return 3;
     }
 
-    char pad_a0[0xac - 0xa0]; // 0xa0
-    int index;                // 0x0ac
+    int index;          // 0x0ac
     unsigned int flags; // 0x0b0 bit 16: no sorting; bits 8..10: blend mode; bits 24..27: render order - 8
     char pad_b4[0xb8 - 0xb4];
     rglString m_at_0xb8; // 0xb8
@@ -104,6 +103,42 @@ class rglMaterial : public rglResource
     }
 };
 
+// Three vectors and a radius (a bounding volume), zeroed on construction.
+struct rglMesh_bounds
+{
+    rglMesh_bounds()
+    {
+        r = 0;
+        a.x = 0;
+        a.y = 0;
+        a.z = 0;
+        b.x = 0;
+        b.y = 0;
+        b.z = 0;
+        c.x = 0;
+        c.y = 0;
+        c.z = 0;
+    }
+    rglVec3 a; // 0x00
+    rglVec3 b; // 0x10
+    rglVec3 c; // 0x20
+    float r;   // 0x30
+};
+
+// The mesh's deform buffer: a handle, the data and its count.
+struct rglMesh_deform_data
+{
+    rglMesh_deform_data()
+    {
+        count = 0;
+        handle = 0;
+        data = 0;
+    }
+    void *handle; // 0x00
+    int *data;    // 0x08
+    int count;    // 0x10
+};
+
 class rglMesh : public rglResource
 {
   public:
@@ -118,33 +153,11 @@ class rglMesh : public rglResource
     void check_deform_to_time();
     void ensure_local();
     int render(rglRender_context *ctx, rglMatrix_frame const &frame);
+    // Both defined inline in their own headers (rgl_mesh_ctor.h,
+    // rgl_mesh_copy.h): the original calls the constructor everywhere,
+    // create_copy included, so the copy's header never sees its body.
     rglMesh();
-    // A new mesh sharing this one's base data, material and render settings.
-    rglMesh *create_copy()
-    {
-        rglMesh *m = new rglMesh;
-        if (base_mesh)
-            m->set_base_mesh(base_mesh);
-        else
-            m->set_base_mesh(this);
-        m->material = material;
-        if (material)
-            material->f_1a0++;
-        m->has_own_vertices = false;
-        m->has_own_faces = false;
-        m->f_158 = f_158;
-        m->color = color;
-        m->f_168 = f_168;
-        m->m_name = m_name;
-        m->is_shared = false;
-        m->f_390 = f_390;
-        m->f_394 = f_394;
-        m->f_170 = f_170;
-        m->f_174 = f_174;
-        m->render_flags = render_flags;
-        m->f_278 = f_278;
-        return m;
-    }
+    rglMesh *create_copy();
     void scale_vertices(const rglVec3 &scale, bool axis, float factor);
 
     void add_face_corner(int face_id, const rglVec2 &uv, const unsigned int &mat, const rglTrueVec3 &v,
@@ -152,51 +165,57 @@ class rglMesh : public rglResource
 
     void clear();
 
-    char pad_a0[0xb0 - 0xa0];
-    rglMesh *base_mesh; // 0x0b0 shares its vertex/face data when the own flags are clear
-    char pad_b8[0x150 - 0xb8];
-    rglMaterial *material; // 0x150
-    int f_158;             // 0x158
-    char pad_15c[0x164 - 0x15c];
-    unsigned int color; // 0x164
-    int f_168;          // 0x168
-    char pad_16c[0x170 - 0x16c];
-    int f_170;  // 0x170
-    char f_174; // 0x174
-    char pad_175[0x1b8 - 0x175];
-    std::vector<rglCorner> face_corners;          // 0x1b8
+    char pad_ac[0xb0 - 0xac];
+    rglMesh *base_mesh;                  // 0x0b0 shares its vertex/face data when the own flags are clear
+    rglString m_b8;                      // 0x0b8
+    rglMaterial *material;               // 0x150
+    int f_158;                           // 0x158
+    int f_15c;                           // 0x15c
+    bool f_160;                          // 0x160
+    unsigned int color;                  // 0x164
+    int f_168;                           // 0x168
+    int f_16c;                           // 0x16c
+    int f_170;                           // 0x170
+    char f_174;                          // 0x174
+    rglMatrix_frame f_178;               // 0x178
+    std::vector<rglCorner> face_corners; // 0x1b8
     std::vector<rglCorner_skin_data> corner_skin; // 0x1d0
     std::vector<rglMesh_vertex> mesh_vertices;    // 0x1e8
     std::vector<rglVertex_group> vertex_groups;   // 0x200
     std::vector<rglMesh_deform> deform_weights;   // 0x218
     bool has_own_vertices;                        // 0x230
     bool has_own_faces;                           // 0x231
-    char pad_232[0x258 - 0x232];
-    float deform_time_a; // 0x258
-    float deform_time_b; // 0x25c
-    char pad_260[0x268 - 0x260];
-    int *deform_data;      // 0x268
-    int deform_data_count; // 0x270
-    char pad_274[0x278 - 0x274];
-    struct
-    {
-        float v[16];
-    } f_278;          // 0x278
-    int render_flags; // 0x2b8
-    int face_data_id; // 0x2bc
-    char pad_2c0[0x2c4 - 0x2c0];
-    int f_2c4; // 0x2c4
-    char pad_2c8[0x2e4 - 0x2c8];
-    int vertex_data_id; // 0x2e4
-    char pad_2e8[0x37c - 0x2e8];
-    int render_order;               // 0x37c
-    unsigned long long sorting_key; // 0x380
-    char pad_388[0x390 - 0x388];
-    int f_390; // 0x390
-    struct
-    {
-        float v[13];
-    } f_394;                // 0x394
+    int f_234;                                    // 0x234
+    std::vector<int> v_238;                       // 0x238
+    void *f_250;                                  // 0x250
+    float deform_time_a;                          // 0x258
+    float deform_time_b;                          // 0x25c
+    rglMesh_deform_data deform;                   // 0x260
+    rglMatrix_frame f_278;                        // 0x278
+    int render_flags;                             // 0x2b8
+    int face_data_id;                             // 0x2bc
+    int f_2c0;                                    // 0x2c0
+    int f_2c4;                                    // 0x2c4
+    int f_2c8;                                    // 0x2c8
+    bool f_2cc;                                   // 0x2cc
+    int f_2d0;                                    // 0x2d0
+    int f_2d4;                                    // 0x2d4
+    int f_2d8;                                    // 0x2d8
+    int f_2dc;                                    // 0x2dc
+    int f_2e0;                                    // 0x2e0
+    int vertex_data_id;                           // 0x2e4
+    int f_2e8;                                    // 0x2e8
+    bool f_2ec;                                   // 0x2ec
+    int f_2f0;                                    // 0x2f0
+    int f_2f4;                                    // 0x2f4
+    int f_2f8;                                    // 0x2f8
+    rglMatrix_frame f_2fc;                        // 0x2fc
+    rglMatrix_frame f_33c;                        // 0x33c
+    int render_order;                             // 0x37c
+    unsigned long long sorting_key;               // 0x380
+    void *f_388;                                  // 0x388
+    int f_390;                                    // 0x390
+    rglMesh_bounds f_394;                         // 0x394
     bool is_shared;         // 0x3c8 owned elsewhere: meta meshes don't delete it on clear
     bool sorting_key_valid; // 0x3c9
 

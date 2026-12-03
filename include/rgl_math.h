@@ -63,6 +63,23 @@ struct rglMatrix_frame
     rglVec3 rot_f; // 0x10 forward axis
     rglVec3 rot_u; // 0x20 up axis
     rglVec3 o;     // 0x30 origin
+
+    // Unit axes at the origin.
+    void identity()
+    {
+        rot_s.x = 1.0f;
+        rot_s.y = 0;
+        rot_s.z = 0;
+        rot_f.x = 0;
+        rot_f.y = 1.0f;
+        rot_f.z = 0;
+        rot_u.x = 0;
+        rot_u.y = 0;
+        rot_u.z = 1.0f;
+        o.x = 0;
+        o.y = 0;
+        o.z = 0;
+    }
 };
 
 #endif

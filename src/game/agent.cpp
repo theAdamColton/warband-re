@@ -4770,6 +4770,39 @@ void Agent::set_item_flags_aux(const int &slot, const int &flags)
 // WBRE_EQUIV _ZN5Agent20check_update_weaponsEv: written as a loop over the four slots; the target unrolls it with the motion-blur reset duplicated
 // Applies the pending weapon requests in agent_flags: bit 9 / 10 empty the
 // right / left hand, bits 5..8 wield weapon slot 0..3 in its hand.
+// WBRE_EQUIV _ZNK5Agent24get_current_velocity_vecEv: register allocation differs
+// Current horizontal velocity (the mount's for a rider) rotated from the body
+// frame into world space; unrotated when the agent has no entity.
+rglVec3 Agent::get_current_velocity_vec() const
+{
+    float vx, vy;
+    if (horse_agent_no >= 0)
+    {
+        const Agent &horse = cur_mission->agents[horse_agent_no];
+        vx = horse.kick_vel_x;
+        vy = horse.kick_vel_y;
+    }
+    else
+    {
+        vx = kick_vel_x;
+        vy = kick_vel_y;
+    }
+    rglVec3 r;
+    if (input == 0)
+    {
+        r.x = vx;
+        r.y = vy;
+        r.z = 0.0f;
+        r.w = 0.0f;
+        return r;
+    }
+    r.z = body_dir.z * vx + body_fwd.z * vy + body_up.z * 0.0f;
+    r.y = body_dir.y * vx + body_fwd.y * vy + body_up.y * 0.0f;
+    r.x = body_dir.x * vx + body_fwd.x * vy + body_up.x * 0.0f;
+    r.w = 0.0f;
+    return r;
+}
+
 // WBRE_EQUIV _ZNK5Agent16get_body_capsuleER10rglCapsule: register allocation and block layout differ
 // Fills the body capsule in world space: humans span from between the spine
 // bones to the head bone of the posed skeleton (or a fixed upright capsule,
@@ -4906,8 +4939,7 @@ void Agent::check_update_weapons()
         int hand = 1, slot = -1;
         set_wielded_item(hand, slot);
         flags = (unsigned int)agent_flags;
-        if (flags & 0x1e0)
-            changed = true;
+        changed = true;
     }
     if (flags & 0x1e0)
     {

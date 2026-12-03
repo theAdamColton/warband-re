@@ -468,6 +468,7 @@ class Agent
     void set_currently_being_used_item_id(const int &id);
     void set_aisb(int state);
     rglAI_mesh_face *get_ai_face();
+    void set_ai_move_target_agent(int agent_no);
     void set_ai_move_target_point(const rglVec3 &target, rglAI_mesh_face *face);
     void select_and_set_formation_pos(const rglVec3 &pos, const float &radius);
     void select_and_set_destination_with_limit(const rglVec3 &pos, const float &radius, rglAI_mesh_face *face,
@@ -743,7 +744,7 @@ class Agent
     char pad_91fc[0x9200 - 0x91fc];     // 0x91fc
     rglVec3 vel;                        // 0x9200
     rglVec3 pos_vel;                    // 0x9210
-    char pad_9220[0x9230 - 0x9220];     // 0x9220
+    rglVec3 field_9220;                 // 0x9220 copied to formation_target of agents following this one
     float turn_accum;                   // 0x9230 recent turning, decaying
     int ride_rotation_kind;             // 0x9234 bits 12-15 of the riding action id
     float body_rotation;                // 0x9238 upper body yaw relative to the movement direction

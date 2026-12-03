@@ -131,10 +131,7 @@ extern unsigned long rgl_cur_msec[5]; // per timer type
 // Global pre-target-agent position table (two floats each for x, y, z).
 struct Pre_target_agent_position
 {
-    int field_0;
-    int field_4;
-    int field_8;
-    int field_c;
+    rglVec3 pos; // 0x00
     int field_10;
     int field_14;
     int field_18;
@@ -4502,6 +4499,57 @@ keep_path:
     formation_target.y = 0.0f;
     formation_target.z = 0.0f;
     field_8b6c = 1;
+    field_8b64 = 0;
+}
+
+// WBRE_EQUIV _ZN5Agent24set_ai_move_target_agentEi: register allocation and block order differ
+// Sets the AI to go after agent `agent_no`; keeps the current path when the
+// target is still near its end or near where the target was when it was
+// planned.
+void Agent::set_ai_move_target_agent(int agent_no)
+{
+    float end_dist;
+    float dist;
+    if (num_path_points > 0)
+    {
+        const Agent &target = cur_mission->agents[agent_no];
+        rglVec3 d = path_points[num_path_points - 1].pos - target.position;
+        end_dist = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
+        rglVec3 e = target.position - position;
+        dist = sqrtf(e.x * e.x + e.y * e.y + e.z * e.z);
+    }
+    else
+    {
+        end_dist = 1.0f;
+        dist = 0.0f;
+    }
+    if (get_ai_face() != cur_mission->agents[agent_no].get_ai_face())
+    {
+        if (field_8b58 != 0)
+        {
+            if (end_dist < dist * 0.12f)
+            {
+                field_a78 = 0;
+                goto keep_path;
+            }
+            rglVec3 p = cur_mission->agents[agent_no].position - pre_target_agent_position.pos;
+            float moved = sqrtf(p.x * p.x + p.y * p.y + p.z * p.z);
+            if (moved < dist * 0.12f || cur_mission->agents[agent_no].get_ai_face() == move_target_face)
+            {
+                field_a78 = 0;
+                goto keep_path;
+            }
+        }
+        field_a78 = 1;
+    }
+    field_8b58 = 0;
+keep_path:
+    follow_agent_no = agent_no;
+    Agent &target = cur_mission->agents[agent_no];
+    move_target = target.position;
+    formation_target = target.field_9220;
+    move_target_face = target.get_ai_face();
+    field_8b6c = 2;
     field_8b64 = 0;
 }
 

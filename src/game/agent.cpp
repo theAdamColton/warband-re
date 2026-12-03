@@ -44,7 +44,9 @@ struct Module_ini_options
     char pad_1e8[0x22c - 0x1e8];
     float extra_penetration_factor_soak;      // 0x22c
     float extra_penetration_factor_reduction; // 0x230
-    char pad_234[0x28c - 0x234];
+    char pad_234[0x280 - 0x234];
+    int weapon_length_rating; // 0x280 longer melee weapons rate higher for the AI
+    char pad_284[0x28c - 0x284];
     int ai_decide_direction_according_to_damage; // 0x28c
 };
 extern Module_ini_options module_ini_options;
@@ -4046,6 +4048,53 @@ static inline void run_mission_triggers(int event)
 // WBRE_EQUIV _ZN5Agent11issue_orderEi: trigger loop block layout and register allocation differ
 // Gives an order to the agent's selected groups and fires the mission
 // template's ti_on_order_issued triggers.
+// WBRE_EQUIV _ZNK5Agent18get_weapon_qualityERK4Itemfbb: register allocation and block order differ
+float Agent::get_weapon_quality(const Item &item, float dist, bool a, bool b) const
+{
+    const Item_kind &kind = item_kinds[item.item_id];
+    int thrust_type = (kind.thrust_damage >> 8) & 3;
+    int swing_type = (kind.swing_damage >> 8) & 3;
+    float d0 = item.strike_damage(0);
+    float d1 = item.strike_damage(1);
+    if (thrust_type != 2 && b && d0 > 1.0f)
+        d0 = 0;
+    else if (thrust_type != 0)
+        d0 *= 1.3f;
+    if (swing_type != 2 && b && d1 > 1.0f)
+        d1 = 0;
+    else if (swing_type != 0)
+        d1 *= 1.3f;
+    unsigned long long props = kind.properties;
+    unsigned int type = props & 0xff;
+    if (type - 2 <= 2)
+    {
+        float q = (d0 > d1 ? d0 : d1) * (float)kind.speed_rating;
+        if (module_ini_options.weapon_length_rating)
+            q = (float)(kind.missile_len + 80) * 0.005f * q;
+        if (a || horse_agent_no >= 0)
+            q = ((float)kind.missile_len * 0.01f + 0.5f) * 0.75f * q;
+        if (props & 0x200000)
+        {
+            if ((a || horse_agent_no >= 0) ? dist > 40.0f : dist > 20.0f)
+            {
+                if (has_shield())
+                    q *= 0.3f;
+            }
+        }
+        if (props & 4)
+        {
+            if (a)
+                q *= 3.0f;
+            else if (horse_agent_no < 0)
+                q *= 0.5f;
+        }
+        return q;
+    }
+    if (type - 8 <= 2 || type - 0x10 <= 1)
+        return (d0 > d1 ? d0 : d1) * (float)kind.speed_rating;
+    return 1.0f;
+}
+
 // WBRE_EQUIV _ZNK5Agent22get_weapon_mode_ratingEifbbRb: register allocation and block order differ
 float Agent::get_weapon_mode_rating(int mode, float dist, bool a, bool b, bool &keep) const
 {

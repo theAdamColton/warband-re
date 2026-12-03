@@ -40,18 +40,21 @@ struct Item_kind
     unsigned long long properties;   // 0xcb0 low byte: item type
     unsigned long long capabilities; // 0xcb8 bits 36..39: ranged reload kind
     char pad_cc0[0xcd0 - 0xcc0];
-    int hit_points;             // 0xcd0
-    int difficulty;             // 0xcd4
-    int speed_rating;           // 0xcd8
-    int horse_speed;            // 0xcdc
-    int head_armor_val;         // 0xce0
-    int body_armor_val;         // 0xce4
-    int accuracy_val;           // 0xce8
-    float weight;               // 0xcec
-    int missile_len;            // 0xcf0 (Missile::missile_length casts this int to float)
-    int max_ammo;               // 0xcf4
-    unsigned char horse_charge; // 0xcf8
-    char pad_cf9[0xcfc - 0xcf9];
+    int hit_points;     // 0xcd0
+    int difficulty;     // 0xcd4
+    int speed_rating;   // 0xcd8
+    int horse_speed;    // 0xcdc
+    int head_armor_val; // 0xce0
+    int body_armor_val; // 0xce4
+    int accuracy_val;   // 0xce8
+    float weight;       // 0xcec
+    int missile_len;    // 0xcf0 (Missile::missile_length casts this int to float)
+    int max_ammo;       // 0xcf4
+    union
+    {
+        unsigned char horse_charge; // 0xcf8 (horses)
+        int swing_damage;           // 0xcf8 low byte: damage, bits 8-9: damage type
+    };
     int thrust_damage; // 0xcfc low byte: damage, bits 8-9: damage type (0 cut, 1 pierce, 2 blunt)
     char pad_c[0xd28 - 0xd00];
 

@@ -74,8 +74,9 @@ class rglConfig
     int lance_difficulty; // 0x80 options-window difficulty setting (0: easiest)
     char pad_84[0x9c - 0x84];
     float mouse_sensitivity; // 0x9c
-    char pad_a0[0xac - 0xa0];
-    int m_0xac; // 0xac on-demand textures override (non-zero forces true)
+    char pad_a0[0xa8 - 0xa0];
+    int m_at_0xa8; // 0xa8 texture detail level
+    int m_0xac;    // 0xac on-demand textures override (non-zero forces true)
     char pad_b0[0xc4 - 0xb0];
     int edit_mode; // 0xc4
     char pad_c8[0x08];

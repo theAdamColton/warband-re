@@ -18,11 +18,16 @@ struct Module_ini_options
 {
     char pad_[0x240];
     int m_at_0x240; // 0x240 case-fold flag
+    char pad_244[0x27c - 0x244];
+    int m_at_0x27c; // 0x27c on-demand textures ini flag
 };
 extern Module_ini_options module_ini_options;
 
 // Forward declaration of the global HLSL mode flag.
 extern int rgl_HLSL_mode;
+
+// 256-entry random lookup table used to spread texture degradation levels.
+extern unsigned char rgl_hash[256];
 
 // Forward declaration of the free function in rgl_util.cpp.
 void set_rgl_need_to_reset_device(bool b);
@@ -190,6 +195,31 @@ int rglResource_manager::get_first_mesh_index_in_order(char const &c)
     if (module_ini_options.m_at_0x240)
         ch = tolower(ch);
     return m_mesh_index_in_order[ch];
+}
+
+// WBRE_EQUIV _ZN19rglResource_manager29get_texture_degradation_levelEi: GCC hoists the shared value*0.0625 conversion above the on-demand branch; target recomputes it per leaf (branch layout/constant pool differ)
+int rglResource_manager::get_texture_degradation_level(int level)
+{
+    unsigned char value = rgl_hash[(level + 0x4ae3) & 0xff] & 0xf;
+    if (module_ini_options.m_at_0x27c != 0)
+    {
+        int detail = rgl_config.m_at_0xa8;
+        if (detail > 0x4a)
+            return (float)value * 0.0625f < (100.0f - (float)detail) / 25.0f;
+        if (detail > 0x31)
+            return ((float)value * 0.0625f < (100.0f - (float)detail) / 50.0f) + 1;
+        if (detail <= 0x18)
+            return ((float)value * 0.0625f < (25.0f - (float)detail) / 25.0f) + 3;
+        return ((float)value * 0.0625f < (100.0f - (float)detail) / 75.0f) + 2;
+    }
+    else
+    {
+        int detail = rgl_config.m_at_0xa8;
+        float f = (float)value * 0.0625f;
+        if (detail <= 0x18)
+            return (f < (25.0f - (float)detail) / 25.0f) + 1;
+        return f < (100.0f - (float)detail) / 75.0f;
+    }
 }
 
 void rglResource_manager::init_shaders()

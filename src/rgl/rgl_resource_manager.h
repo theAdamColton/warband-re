@@ -62,6 +62,7 @@ class rglResource_manager
     rglMeta_mesh *get_reference_meta_mesh(rglString const &name);
     rglTexture *get_free_depth_stencil_surface(int w, int h, _D3DFORMAT fmt, _D3DMULTISAMPLE_TYPE ms);
     int get_first_mesh_index_in_order(char const &c);
+    static int get_texture_degradation_level(int level);
     void init_shaders();
     void restore_hlsl_techniques_Imp(rglOpenGL_effect *effect);
     int delete_image_textures();

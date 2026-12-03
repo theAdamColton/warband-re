@@ -407,6 +407,103 @@ class Agent
             return -1;
         }
     }
+    // Classify a defend action id: stage is 0..2 within the block (-1 for a
+    // non-defend action), dir the defended direction (5 for a shield block).
+    static void get_defend_action_info(const int &action, int &stage, int &dir)
+    {
+        stage = -1;
+        dir = -1;
+        switch (action)
+        {
+        case 310:
+        case 319:
+            dir = 5;
+            stage = 0;
+            return;
+        case 311:
+        case 320:
+            dir = 5;
+            stage = 1;
+            return;
+        case 324:
+        case 344:
+        case 364:
+            dir = 0;
+            stage = 0;
+            return;
+        case 325:
+        case 345:
+        case 365:
+            dir = 0;
+            stage = 1;
+            return;
+        case 326:
+        case 346:
+        case 366:
+            dir = 0;
+            stage = 2;
+            return;
+        case 329:
+        case 349:
+        case 369:
+            dir = 3;
+            stage = 0;
+            return;
+        case 330:
+        case 350:
+        case 370:
+            dir = 3;
+            stage = 1;
+            return;
+        case 331:
+        case 351:
+        case 371:
+            dir = 3;
+            stage = 2;
+            return;
+        case 334:
+        case 354:
+        case 374:
+            dir = 1;
+            stage = 0;
+            return;
+        case 335:
+        case 355:
+        case 375:
+            dir = 1;
+            stage = 1;
+            return;
+        case 336:
+        case 356:
+        case 376:
+            dir = 1;
+            stage = 2;
+            return;
+        case 339:
+        case 359:
+        case 379:
+            dir = 2;
+            stage = 0;
+            return;
+        case 340:
+        case 360:
+        case 380:
+            dir = 2;
+            stage = 1;
+            return;
+        case 341:
+        case 361:
+        case 381:
+            dir = 2;
+            stage = 2;
+            return;
+        case 312:
+        case 321:
+            dir = 5;
+            stage = 2;
+            break;
+        }
+    }
     void check_cheer();
     float calculate_encumberance() const;
     int get_number_of_enemies_following();
@@ -819,7 +916,7 @@ inline void Agent::reset_sword_motion_blur()
     }
 }
 
-// WBRE_EQUIV _ZN5Agent10throw_kickEv: kick_vel_y is kept in a register across sqrtf (the target reloads it) and the speed branches are laid out differently
+// WBRE_EQUIV _ZN5Agent10throw_kickEv: kick_vel_y stays in a register across the sqrtf fallback (the target reloads it) and the squares are summed in the other order
 // Kicks: during an attack (the second channel's ready/release states) the
 // kick is action 20; otherwise the run speed (plus a share of the forward
 // speed) picks 21..23, or 24 when standing.
@@ -829,122 +926,29 @@ inline void Agent::throw_kick()
     if (kick_vel_y > 0.3f)
         speed += kick_vel_y * 0.5f;
     int action = 24;
-    int state = action_slot[1].state;
-    bool attacking = false;
-    if (state >= 0)
+    int which, type, stage, dir;
+    if (action_slot[1].state >= 0)
     {
-        switch (state)
+        get_attack_action_info(action_slot[1].state, which, type);
+        if (which >= 0)
         {
-        case 200:
-        case 201:
-        case 205:
-        case 206:
-        case 210:
-        case 211:
-        case 215:
-        case 216:
-        case 220:
-        case 221:
-        case 225:
-        case 226:
-        case 230:
-        case 231:
-        case 235:
-        case 236:
-        case 240:
-        case 241:
-        case 245:
-        case 246:
-        case 250:
-        case 251:
-        case 255:
-        case 256:
-        case 260:
-        case 261:
-        case 265:
-        case 266:
-        case 270:
-        case 271:
-        case 275:
-        case 276:
-        case 280:
-        case 281:
-        case 285:
-        case 286:
-        case 290:
-        case 291:
-        case 295:
-        case 296:
-        case 300:
-        case 301:
-        case 305:
-        case 306:
-        case 478:
-        case 479:
-        case 484:
-        case 485:
-        case 489:
-        case 490:
-            attacking = true;
-            break;
-        default:
-            switch (state)
-            {
-            case 310:
-            case 311:
-            case 312:
-            case 319:
-            case 320:
-            case 321:
-            case 324:
-            case 325:
-            case 326:
-            case 329:
-            case 330:
-            case 331:
-            case 334:
-            case 335:
-            case 336:
-            case 339:
-            case 340:
-            case 341:
-            case 344:
-            case 345:
-            case 346:
-            case 349:
-            case 350:
-            case 351:
-            case 354:
-            case 355:
-            case 356:
-            case 359:
-            case 360:
-            case 361:
-            case 364:
-            case 365:
-            case 366:
-            case 369:
-            case 370:
-            case 371:
-            case 374:
-            case 375:
-            case 376:
-            case 379:
-            case 380:
-            case 381:
-                attacking = true;
-                break;
-            }
+            action = 20;
+            goto done;
+        }
+        get_defend_action_info(action_slot[1].state, stage, dir);
+        if (stage >= 0)
+        {
+            action = 20;
+            goto done;
         }
     }
-    if (attacking)
-        action = 20;
-    else if (speed > 3.5f)
+    if (speed > 3.5f)
         action = 21;
     else if (speed > 2.3f)
         action = 22;
     else if (speed > 1.1f)
         action = 23;
+done:
     int hand = 0;
     set_action_channel(hand, action);
 }

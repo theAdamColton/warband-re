@@ -478,6 +478,7 @@ class Agent
     void show_head();
     void hide_head();
     void update_weapon_meshes();
+    void refresh_meshes_and_encumbrance();
     void update_quiver_meshes();
     void register_blow(Blow &blow, const bool &flag);
     static FMOD_RESULT voice_callback(FMOD_CHANNEL *channel, FMOD_CHANNEL_CALLBACKTYPE type, void *ud1,
@@ -643,7 +644,7 @@ class Agent
     Item item_slot[8];           // 0x09a4 4 weapon slots (cur_ammo bits 8..11: reload progress), then armour
     char pad_9e4[0xa00 - 0x9e4]; // 0x09e4
     int wielded[2];              // 0x0a00 item slot held in each hand (-1 none)
-    char pad_a08[0xa10 - 0xa08]; // 0x0a08
+    int wielded_mesh_slot[2];    // 0x0a08 slot whose weapon mesh is shown in each hand (-1 none)
     int field_a10;               // 0x0a10 nonzero: the off hand holds nothing usable
     int alternate_mode[4];       // 0x0a14 per slot: use the item's alternative (next) kind
     int armor[3];                // 0x0a24 head, body, leg armour

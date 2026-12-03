@@ -4346,6 +4346,54 @@ void Agent::update_weapons_if_necessary(const int *want)
     update_weapons();
 }
 
+// WBRE_EQUIV _ZN5Agent15set_item_id_auxERKiS1_: register allocation and cmp operand order differ
+// Puts item_id into an equipment slot, dropping it from the hand that
+// wielded the slot, and refreshes meshes, weapons and the player's view.
+void Agent::set_item_id_aux(const int &slot, const int &item_id)
+{
+    if (item_slot[slot].item_id == item_id)
+        return;
+    item_slot[slot].item_id = item_id;
+    if (item_id == -1)
+    {
+        if (slot == wielded[0])
+        {
+            int hand = 0;
+            int none = -1;
+            set_wielded_item(hand, none);
+        }
+        else if (slot == wielded[1])
+        {
+            int hand = 1;
+            int none = -1;
+            set_wielded_item(hand, none);
+        }
+    }
+    if (!input)
+    {
+        if (type == 0 && item_slot[slot].item_id == -1 && entity_ptrs[slot + 9])
+            *(int *)((char *)entity_ptrs[slot + 9] + 0x108) = 0;
+        return;
+    }
+    if (type != 0)
+        return;
+    if (slot == wielded[0])
+        wielded_mesh_slot[0] = -1;
+    if (wielded[1] == slot)
+        wielded_mesh_slot[1] = -1;
+    refresh_meshes_and_encumbrance();
+    update_weapons();
+    Mission *m = cur_mission;
+    if (no == m->player_agent_no && m->player_agent_no >= 0)
+    {
+        m->agents[m->player_agent_no].update_weapon_meshes();
+        if (cur_game->field_14174 != 0)
+            m->agents[m->player_agent_no].hide_head();
+        else
+            m->agents[m->player_agent_no].show_head();
+    }
+}
+
 // One physics step: gravity (unless a pending integrate is due), velocity
 // integration, Havok dynamics, then the velocity is cleared.
 void Agent::do_single_step_move(const float &dt, const bool &flag)

@@ -39,6 +39,16 @@ inline rglVec3 operator-(const rglVec3 &a, const rglVec3 &b)
     return r;
 }
 
+// Component-wise sum of the x/y/z parts (w left unset).
+inline rglVec3 operator+(const rglVec3 &a, const rglVec3 &b)
+{
+    rglVec3 r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    return r;
+}
+
 // The x/y/z parts scaled by s (w left unset).
 inline rglVec3 operator*(const rglVec3 &a, float s)
 {

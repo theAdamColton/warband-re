@@ -925,6 +925,45 @@ void Agent::clear_special_class()
     special_class = -1;
 }
 
+// WBRE_EQUIV _ZN5Agent20is_updated_by_serverERKi: the two return-true paths are not merged
+// Whether the server owns this agent's state in the given network mode.
+bool Agent::is_updated_by_server(const int &mode)
+{
+    if ((mode == 0 && horse_agent_no > 0) || mode == 2)
+        return type == 1;
+    return true;
+}
+
+// WBRE_EQUIV _ZN5Agent18integrate_velocityERKf: load/store scheduling of the vector add differs
+// Applies the velocity to the position unless a pending integrate is due.
+void Agent::integrate_velocity(const float &dt)
+{
+    if ((integrate_flag & 1) &&
+        (float)(long long)(rgl_cur_msec[integrate_timer_type] - integrate_msec) / 100000.0f >= 0.0f)
+        return;
+    pos_vel = pos_vel + vel;
+}
+
+// WBRE_EQUIV _ZN5Agent17set_special_classERKi: cur_mission->teams load is hoisted out of the branch
+// Moves the agent to a special group (counted per team), restarting the
+// class-change timer.
+void Agent::set_special_class(const int &cls)
+{
+    long t = group_no_client;
+    if (!basic_game.mode)
+    {
+        if ((unsigned)group_no_client > 7)
+            t = 7;
+    }
+    else if ((unsigned)group_no_client > 250)
+        t = 250;
+    if (special_class >= 0)
+        cur_mission->teams[t].groups[special_class].num_special--;
+    special_class = cls;
+    cur_mission->teams[t].groups[cls].num_special++;
+    class_change_msec = rgl_cur_msec[timer_type] + 1500000;
+}
+
 // The shield carried on the back: the last shield slot that is not the one
 // held in the off hand and still has more than 10 hit points; item -1 if none.
 Item Agent::get_shield_on_back() const
@@ -1507,6 +1546,40 @@ int Agent::get_attacker_agent() const
         }
     }
     return best;
+}
+
+// Movement-flag bit for an attack direction (thrust, right, left, overhead).
+int Agent::attack_dir_to_movement_flag(const int &dir) const
+{
+    switch (dir)
+    {
+    case 0:
+        return 0x1000;
+    case 1:
+        return 0x400;
+    case 2:
+        return 0x200;
+    case 3:
+        return 0x800;
+    }
+    return -1;
+}
+
+// Movement-flag bit for a defend direction (thrust, right, left, overhead).
+int Agent::defend_dir_to_movement_flag(const int &dir) const
+{
+    switch (dir)
+    {
+    case 0:
+        return 0x10000;
+    case 1:
+        return 0x4000;
+    case 2:
+        return 0x2000;
+    case 3:
+        return 0x8000;
+    }
+    return -1;
 }
 
 // Block direction flag (0x2000 up, 0x4000 left, 0x8000 down, 0x10000 none

@@ -202,6 +202,7 @@ class Agent
     int player_attack_dir(int enemy) const;
     int get_attack_dir(int hand) const;
     int select_melee_target();
+    void set_special_class(const int &cls);
     void set_wielded_item(const int &hand, const int &slot);
     void update_weapons();
     void sheath_weapons();
@@ -631,14 +632,10 @@ class Agent
     float speed_multiplier;         // 0x91f4
     float field_91f8;               // 0x91f8
     char pad_91fc[0x9200 - 0x91fc]; // 0x91fc
-    float vel_x;                    // 0x9200
-    float vel_y;                    // 0x9204
-    float vel_z;                    // 0x9208
-    char pad_920c[0x9210 - 0x920c]; // 0x920c
-    float pos_vel_x;                // 0x9210
-    float pos_vel_y;                // 0x9214
-    float pos_vel_z;                // 0x9218
-    char pad_921c[0x9238 - 0x921c]; // 0x921c
+    rglVec3 vel;                    // 0x9200
+    rglVec3 pos_vel;                // 0x9210
+    char pad_9220[0x9234 - 0x9220]; // 0x9220
+    int ride_rotation_kind;         // 0x9234 bits 12-15 of the riding action id
     float body_rotation;            // 0x9238 upper body yaw relative to the movement direction
     bool body_rotation_active;      // 0x923c still turning towards the target
     char pad_923d[0x9260 - 0x923d]; // 0x923d

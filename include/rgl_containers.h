@@ -116,7 +116,23 @@ template <class T> class rglHash_vector
     T &operator[](unsigned int id);
 
     // Id of the first element in use (end_id when there is none).
-    int first();
+    int first()
+    {
+        if (items.num_allocated <= 0)
+            return end_id;
+        int id = 0;
+        if (items.chunks[0]->valid == 1)
+            return items.chunks[0]->id;
+        for (;;)
+        {
+            id++;
+            if (id >= items.num_allocated)
+                return end_id;
+            T *p = items.chunks[id >> 4] + (id & 15);
+            if (p->valid == 1)
+                return p->id;
+        }
+    }
     // Advance id to the next id in use.
     void next(int &id);
 

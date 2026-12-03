@@ -33,7 +33,9 @@ struct Module_ini_options
     int field_194; // 0x194
     char pad_198[0x1d4 - 0x198];
     int field_1d4; // 0x1d4 nonzero: on foot, only agents with bit 0 of 0x134 attack
-    char pad_1d8[0x22c - 0x1d8];
+    char pad_1d8[0x1e0 - 0x1d8];
+    int field_1e0; // 0x1e0 nonzero: held defend directions stick longer in some modes
+    char pad_1e4[0x22c - 0x1e4];
     float extra_penetration_factor_soak;      // 0x22c
     float extra_penetration_factor_reduction; // 0x230
     char pad_234[0x28c - 0x234];
@@ -3824,4 +3826,79 @@ void Agent::set_human_ride_animation()
         set_action_channel(channel, action);
         couched_lance_ready = 0;
     }
+}
+
+// Picks the attack direction from the movement-flag bits (high word of
+// agent_flags): 0x1000 thrust, 0x800 overhead, 0x200 left, else bit 10.
+static inline int attack_dir_from_flags(unsigned int high)
+{
+    if (high & 0x1000)
+        return 0;
+    if (high & 0x800)
+        return 3;
+    if (high & 0x200)
+        return 2;
+    return (high >> 10) & 1;
+}
+
+// Turns newly pressed (or recently changed) defend and attack direction
+// bits into the next parry/attack actions, remembering when each was chosen.
+// WBRE_EQUIV _ZN5Agent30check_attack_defense_directionEv: block layout and register allocation differ
+void Agent::check_attack_defense_direction()
+{
+    unsigned int high = agent_flags >> 32;
+    if (high & 0x1e000)
+    {
+        if (!(prev_flags_hi & 0x1e000))
+        {
+            int dir = high & 0x1e000;
+            get_defend_action(dir, next_parry_action, next_parry_release);
+            defend_msec = rgl_cur_msec[defend_timer_type];
+        }
+        else
+        {
+            bool refresh;
+            if (module_ini_options.field_1e0)
+            {
+                float elapsed = (float)(long long)(rgl_cur_msec[defend_timer_type] - defend_msec) / 100000.0f;
+                float limit = (unsigned)(basic_game.mode - 2) <= 1 ? 0.15f : 0.1f;
+                refresh = limit > elapsed;
+                if (!refresh && ((high ^ prev_flags_hi) & 0x1e000) && basic_game.mode == 1)
+                {
+                    high = (high & ~0x1e000u) | (prev_flags_hi & 0x1e000);
+                    agent_flags = (agent_flags & 0xffffffffull) | ((unsigned long long)high << 32);
+                }
+            }
+            else
+            {
+                float elapsed = (float)(long long)(rgl_cur_msec[defend_timer_type] - defend_msec) / 100000.0f;
+                refresh = 0.1f > elapsed;
+            }
+            if (refresh)
+            {
+                int dir = high & 0x1e000;
+                get_defend_action(dir, next_parry_action, next_parry_release);
+            }
+        }
+        high = agent_flags >> 32;
+    }
+    bool defend_released = !(high & 0x1e000) && (prev_flags_hi & 0x1e000);
+    if (high & 0x1e00)
+    {
+        if (!(prev_flags_hi & 0x1e00))
+        {
+            next_attack_dir = attack_dir_from_flags(high);
+            int hand = 0;
+            get_attack_action(hand, next_attack_dir, next_attack_action, next_attack_release);
+            attack_msec = rgl_cur_msec[attack_timer_type];
+        }
+        else if (defend_released ||
+                 0.13f > (float)(long long)(rgl_cur_msec[attack_timer_type] - attack_msec) / 100000.0f)
+        {
+            next_attack_dir = attack_dir_from_flags(high);
+            int hand = 0;
+            get_attack_action(hand, next_attack_dir, next_attack_action, next_attack_release);
+        }
+    }
+    prev_flags_hi = agent_flags >> 32;
 }

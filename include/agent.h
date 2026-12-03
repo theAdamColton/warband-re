@@ -191,6 +191,7 @@ class Agent
     int get_hand_mode() const;
     void get_attack_action_melee(int hand, int dir, int &ready_action, int &release_action) const;
     bool check_attack_dir_validity(int hand, int dir) const;
+    void check_attack_defense_direction();
     void handle_combat_actions_melee_client(const float &dt);
     void set_human_ride_animation();
     void get_attack_action(const int &hand, const int &dir, int &ready_action, int &release_action) const;
@@ -534,7 +535,12 @@ class Agent
     int attack_dir;                   // 0x01d0 direction of the attack being started
     char pad_1d4[0x1dc - 0x1d4];      // 0x01d4
     int field_1dc;                    // 0x01dc nonzero: an attack release can't be cancelled into a parry
-    char pad_1e0[0x2a8 - 0x1e0];      // 0x01e0
+    char pad_1e0[0x270 - 0x1e0];      // 0x01e0
+    int defend_timer_type;            // 0x0270 rgl_cur_msec index
+    unsigned long defend_msec;        // 0x0278 when the current defend direction was chosen
+    int attack_timer_type;            // 0x0280 rgl_cur_msec index
+    unsigned long attack_msec;        // 0x0288 when the current attack direction was chosen
+    char pad_290[0x2a8 - 0x290];      // 0x0290
     int controller;                   // 0x02a8 1: AI
     char pad_2ac[0x2c0 - 0x2ac];      // 0x02ac
   public:
@@ -675,16 +681,21 @@ class Agent
     char pad_9268[0x92a8 - 0x9268]; // 0x9268
     float hit_points_f;             // 0x92a8
     int hit_points_i;               // 0x92ac
-    char pad_92b0[0x9340 - 0x92b0]; // 0x92b0
+    char pad_92b0[0x92e8 - 0x92b0]; // 0x92b0
+    bool field_92e8;                // 0x92e8 nonzero: thinner quick body capsule
+    char pad_92e9[0x9340 - 0x92e9]; // 0x92e9
     int death_timer_type;           // 0x9340 rgl_cur_msec index
     unsigned long death_msec;       // 0x9348 time of death
-    char pad_9350[0x93a0 - 0x9350]; // 0x9350
+    char pad_9350[0x9384 - 0x9350]; // 0x9350
+    int field_9384;                 // 0x9384 humans get a quick body capsule only when 2
+    char pad_9388[0x93a0 - 0x9388]; // 0x9388
     int voice_channel_a;            // 0x93a0 FMOD channel index of voice sound A (-1 none)
     int voice_channel_b;            // 0x93a4 FMOD channel index of voice sound B (-1 none)
     char pad_93a8[0x9454 - 0x93a8]; // 0x93a8
     float body_rotation_min;        // 0x9454
     float body_rotation_max;        // 0x9458
-    char pad_945c[0x9474 - 0x945c]; // 0x945c
+    char pad_945c[0x9470 - 0x945c]; // 0x945c
+    unsigned int prev_flags_hi;     // 0x9470 high word of agent_flags at the last direction check
     float look_yaw_extra;           // 0x9474
     rglVec3 look_dir;               // 0x9478 facing direction (z is the look pitch's sine)
     float look_turn_rate;           // 0x9488 recent look turning, 0..1

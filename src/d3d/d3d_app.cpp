@@ -3,6 +3,7 @@
 #include "../../include/rgl_window_manager.h"
 #include "../rgl/rgl_io.h"
 #include "../rgl/rgl_keys.h"
+#include "../rgl/rgl_graphics_context.h"
 #include "../rgl/rgl_renderer.h"
 
 #define CASE(x)                                                                                              \
@@ -47,6 +48,8 @@ enum TIMER_COMMAND
 };
 
 double DXUtil_Timer(TIMER_COMMAND);
+void DXUtil_Timer_Init();
+void finish_directx_calls();
 
 namespace neosmart
 {
@@ -315,4 +318,53 @@ int CD3DApplication::Run()
         }
         Render3DEnvironment();
     }
+}
+
+CD3DApplication::CD3DApplication()
+{
+    m_bQuit = false;
+    m_fMinFrameTime = 0.0f;
+    m_18 = 0;
+    b_1c = true;
+    m_fTime = 0.0;
+    b_1d = false;
+    _pad_10[0] = 0;
+    m_fElapsedTime = 0.0;
+    m_bMinimized = false;
+    m_38 = 0.0f;
+    _pad_1f[0] = 0;
+    _pad_1f[1] = 0;
+    b_21 = false;
+    b_22 = false;
+    m_bFrameMoving = true;
+    m_bSingleStep = false;
+    _pad_3c[0] = 0;
+    _pad_96[0] = 0;
+    m_f0 = 400;
+    m_f4 = 300;
+    _pad_f9[0] = 0;
+    DXUtil_Timer_Init();
+    Pause(true);
+    _pad_f8[0] = 1;
+}
+
+void CD3DApplication::Cleanup3DEnvironment()
+{
+    neosmart::WaitForEvent(hEvent_directxcopy_end, 0xFFFFFFFF);
+    directx_cs.enter(true);
+    if (b_22)
+    {
+        b_22 = false;
+        InvalidateDeviceObjects_Imp();
+    }
+    finish_directx_calls();
+    if (b_21)
+    {
+        b_21 = false;
+        DeleteDeviceObjects();
+    }
+    finish_directx_calls();
+    m_0c = 1;
+    rgl_gc.m_e0 = 0;
+    directx_cs.leave(true);
 }

@@ -29,8 +29,7 @@ class CMyD3DApplication : public CD3DApplication
     void update_screen_info();
 
   private:
-    char _pad_38[0x100 - 0x38]; // 0x38
-    CD3DFont *m_100;            // 0x100
+    CD3DFont *m_100; // 0x100
 };
 
 #endif

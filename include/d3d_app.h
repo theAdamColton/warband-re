@@ -8,6 +8,7 @@ struct D3DCAPS9;
 class CD3DApplication
 {
   public:
+    CD3DApplication();
     virtual int FindBestWindowedMode(bool, bool);
     virtual void UpdateStats();
     virtual bool ConfirmDevice(D3DCAPS9 *, unsigned int, _D3DFORMAT, _D3DFORMAT)
@@ -82,20 +83,29 @@ class CD3DApplication
     int m_0c; // 0x0c
 
   private:
-    char _pad_10[1];       // 0x10
-    bool m_bQuit;          // 0x11 set by SDL_QUIT
-    float m_fMinFrameTime; // 0x14 frame limiter
-    char _pad_18[4];       // 0x18
-    bool b_1c;             // 0x1c
-    bool b_1d;             // 0x1d
-    bool m_bMinimized;     // 0x1e
-    char _pad_1f[2];       // 0x1f
-    bool b_21;             // 0x21
-    bool b_22;             // 0x22
-    bool m_bFrameMoving;   // 0x23
-    bool m_bSingleStep;    // 0x24
-    double m_fTime;        // 0x28
-    double m_fElapsedTime; // 0x30
+    char _pad_10[1];           // 0x10
+    bool m_bQuit;              // 0x11 set by SDL_QUIT
+    float m_fMinFrameTime;     // 0x14 frame limiter
+    int m_18;                  // 0x18
+    bool b_1c;                 // 0x1c
+    bool b_1d;                 // 0x1d
+    bool m_bMinimized;         // 0x1e
+    char _pad_1f[2];           // 0x1f
+    bool b_21;                 // 0x21
+    bool b_22;                 // 0x22
+    bool m_bFrameMoving;       // 0x23
+    bool m_bSingleStep;        // 0x24
+    double m_fTime;            // 0x28
+    double m_fElapsedTime;     // 0x30
+    float m_38;                // 0x38
+    char _pad_3c[0x96 - 0x3c]; // 0x3c
+    char _pad_96[1];           // 0x96
+    char _pad_97[0xf0 - 0x97]; // 0x97
+    int m_f0;                  // 0xf0
+    int m_f4;                  // 0xf4
+    char _pad_f8[1];           // 0xf8
+    char _pad_f9[1];           // 0xf9
+    char _pad_fa[6];           // 0xfa
 };
 
 #endif

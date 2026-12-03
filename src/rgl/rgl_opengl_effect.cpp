@@ -6,6 +6,11 @@
 #include "rgl_opengl_effect.h"
 #include "rgl_graphics_context.h"
 
+rglOpenGL_effect::rglOpenGL_effect(rglOpenGL_effect_type type)
+{
+    load_techniques_xml(type);
+}
+
 void rglOpenGL_effect::check_for_compile_errors(const char *name, unsigned int shader)
 {
     int result;

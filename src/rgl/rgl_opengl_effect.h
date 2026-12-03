@@ -16,9 +16,18 @@ struct GLSLConstantMap
 {
 };
 
+enum rglOpenGL_effect_type
+{
+    RGL_OPENGL_EFFECT_DEFAULT = 0,
+    RGL_OPENGL_EFFECT_POSTFX = 1,
+    RGL_OPENGL_EFFECT_EARLYZ = 2,
+    RGL_OPENGL_EFFECT_3 = 3,
+};
+
 class rglOpenGL_effect
 {
   public:
+    rglOpenGL_effect(rglOpenGL_effect_type type);
     void check_for_compile_errors(const char *name, unsigned int shader);
     void check_for_linking_errors(const char *vs_name, const char *fs_name, unsigned int program);
     void dump_glsl_to_file(const char *name, const char *data);
@@ -26,7 +35,9 @@ class rglOpenGL_effect
     ~rglOpenGL_effect();
 
   private:
-    char pad_[0x08];                                               // 0x00
+    void load_techniques_xml(rglOpenGL_effect_type type);
+
+    int m_type;                                                    // 0x00
     std::map<std::string, unsigned int> m_vs_shaders;              // 0x08
     std::map<std::string, unsigned int> m_fs_shaders;              // 0x38
     std::map<std::string, unsigned int> m_programs;                // 0x68
@@ -35,6 +46,8 @@ class rglOpenGL_effect
     std::map<std::string, std::vector<GLSLConstantMap> > m_vmap_2; // 0x320
     std::map<std::string, std::vector<GLSLConstantMap> > m_vmap_3; // 0x350
     std::map<std::string, std::vector<GLSLConstantMap> > m_vmap_4; // 0x380
+    char pad_end_[4];                                              // 0x3b0
+    int m_3bc;                                                     // 0x3bc
 };
 
 #endif

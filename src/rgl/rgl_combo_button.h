@@ -52,8 +52,7 @@ class rglCombo_button : public rglButton_base
     }
 
   private:
-    int state_314; // 0x314
-    bool is_open;  // 0x318
+    bool is_open; // 0x318
     char pad_319[0x328 - 0x319];
     std::vector<rglString> items; // 0x328
     rglMesh *child_meshes[13];    // 0x340

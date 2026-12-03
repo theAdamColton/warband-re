@@ -99,7 +99,6 @@ class rglSimple_button : public rglButton_base
     }
 
   private:
-    int state_314;  // 0x314
     bool field_318; // 0x318
     char pad_319[3];
     unsigned int flags_31c; // 0x31c

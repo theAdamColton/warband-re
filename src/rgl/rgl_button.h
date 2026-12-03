@@ -15,6 +15,23 @@ class rglButton_base : public rglWidget_base
         return true;
     }
 
+    virtual void render(rglRender_context *ctx, float &time, const rglVec2 &a, const rglVec2 &b)
+    {
+        if (state_314 != 0)
+        {
+            mesh_flags[4] = true;
+            mesh_flags[5] = false;
+            mesh_flags[3] = false;
+        }
+        else
+        {
+            mesh_flags[4] = false;
+            mesh_flags[3] = true;
+            mesh_flags[5] = false;
+        }
+        rglWidget_base::render(ctx, time, a, b);
+    }
+
     virtual void hide()
     {
         highlighted = false;
@@ -26,6 +43,9 @@ class rglButton_base : public rglWidget_base
         highlighted = false;
         flags |= 2;
     }
+
+  protected:
+    int state_314; // 0x314
 };
 
 #endif

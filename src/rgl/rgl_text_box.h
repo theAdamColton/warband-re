@@ -54,14 +54,14 @@ class rglText_box : public rglButton_base
     {
         if (has_focus)
         {
-            f_314 = 0;
+            state_314 = 0;
             mesh_flags[4] = false;
             mesh_flags[3] = true;
             mesh_flags[5] = false;
         }
         else
         {
-            f_314 = 1;
+            state_314 = 1;
             mesh_flags[4] = true;
             mesh_flags[5] = false;
             mesh_flags[3] = false;
@@ -85,7 +85,6 @@ class rglText_box : public rglButton_base
     }
 
   protected:
-    int f_314;            // 0x314
     rglTimer focus_timer; // 0x318
     bool f_328;           // 0x328
     bool has_focus;       // 0x329

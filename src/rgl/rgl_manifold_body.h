@@ -37,6 +37,17 @@ class rglManifold_body : public rglBody_part
 
     void operator=(rglManifold_body const &);
 
+    virtual void scale_body(const rglVec3 &s)
+    {
+        for (size_t i = 0; i < faces.size(); i++)
+        {
+            mid[i].x *= s.x;
+            mid[i].y *= s.y;
+            mid[i].z *= s.z;
+        }
+        refresh_min_max();
+    }
+
     virtual void set_flags(int const &f, bool const &b)
     {
         int n = (int)bm_faces.size();

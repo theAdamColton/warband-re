@@ -4,11 +4,13 @@
 #ifndef WBRE_RGL_NUMBER_BOX_H
 #define WBRE_RGL_NUMBER_BOX_H
 
-#include "rgl_widget.h"
+#include "rgl_container_widget.h"
 
-class rglNumber_box : public rglWidget_base
+class rglNumber_box : public rglContainer_widget
 {
   public:
+    virtual ~rglNumber_box() {}
+
     virtual int get_type()
     {
         return 0xb;
@@ -22,9 +24,9 @@ class rglNumber_box : public rglWidget_base
     virtual int get_value_i();
 
     virtual bool get_event(rglWindow_event e);
+    virtual bool handle_event(rglWindow_event e);
 
-  private:
-    char pad_314[0x3d0 - 0x314];
+    char pad_3c8[0x3d0 - 0x3c8];
     rglWidget_base *m_widget; // 0x3d0
 };
 

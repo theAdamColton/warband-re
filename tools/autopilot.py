@@ -95,7 +95,7 @@ def reset_to_master() -> str:
     return sh(["git", "rev-parse", "--short", "HEAD"], check=True).stdout.strip()
 
 
-def run_full_gate(fix: bool = False) -> tuple[bool, set[str], set[str], str]:
+def run_full_gate(fix: bool = False) -> tuple[bool, set[str], set[str], set[str], str]:
     with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tf:
         out = Path(tf.name)
     try:
@@ -108,10 +108,11 @@ def run_full_gate(fix: bool = False) -> tuple[bool, set[str], set[str], str]:
             return (
                 r.returncode == 0 and bool(d.get("ok")),
                 set(d.get("funcs", [])),
+                set(d.get("equiv", [])),
                 set(d.get("wip", [])),
                 (r.stdout + "\n" + r.stderr).strip(),
             )
-        return False, set(), set(), (r.stdout + "\n" + r.stderr).strip()
+        return False, set(), set(), set(), (r.stdout + "\n" + r.stderr).strip()
     finally:
         out.unlink(missing_ok=True)
 
@@ -339,7 +340,7 @@ def build_prompt(
 {ref_hint}
 
 ## Hard Rules (follow strictly for maximum speed)
-1. **Work ONE function at a time (smallest first) and edit early.** Read existing files for `{cls}` first, then implement function #1 and run `gate.py --fix <changed_files>` within your first 2-3 turns — do NOT plan the whole batch in your head before compiling (let GCC give you real diffs fast). Never move or rewrite already-MATCHing base-class methods (only add missing fields/declarations) — modifying an existing base method triggers cascading regressions across other TUs.
+1. **Work ONE function at a time (smallest first) and edit early.** Read existing files for `{cls}` first, then implement function #1 and run `gate.py --fix <changed_files>` within your first 2-3 turns — do NOT plan the whole batch in your head before compiling (let GCC give you real diffs fast). Never move, delete, or break already-MATCHing or already-`WBRE_EQUIV` methods (only add missing fields/declarations; if an edit upgrades an existing `WBRE_EQUIV` into a `MATCH`, remove its `WBRE_EQUIV` marker).
 2. **Binding rule:** `weak` -> inline in a header (headers compile standalone: include what you use); `global` -> out-of-line in a `.cpp`.
 3. **Inner loop & checkpoints:** Run `uv run tools/gate.py --fix <changed_files>` after every edit (auto-formats + compiles + diffs in <1s). As soon as a function matches and `gate.py --fix <changed_files>` prints `gate: PASS`, checkpoint it immediately with `git add src include && git commit -m "wip: match <func>"` before starting the next function — that way a later mismatch or timeout never loses completed work.
 4. **3-STRIKE RULE (critical):** If a function does not `MATCH` after **3** edit-gate iterations, STOP fighting it immediately — remove its body (leave declared-only if needed) and move to the next function. Never burn turns writing brute-force scripts or inspecting compiler internals.
@@ -390,7 +391,16 @@ def session_saw_target_match(session_dir: Path, since_ts: float, target_syms: se
     return hits
 
 
-def recover_last_clean_checkpoint(merge_base: str, base_funcs: set[str]) -> tuple[bool, set[str], str] | None:
+def gate_regressions(
+    base_funcs: set[str], base_equiv: set[str], new_funcs: set[str], new_equiv: set[str]
+) -> set[str]:
+    """Return lost MATCH or EQUIV symbols (upgrading EQUIV -> MATCH is NOT a regression)."""
+    return (base_funcs - new_funcs) | (base_equiv - (new_equiv | new_funcs))
+
+
+def recover_last_clean_checkpoint(
+    merge_base: str, base_funcs: set[str], base_equiv: set[str]
+) -> tuple[bool, set[str], set[str], str] | None:
     """Discard dirty edits and walk back checkpoint commits until one passes gate cleanly."""
     ahead = int(sh(["git", "rev-list", "--count", f"{merge_base}..HEAD"]).stdout.strip() or "0")
     if ahead <= 0:
@@ -402,12 +412,12 @@ def recover_last_clean_checkpoint(merge_base: str, base_funcs: set[str]) -> tupl
         if step > 0:
             sh(["git", "reset", "--hard", "HEAD~1"])
             sh(["git", "clean", "-fd", "--", "src", "include"])
-        ok, new_f, _, err = run_full_gate(fix=True)
-        if ok and (new_f - base_funcs) and not (base_funcs - new_f):
+        ok, new_f, new_eq, _, err = run_full_gate(fix=True)
+        if ok and (new_f - base_funcs) and not gate_regressions(base_funcs, base_equiv, new_f, new_eq):
             log(
                 f"  checkpoint recovery: restored HEAD~{step} with +{len(new_f - base_funcs)} clean MATCH(es)"
             )
-            return ok, new_f, err
+            return ok, new_f, new_eq, err
     return None
 
 
@@ -473,7 +483,7 @@ def try_submit_pr(branch: str, commit_msg: str) -> tuple[bool, str]:
             if rs.returncode != 0:
                 sh(["git", "rebase", "--abort"])
                 return False, f"rebase conflict on sync: {rs.stderr.strip()[:200]}"
-            ok, _, _, g_out = run_full_gate(fix=True)
+            ok, _, _, _, g_out = run_full_gate(fix=True)
             if not ok:
                 return False, f"gate failed after sync: {g_out[-200:]}"
             # If --fix formatted anything, amend
@@ -542,7 +552,7 @@ def main(argv: list[str] | None = None) -> int:
             if a.dry_run
             else reset_to_master()
         )
-        ok, base_funcs, base_wip, g_out = run_full_gate(fix=False)
+        ok, base_funcs, base_equiv, base_wip, g_out = run_full_gate(fix=False)
         if not ok:
             log(f"ERROR: master {head} fails gate; sleeping 30s before retry...\n{g_out[-400:]}")
             if a.once or a.dry_run:
@@ -552,7 +562,7 @@ def main(argv: list[str] | None = None) -> int:
 
         choice = pick_batch(
             insp.units,
-            base_funcs,
+            base_funcs | base_equiv,
             base_wip,
             areas=areas,
             tiers=tiers,
@@ -664,9 +674,9 @@ def main(argv: list[str] | None = None) -> int:
             log(f"  MERGED (by pi): {pre_msg}")
         else:
             # Verify full gate locally (with --fix to clean any clang-format slips)
-            g_ok, new_funcs, _, g_err = run_full_gate(fix=True)
+            g_ok, new_funcs, new_equiv, _, g_err = run_full_gate(fix=True)
             new_matches = new_funcs - base_funcs
-            regressions = base_funcs - new_funcs
+            regressions = gate_regressions(base_funcs, base_equiv, new_funcs, new_equiv)
             merge_base = sh(["git", "merge-base", "origin/master", "HEAD"]).stdout.strip()
             ckpt_count = int(sh(["git", "rev-list", "--count", f"{merge_base}..HEAD"]).stdout.strip() or "0")
 
@@ -674,11 +684,11 @@ def main(argv: list[str] | None = None) -> int:
             # has no visible new matches (e.g. broke compile on next function), immediately
             # roll back dirty edits to the last clean checkpoint instead of discarding everything.
             if (not g_ok or regressions) and timed_out and ckpt_count > 0 and not new_matches:
-                rec = recover_last_clean_checkpoint(merge_base, base_funcs)
+                rec = recover_last_clean_checkpoint(merge_base, base_funcs, base_equiv)
                 if rec is not None:
-                    g_ok, new_funcs, g_err = rec
+                    g_ok, new_funcs, new_equiv, g_err = rec
                     new_matches = new_funcs - base_funcs
-                    regressions = base_funcs - new_funcs
+                    regressions = gate_regressions(base_funcs, base_equiv, new_funcs, new_equiv)
 
             # 1-shot auto-salvage: if gate failed (or regressed), resume once to drop ONLY the
             # broken/incomplete edits when we have evidence of completed work:
@@ -753,18 +763,18 @@ def main(argv: list[str] | None = None) -> int:
                     )
                 except subprocess.TimeoutExpired:
                     log(f"  salvage timed out after {min(120, a.timeout)}s")
-                g_ok, new_funcs, _, g_err = run_full_gate(fix=True)
+                g_ok, new_funcs, new_equiv, _, g_err = run_full_gate(fix=True)
                 new_matches = new_funcs - base_funcs
-                regressions = base_funcs - new_funcs
+                regressions = gate_regressions(base_funcs, base_equiv, new_funcs, new_equiv)
 
             # Final safety net: if gate still fails after salvage (or salvage didn't run),
             # fall back to the last clean checkpoint commit if pi made any.
             if (not g_ok or regressions) and ckpt_count > 0:
-                rec = recover_last_clean_checkpoint(merge_base, base_funcs)
+                rec = recover_last_clean_checkpoint(merge_base, base_funcs, base_equiv)
                 if rec is not None:
-                    g_ok, new_funcs, g_err = rec
+                    g_ok, new_funcs, new_equiv, g_err = rec
                     new_matches = new_funcs - base_funcs
-                    regressions = base_funcs - new_funcs
+                    regressions = gate_regressions(base_funcs, base_equiv, new_funcs, new_equiv)
 
             if g_ok and new_matches and not regressions:
                 sub_ok, sub_msg = try_submit_pr(branch, f"{area}: match {cls} (+{len(new_matches)} funcs)")
@@ -792,9 +802,13 @@ def main(argv: list[str] | None = None) -> int:
 
         # Refresh master to see exact remaining unmatched functions from this batch
         reset_to_master()
-        _, after_funcs, after_wip, _ = run_full_gate(fix=False)
+        _, after_funcs, after_equiv, after_wip, _ = run_full_gate(fix=False)
         still_unmatched = [
-            u["symbol"] for u in funcs if u["symbol"] not in after_funcs and u["symbol"] not in after_wip
+            u["symbol"]
+            for u in funcs
+            if u["symbol"] not in after_funcs
+            and u["symbol"] not in after_equiv
+            and u["symbol"] not in after_wip
         ]
         # Don't permanently skip untouched functions when a timed-out batch still merged
         # partial progress (guaranteed to terminate because `merged` strictly shrinks the queue),

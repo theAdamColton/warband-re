@@ -824,6 +824,22 @@ void Network_manager::get_team_data_event(MPL_event &e, int const &team)
     e.append_buffer(buffer);
 }
 
+void Network_manager::get_player_data_event(MPL_event &e, int const &player)
+{
+    e.type = 4;
+    Network_buffer buffer;
+    buffer.append_int(player, nb_0xfb_, g_d5c);
+    {
+        int score = multiplayer_data.players[player].s0_;
+        buffer.append_int(score, g_d14, g_d10);
+    }
+    {
+        unsigned int value = multiplayer_data.players[player].s2_;
+        buffer.append_uint(value, g_d08, g_d0c);
+    }
+    e.append_buffer(buffer);
+}
+
 void Network_manager::get_make_module_sound_event(MPL_event &e, int const &a, int const &b, int const &c,
                                                   rglVec3 const &v, float const &f, int const &g)
 {

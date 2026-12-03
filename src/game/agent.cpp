@@ -31,7 +31,9 @@ struct Module_ini_options
     int field_18c; // 0x18c nonzero: weapon proficiency slows movement while aiming
     int field_190; // 0x190 nonzero: alternative athletics/agility speed formula
     int field_194; // 0x194
-    char pad_198[0x1d4 - 0x198];
+    char pad_198[0x1b4 - 0x198];
+    int field_1b4; // 0x1b4 nonzero: tighter turn limit while thrusting
+    char pad_1b8[0x1d4 - 0x1b8];
     int field_1d4; // 0x1d4 nonzero: on foot, only agents with bit 0 of 0x134 attack
     char pad_1d8[0x1e0 - 0x1d8];
     int field_1e0;   // 0x1e0 nonzero: held defend directions stick longer in some modes
@@ -4037,6 +4039,112 @@ void Agent::set_wielded_item(const int &hand, const int &slot)
         basic_game.trigger_params[0] = no;
         run_mission_triggers(-57);
     }
+}
+
+// Plays the parry recovery for the current defend action after blocking
+// a blow, or a crushed-through stagger when the attack is much stronger
+// than the defending weapon can take, and stuns the agent briefly.
+// WBRE_EQUIV _ZN5Agent14register_parryERK4BlowRK10Attack_recRKiRKf: switch tables written as arithmetic; block layout differs
+void Agent::register_parry(const Blow &blow, const Attack_rec &attack, const int &defend_kind, const float &)
+{
+    float d = (blow.damage_type == 2 ? 1.5f : 1.0f) * attack.speed;
+    if (blow.item_kind >= 0)
+    {
+        const Item_kind &k = item_kinds[blow.item_kind];
+        unsigned long long props = k.properties;
+        int type = props & 0xff;
+        if (type == 3)
+            d *= 1.4f;
+        else if (type == 4)
+            d *= 1.3f;
+        if (attack.dir == 3)
+        {
+            if (props & 0x20000000000000ull)
+                d = 0.0f;
+            else
+                d += d;
+        }
+        else if (attack.dir == 0)
+            d = 0.0f;
+        d = d * ((k.weight + 1.0f) * 0.5f) * attack.speed;
+    }
+    float x = attack.hit_pos;
+    float strength;
+    if (0.5f > x)
+    {
+        x += 1.0f;
+        goto band;
+    }
+    if (0.6f > x)
+        strength = d * 1.5f;
+    else if (1.1f > x)
+    {
+        x = (1.1f - x) * 0.6f + 1.2f;
+        goto band;
+    }
+    else
+        strength = d * 1.2f;
+    goto weapon;
+band:
+    strength = 0.0f;
+    if (!(1.0f > x))
+    {
+        if (!(x >= 2.0f))
+        {
+            if (!(1.2f > x))
+                strength = d * x;
+        }
+        else
+            strength = d + d;
+    }
+weapon:
+    float resist;
+    int w = get_weapon_item(1).item_id;
+    if (w < 0)
+        w = get_weapon_item(0).item_id;
+    if (w < 0)
+        resist = 1.0f;
+    else
+    {
+        const Item_kind &k = item_kinds[w];
+        int type = (unsigned char)k.properties;
+        if (type == 7)
+            resist = (k.weight * 0.3f + 1.0f + (float)k.missile_len * 0.01f * 0.7f) * 1.8f;
+        else
+        {
+            float q = 100.0f / (float)k.speed_rating;
+            resist = (k.weight + 1.0f) * 0.5f * q * q * 1.5f;
+            if (type == 3)
+                resist *= 1.3f;
+            else if (type == 4)
+                resist *= 1.5f;
+        }
+    }
+    int a = parry_action;
+    int base;
+    if ((unsigned)(a - 0x136) < 2)
+        base = 0x136;
+    else if (a >= 0x13f && a <= 0x17c && (a - 0x13f) % 5 < 2)
+        base = a - (a - 0x13f) % 5;
+    else
+        return;
+    int stun;
+    int action;
+    if (attack.can_crush && defend_kind == 5 && strength / resist > 2.0f)
+    {
+        action = base + 4;
+        stun = 2;
+    }
+    else
+    {
+        action = base + 2;
+        if ((unsigned)(defend_kind - 5) > 1)
+            return;
+        stun = 0;
+    }
+    int channel = 1;
+    set_action_channel(channel, action);
+    add_stun((float)stun * 0.25f + 0.02f);
 }
 
 // Decays the look turning rate and picks the standing action for the

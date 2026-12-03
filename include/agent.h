@@ -147,6 +147,17 @@ struct Blow
     int kill_info;            // 0x84 how the kill is shown in the kill messages (weapon icon)
 };
 
+// A melee attack being traced against defenders (partial).
+struct Attack_rec
+{
+    int dir;                  // 0x00 attack direction: 0 thrust, 1 right, 2 left, 3 overhead
+    char pad_4[0x10 - 0x4];   // 0x04
+    float speed;              // 0x10 swing speed factor
+    float hit_pos;            // 0x14 where along the swing it connected (0.5..1.1 sweet spot)
+    char pad_18[0x1c - 0x18]; // 0x18
+    int can_crush;            // 0x1c nonzero: a strong enough blow breaks through the parry
+};
+
 class rglBody_part;
 class rglCapsule;
 
@@ -396,6 +407,7 @@ class Agent
                     const int &priority, const rglVec3 &pos, const float &pitch);
     void make_voice(const bool &flag, const int &voice);
     void add_stun(float);
+    void register_parry(const Blow &blow, const Attack_rec &attack, const int &defend_kind, const float &dt);
     int is_attack_blocked_action(const int &action) const;
     int get_default_class() const;
     void clear_special_class();
@@ -552,7 +564,8 @@ class Agent
   public:
     float height_scale; // 0x02c0
   private:
-    char pad_2c4[0x2d0 - 0x2c4]; // 0x02c4
+    char pad_2c4[0x2cc - 0x2c4]; // 0x02c4
+    float turn_blend;            // 0x02cc 0..0.5: how much of the turn step tracks the timestep
 
   public:
     int troop_no; // 0x02d0 (read by the file-static class helpers)
@@ -585,7 +598,9 @@ class Agent
     rglQuad *ground_quad; // 0x0370 quad the agent stands on
 
   private:
-    char pad_378[0x7f0 - 0x378]; // 0x0378
+    char pad_378[0x37c - 0x378]; // 0x0378
+    float turn_rate_limit;       // 0x037c smoothed maximum turning speed (rad/s)
+    char pad_380[0x7f0 - 0x380]; // 0x0380
 
   public:
     void *physics_entity; // 0x07f0
@@ -675,7 +690,8 @@ class Agent
     char pad_91fc[0x9200 - 0x91fc]; // 0x91fc
     rglVec3 vel;                    // 0x9200
     rglVec3 pos_vel;                // 0x9210
-    char pad_9220[0x9234 - 0x9220]; // 0x9220
+    char pad_9220[0x9230 - 0x9220]; // 0x9220
+    float turn_accum;               // 0x9230 recent turning, decaying
     int ride_rotation_kind;         // 0x9234 bits 12-15 of the riding action id
     float body_rotation;            // 0x9238 upper body yaw relative to the movement direction
     bool body_rotation_active;      // 0x923c still turning towards the target

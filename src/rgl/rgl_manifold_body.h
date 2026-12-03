@@ -15,11 +15,15 @@ struct rglBm_face
     char pad_8[24];
 };
 
+class rglIO_Stream;
+
 class rglManifold_body : public rglBody_part
 {
   public:
     rglManifold_body() {}
     ~rglManifold_body() {}
+
+    static void skip_reading(rglIO_Stream &stream);
 
     virtual int body_type() const
     {

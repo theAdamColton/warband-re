@@ -5,6 +5,8 @@
 
 #include "rgl_body_part.h"
 
+class rglIO_Stream;
+
 class rglComposite_body : public rglBody_part
 {
   public:
@@ -90,6 +92,8 @@ class rglComposite_body : public rglBody_part
         }
         refresh_min_max();
     }
+
+    static void skip_reading(rglIO_Stream &stream);
 
   private:
     rglBody_part **parts_; // 0x050

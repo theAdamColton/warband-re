@@ -3,11 +3,19 @@
 #ifndef WBRE_RGL_SCROLLABLE_WIDGET_H
 #define WBRE_RGL_SCROLLABLE_WIDGET_H
 
+#include <vector>
+
 #include "rgl_container_widget.h"
 #include "rgl_entity.h"
 #include "rgl_widget.h"
 
 #include "../../include/rgl_window_manager.h"
+
+class rglTable_row
+{
+  public:
+    void set_selected(bool const &selected);
+};
 
 class rglScrollable_widget : public rglWidget_base
 {
@@ -58,6 +66,14 @@ class rglTable_widget : public rglContainer_widget
         return 0xd;
     }
 
+    // WBRE_EQUIV _ZN15rglTable_widget11set_value_iEi: register allocation differs (target uses rbp for this, rbx for counter with add; ours uses r12 for this, rcx for counter with lea+mov); semantics identical
+    virtual void set_value_i(int v)
+    {
+        value_i = v;
+        for (unsigned i = 0; i < f_1770.size(); ++i)
+            f_1770[i]->set_selected(i == v);
+    }
+
     void scroll_up_down(int const &dy)
     {
         rglScrollable_widget *sw = f_3d0;
@@ -82,6 +98,8 @@ class rglTable_widget : public rglContainer_widget
   private:
     char pad_3c8[0x3d0 - 0x3c8];
     rglScrollable_widget *f_3d0; // 0x3d0
+    char pad_3d8[0x1770 - 0x3d8];
+    std::vector<rglTable_row *> f_1770; // 0x1770
 };
 
 class rglScrollbar_widget : public rglWidget_base

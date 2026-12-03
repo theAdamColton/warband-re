@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "rgl_container_widget.h"
+#include "../../include/rgl_window_manager.h"
 
 class rglMesh;
 
@@ -26,7 +27,30 @@ class rglListbox : public rglContainer_widget
         child_meshes_valid = false;
     }
 
-    virtual bool handle_event(rglWindow_event e);
+    // WBRE_EQUIV _ZN10rglListbox12handle_eventE15rglWindow_event: same logic; GCC schedules the reverse
+    // scan differently (reloads the children begin pointer at the loop head instead of retaining it on
+    // the flags-skipped path) and picks different callee-saved registers for this/index.
+    virtual bool handle_event(rglWindow_event e)
+    {
+        if (e != (rglWindow_event)8)
+        {
+            for (int i = (int)m_children.size() - 1; i >= 0; i--)
+            {
+                if (m_children[i]->flags & 3)
+                    continue;
+                if (!is_over_widget(m_children[i], rgl_window_manager.m_mouse_pos))
+                    continue;
+                if (!m_children[i]->handle_event(e))
+                    continue;
+                value_i = i;
+                add_event((rglWindow_event)0x10000);
+                break;
+            }
+        }
+        for (int i = 0; i < (int)m_children.size(); i++)
+            m_children[i]->set_value_i(i == value_i ? 1 : 0);
+        return true;
+    }
     virtual void set_value_i(int v);
     virtual void add_item(const rglString &text)
     {

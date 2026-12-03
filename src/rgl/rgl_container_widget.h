@@ -88,7 +88,7 @@ class rglContainer_widget : public rglWidget_base
     }
     virtual void insert_child(rglWidget_base *child, const int &index);
     virtual void remove_child(rglWidget_base *child, const bool &flag);
-    virtual bool is_over_widget(const rglWidget_base *child, unsigned int pos);
+    virtual bool is_over_widget(const rglWidget_base *child, const rglVec2 &pos);
 
     char pad_314[0x318 - 0x314];
     rglString m_318;                          // 0x318

@@ -70,7 +70,8 @@ struct rglWindow_manager
 
     std::vector<rglPopup *> m_popups; // 0x00
     rglWidget_base *m_18;             // 0x18 focused widget
-    char pad_20[0x26c - 0x20];
+    rglVec2 m_mouse_pos;              // 0x20
+    char pad_28[0x26c - 0x28];
     int m_26c; // 0x26c
     char pad_270[0xc00 - 0x270];
     float m_c00;         // 0xc00

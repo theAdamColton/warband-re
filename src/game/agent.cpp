@@ -1057,6 +1057,12 @@ const Item *Agent::get_weapon_item_ref(int hand) const
     return item;
 }
 
+// WBRE_EQUIV _ZN5Agent19get_weapon_item_refEi: GCC inlines the const overload here (the target tail-jumps to it)
+const Item *Agent::get_weapon_item_ref(int hand)
+{
+    return static_cast<const Agent *>(this)->get_weapon_item_ref(hand);
+}
+
 // WBRE_EQUIV _ZNK5Agent15get_weapon_itemEi: only the inlined get_weapon_item_ref address form differs ((slot + 0x134) * 8 + 4 vs +0x9a0)
 // The item in a hand; for a slot in alternate mode, the item's alternative
 // kind (the next item kind). item_id is -1 when the hand is empty.

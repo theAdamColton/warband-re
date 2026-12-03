@@ -101,11 +101,15 @@ class CD3DApplication
     char _pad_3c[0x96 - 0x3c]; // 0x3c
     char _pad_96[1];           // 0x96
     char _pad_97[0xf0 - 0x97]; // 0x97
-    int m_f0;                  // 0xf0
-    int m_f4;                  // 0xf4
-    char _pad_f8[1];           // 0xf8
-    char _pad_f9[1];           // 0xf9
-    char _pad_fa[6];           // 0xfa
+
+  protected:
+    int m_f0; // 0xf0
+    int m_f4; // 0xf4
+
+  private:
+    char _pad_f8[1]; // 0xf8
+    char _pad_f9[1]; // 0xf9
+    char _pad_fa[6]; // 0xfa
 };
 
 #endif

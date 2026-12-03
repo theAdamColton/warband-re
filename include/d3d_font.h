@@ -3,11 +3,11 @@
 
 #include "../src/rgl/rgl_string.h"
 
+using int64_t = long;
+
 class CD3DFont
 {
     unsigned int _count; // 0x00
-
-  public:
     struct Entry
     {
         rglString _text; // 0x00 (0x98 bytes)
@@ -18,8 +18,13 @@ class CD3DFont
     };
 
     Entry _entries[4096]; // 0x08
+    int64_t _a8008;
+    int64_t _a8010;
+    int64_t _a8018;
 
   public:
+    CD3DFont() : _a8008(0), _a8010(0), _a8018(0) {}
+
     void BeginRendering(bool const &b);
     void EndRendering();
     bool RestoreDeviceObjects();

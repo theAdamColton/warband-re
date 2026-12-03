@@ -17,6 +17,7 @@ extern neosmart::neosmart_event_t_ *hEvent_directx;
 class CMyD3DApplication : public CD3DApplication
 {
   public:
+    CMyD3DApplication();
     int FindBestFullscreenMode(bool, bool);
     bool OneTimeSceneInit();
     bool Render();

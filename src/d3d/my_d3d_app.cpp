@@ -16,6 +16,16 @@ extern rglOpenGL_effect *g_pEffect;
 // WBRE_WIP _ZN17CMyD3DApplicationD1Ev: destructor requires member layout
 // WBRE_WIP _ZN17CMyD3DApplicationD2Ev: destructor requires member layout
 
+extern int rgl_HLSL_mode;
+
+CMyD3DApplication::CMyD3DApplication()
+{
+    m_f0 = 400;
+    m_f4 = 300;
+    m_100 = new CD3DFont();
+    rgl_HLSL_mode = 1;
+}
+
 CMyD3DApplication application;
 
 void CMyD3DApplication::launch_game() {}

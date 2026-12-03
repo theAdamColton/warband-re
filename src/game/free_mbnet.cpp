@@ -50,6 +50,17 @@ extern "C"
         addr->s_addr = *(in_addr_t *)*he->h_addr_list;
         return 0;
     }
+
+    int mbnet_address_get_host(in_addr_t *addr, char *buf, size_t len)
+    {
+        char in[4];
+        *(in_addr_t *)in = *addr;
+        struct hostent *he = gethostbyaddr(in, 4, AF_INET);
+        if (he == nullptr)
+            return mbnet_address_get_host_ip(addr, buf, len);
+        strncpy(buf, he->h_name, len);
+        return 0;
+    }
 }
 
 int mbnet_socket_create_tcp(const MBNetAddress *);

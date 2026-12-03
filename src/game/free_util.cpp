@@ -82,14 +82,17 @@ float get_rotational_nearest(const float &a, const float &b, const float &c)
     return db < dc ? b : c;
 }
 
-extern "C" _IO_FILE *fcaseopen(const char *name, const char *mode)
+_IO_FILE *fcaseopen(const char *name, const char *mode)
 {
     char buf[0x808];
     _IO_FILE *f = fopen(name, mode);
-    if (!f && name)
+    if (!f)
     {
-        if (casepath(name, buf))
-            f = fopen(buf, mode);
+        if (name)
+        {
+            if (casepath(name, buf))
+                f = fopen(buf, mode);
+        }
     }
     return f;
 }

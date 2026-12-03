@@ -77,7 +77,15 @@ class rglContainer_widget : public rglWidget_base
                 delete *it;
         m_children.clear();
     }
-    virtual void add_child(rglWidget_base *child);
+    // WBRE_EQUIV _ZN19rglContainer_widget9add_childEP14rglWidget_base: same semantics, but
+    // with update_child's body visible GCC speculatively inlines it instead of the original
+    // plain indirect call (the real TU had derived update_child overrides out of view).
+    virtual void add_child(rglWidget_base *child)
+    {
+        m_children.push_back(child);
+        child->parent = this;
+        update_child(child);
+    }
     virtual void insert_child(rglWidget_base *child, const int &index);
     virtual void remove_child(rglWidget_base *child, const bool &flag);
     virtual bool is_over_widget(const rglWidget_base *child, unsigned int pos);

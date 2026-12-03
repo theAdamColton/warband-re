@@ -63,8 +63,8 @@ class rglString
     void read_file(struct _IO_FILE *file, unsigned int count);
     void insert(int pos, const rglString &other);
     void insert(int pos, const char &c);
-    void remove(const int &start, const int &count);
-    void replace(const char &c, const rglString &other);
+    void remove(const int &start, const int &end);
+    rglString replace(const char &c, const rglString &other);
     void replace_new_line_codes_with_new_lines();
     void get_extension(rglString &out, char c) const;
     void get_no_extension(rglString &out, char c) const;

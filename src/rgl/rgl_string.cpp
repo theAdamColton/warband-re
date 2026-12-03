@@ -310,6 +310,21 @@ bool rglString::has_more_tokens()
     return false;
 }
 
+void rglString::get_front_str(rglString &front, const unsigned int &count)
+{
+    unsigned int n = count;
+    int newlen = length + n;
+    if (newlen != 0)
+    {
+        ensure_length_impl(newlen);
+        n = count;
+    }
+    memcpy(data + length, front.data + front.cursor, n);
+    front.cursor += n;
+    length = newlen;
+    data[newlen] = 0;
+}
+
 void rglString::push_back(const void *src, unsigned int count)
 {
     int len = length;
@@ -359,6 +374,112 @@ void rglString::capitalize_initial()
     unsigned char c = data[0];
     if (c >= 'a' && c <= 'z')
         data[0] = c - ('a' - 'A');
+}
+
+int rglString::search_char(const char &c, int start) const
+{
+    for (int i = start; i < length; i++)
+        if (data[i] == c)
+            return i;
+    return -1;
+}
+
+void rglString::move_cursor_to_next_char(const char &c)
+{
+    for (int i = cursor; i < length; i++)
+        if (data[i] == c)
+        {
+            cursor = i;
+            return;
+        }
+    cursor = length;
+}
+
+int rglString::search_char_reverse(const char &c, int start, int end) const
+{
+    for (int i = (end == -1 ? length : end) - 1; i >= start; i--)
+        if (data[i] == c)
+            return i;
+    return -1;
+}
+
+void rglString::insert(int pos, const rglString &other)
+{
+    rglString tail;
+    for (int i = pos; i < length; i++)
+        tail.append(data[i]);
+    length = pos;
+    append(other);
+    append(tail);
+}
+
+void rglString::insert(int pos, const char &c)
+{
+    rglString tail;
+    for (int i = pos; i < length; i++)
+        tail.append(data[i]);
+    length = pos;
+    append(c);
+    append(tail);
+}
+
+rglString rglString::get_substring(const int &start, const int &end) const
+{
+    rglString r;
+    for (int i = start; i < end && i < length; i++)
+        r.append(data[i]);
+    return r;
+}
+
+// Cuts [start, end) out of the string.
+void rglString::remove(const int &start, const int &end)
+{
+    rglString tail;
+    for (int i = end; i < length; i++)
+        tail.append(data[i]);
+    length = start;
+    append(tail);
+}
+
+// A copy with every c replaced by other.
+rglString rglString::replace(const char &c, const rglString &other)
+{
+    rglString r;
+    for (int i = 0; i < length; i++)
+    {
+        if (data[i] == c)
+            r.append(other);
+        else
+            r.append(data[i]);
+    }
+    return r;
+}
+
+// Turns the two-character escapes \n and \r into the characters themselves.
+void rglString::replace_new_line_codes_with_new_lines()
+{
+    int j = 0;
+    int i = 0;
+    for (; j < length - 1; j++, i++)
+    {
+        char ch = data[i];
+        if (ch == '\\' && data[i + 1] == 'n')
+        {
+            data[j] = '\n';
+            i++;
+            length--;
+        }
+        else if (ch == '\\' && data[i + 1] == 'r')
+        {
+            data[j] = '\r';
+            i++;
+            length--;
+        }
+        else
+            data[j] = ch;
+    }
+    data[j] = data[i];
+    data[j + 1] = 0;
 }
 
 // Index of the last c, or length if absent.

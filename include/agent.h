@@ -504,6 +504,7 @@ class Agent
             break;
         }
     }
+    void add_agent_offer(const int &agent_no, const float &duration);
     void check_cheer();
     float calculate_encumberance() const;
     int get_number_of_enemies_following();
@@ -681,7 +682,9 @@ class Agent
     char pad_144[0x148 - 0x144];      // 0x0144
     long long integrate_msec;         // 0x0148 rgl_cur_msec value at last update
     int field_150;                    // 0x0150 reset to -1 when knocked down
-    char pad_154[0x188 - 0x154];      // 0x0154
+    char pad_154[0x158 - 0x154];      // 0x0154
+    std::vector<int> offer_agents;    // 0x0158 agents this agent has made an offer to
+    std::vector<float> offer_expiry;  // 0x0170 when each offer lapses (rgl_cur_msec[2] seconds)
     bool has_relation_overrides;      // 0x0188
     std::vector<int> relation_agents; // 0x0190 agents with an overridden relation
     std::vector<int> relations;       // 0x01a8 their relation (-1 enemy, 0 neutral, 1 friend)
@@ -889,6 +892,7 @@ class Agent
 };
 
 extern int rgl_HLSL_mode;
+extern unsigned long rgl_cur_msec[5]; // per timer type
 
 // WBRE_WIP _ZN5Agent23reset_sword_motion_blurEv: the slot + 9 add is sunk past the second get_wielded_item call (target computes it before, in ebx) and this/idx registers swap
 // Clears the motion-blur state of the right-hand weapon's meshes (first mesh
@@ -951,6 +955,37 @@ inline void Agent::throw_kick()
 done:
     int hand = 0;
     set_action_channel(hand, action);
+}
+
+// WBRE_EQUIV _ZN5Agent15add_agent_offerERKiRKf: the target pushes agent_no through _M_emplace_back_aux<int> and walks the two vectors with pointers (495 vs 398 bytes)
+// Records an offer to agent_no lasting duration seconds (0: practically
+// forever), refreshing an existing offer or reusing a lapsed slot.
+inline void Agent::add_agent_offer(const int &agent_no, const float &duration)
+{
+    float now = (float)(long)rgl_cur_msec[2] / 100000.0f;
+    bool found = false;
+    for (size_t i = 0; i < offer_agents.size(); i++)
+    {
+        if (offer_expiry[i] < now)
+        {
+            if (offer_agents[i] != agent_no)
+            {
+                offer_agents[i] = agent_no;
+                offer_expiry[i] = (duration == 0.0f ? 100000.0f : duration) + now;
+                found = true;
+                continue;
+            }
+        }
+        else if (offer_agents[i] != agent_no)
+            continue;
+        float t = (duration == 0.0f ? 100000.0f : duration) + now;
+        found = true;
+        offer_expiry[i] = t > offer_expiry[i] ? t : offer_expiry[i];
+    }
+    if (found)
+        return;
+    offer_agents.push_back(agent_no);
+    offer_expiry.push_back((duration == 0.0f ? 100000.0f : duration) + now);
 }
 
 #endif

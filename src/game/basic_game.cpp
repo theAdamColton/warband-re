@@ -126,6 +126,33 @@ void Basic_game::fill_personal_screenshots_filename(char *buf, int const &size)
     rgl_snprintf(buf, 260, "%s/.mbwarband/%s/Screenshots/%s", home, m_0.char_p(), base);
 }
 
+void Basic_game::fill_personal_characters_filename(char *buf, const int &i)
+{
+    char home[260];
+    __strcpy_chk(home, getenv("HOME"), 260);
+
+    char base[260];
+    rgl_snprintf(base, sizeof(base), "%s/.mbwarband/%s Characters", home, m_0.char_p());
+
+    char path[260];
+    __strcpy_chk(path, base, 260);
+
+    char mkdir_buf[260] = "";
+    const char *sep = "/";
+    char *token = strtok(path, sep);
+    while (token)
+    {
+        __strcat_chk(mkdir_buf, sep, 260);
+        __strcat_chk(mkdir_buf, token, 260);
+        mkdir(mkdir_buf, 0777);
+        (void)strerror(errno);
+        token = strtok(NULL, sep);
+    }
+
+    rgl_snprintf(base, sizeof(base), "%s", buf);
+    rgl_snprintf(buf, 260, "%s/.mbwarband/%s Characters/%s", home, m_0.char_p(), base);
+}
+
 void Basic_game::fill_character_filename_old(char *buf, const int &i)
 {
     fill_personal_characters_filename(buf, i);

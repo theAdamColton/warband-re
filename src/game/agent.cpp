@@ -3958,7 +3958,10 @@ static inline void run_mission_triggers(int event)
             if (!(-0.1f >= v))
                 continue;
             float f = floorf(v);
-            int id = v - f <= 0.5f ? (int)f : (int)f + 1;
+            int i = (int)f;
+            int id = i + 1;
+            if (v - f <= 0.5f)
+                id = i;
             if (id != event)
                 continue;
             if (t.conditions.run(id))
@@ -4209,6 +4212,33 @@ void Agent::set_aisb(int state)
     if ((unsigned)(state - 4) < 11)
         duration = ai_state_durations[state - 4];
     ai_state_timer = ((float)(vc_rand() % 15817) / 15817.0f * 0.5f + 0.75f) * duration;
+}
+
+// WBRE_EQUIV _ZN5Agent26set_foot_action_for_clientEv: body-frame product scheduling and branch layout differ
+// Picks the foot (walk or ride) animation of an agent driven by the
+// network: the local player's agent uses its own movement input, others
+// their reported velocity in the body frame.
+void Agent::set_foot_action_for_client()
+{
+    if (type != 0)
+        return;
+    if (horse_agent_no != -1)
+    {
+        set_human_ride_animation();
+        return;
+    }
+    if (no == cur_mission->player_agent_no)
+    {
+        set_human_walk_animation((const rglVec2 &)kick_vel_x, walk_anim_speed);
+        return;
+    }
+    const rglVec3 &v = client_velocity;
+    rglVec3 l;
+    l.x = v.x * body_dir.x + v.y * body_dir.y + v.z * body_dir.z;
+    l.y = v.x * body_fwd.x + v.y * body_fwd.y + v.z * body_fwd.z;
+    l.z = v.x * body_up.x + v.y * body_up.y + v.z * body_up.z;
+    if (l.x + l.y + l.z < 1000.0f)
+        set_human_walk_animation((const rglVec2 &)l, walk_anim_speed);
 }
 
 // One physics step: gravity (unless a pending integrate is due), velocity

@@ -457,6 +457,8 @@ class Agent
     void try_equip_weapon(const int &slot);
     void set_currently_being_used_item_id(const int &id);
     void set_aisb(int state);
+    void set_foot_action_for_client();
+    void set_human_walk_animation(const rglVec2 &vel, const float &speed);
     void auto_select_weapon_mode();
     void update_weapons_if_necessary(const int *wielded);
     void do_dynamics_havok(const float &dt, const bool &flag);
@@ -686,7 +688,8 @@ class Agent
     int next_attack_dir;            // 0x90d4
     char pad_90d8[0x90e4 - 0x90d8]; // 0x90d8
     int reload_action;              // 0x90e4
-    char pad_90e8[0x9140 - 0x90e8]; // 0x90e8
+    char pad_90e8[0x9130 - 0x90e8]; // 0x90e8
+    rglVec3 client_velocity;        // 0x9130 velocity reported for a client-side agent
     int last_blow_valid;            // 0x9140 nonzero: a blow has been stored
     char pad_9144[4];               // 0x9144
     Blow last_blow;                 // 0x9148
@@ -721,7 +724,9 @@ class Agent
     char pad_9388[0x93a0 - 0x9388]; // 0x9388
     int voice_channel_a;            // 0x93a0 FMOD channel index of voice sound A (-1 none)
     int voice_channel_b;            // 0x93a4 FMOD channel index of voice sound B (-1 none)
-    char pad_93a8[0x9454 - 0x93a8]; // 0x93a8
+    char pad_93a8[0x9434 - 0x93a8]; // 0x93a8
+    float walk_anim_speed;          // 0x9434
+    char pad_9438[0x9454 - 0x9438]; // 0x9438
     float body_rotation_min;        // 0x9454
     float body_rotation_max;        // 0x9458
     char pad_945c[0x9470 - 0x945c]; // 0x945c

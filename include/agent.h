@@ -198,6 +198,7 @@ class Agent
     void clear_agent_special_classes_with_leader();
     int get_immediate_enemy() const;
     int get_attacker_agent() const;
+    int get_defend_movement_flag(const int &block_mode) const;
     void set_wielded_item(const int &hand, const int &slot);
     void update_weapons();
     void sheath_weapons();

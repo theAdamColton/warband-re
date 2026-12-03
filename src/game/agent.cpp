@@ -13,6 +13,7 @@
 #include <math.h>
 
 #include "../rgl/rgl_gl_common.h"
+#include "../rgl/rgl_keys.h"
 
 // External game state and helper classes touched by set_action_channel; the
 // originals live in other translation units. Minimal layouts here are enough
@@ -116,6 +117,8 @@ struct Network_manager
 {
     char pad_0[4];
     float dead_camera_time; // 0x4 seconds the camera may stay on a dead agent (4)
+    char pad_8[0x14 - 0x8];
+    int disallow_auto_block; // 0x14 server option: no automatic blocking in multiplayer
 
   public:
     void get_add_stun_event(MPL_event &event, const float &duration);
@@ -1502,6 +1505,68 @@ int Agent::get_attacker_agent() const
         }
     }
     return best;
+}
+
+// Block direction flag (0x2000 up, 0x4000 left, 0x8000 down, 0x10000 none
+// or right) for the given block control mode: automatic (0) blocks against
+// the current attacker's swing, mouse modes (1-2) use this frame's mouse
+// movement, key mode (3) the last direction key pressed. Multiplayer servers
+// may disallow automatic blocking, which then falls back to the mouse.
+// WBRE_EQUIV _ZNK5Agent24get_defend_movement_flagERKi: get_attack_action_info is inlined here but called (with a stack guard) in the target; branch layout differs
+int Agent::get_defend_movement_flag(const int &block_mode) const
+{
+    if (block_mode == 0)
+    {
+        if (basic_game.mode == 0 || network_manager.disallow_auto_block == 0)
+        {
+            int attacker = get_attacker_agent();
+            if (attacker != -1)
+            {
+                const Agent &other = cur_mission->agents[attacker];
+                int which = 0;
+                int kind = 0;
+                if (other.action_slot[1].state >= 0)
+                {
+                    get_attack_action_info(other.action_slot[1].state, which, kind);
+                    if ((unsigned)which < 2)
+                    {
+                        if (kind == 2)
+                            return 0x2000;
+                        if (kind == 1)
+                            return 0x4000;
+                        if (kind == 3)
+                            return 0x8000;
+                    }
+                }
+            }
+            return 0x10000;
+        }
+    }
+    else if (block_mode >= 2)
+    {
+        switch (cur_mission->last_key_press)
+        {
+        case 0:
+            return 0x8000;
+        case 2:
+            return 0x4000;
+        case 3:
+            return 0x2000;
+        }
+        return 0x10000;
+    }
+    float dy = rgl_keys.mouse_dy * rgl_config.mouse_sensitivity;
+    if (rgl_config.invert_mouse_y)
+        dy = -dy;
+    if (dy < rgl_keys.mouse_dx)
+    {
+        if (-dy < rgl_keys.mouse_dx)
+            return 0x2000;
+        return 0x8000;
+    }
+    if (rgl_keys.mouse_dx < -dy)
+        return 0x4000;
+    return 0x10000;
 }
 
 // Hand mode for the walk/stand animations, from the item in hand 0: 0 if

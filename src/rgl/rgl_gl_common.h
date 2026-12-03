@@ -66,9 +66,15 @@ class rglConfig
     bool use_ondemand_textures() const;
     void write(_IO_FILE *f);
 
-    char pad_0[0x80];
+    char pad_0[0x1c];
+    int invert_mouse_y; // 0x1c
+    char pad_20[0x78 - 0x20];
+    int control_block_direction; // 0x78 0 auto, 1 mouse, 2 mouse (reversed), 3 keys
+    char pad_7c[0x80 - 0x7c];
     int lance_difficulty; // 0x80 options-window difficulty setting (0: easiest)
-    char pad_84[0xac - 0x84];
+    char pad_84[0x9c - 0x84];
+    float mouse_sensitivity; // 0x9c
+    char pad_a0[0xac - 0xa0];
     int m_0xac; // 0xac on-demand textures override (non-zero forces true)
     char pad_b0[0xc4 - 0xb0];
     int edit_mode; // 0xc4

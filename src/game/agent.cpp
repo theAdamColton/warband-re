@@ -3982,6 +3982,17 @@ static inline void run_mission_triggers(int event)
     }
 }
 
+// WBRE_EQUIV _ZN5Agent11issue_orderEi: trigger loop block layout and register allocation differ
+// Gives an order to the agent's selected groups and fires the mission
+// template's ti_on_order_issued triggers.
+void Agent::issue_order(int order)
+{
+    cur_mission->issue_order_to_group(no, order);
+    basic_game.trigger_params[0] = order;
+    basic_game.trigger_params[1] = no;
+    run_mission_triggers(-71);
+}
+
 // Knocks the agent down (or plays its struck animation when mounted),
 // fires the mission template's ti_on_agent_knocked_down triggers and
 // restores its hit points.

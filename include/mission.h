@@ -157,6 +157,7 @@ class Mission
 
     static bool use_true_random_faces;
 
+    void issue_order_to_group(const int &agent_no, const int &order);
     void set_player_horse_position_client(int agent_no);
     void set_player_position_client(int agent_no);
     void update_last_control_record_dt(const float &dt);

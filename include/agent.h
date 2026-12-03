@@ -479,6 +479,7 @@ class Agent
     void hide_head();
     void update_weapon_meshes();
     void refresh_meshes_and_encumbrance();
+    void issue_order(int order);
     void update_quiver_meshes();
     void register_blow(Blow &blow, const bool &flag);
     static FMOD_RESULT voice_callback(FMOD_CHANNEL *channel, FMOD_CHANNEL_CALLBACKTYPE type, void *ud1,

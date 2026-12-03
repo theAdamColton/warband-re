@@ -11,7 +11,13 @@
 #include "../rgl/rgl_capsule.h"
 #include "../rgl/rgl_scene.h"
 
-class rglIntersection;
+// Result of rgl_intersect_bodies.
+class rglIntersection
+{
+  public:
+    rglVec3 normal; // 0x00
+    char pad_10[0xa0 - 0x10];
+};
 int rgl_intersect_bodies(rglBody_part const *a, rglBody_part const *b, int count, rglIntersection *out);
 
 // Body that blocked the most recent agent_is_visible line-of-sight check.
@@ -389,4 +395,69 @@ rglVec3 Agent::get_current_velocity_vec() const
     if (input)
         return ((const rglMat3 &)body_dir).transform_to_parent(v);
     return v;
+}
+
+// Whether capsule cap touches one of our limbs' collision capsules (bones
+// from the last down). On a hit, narrows cap's segment down by bisection to
+// the part touching the limb and returns its middle in hit_pos, the
+// intersection normal in hit_normal and the bone in hit_bone.
+// WBRE_EQUIV _ZNK5Agent27check_collision_agent_limbsERK10rglCapsuleR7rglVec3S4_Ri: block layout of the inlined setup_frames and of the bisection loop exits (dist/count tests merged), hit_pos store widths and stack frame size (0x2e8 vs 0x278) differ
+bool Agent::check_collision_agent_limbs(const rglCapsule &cap, rglVec3 &hit_pos, rglVec3 &hit_normal,
+                                        int &hit_bone) const
+{
+    rglCapsule limb;
+    rglSkeleton_model_data *model = input->skeleton->model;
+    for (int bone = model->num_bones - 1; bone >= 0; bone--)
+    {
+        for (size_t i = 0; i < model->bones[bone].capsules.size(); i++)
+        {
+            const rglBone_capsule *c = model->bones[bone].capsules[i];
+            float scale = height_scale;
+            rglVec3 a = c->a * scale;
+            rglVec3 b = c->b * scale;
+            limb.world_a = a;
+            limb.world_b = b;
+            limb.radius = c->radius * scale;
+            rglSkeleton *sk = input->skeleton;
+            sk->setup_frames();
+            rglMatrix_frame f = frame.transform_to_parent(sk->bones[bone].frame);
+            limb.local_a = f.transform_to_parent(limb.world_a);
+            limb.local_b = f.transform_to_parent(limb.world_b);
+            rglIntersection isect;
+            if (rgl_intersect_bodies(&limb, &cap, 1, &isect))
+            {
+                rglCapsule part(cap.local_a, cap.local_b, cap.radius);
+                rglVec3 from = cap.local_a;
+                rglVec3 to = cap.local_b;
+                for (int n = 0; (to.x - from.x) * (to.x - from.x) + (to.y - from.y) * (to.y - from.y) +
+                                        (to.z - from.z) * (to.z - from.z) >
+                                    0.001f &&
+                                n < 20;
+                     n++)
+                {
+                    rglVec3 mid;
+                    mid.x = (to.x + from.x) * 0.5f;
+                    mid.y = (to.y + from.y) * 0.5f;
+                    mid.z = (to.z + from.z) * 0.5f;
+                    part.local_a = from;
+                    part.local_b = mid;
+                    part.radius = cap.radius;
+                    if (rgl_intersect_bodies(&limb, &part, 0, 0))
+                        to = mid;
+                    else
+                        from = mid;
+                }
+                rglVec3 p;
+                p.x = (from.x + to.x) * 0.5f;
+                p.y = (from.y + to.y) * 0.5f;
+                p.z = (from.z + to.z) * 0.5f;
+                p.w = 0.0f;
+                hit_pos = p;
+                hit_normal = isect.normal;
+                hit_bone = bone;
+                return true;
+            }
+        }
+    }
+    return false;
 }

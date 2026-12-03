@@ -65,13 +65,39 @@ struct rglBone
     char pad_224[0x248 - 0x224];
 };
 
+// Collision capsule of a skeleton bone, in the bone's frame (0x28 bytes).
+struct rglBone_capsule
+{
+    char pad_0[0x4];
+    rglVec3 a;    // 0x04
+    rglVec3 b;    // 0x14
+    float radius; // 0x24
+};
+
+// Bone of a skeleton model (0x1c0 bytes): its collision capsules.
+struct rglSkeleton_model_bone
+{
+    char pad_0[0x1a8];
+    std::vector<rglBone_capsule *> capsules; // 0x1a8
+};
+
+// The parts of a skeleton's model (rglSkeleton_model) used by the game.
+struct rglSkeleton_model_data
+{
+    char pad_0[0xac];
+    int num_bones; // 0xac
+    char pad_b0[0xb8 - 0xb0];
+    rglSkeleton_model_bone *bones; // 0xb8
+};
+
 // Minimal rglSkeleton: the bone array and the frames-valid flag.
 struct rglSkeleton
 {
     int num_bones; // 0x00
     char pad_4[0x8 - 0x4];
-    rglBone *bones; // 0x08
-    char pad_10[0x8c - 0x10];
+    rglBone *bones;                // 0x08
+    rglSkeleton_model_data *model; // 0x10
+    char pad_18[0x8c - 0x18];
     bool frames_valid; // 0x8c setup_frames() has run
     char pad_8d[0x90 - 0x8d];
     int field_90; // 0x90 cleared by setup_frames
@@ -116,6 +142,7 @@ struct Blow
 };
 
 class rglBody_part;
+class rglCapsule;
 
 // One entry of an agent's nearby-agent cache, kept sorted by distance; 0x38 bytes.
 struct Agent_cache_record
@@ -334,6 +361,8 @@ class Agent
     int get_number_of_enemies_following();
     void make_voice_sound(const bool &flag, const int &sound, bool alt_channel);
     rglVec3 get_current_velocity_vec() const;
+    bool check_collision_agent_limbs(const rglCapsule &cap, rglVec3 &hit_pos, rglVec3 &hit_normal,
+                                     int &hit_bone) const;
     void setup_sound_sample(const int &kind, const bool &flag);
     void make_splash_sound(float depth);
     void make_sound(const bool &flag, const int &sound, const int &priority, const float &pitch_variation);

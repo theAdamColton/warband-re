@@ -39,6 +39,16 @@ inline rglVec3 operator-(const rglVec3 &a, const rglVec3 &b)
     return r;
 }
 
+// The x/y/z parts scaled by s (w left unset).
+inline rglVec3 operator*(const rglVec3 &a, float s)
+{
+    rglVec3 r;
+    r.x = a.x * s;
+    r.y = a.y * s;
+    r.z = a.z * s;
+    return r;
+}
+
 // 3-row basis matrix (rows 0x10 apart), the rotation part of a frame.
 struct rglMat3
 {

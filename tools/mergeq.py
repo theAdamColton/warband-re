@@ -108,7 +108,8 @@ def gate(log: list[str], base: str | None) -> tuple[bool, set[str]]:
     """Run tools/gate.py in WT. Returns (passed, matched functions)."""
     out = Q / "gate.json"
     out.unlink(missing_ok=True)
-    cmd = ["uv", "run", "-q", "tools/gate.py", "--json", str(out), *(["--base", base] if base else [])]
+    jobs = os.environ.get("WBRE_JOBS", "6")
+    cmd = ["uv", "run", "-q", "tools/gate.py", "-j", jobs, "--json", str(out), *(["--base", base] if base else [])]
     r = subprocess.run(cmd, cwd=WT, capture_output=True, text=True, check=False, env=_wt_env())
     log += [f"$ {' '.join(cmd[3:5])}{' --base ' + base[:12] if base else ''}  (exit {r.returncode})"]
     log += [r.stdout.rstrip(), r.stderr.rstrip()]
@@ -202,8 +203,10 @@ def audit_equiv(st: dict, max_seconds: float = 10.0) -> None:
     ok, funcs = gate(log, master)
     lost = sorted(set(st["master_funcs"]) - funcs)
     if not ok or lost:
+        detail = "\n".join(log[-10:]).strip()
         print(
-            f"equiv audit: demotion kept uncommitted because gate would fail (ok={ok}, lost={lost})",
+            f"equiv audit: demotion kept uncommitted because gate would fail (ok={ok}, lost={lost})"
+            + (f"\n{detail}" if detail else ""),
             flush=True,
         )
         checkout(master)

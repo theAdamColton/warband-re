@@ -101,10 +101,24 @@ def includes(src: Path, flags: Sequence[str] = (), seen: set[Path] | None = None
     return seen
 
 
-def cache_key(src: Path, flags: list[str], salt: bytes) -> str:
-    h = hashlib.sha256(salt + "\0".join(flags).encode() + b"\0" + src.read_bytes())
+def cache_key(
+    src: Path, flags: list[str], salt: bytes, seeds_by_sym: dict[str, list[int]] | None = None
+) -> str:
+    src_bytes = src.read_bytes()
+    h = hashlib.sha256(salt + "\0".join(flags).encode() + b"\0" + src_bytes)
+    equiv_syms: set[str] = set()
+    if seeds_by_sym and b"WBRE_EQUIV" in src_bytes:
+        equiv_syms.update(lint_src.equiv_markers(src_bytes.decode("utf-8", errors="replace")))
     for inc in sorted(includes(src, flags)):
-        h.update(b"\0" + os.path.relpath(inc, src.parent).encode() + b"\0" + inc.read_bytes())
+        inc_bytes = inc.read_bytes()
+        h.update(b"\0" + os.path.relpath(inc, src.parent).encode() + b"\0" + inc_bytes)
+        if seeds_by_sym and b"WBRE_EQUIV" in inc_bytes:
+            equiv_syms.update(lint_src.equiv_markers(inc_bytes.decode("utf-8", errors="replace")))
+    if seeds_by_sym and equiv_syms:
+        for sym in sorted(equiv_syms):
+            seeds = seeds_by_sym.get(sym)
+            if seeds:
+                h.update(f"\0seed:{sym}:{','.join(hex(s) for s in seeds)}".encode())
     return h.hexdigest()[:32]
 
 
@@ -276,9 +290,8 @@ def main(argv: list[str] | None = None) -> int:
     units_path = wbre_config.DATA / "units.json"
     salt = GATE_VERSION + b"\0" + (ROOT / "tools" / "compare.py").read_bytes()
     salt += b"\0" + (ROOT / "tools" / "equiv.py").read_bytes()
-    if equiv.SEEDS_FILE.is_file():
-        salt += b"\0" + equiv.SEEDS_FILE.read_bytes()
     salt += b"\0" + hashlib.sha256(units_path.read_bytes()).digest()
+    seeds_by_sym = equiv.load_regression_seeds()
     if a.files:
         sources = [f.resolve() for f in a.files if f.suffix in CPP | STANDALONE]
     else:
@@ -286,7 +299,7 @@ def main(argv: list[str] | None = None) -> int:
     jobs = []
     for src in sources:
         flags = [*cfg["flags"]["src"], *build_wbre.tu_flags(cfg, src)]
-        jobs.append((src, flags, cache_key(src, flags, salt)))
+        jobs.append((src, flags, cache_key(src, flags, salt, seeds_by_sym)))
     todo = jobs if a.files else [j for j in jobs if not (CACHE / f"{j[2]}.json").exists()]
     results: dict[str, dict] = {}
     if todo:

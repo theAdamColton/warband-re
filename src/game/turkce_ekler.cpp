@@ -16,3 +16,13 @@ rglString TurkceEkler::ekle_iyelik1_tekil(const rglString &s)
         return "im";
     return i_ + "m";
 }
+
+rglString TurkceEkler::ekle_iyelik2_tekil(const rglString &s)
+{
+    rglString harf = sonHarf(s);
+    if (harfUnlu(harf))
+        return "n";
+    if (harfUnluInce(sonUnlu(s)))
+        return "in";
+    return i_ + "n";
+}

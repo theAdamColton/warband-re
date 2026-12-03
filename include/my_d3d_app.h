@@ -21,6 +21,8 @@ class CMyD3DApplication : public CD3DApplication
     bool OneTimeSceneInit();
     bool Render();
     bool FinalCleanup();
+    bool InvalidateDeviceObjects();
+    bool RestoreDeviceObjects();
     bool InvalidateDeviceObjects_Imp();
     bool RestoreDeviceObjects_Imp();
     bool DeleteDeviceObjects();

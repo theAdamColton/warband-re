@@ -20,6 +20,44 @@ CMyD3DApplication application;
 
 void CMyD3DApplication::launch_game() {}
 
+bool CMyD3DApplication::InvalidateDeviceObjects()
+{
+    using_call_vectors_cs.enter(true);
+    struct guard
+    {
+        ~guard()
+        {
+            using_call_vectors_cs.leave(true);
+        }
+    } g;
+    {
+        directx_thread_call call;
+        call.code = 0;
+        call.param = 0;
+        directx_calls.emplace_back(std::move(call));
+    }
+    return false;
+}
+
+bool CMyD3DApplication::RestoreDeviceObjects()
+{
+    using_call_vectors_cs.enter(true);
+    struct guard
+    {
+        ~guard()
+        {
+            using_call_vectors_cs.leave(true);
+        }
+    } g;
+    {
+        directx_thread_call call;
+        call.code = 1;
+        call.param = 0;
+        directx_calls.emplace_back(std::move(call));
+    }
+    return false;
+}
+
 int CMyD3DApplication::FindBestFullscreenMode(bool, bool)
 {
     return 1;

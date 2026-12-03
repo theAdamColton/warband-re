@@ -138,3 +138,90 @@ void Agent::fill_agent_cache()
             i++;
     }
 }
+
+// Picks the cached living enemy that is closest and has the fewest other
+// attackers; -1 when there is none.
+int Agent::select_nearest_cached_enemy()
+{
+    int best_no = -1;
+    float best = -100.0f;
+    for (int i = 0; i < num_ai_cache; i++)
+    {
+        Agent &enemy = cur_mission->agents[ai_cache[i].agent_no];
+        if (enemy.status == 1)
+        {
+            float dy = enemy.position.y - position.y;
+            float dx = enemy.position.x - position.x;
+            float dz = enemy.position.z - position.z;
+            float score = 100.0f / (sqrtf(dx * dx + dy * dy + dz * dz) + 0.5f);
+            score = score < 100.0f ? score : 100.0f;
+            score *= 1.0f / (cur_mission->agents[ai_cache[i].agent_no].num_attackers + 7.0f);
+            if (score > best)
+            {
+                best = score;
+                best_no = ai_cache[i].agent_no;
+            }
+        }
+    }
+    return best_no;
+}
+
+// Whether agent agent_no is a living agent that passes the filter flags
+// (1/2/4 reject enemies/friends/neutrals, 0x10/0x20 keep only/reject horses,
+// 0x200 only higher ids, 0x2000 must be visible, 0x1000 must be roughly in
+// front of us) and lies within max_dist (when max_dist >= 0). dist receives the
+// distance to it.
+// WBRE_EQUIV _ZN5Agent10test_agentEijfRf: target copies look_dir through a 16-byte stack temporary (adds a stack canary and spills); 642 vs 792 bytes
+bool Agent::test_agent(int agent_no, unsigned int flags, float max_dist, float &dist)
+{
+    Agent &other = cur_mission->agents[agent_no];
+    if (other.status != 1)
+        return false;
+    if ((flags & 1) && is_enemy(other))
+        return false;
+    if ((flags & 2) && is_friend(other))
+        return false;
+    if ((flags & 4) && is_neutral(other))
+        return false;
+    if ((flags & 0x10) && other.type != 1)
+        return false;
+    if ((flags & 0x20) && other.type == 1)
+        return false;
+    if (flags & 0x200)
+    {
+        if (other.no <= no)
+            return false;
+    }
+    else if (other.no == no)
+        return false;
+    if (horse_agent_no == other.no)
+        return false;
+    if ((flags & 0x2000) && !agent_is_visible(agent_no, 0))
+        return false;
+    rglVec3 to = other.position - position;
+    dist = to.normalize();
+    if (max_dist >= 0.0f && dist > max_dist)
+        return false;
+    if (flags & 0x1000)
+    {
+        rglVec3 look = look_dir;
+        return to.x * look.x + to.y * look.y + to.z * look.z >= -0.1f;
+    }
+    return true;
+}
+
+// Whether any agent passing test_agent within 300 m is visible to us.
+// WBRE_EQUIV _ZN5Agent15enemies_sightedEv: loop layout of the inlined stable-vector advance differs (target re-tests the bound at the loop head), 267 vs 253 bytes
+bool Agent::enemies_sighted()
+{
+    for (int i = cur_mission->agents.first(); i < cur_mission->agents.num;)
+    {
+        float dist;
+        if (test_agent(i, 0x26, 300.0f, dist) && agent_is_visible(i, 0))
+            return true;
+        i++;
+        while (i < cur_mission->agents.num && !cur_mission->agents[i].valid)
+            i++;
+    }
+    return false;
+}

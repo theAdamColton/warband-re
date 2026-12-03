@@ -146,6 +146,9 @@ class Agent
     void get_ai_eye(rglVec3 &pos, rglVec3 &dir) const;
     bool agent_is_visible(int agent_no, rglBody_part *obstacle);
     void fill_agent_cache();
+    int select_nearest_cached_enemy();
+    bool test_agent(int agent_no, unsigned int flags, float max_dist, float &dist);
+    bool enemies_sighted();
     void get_straight_velocity(rglVec2 &v) const;
     rglVec2 get_ideal_speed_human() const;
     void compute_body_rotation(float dt);
@@ -539,7 +542,9 @@ class Agent
     char pad_8c00[0x8c80 - 0x8c00];  // 0x8c00
     Agent_cache_record ai_cache[16]; // 0x8c80 nearby agents, nearest first
     int num_ai_cache;                // 0x9000
-    char pad_9004[0x909c - 0x9004];  // 0x9004
+    char pad_9004[0x9090 - 0x9004];  // 0x9004
+    int num_attackers;               // 0x9090
+    char pad_9094[0x909c - 0x9094];  // 0x9094
   public:
     int agent_class;                // 0x909c
     int field_90a0;                 // 0x90a0
@@ -580,9 +585,8 @@ class Agent
     float body_rotation_max;        // 0x9458
     char pad_945c[0x9474 - 0x945c]; // 0x945c
     float look_yaw_extra;           // 0x9474
-    char pad_9478[0x9480 - 0x9478]; // 0x9478
-    float look_pitch_extra;         // 0x9480
-    char pad_9484[0x9490 - 0x9484]; // 0x9484
+    rglVec3 look_dir;               // 0x9478 facing direction (z is the look pitch's sine)
+    char pad_9488[0x9490 - 0x9488]; // 0x9488
     unsigned long long agent_flags; // 0x9490 bit 40: no sprinting
     char pad_9498[0x94c0 - 0x9498]; // 0x9498 (sizeof(Agent): rglStable_vector stride)
 };

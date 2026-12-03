@@ -1333,7 +1333,7 @@ void Agent::compute_body_rotation(float dt)
             down = -0.5f;
             pitch_limit = -0.1f;
         }
-        if (asinf(look_pitch + look_pitch_extra) < pitch_limit)
+        if (asinf(look_pitch + look_dir.z) < pitch_limit)
         {
             float centre = cur_mission->agents[horse_agent_no].rider_yaw_offset;
             float lo = down + centre;

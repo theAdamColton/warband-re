@@ -23,7 +23,13 @@ class rglQuad
         return "face";
     }
     virtual void vf_6();
-    virtual void write(rglIO_Stream &stream) const;
+    virtual void write(rglIO_Stream &stream) const
+    {
+        stream << vertex_count;
+        for (int i = 0; i < vertex_count; i++)
+            stream << vertices[i];
+        stream << flags;
+    }
     virtual void vf_8();
     virtual void vf_9();
     virtual void vf_10();

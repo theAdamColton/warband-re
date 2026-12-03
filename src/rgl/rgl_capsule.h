@@ -65,8 +65,6 @@ class rglCapsule : public rglBody_part
         return r;
     }
 
-    // box_max_ not reconstructed yet (register allocation of the z/radius temporaries
-    // differs from the target: ours xmm3/xmm1 vs target xmm1/xmm3, 5 bytes).
     virtual rglVec3 box_max_();
 
     rglVec3 local_a; // 0x050 segment ends in the body's own frame

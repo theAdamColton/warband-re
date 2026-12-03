@@ -8,6 +8,7 @@
 #include "agent.h"
 #include "game.h"
 #include "rgl_containers.h"
+#include "rgl_random.h"
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_timer.h"
 
@@ -283,6 +284,45 @@ class Mission
                 i++;
         }
         return result;
+    }
+
+    // WBRE_EQUIV _ZN7Mission35shift_party_member_with_instance_noEPA32_iiiii: register allocation differs (target r12 for troop sign-extended, ours ebp zero-extended then sign-extended; shift loop scheduling; 219 vs 239 bytes), identical search/shift/random logic
+    // Shifts the member at `troop`'s instance_no slot left, fills the tail
+    // with a random value; when flag is set and the troop is not full, puts
+    // instance_no at the end.
+    void shift_party_member_with_instance_no(int (*members)[32], int party_id, int troop, int instance_no,
+                                             int flag)
+    {
+        Party &party = cur_game->parties[party_id];
+        if (troop >= 32)
+            return;
+        int count = party.stacks[troop].cur;
+        if (count <= 0)
+            return;
+        int *arr = members[troop];
+        int i = 0;
+        while (arr[i] != instance_no)
+        {
+            i++;
+            if (count <= i)
+                return;
+        }
+        if (i < 31)
+        {
+            do
+            {
+                arr[i] = arr[i + 1];
+                i++;
+            } while (i != 31);
+        }
+        vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+        arr[31] = (vc_rand_seed >> 0x10) & 0x7fff;
+        if (flag != 0)
+        {
+            count = party.stacks[troop].cur;
+            if (count < 32)
+                arr[count - 1] = instance_no;
+        }
     }
 
     // WBRE_EQUIV _ZN7Mission21get_mission_cam_colorEv: channel-blend register allocation and instruction scheduling differ; identical logic

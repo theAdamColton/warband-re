@@ -3985,6 +3985,76 @@ static inline void run_mission_triggers(int event)
 // WBRE_EQUIV _ZN5Agent11issue_orderEi: trigger loop block layout and register allocation differ
 // Gives an order to the agent's selected groups and fires the mission
 // template's ti_on_order_issued triggers.
+// WBRE_EQUIV _ZNK5Agent22get_weapon_mode_ratingEifbbRb: register allocation and block order differ
+float Agent::get_weapon_mode_rating(int mode, float dist, bool a, bool b, bool &keep) const
+{
+    keep = true;
+    float best = 0;
+    for (int i = 0; i < 4; i++)
+    {
+        const Item &item = item_slot[i];
+        if (item.item_id < 0)
+            continue;
+        const Item_kind &kind = item_kinds[item.item_id];
+        unsigned long long props = kind.properties;
+        unsigned int type = props & 0xff;
+        float q;
+        bool alt;
+        if (mode == 1)
+        {
+            if (type - 2 <= 2 && (props & 0x400000))
+            {
+                q = get_weapon_quality(item, dist, a, b);
+                alt = false;
+            }
+            else
+            {
+                if ((props & 0x20400000) != 0x20400000)
+                    continue;
+                if (type == 10)
+                {
+                    int ammo, max_ammo, spent;
+                    get_ammo_info(i, ammo, max_ammo, spent);
+                    if (ammo <= 0)
+                        continue;
+                }
+                Item next = item;
+                next.item_id++;
+                q = get_weapon_quality(next, dist, a, b);
+                alt = true;
+            }
+        }
+        else if (mode == 2)
+        {
+            if (!(type - 0x10 <= 1 || type - 8 <= 2))
+                continue;
+            int ammo, max_ammo, spent;
+            get_ammo_info(i, ammo, max_ammo, spent);
+            if (ammo <= 0)
+                continue;
+            if (type == 9 && (props & 0x100000) && horse_agent_no != -1)
+                continue;
+            q = get_weapon_quality(item, dist, a, b);
+            alt = false;
+        }
+        else if (type == 4 && mode == 3)
+        {
+            q = get_weapon_quality(item, dist, a, b);
+            alt = false;
+        }
+        else
+            continue;
+        if (q > best)
+        {
+            keep = wielded[0] == i && (alternate_mode[i] != 0) == alt;
+            best = q;
+        }
+    }
+    if (!keep && wielded[0] == preferred_weapon_slot && preferred_weapon_slot != -1)
+        keep = true;
+    return best;
+}
+
 void Agent::issue_order(int order)
 {
     cur_mission->issue_order_to_group(no, order);

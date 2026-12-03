@@ -473,6 +473,9 @@ class Agent
     void set_foot_action_for_client();
     void set_human_walk_animation(const rglVec2 &vel, const float &speed);
     void auto_select_weapon_mode();
+    void get_ammo_info(int slot, int &ammo, int &max_ammo, int &spent) const;
+    float get_weapon_quality(const Item &item, float dist, bool a, bool b) const;
+    float get_weapon_mode_rating(int mode, float dist, bool a, bool b, bool &keep) const;
     void update_weapons_if_necessary(const int *wielded);
     void do_dynamics_havok(const float &dt, const bool &flag);
     void show_head();
@@ -635,7 +638,9 @@ class Agent
   private:
     Agent_action_slot action_slot[2]; // 0x07f8 (48 bytes each)
     Action_table *actions_table;      // 0x0858
-    char pad_860[0x870 - 0x860];      // 0x0860
+    int field_860;                    // 0x0860
+    unsigned int action_flags;        // 0x0864 bit 2: weapon-specific alternatives, bit 3: mounted ones
+    char pad_868[0x870 - 0x868];      // 0x0868
     void *entity_ptrs[28];            // 0x0870 (entity pointer table)
     char pad_950[0x978 - 0x950];      // 0x0950
     int field_978;                    // 0x0978 seeds the voice pitch
@@ -695,7 +700,9 @@ class Agent
     char pad_8c00[0x8c80 - 0x8c00];  // 0x8c00
     Agent_cache_record ai_cache[16]; // 0x8c80 nearby agents, nearest first
     int num_ai_cache;                // 0x9000
-    char pad_9004[0x9068 - 0x9004];  // 0x9004
+    char pad_9004[0x9050 - 0x9004];  // 0x9004
+    int preferred_weapon_slot;       // 0x9050 weapon slot kept when the rating ties to it (-1 none)
+    char pad_9054[0x9068 - 0x9054];  // 0x9054
     bool weapon_mode_dirty;          // 0x9068 re-run auto_select_weapon_mode on the next AI state change
     char pad_9069[0x9090 - 0x9069];  // 0x9069
     int num_attackers;               // 0x9090

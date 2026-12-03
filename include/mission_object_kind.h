@@ -18,8 +18,8 @@ class Virtual_base
     char pad_8[8];
 };
 
-// WBRE_WIP _ZN19Mission_object_kindD1Ev: register allocation differs (r12 vs rbp frame)
-// WBRE_WIP _ZN19Mission_object_kindD2Ev: same as D1
+// WBRE_EQUIV _ZN19Mission_object_kindD1Ev: register allocation differs (r12 vs rbp frame)
+// WBRE_EQUIV _ZN19Mission_object_kindD2Ev: same as D1
 class Mission_object_kind : public rglString
 {
   public:

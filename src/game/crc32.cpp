@@ -38,7 +38,7 @@ int CCrc32Static::FileCrc32Assembly(const char *, unsigned int &crc)
     return 0;
 }
 
-// WBRE_WIP _ZN12CCrc32Static11StringCrc32EPKcRj: register allocation (byte in EAX/crc in EDX vs ours ECX/EAX) differs, 73 vs 63 bytes
+// WBRE_EQUIV _ZN12CCrc32Static11StringCrc32EPKcRj: register allocation (byte in EAX/crc in EDX vs ours ECX/EAX) differs, 73 vs 63 bytes
 int CCrc32Static::StringCrc32(const char *str, unsigned int &crc)
 {
     crc = 0xffffffff;

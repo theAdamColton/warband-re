@@ -36,7 +36,7 @@ inline void append_bits_from_uint32_to_buffer(unsigned int *buffer, int &pos, un
     pos += bits;
 }
 
-// WBRE_WIP _Z31read_bits_from_buffer_to_uint32PKjRiRjRKiS4_: 1 byte short; the original keeps &bits
+// WBRE_EQUIV _Z31read_bits_from_buffer_to_uint32PKjRiRjRKiS4_: 1 byte short; the original keeps &bits
 // in rbx and computes word*4 inside the spill branch (register/scheduling only)
 // Reads `bits` bits at bit position pos into value; when sign_bits exceeds
 // bits and the top read bit is set, the bits above are filled with ones.
@@ -157,7 +157,7 @@ class Network_buffer
         num_bits_ += bits;
     }
 
-    // WBRE_WIP _ZN14Network_buffer9read_uintERKiS1_: 1 byte off, lea operands of v + offset swapped
+    // WBRE_EQUIV _ZN14Network_buffer9read_uintERKiS1_: 1 byte off, lea operands of v + offset swapped
     unsigned int read_uint(int const &bits, int const &offset)
     {
         if (write_bit_ + bits > num_bits_)
@@ -182,7 +182,7 @@ class Network_buffer
         return v + offset;
     }
 
-    // WBRE_WIP _ZN14Network_buffer8read_intERKiS1_: the original calls the helper out of line on the
+    // WBRE_EQUIV _ZN14Network_buffer8read_intERKiS1_: the original calls the helper out of line on the
     // INT_MIN path (inline budget of its large network TU exhausted); standalone both calls inline
     int read_int(int const &bits, int const &offset)
     {

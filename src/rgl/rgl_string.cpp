@@ -300,7 +300,7 @@ void rglString::reset_cursor()
     cursor = 0;
 }
 
-// WBRE_WIP _ZN9rglString15has_more_tokensEv: 3 bytes off, the entry cursor/length cmp has its operands swapped (cmp length,cursor vs cmp cursor,length); kept as the non-const operator[] caller that makes it split like the target
+// WBRE_EQUIV _ZN9rglString15has_more_tokensEv: 3 bytes off, the entry cursor/length cmp has its operands swapped (cmp length,cursor vs cmp cursor,length); kept as the non-const operator[] caller that makes it split like the target
 bool rglString::has_more_tokens()
 {
     while (cursor < length && is_white_space((*this)[cursor]))
@@ -543,7 +543,7 @@ rglString rglString::get_no_extension(const rglString &s, char c)
     return s;
 }
 
-// WBRE_WIP _ZN9rglString11get_no_pathERKS_S1_: 3 instructions off, the inlined get_substring loop exits on jne (ours) vs jg and its entry cmp has swapped operands
+// WBRE_EQUIV _ZN9rglString11get_no_pathERKS_S1_: 3 instructions off, the inlined get_substring loop exits on jne (ours) vs jg and its entry cmp has swapped operands
 rglString rglString::get_no_path(const rglString &s, const rglString &sep)
 {
     int p = s.rgl_find_last_of(sep);

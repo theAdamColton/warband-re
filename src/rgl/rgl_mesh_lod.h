@@ -25,8 +25,8 @@ static inline void clear_meshes(rglMesh_lod &lod)
     lod.meshes.clear();
 }
 
-// WBRE_WIP _ZN12rglMeta_meshD2Ev: see D1
-// WBRE_WIP _ZN12rglMeta_meshD1Ev: same loops, but the standalone body keeps the lod cursor
+// WBRE_EQUIV _ZN12rglMeta_meshD2Ev: see D1
+// WBRE_EQUIV _ZN12rglMeta_meshD1Ev: same loops, but the standalone body keeps the lod cursor
 // off the end field and allocates registers differently (inlined in clear_all it is close)
 inline rglMeta_mesh::~rglMeta_mesh()
 {

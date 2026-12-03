@@ -60,7 +60,7 @@ void Achievement_manager::unlock_achievement(int idx, bool b)
     }
 }
 
-// WBRE_WIP _ZN19Achievement_manager19OnUserStatsReceivedEP19UserStatsReceived_t: 2 bytes off, stats-loop exit
+// WBRE_EQUIV _ZN19Achievement_manager19OnUserStatsReceivedEP19UserStatsReceived_t: 2 bytes off, stats-loop exit
 // cmp operands swapped (cmp rbx,r14 vs cmp r14,rbx; SSA-version canonicalization order)
 void Achievement_manager::OnUserStatsReceived(UserStatsReceived_t *r)
 {

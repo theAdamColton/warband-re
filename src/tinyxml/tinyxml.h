@@ -2048,7 +2048,7 @@ class TiXmlHandle
     }
     /** Return the handle as a TiXmlElement. This may return null.
 	*/
-    // WBRE_WIP _ZNK11TiXmlHandle9ToElementEv: standalone header compile does not speculatively devirtualize TiXmlNode::ToElement
+    // WBRE_EQUIV _ZNK11TiXmlHandle9ToElementEv: standalone header compile does not speculatively devirtualize TiXmlNode::ToElement
     TiXmlElement *ToElement() const
     {
         return ((node && node->ToElement()) ? node->ToElement() : 0);

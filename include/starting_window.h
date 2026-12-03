@@ -8,9 +8,9 @@
 extern "C" unsigned int SDL_GetTicks();
 extern int rgl_dont_supress_initial_warnings;
 
-// WBRE_WIP _ZN15Starting_windowD0Ev: register allocation/tail-call codegen differs from target
-// WBRE_WIP _ZN15Starting_windowD1Ev: register allocation/tail-call codegen differs from target
-// WBRE_WIP _ZN15Starting_windowD2Ev: register allocation/tail-call codegen differs from target
+// WBRE_EQUIV _ZN15Starting_windowD0Ev: register allocation/tail-call codegen differs from target
+// WBRE_EQUIV _ZN15Starting_windowD1Ev: register allocation/tail-call codegen differs from target
+// WBRE_EQUIV _ZN15Starting_windowD2Ev: register allocation/tail-call codegen differs from target
 
 class Starting_window : public Game_window
 {

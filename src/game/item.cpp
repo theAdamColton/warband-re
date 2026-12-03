@@ -23,7 +23,7 @@ int Item::accuracy() const
     return v;
 }
 
-// WBRE_WIP _ZN4Item12set_modifierEi: inlined max_hitpoints should use a jump table only on the hp=100 path (if-chain otherwise); item_id > 0 is retested
+// WBRE_EQUIV _ZN4Item12set_modifierEi: inlined max_hitpoints should use a jump table only on the hp=100 path (if-chain otherwise); item_id > 0 is retested
 void Item::set_modifier(int modifier)
 {
     if ((unsigned)modifier > 42)
@@ -33,7 +33,7 @@ void Item::set_modifier(int modifier)
         refill(0);
 }
 
-// WBRE_WIP _ZNK4Item12speed_ratingEv: the case blocks come out in reverse order and the default block is aligned (target: not aligned), 100 vs 92 bytes
+// WBRE_EQUIV _ZNK4Item12speed_ratingEv: the case blocks come out in reverse order and the default block is aligned (target: not aligned), 100 vs 92 bytes
 // Weapon speed adjusted by the modifier (the high byte of cur_ammo): 3 and 19
 // cost 3, 18 costs 2, 17 adds 1 and 13 adds 3. 100 without an item.
 int Item::speed_rating() const
@@ -58,7 +58,7 @@ int Item::speed_rating() const
     return speed;
 }
 
-// WBRE_WIP _ZNK4Item12horse_chargeEv: charge stays a byte (test dl / movzx eax, dl; target: int) and the case blocks are ordered differently; as int, GCC precomputes charge + n and uses cmov
+// WBRE_EQUIV _ZNK4Item12horse_chargeEv: charge stays a byte (test dl / movzx eax, dl; target: int) and the case blocks are ordered differently; as int, GCC precomputes charge + n and uses cmov
 // Horse charge adjusted by the modifier (the high byte of cur_ammo); 0
 // without an item.
 int Item::horse_charge() const
@@ -120,7 +120,7 @@ int Item::horse_speed() const
 
 // Horse maneuver (the kind's speed rating) adjusted by the modifier, at least
 // 1; 0 without an item or for a kind with no maneuver.
-// WBRE_WIP _ZNK4Item14horse_maneuverEv: GCC if-converts the +2/-5 cases (cmove) where the target branches, 117 vs 109 bytes
+// WBRE_EQUIV _ZNK4Item14horse_maneuverEv: GCC if-converts the +2/-5 cases (cmove) where the target branches, 117 vs 109 bytes
 int Item::horse_maneuver() const
 {
     if (item_id < 0)
@@ -148,7 +148,7 @@ int Item::horse_maneuver() const
     return maneuver;
 }
 
-// WBRE_WIP _ZN9Item_kind26get_relevant_char_propertyERiS0_: GCC uses ja instead of jbe for the t-0xc<=3 check (branch inversion), 119 vs 135 bytes
+// WBRE_EQUIV _ZN9Item_kind26get_relevant_char_propertyERiS0_: GCC uses ja instead of jbe for the t-0xc<=3 check (branch inversion), 119 vs 135 bytes
 void Item_kind::get_relevant_char_property(int &a, int &b)
 {
     unsigned t = properties & 0xff;
@@ -184,7 +184,7 @@ void Item_kind::get_relevant_char_property(int &a, int &b)
     a = 0;
 }
 
-// WBRE_WIP _ZN9Item_kind26get_meta_mesh_for_modifierEi: register allocation and instruction ordering differ (161 vs 152 bytes); needed by matching Item::get_meta_mesh
+// WBRE_EQUIV _ZN9Item_kind26get_meta_mesh_for_modifierEi: register allocation and instruction ordering differ (161 vs 152 bytes); needed by matching Item::get_meta_mesh
 void *Item_kind::get_meta_mesh_for_modifier(int modifier)
 {
     if (modifier_count <= 0)

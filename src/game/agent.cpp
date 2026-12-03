@@ -134,7 +134,7 @@ int Agent::get_currently_being_used_item_id() const
     return used_item_id;
 }
 
-// WBRE_WIP _ZN5Agent18set_action_channelERKiS1_: structure, call sequence and
+// WBRE_EQUIV _ZN5Agent18set_action_channelERKiS1_: structure, call sequence and
 // memory stores verified against the disassembly; remaining gap (2505 vs 2288
 // bytes) is register allocation (this/ch assignment, param spill) and block
 // layout
@@ -526,7 +526,7 @@ void Agent::handle_couched_lance_readiness(const float &dt)
 // Death animation for a killing blow from attacker_agent_no. Riders fall at
 // random; on foot, a blow from behind, to the head, or to the body each have
 // their own animations.
-// WBRE_WIP _ZN5Agent19get_death_animationERKi: code matches; cold return blocks (0x1b1/0x1ae/0x1ac/dot) are laid out in a different order
+// WBRE_EQUIV _ZN5Agent19get_death_animationERKi: code matches; cold return blocks (0x1b1/0x1ae/0x1ac/dot) are laid out in a different order
 int Agent::get_death_animation(const int &attacker_agent_no)
 {
     if (horse_agent_no == -1)
@@ -575,7 +575,7 @@ int Agent::get_death_animation(const int &attacker_agent_no)
     }
 }
 
-// WBRE_WIP _ZN5Agent17get_reload_actionERK9Item_kind: logic matches; the shared hand-slot block and case 0x8 are laid out in a different order
+// WBRE_EQUIV _ZN5Agent17get_reload_actionERK9Item_kind: logic matches; the shared hand-slot block and case 0x8 are laid out in a different order
 void Agent::get_reload_action(const Item_kind &kind)
 {
     reload_action = -1;
@@ -830,7 +830,7 @@ int Agent::get_number_of_enemies_following()
 // Total weight carried. Ammo counts by the share still left; a shield counts
 // only while it has hit points, and with two or more such shields each counts
 // a further four times its weight.
-// WBRE_WIP _ZNK5Agent22calculate_encumberanceEv: the inlined Item::max_ammo (itself WIP) puts its bonus path out of line and hoists the result move
+// WBRE_EQUIV _ZNK5Agent22calculate_encumberanceEv: the inlined Item::max_ammo (itself WIP) puts its bonus path out of line and hoists the result move
 float Agent::calculate_encumberance() const
 {
     float total = 0.0f;
@@ -906,7 +906,7 @@ int Agent::get_default_class() const
     return (cur_game->troop_kinds[troop_no].flags >> 26) & 1;
 }
 
-// WBRE_WIP _ZN5Agent19clear_special_classEv: team address should be ((team + 0x537) << 5) + 0x10 (as in Mission::get_hold_fire_order_from_group_class), not folded into one displacement
+// WBRE_EQUIV _ZN5Agent19clear_special_classEv: team address should be ((team + 0x537) << 5) + 0x10 (as in Mission::get_hold_fire_order_from_group_class), not folded into one displacement
 // Drop the agent's special class, taking it out of its group's count. The
 // team index is clamped to 7 (single player) or 250 (multiplayer).
 void Agent::clear_special_class()
@@ -942,7 +942,7 @@ Item Agent::get_shield_on_back() const
     return none;
 }
 
-// WBRE_WIP _ZNK5Agent11is_chargingEv: state lands in edx (target eax) so the false return's xor is hoisted above the 476 test, 107 vs 106 bytes
+// WBRE_EQUIV _ZNK5Agent11is_chargingEv: state lands in edx (target eax) so the false return's xor is hoisted above the 476 test, 107 vs 106 bytes
 // Charging: both action channels in the couched lance pose (132/133) or the
 // charge pose (476), with the hand-1 channel blend above 0.1.
 bool Agent::is_charging() const
@@ -955,7 +955,7 @@ bool Agent::is_charging() const
     return false;
 }
 
-// WBRE_WIP _ZN5Agent11refill_ammoEi: the inlined Item::refill type test becomes a bit test (target: range tests) and the max_hitpoints modifier switch is threaded differently
+// WBRE_EQUIV _ZN5Agent11refill_ammoEi: the inlined Item::refill type test becomes a bit test (target: range tests) and the max_hitpoints modifier switch is threaded differently
 void Agent::refill_ammo(int)
 {
     for (int i = 0; i < 4; i++)
@@ -971,7 +971,7 @@ void Agent::refill_ammo(int)
     }
 }
 
-// WBRE_WIP _ZNK5Agent19get_weapon_item_refEi: GCC shares the slot address as (slot + 0x134) * 8 + 4 and if-converts the off-hand test (target: two leas at +0x9a4, no cmov)
+// WBRE_EQUIV _ZNK5Agent19get_weapon_item_refEi: GCC shares the slot address as (slot + 0x134) * 8 + 4 and if-converts the off-hand test (target: two leas at +0x9a4, no cmov)
 // The item slot held in a hand, or null when the hand is empty (or it is
 // the off hand and field_a10 disables it).
 const Item *Agent::get_weapon_item_ref(int hand) const
@@ -988,7 +988,7 @@ const Item *Agent::get_weapon_item_ref(int hand) const
     return item;
 }
 
-// WBRE_WIP _ZNK5Agent15get_weapon_itemEi: only the inlined get_weapon_item_ref address form differs ((slot + 0x134) * 8 + 4 vs +0x9a0)
+// WBRE_EQUIV _ZNK5Agent15get_weapon_itemEi: only the inlined get_weapon_item_ref address form differs ((slot + 0x134) * 8 + 4 vs +0x9a0)
 // The item in a hand; for a slot in alternate mode, the item's alternative
 // kind (the next item kind). item_id is -1 when the hand is empty.
 Item Agent::get_weapon_item(int hand) const
@@ -1011,7 +1011,7 @@ Item Agent::get_weapon_item(int hand) const
 // none; 2 for item type 4 with hand 1 empty; for types 9 and 17, 1 if
 // capabilities bits 36..38 are set, else 2; for types 2..4, 3 if property
 // 0x200000 is set, else 1; 1 otherwise.
-// WBRE_WIP _ZNK5Agent13get_hand_modeEv: target keeps item in r9 (callee get_weapon_item is WIP) and lays the left == -1 test out of line
+// WBRE_EQUIV _ZNK5Agent13get_hand_modeEv: target keeps item in r9 (callee get_weapon_item is WIP) and lays the left == -1 test out of line
 int Agent::get_hand_mode() const
 {
     int right = get_weapon_item(0).item_id;
@@ -1056,7 +1056,7 @@ bool Agent::has_shield() const
     return false;
 }
 
-// WBRE_WIP _ZN5Agent14get_total_ammoEv: loop pointer should be based at cur_ammo, and a zero (not n) reaches the sum when max_ammo is 0, 212 vs 207 bytes
+// WBRE_EQUIV _ZN5Agent14get_total_ammoEv: loop pointer should be based at cur_ammo, and a zero (not n) reaches the sum when max_ammo is 0, 212 vs 207 bytes
 // Ammo left in the ranged-ammo slots (types 5, 6, 10, 18).
 int Agent::get_total_ammo()
 {

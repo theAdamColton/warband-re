@@ -57,7 +57,7 @@ MPL_event::MPL_event()
     *(unsigned int *)((char *)&network_manager + 0x2f8) = (unsigned int)id + 1;
 }
 
-// WBRE_WIP _ZN9MPL_event13append_bufferERK14Network_buffer: register swap only (source byte
+// WBRE_EQUIV _ZN9MPL_event13append_bufferERK14Network_buffer: register swap only (source byte
 // in edi and the shifted mask in r8d in the original, the reverse here)
 void MPL_event::append_buffer(Network_buffer const &buffer)
 {

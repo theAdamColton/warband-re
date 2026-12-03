@@ -81,7 +81,7 @@ template <class T> static inline void rgl_safe_delete(T *&p)
     }
 }
 
-// WBRE_WIP _ZN17rglWindow_manager9clear_allEv: same size; only compare-operand order in the
+// WBRE_EQUIV _ZN17rglWindow_manager9clear_allEv: same size; only compare-operand order in the
 // inlined child/popup delete loops and one hoisted zeroing in the lod destroy differ
 void rglWindow_manager::clear_all()
 {

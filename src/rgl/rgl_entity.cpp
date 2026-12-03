@@ -75,7 +75,7 @@ void rglEntity::calculate_current_lod_quality(const rglVec3 &camera)
     }
 }
 
-// WBRE_WIP _ZNK9rglEntity20has_animated_textureEv: loop compare operands are swapped in the first mesh loop and the type-9 body loops get aligned (original: unaligned)
+// WBRE_EQUIV _ZNK9rglEntity20has_animated_textureEv: loop compare operands are swapped in the first mesh loop and the type-9 body loops get aligned (original: unaligned)
 bool rglEntity::has_animated_texture() const
 {
     if (::has_animated_texture(meshes, meta_meshes))
@@ -88,7 +88,7 @@ bool rglEntity::has_animated_texture() const
 // Key the renderer sorts meshes by, computed once: material render order and
 // blending first, then the mesh's own render order, its vertex and face data,
 // the shader and the material.
-// WBRE_WIP _ZN7rglMesh18update_sorting_keyEv: transparency test keeps blend != 0x700 as a bool and the face-id address in a register in the original (297 vs 299 bytes)
+// WBRE_EQUIV _ZN7rglMesh18update_sorting_keyEv: transparency test keeps blend != 0x700 as a bool and the face-id address in a register in the original (297 vs 299 bytes)
 void rglMesh::update_sorting_key()
 {
     if (sorting_key_valid)

@@ -148,7 +148,7 @@ inline int Item::get_difficulty() const
     return difficulty;
 }
 
-// WBRE_WIP _ZNK4Item10head_armorEv: GCC if-converts the v<0 branch (cmovns) and uses memory compare for bounds check; target uses register compare and branch
+// WBRE_EQUIV _ZNK4Item10head_armorEv: GCC if-converts the v<0 branch (cmovns) and uses memory compare for bounds check; target uses register compare and branch
 inline int Item::head_armor() const
 {
     if (item_id < 0)
@@ -196,7 +196,7 @@ inline int Item::head_armor() const
     return v;
 }
 
-// WBRE_WIP _ZNK4Item10body_armorEv: GCC if-converts the v<0 branch (cmovns) and uses memory compare for bounds check; target uses register compare and branch
+// WBRE_EQUIV _ZNK4Item10body_armorEv: GCC if-converts the v<0 branch (cmovns) and uses memory compare for bounds check; target uses register compare and branch
 inline int Item::body_armor() const
 {
     if (item_id < 0)
@@ -244,7 +244,7 @@ inline int Item::body_armor() const
     return v;
 }
 
-// WBRE_WIP _ZNK4Item8max_ammoEv: n is spilled across floorf and the epilogue is shrink-wrapped (target keeps n in rbx), 147 vs 140 bytes
+// WBRE_EQUIV _ZNK4Item8max_ammoEv: n is spilled across floorf and the epilogue is shrink-wrapped (target keeps n in rbx), 147 vs 140 bytes
 // Ammo capacity; the large bag modifier (42) adds 13%, rounded, at least 1.
 inline int Item::max_ammo() const
 {
@@ -268,7 +268,7 @@ inline int Item::max_ammo() const
     return n;
 }
 
-// WBRE_WIP _ZNK4Item13max_hitpointsEv: the modifier switch is lowered differently from the original
+// WBRE_EQUIV _ZNK4Item13max_hitpointsEv: the modifier switch is lowered differently from the original
 inline int Item::max_hitpoints() const
 {
     if (item_id < 0)
@@ -308,7 +308,7 @@ inline int Item::max_hitpoints() const
     return hp;
 }
 
-// WBRE_WIP _ZN4Item6refillEi: the original keeps max_hitpoints out of line and reads the type as a byte
+// WBRE_EQUIV _ZN4Item6refillEi: the original keeps max_hitpoints out of line and reads the type as a byte
 inline void Item::refill(int spent)
 {
     if (item_id > 0)

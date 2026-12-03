@@ -14,7 +14,7 @@ extern unsigned int directx_thread_id;
 extern int rgl_dont_supress_initial_warnings;
 void post_message_to_screen(const rglString &text, const int &color);
 
-// WBRE_WIP _Z9rgl_errorPKcz: 7 bytes off; inlined rgl_log.flush() open/fwrite path laid out inline instead of
+// WBRE_EQUIV _Z9rgl_errorPKcz: 7 bytes off; inlined rgl_log.flush() open/fwrite path laid out inline instead of
 // out-of-line (block-order only, same instructions)
 void rgl_error(const char *fmt, ...)
 {
@@ -49,7 +49,7 @@ void rgl_warning(const char *fmt, ...)
     rgl_log << buf;
 }
 
-// WBRE_WIP _Z21rgl_post_warning_linePKcz: 16 bytes off; cold-block order differs (inlined auto-flush path vs
+// WBRE_EQUIV _Z21rgl_post_warning_linePKcz: 16 bytes off; cold-block order differs (inlined auto-flush path vs
 // post_message_to_screen block), same instructions
 void rgl_post_warning_line(const char *fmt, ...)
 {

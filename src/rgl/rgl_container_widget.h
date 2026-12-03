@@ -41,7 +41,7 @@ class rglContainer_widget : public rglWidget_base
             }
         }
     }
-    // WBRE_WIP _ZN19rglContainer_widget15update_childrenEv: same loop, but with only this
+    // WBRE_EQUIV _ZN19rglContainer_widget15update_childrenEv: same loop, but with only this
     // header in view GCC speculatively inlines update_child (the original saw derived overrides,
     // e.g. rglScrollable_widget's, so the call stayed a plain virtual call)
     virtual void update_children()

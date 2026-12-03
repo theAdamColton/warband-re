@@ -29,7 +29,7 @@ bool Mission::is_friend(const int &a, const int &b) const
     return agents.chunks[(unsigned)a >> 4][a & 15].is_friend(agents.chunks[(unsigned)b >> 4][b & 15]);
 }
 
-// WBRE_WIP _ZN7Mission20store_last_key_pressEv: block layout of the unrolled Game_keys::clicked differs (the flag is set late in the original)
+// WBRE_EQUIV _ZN7Mission20store_last_key_pressEv: block layout of the unrolled Game_keys::clicked differs (the flag is set late in the original)
 void Mission::store_last_key_press()
 {
     if (game_keys.clicked(0))
@@ -68,7 +68,7 @@ void Mission::clear_mission_physics()
 }
 
 // Whether a living agent stands on the given scene prop instance.
-// WBRE_WIP _ZN7Mission43check_scene_prop_instance_has_someone_on_itERKi: the original moves the static-entity search out of line and shares one owner check after both searches (325 vs 323 bytes)
+// WBRE_EQUIV _ZN7Mission43check_scene_prop_instance_has_someone_on_itERKi: the original moves the static-entity search out of line and shares one owner check after both searches (325 vs 323 bytes)
 bool Mission::check_scene_prop_instance_has_someone_on_it(const int &instance_no)
 {
     for (int i = agents.first(); i < agents.num; agents.next(i))
@@ -87,7 +87,7 @@ bool Mission::check_scene_prop_instance_has_someone_on_it(const int &instance_no
 }
 
 // Whether the given agent is alive and stands on the given scene prop instance.
-// WBRE_WIP _ZN7Mission41check_scene_prop_instance_has_agent_on_itERKiS1_: entity search layout (static loop / duplicated dynamic-loop entry), 179 vs 227 bytes
+// WBRE_EQUIV _ZN7Mission41check_scene_prop_instance_has_agent_on_itERKiS1_: entity search layout (static loop / duplicated dynamic-loop entry), 179 vs 227 bytes
 bool Mission::check_scene_prop_instance_has_agent_on_it(const int &instance_no, const int &agent_no)
 {
     Agent &agent = agents[agent_no];
@@ -102,7 +102,7 @@ bool Mission::check_scene_prop_instance_has_agent_on_it(const int &instance_no, 
     return false;
 }
 
-// WBRE_WIP _ZN7Mission36get_hold_fire_order_from_group_classERKiS1_: team address should be ((team + 0x537) << 5) + 0x10, not folded into one displacement, 126 vs 138 bytes
+// WBRE_EQUIV _ZN7Mission36get_hold_fire_order_from_group_classERKiS1_: team address should be ((team + 0x537) << 5) + 0x10, not folded into one displacement, 126 vs 138 bytes
 // The fire order of a team's group as -1 hold fire, 0 none, 1 fire at will.
 int Mission::get_hold_fire_order_from_group_class(const int &team_no, const int &group_class)
 {
@@ -141,7 +141,7 @@ int Mission::get_gap_distance_from_group_class(const int &team_no, const int &gr
     return g[i].gap_distance;
 }
 
-// WBRE_WIP _ZN7Mission29update_last_control_record_dtERKf: layout of the 0x118-stride record array conflicts with member offsets 0x53bd0/0x53bd4
+// WBRE_EQUIV _ZN7Mission29update_last_control_record_dtERKf: layout of the 0x118-stride record array conflicts with member offsets 0x53bd0/0x53bd4
 void Mission::update_last_control_record_dt(const float &dt)
 {
     int sum = m_53bd0 + m_53bd4;
@@ -151,7 +151,7 @@ void Mission::update_last_control_record_dt(const float &dt)
 
 static const int order_map[8] = {2, 0, 1, 11, 14, 0, 0, 0};
 
-// WBRE_WIP _ZN7Mission26get_order_from_group_classERKiS1_: .rodata table address differs
+// WBRE_EQUIV _ZN7Mission26get_order_from_group_classERKiS1_: .rodata table address differs
 int Mission::get_order_from_group_class(const int &team_no, const int &group_class)
 {
     int i = group_class < 9 ? group_class : 0;
@@ -165,7 +165,7 @@ int Mission::get_order_from_group_class(const int &team_no, const int &group_cla
 
 static const int riding_order_map[8] = {0, 1, 2, 0, 2, 0, 1, 11};
 
-// WBRE_WIP _ZN7Mission33get_riding_order_from_group_classERKiS1_: .rodata table address differs
+// WBRE_EQUIV _ZN7Mission33get_riding_order_from_group_classERKiS1_: .rodata table address differs
 int Mission::get_riding_order_from_group_class(const int &team_no, const int &group_class)
 {
     int i = group_class < 9 ? group_class : 0;
@@ -179,7 +179,7 @@ int Mission::get_riding_order_from_group_class(const int &team_no, const int &gr
 
 static const int blunt_order_map[8] = {2, 3, 1, 0, 0, 1, 2, 0};
 
-// WBRE_WIP _ZN7Mission49get_use_only_blunt_weapons_order_from_group_classERKiS1_: .rodata table address differs
+// WBRE_EQUIV _ZN7Mission49get_use_only_blunt_weapons_order_from_group_classERKiS1_: .rodata table address differs
 int Mission::get_use_only_blunt_weapons_order_from_group_class(const int &team_no, const int &group_class)
 {
     int i = group_class < 9 ? group_class : 0;
@@ -191,7 +191,7 @@ int Mission::get_use_only_blunt_weapons_order_from_group_class(const int &team_n
     return result;
 }
 
-// WBRE_WIP _ZNK7Mission34check_defend_dir_blocks_attack_dirERKiS1_: register allocation differs (ecx/eax vs target eax/edx), block order differs
+// WBRE_EQUIV _ZNK7Mission34check_defend_dir_blocks_attack_dirERKiS1_: register allocation differs (ecx/eax vs target eax/edx), block order differs
 bool Mission::check_defend_dir_blocks_attack_dir(const int &defend_dir, const int &attack_dir) const
 {
     if (defend_dir == 5)

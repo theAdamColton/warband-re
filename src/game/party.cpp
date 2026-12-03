@@ -81,7 +81,7 @@ void Party::update_speed_multiplier()
 // Members of a stack, filtered by kind: 0x01 not the leader hero (stack 0),
 // 0x02 no heroes, 0x04 no heroes too wounded to fight, 0x08 heroes only,
 // 0x10 no prisoners, 0x20 not the player, 0x100 without the wounded.
-// WBRE_WIP _ZNK5Party22count_members_in_stackEii: block layout (0x2/0x4 hero checks threaded differently), 405 vs 408 bytes
+// WBRE_EQUIV _ZNK5Party22count_members_in_stackEii: block layout (0x2/0x4 hero checks threaded differently), 405 vs 408 bytes
 int Party::count_members_in_stack(int stack, int kind) const
 {
     const Party_stack &s = stacks[stack];
@@ -264,7 +264,7 @@ static inline bool troop_is_wounded(int troop)
 
 // The party's level in a skill: the best of its fit heroes; for leader skills
 // the leader's own level adds a bonus on top.
-// WBRE_WIP _ZNK5Party15get_skill_levelEi: 32 bytes short; GCC rotates the hero loop (latch after the body, not
+// WBRE_EQUIV _ZNK5Party15get_skill_levelEi: 32 bytes short; GCC rotates the hero loop (latch after the body, not
 // before it) and hoists the leader's troop address above the player check; otherwise instruction-identical
 int Party::get_skill_level(int skill) const
 {

@@ -706,7 +706,7 @@ class rglInput_binary_file_stream : public rglIO_Input_binary_file_stream
 class rglIO_Output_text_file_stream : public rglIO_text_stream
 {
   public:
-    // WBRE_WIP _ZN29rglIO_Output_text_file_stream5flushEv: discard branch should be placed last, error zeroed before the open test
+    // WBRE_EQUIV _ZN29rglIO_Output_text_file_stream5flushEv: discard branch should be placed last, error zeroed before the open test
     bool flush()
     {
         bool error = false;

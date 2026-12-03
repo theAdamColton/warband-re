@@ -65,7 +65,7 @@ void Operation::set_param(long long *local_variables, const long long &value)
     }
 }
 
-// WBRE_WIP _ZN9Operation14evaluate_paramEPKxRKiRi: the register case's block is placed after the global-variable case's (original: before it)
+// WBRE_EQUIV _ZN9Operation14evaluate_paramEPKxRKiRi: the register case's block is placed after the global-variable case's (original: before it)
 long long Operation::evaluate_param(const long long *local_variables, const int &param_no, int &param_type)
 {
     unsigned long long param = params[param_no];

@@ -250,7 +250,7 @@ class Agent
 
     // Hit reaction: the lower-body action (if it is flagged 0x400 in the
     // action table) or else the upper-body one has animation id above 79.
-    // WBRE_WIP _ZN5Agent12received_hitEv: same insns, but target places the `return true` block before the fallback
+    // WBRE_EQUIV _ZN5Agent12received_hitEv: same insns, but target places the `return true` block before the fallback
     bool received_hit()
     {
         return ((action_slot[0].action_id & 0xfff) > 79 && action_slot[0].state >= 0 &&

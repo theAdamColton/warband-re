@@ -1010,7 +1010,7 @@ CTexture &CTexture::operator=(const CTexture &rhs)
     return *this;
 }
 
-// WBRE_WIP _ZN6nv_dds8CTexture6createEjjjjPKh: GCC assembly is identical; gas relaxes jbe across .p2align to 2B vs 6B
+// WBRE_EQUIV _ZN6nv_dds8CTexture6createEjjjjPKh: GCC assembly is identical; gas relaxes jbe across .p2align to 2B vs 6B
 void CTexture::create(unsigned int w, unsigned int h, unsigned int d, unsigned int imgsize,
                       const unsigned char *pixels)
 {

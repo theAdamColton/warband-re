@@ -177,7 +177,7 @@ void Server_network::item_use_approved(const int &param)
 
 // Living players see team messages from living teammates only; dead players
 // (and spectators) see them only from other players without a living agent.
-// WBRE_WIP _ZN14Server_network21can_view_team_messageERKiS1_: receiver base add not sunk past the status test, rdi/rsi swapped, last valid-check branch inverted (316 vs 326 bytes)
+// WBRE_EQUIV _ZN14Server_network21can_view_team_messageERKiS1_: receiver base add not sunk past the status test, rdi/rsi swapped, last valid-check branch inverted (316 vs 326 bytes)
 bool Server_network::can_view_team_message(const int &sender, const int &receiver)
 {
     Network_player &s = multiplayer_data.players[sender];
@@ -194,7 +194,7 @@ bool Server_network::can_view_team_message(const int &sender, const int &receive
     return false;
 }
 
-// WBRE_WIP _ZN14Server_network16can_view_messageERKiS1_: receiver base add hoisted (target addresses the alive-path fields directly), 218 vs 204 bytes
+// WBRE_EQUIV _ZN14Server_network16can_view_messageERKiS1_: receiver base add hoisted (target addresses the alive-path fields directly), 218 vs 204 bytes
 bool Server_network::can_view_message(const int &sender, const int &receiver)
 {
     Network_player &s = multiplayer_data.players[sender];

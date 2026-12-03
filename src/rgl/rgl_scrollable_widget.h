@@ -11,9 +11,10 @@
 
 #include "../../include/rgl_window_manager.h"
 
-class rglTable_row
+class rglTable_row : public rglContainer_widget
 {
   public:
+    virtual ~rglTable_row() {}
     void set_selected(bool const &selected);
 };
 

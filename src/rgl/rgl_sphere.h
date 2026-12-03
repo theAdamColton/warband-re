@@ -3,8 +3,7 @@
 #define WBRE_RGL_SPHERE_H
 
 #include "rgl_body_part.h"
-
-class rglIO_Stream;
+#include "rgl_io.h"
 
 class rglSphere : public rglBody_part
 {
@@ -19,6 +18,43 @@ class rglSphere : public rglBody_part
         return "sphere";
     }
     static void skip_reading(rglIO_Stream &stream);
+
+    virtual void read(rglIO_Stream &stream)
+    {
+        stream >> m_radius >> m_local_center.x >> m_local_center.y >> m_local_center.z;
+        m_center = m_local_center;
+        stream >> flags;
+        refresh_min_max();
+    }
+
+    virtual void set_frame(const rglMatrix_frame &frame);
+
+    // WBRE_WIP _ZN9rglSphere8box_min_Ev: codegen differs (stack-based return construction with canary in target)
+    virtual rglVec3 box_min_()
+    {
+        rglVec3 r;
+        r.x = m_center.x - m_radius;
+        r.y = m_center.y - m_radius;
+        r.z = m_center.z - m_radius;
+        r.w = 0.0f;
+        return r;
+    }
+
+    // WBRE_WIP _ZN9rglSphere8box_max_Ev: codegen differs (stack-based return construction with canary in target)
+    virtual rglVec3 box_max_()
+    {
+        rglVec3 r;
+        r.x = m_center.x + m_radius;
+        r.y = m_center.y + m_radius;
+        r.z = m_center.z + m_radius;
+        r.w = 0.0f;
+        return r;
+    }
+
+  private:
+    rglVec3 m_local_center; // 0x50
+    rglVec3 m_center;       // 0x60
+    float m_radius;         // 0x70
 };
 
 #endif

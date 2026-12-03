@@ -592,3 +592,22 @@ rglString rglString::get_url_encoded(const bool &keep_query) const noexcept
     }
     return rglString(*this);
 }
+
+// WBRE_EQUIV _ZN9rglString13get_int_valueEv: compiler codegen only - value/char register choice in the loop body and 8-byte padding of the cold return block
+int rglString::get_int_value()
+{
+    if (length <= 0)
+        return 0;
+    int value = 0;
+    bool neg = false;
+    for (int i = 0; i < length; i++)
+    {
+        if (i == 0 && data[0] == '-')
+            neg = true;
+        else
+            value = data[i] - '0' + value * 10;
+    }
+    if (neg)
+        value = -value;
+    return value;
+}

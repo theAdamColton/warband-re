@@ -1819,6 +1819,94 @@ void Agent::get_defend_action(const int &dir_flags, int &ready_action, int &rele
     }
 }
 
+// Kill message icon for a blow with its weapon: 2 bare hands, 0 a headshot by
+// a thrown/ranged weapon (or a horse hit in the neck), else by the weapon kind
+// and damage type, a couched lance 1; overridden by the item's own icon bits.
+// WBRE_EQUIV _ZNK5Agent19fill_blow_kill_infoER4Blow: block layout differs
+void Agent::fill_blow_kill_info(Blow &blow) const
+{
+    blow.kill_info = -1;
+    if (blow.item_kind < 0)
+    {
+        blow.kill_info = 2;
+        return;
+    }
+    const Item_kind &kind = item_kinds[blow.item_kind];
+    unsigned long long props = kind.properties;
+    int t = props & 0xff;
+    if ((t >= 8 && t <= 10) || t == 16 || t == 17)
+    {
+        if (type == 1 ? blow.bone == 7 : type == 0 && blow.bone == 9)
+        {
+            blow.kill_info = 0;
+            return;
+        }
+        if (t == 8)
+            blow.kill_info = 4;
+        else if (t == 9)
+            blow.kill_info = 5;
+        else if (t == 17)
+            blow.kill_info = 11;
+        else if (t == 16)
+            blow.kill_info = 10;
+        else if (t == 10)
+        {
+            unsigned int ranged = kind.capabilities & 0xff000;
+            if (ranged == 0x30000)
+                blow.kill_info = 6;
+            else if (ranged == 0x20000)
+                blow.kill_info = 7;
+            else if (ranged == 0x40000)
+                blow.kill_info = 8;
+            else if (ranged == 0x10000)
+                blow.kill_info = 9;
+        }
+    }
+    else if (t == 2)
+    {
+        int dt = (kind.thrust_damage >> 8) & 3;
+        if (dt == 1 || dt == 2)
+            blow.kill_info = 16;
+        else if (dt == 0 && (props & 0x4000000))
+            blow.kill_info = 14;
+        else
+            blow.kill_info = 12;
+    }
+    else if (t == 3)
+    {
+        int dt = (kind.thrust_damage >> 8) & 3;
+        if (dt == 2)
+            blow.kill_info = 19;
+        else if (dt == 1)
+            blow.kill_info = 18;
+        else if (dt == 0 && (props & 0x4000000))
+            blow.kill_info = 15;
+        else
+            blow.kill_info = 13;
+    }
+    else if (t == 4)
+    {
+        if (blow.attacker_agent_no >= 0)
+        {
+            const Agent &attacker = cur_mission->agents[blow.attacker_agent_no];
+            if (attacker.is_charging() && attacker.horse_agent_no >= 0)
+            {
+                blow.kill_info = 1;
+                goto icon;
+            }
+        }
+        blow.kill_info = 17;
+    }
+icon:
+    if (props & 0x700000000000000ULL)
+    {
+        blow.kill_info = ((props >> 56) & 7) + 19;
+        return;
+    }
+    if (blow.kill_info == -1)
+        blow.kill_info = 0;
+}
+
 // Reaction action to the last blow, by where it came from (behind, from the
 // side we turn away from or towards, front), the bone hit (9 head, 0/7 body,
 // 1-6 limbs, else other) and its strength (0 light, 1 medium, 2 heavy).
@@ -1877,6 +1965,40 @@ int Agent::get_striked_action(int strength)
     if ((unsigned)(bone - 1) < 6)
         return strength == 2 ? 426 : strength == 1 ? 415 : 399;
     return strength == 2 ? 426 : strength == 1 ? 407 : 391;
+}
+
+// Team index of an agent's group_no_client, clamped to 7 (single player) or
+// 250 (multiplayer).
+static inline unsigned int clamped_team(unsigned int t)
+{
+    if (!basic_game.mode)
+    {
+        if (t > 7)
+            t = 7;
+    }
+    else if (t > 250)
+        t = 250;
+    return t;
+}
+
+// Clear the special class of every agent of our team whose special group has
+// no valid leader and whose default group (by troop class) is led by us.
+// WBRE_EQUIV _ZN5Agent39clear_agent_special_classes_with_leaderEv: loop layout and register allocation differ
+void Agent::clear_agent_special_classes_with_leader()
+{
+    Mission *mission = cur_mission;
+    unsigned int t = clamped_team(group_no_client);
+    for (int i = cur_mission->agents.first(); i < cur_mission->agents.num; cur_mission->agents.next(i))
+    {
+        Agent &agent = cur_mission->agents[i];
+        if (t == clamped_team(agent.group_no_client) && agent.special_class >= 0)
+        {
+            Group_orders *groups = mission->teams[t].groups;
+            if (!cur_mission->agents.is_valid(groups[agent.special_class].field_0) && agent.troop_no >= 0 &&
+                no == groups[cur_game->troop_kinds[agent.troop_no].troop_class].field_0)
+                agent.clear_special_class();
+        }
+    }
 }
 
 // Empty both hands.

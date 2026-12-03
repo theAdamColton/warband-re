@@ -143,7 +143,8 @@ struct Blow
     rglTrueVec3 missile_dir;  // 0x64
     char pad_70[0x74 - 0x70]; // 0x70
     rglTrueVec3 missile_pos;  // 0x74
-    char pad_80[0x88 - 0x80]; // 0x80
+    char pad_80[0x84 - 0x80]; // 0x80
+    int kill_info;            // 0x84 how the kill is shown in the kill messages (weapon icon)
 };
 
 class rglBody_part;
@@ -193,6 +194,8 @@ class Agent
     void get_attack_action(const int &hand, const int &dir, int &ready_action, int &release_action) const;
     void get_defend_action(const int &dir_flags, int &ready_action, int &release_action) const;
     int get_striked_action(int strength);
+    void fill_blow_kill_info(Blow &blow) const;
+    void clear_agent_special_classes_with_leader();
     void set_wielded_item(const int &hand, const int &slot);
     void update_weapons();
     void sheath_weapons();

@@ -51,7 +51,9 @@ struct Item_kind
     int missile_len;            // 0xcf0 (Missile::missile_length casts this int to float)
     int max_ammo;               // 0xcf4
     unsigned char horse_charge; // 0xcf8
-    char pad_c[0xd28 - 0xcf9];
+    char pad_cf9[0xcfc - 0xcf9];
+    int thrust_damage; // 0xcfc low byte: damage, bits 8-9: damage type (0 cut, 1 pierce, 2 blunt)
+    char pad_c[0xd28 - 0xd00];
 
     void get_relevant_char_property(int &a, int &b);
     void *get_meta_mesh_for_modifier(int kind);

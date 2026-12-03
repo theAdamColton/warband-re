@@ -123,7 +123,9 @@ struct Agent_input_subobj
 // A blow (hit) recorded on an agent; 0x88 bytes.
 struct Blow
 {
-    char pad_0[0x28];         // 0x00
+    char pad_0[0x4];          // 0x00
+    int attacker_agent_no;    // 0x04
+    char pad_8[0x28 - 0x8];   // 0x08
     rglVec3 dir;              // 0x28 blow direction (16 bytes)
     int bone;                 // 0x38 0 abdomen, 7 spine, 9 head
     char pad_3c[0x40 - 0x3c]; // 0x3c
@@ -183,6 +185,11 @@ class Agent
     rglVec2 get_ideal_speed_human() const;
     void compute_body_rotation(float dt);
     int get_hand_mode() const;
+    void get_attack_action_melee(int hand, int dir, int &ready_action, int &release_action) const;
+    bool check_attack_dir_validity(int hand, int dir) const;
+    void get_attack_action(const int &hand, const int &dir, int &ready_action, int &release_action) const;
+    void get_defend_action(const int &dir_flags, int &ready_action, int &release_action) const;
+    int get_striked_action(int strength);
     void set_wielded_item(const int &hand, const int &slot);
     void update_weapons();
     void sheath_weapons();
@@ -485,7 +492,9 @@ class Agent
   private:
     char pad_128[0x134 - 0x128];      // 0x0128
     unsigned char integrate_flag;     // 0x0134 bit 0: integrate on next tick
-    char pad_135[0x140 - 0x135];      // 0x0135
+    char pad_135[0x138 - 0x135];      // 0x0135
+    bool alt_crossbow_stance;         // 0x0138 crossbow attacks use the alternate ready/release actions
+    char pad_139[0x140 - 0x139];      // 0x0139
     int integrate_timer_type;         // 0x0140 rgl_cur_msec index
     char pad_144[0x148 - 0x144];      // 0x0144
     long long integrate_msec;         // 0x0148 rgl_cur_msec value at last update

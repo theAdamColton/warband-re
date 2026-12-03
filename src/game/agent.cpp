@@ -1438,6 +1438,447 @@ int Agent::get_hand_mode() const
     return 1;
 }
 
+// Melee ready/release actions for an attack in direction dir (0 thrust,
+// 1 right, 2 left, 3 overhead) with the weapon in the given hand, by the
+// weapon's attack capability flags; -1 when it can't attack that way.
+// WBRE_EQUIV _ZNK5Agent23get_attack_action_meleeEiiRiS0_: block order and register choice differ (same size, 1064 bytes)
+void Agent::get_attack_action_melee(int hand, int dir, int &ready_action, int &release_action) const
+{
+    ready_action = -1;
+    release_action = -1;
+    int item = get_weapon_item(hand).item_id;
+    if (item == -1)
+    {
+        if (dir == 2)
+        {
+            ready_action = 205;
+            release_action = 206;
+        }
+        else if (dir == 3)
+        {
+            ready_action = 210;
+            release_action = 211;
+        }
+        else if (dir == 0)
+        {
+            ready_action = 215;
+            release_action = 216;
+        }
+        else
+        {
+            ready_action = 200;
+            release_action = 201;
+        }
+        return;
+    }
+    int shield = get_weapon_item(1).item_id;
+    unsigned long long caps = item_kinds[item].capabilities;
+    if (horse_agent_no == -1)
+    {
+        if (dir == 0)
+        {
+            if ((caps & 0x10) && shield == -1)
+            {
+                ready_action = 230;
+                release_action = 231;
+            }
+            else if ((caps & 0x100) && shield == -1)
+            {
+                ready_action = 295;
+                release_action = 296;
+            }
+            else if (caps & 1)
+            {
+                ready_action = 240;
+                release_action = 241;
+            }
+            else if (caps & 0x4000000)
+            {
+                ready_action = 250;
+                release_action = 251;
+            }
+            else if (caps & 0x80000000000000ULL)
+            {
+                ready_action = 489;
+                release_action = 490;
+            }
+        }
+        else if (dir == 1)
+        {
+            if ((caps & 0x40) && shield == -1)
+            {
+                ready_action = 220;
+                release_action = 221;
+            }
+            else if ((caps & 0x400) && shield == -1)
+            {
+                ready_action = 305;
+                release_action = 306;
+            }
+            else if (caps & 4)
+            {
+                ready_action = 255;
+                release_action = 256;
+            }
+        }
+        else if (dir == 2)
+        {
+            if ((caps & 0x80) && shield == -1)
+            {
+                ready_action = 225;
+                release_action = 226;
+            }
+            else if ((caps & 0x800) && shield == -1)
+            {
+                ready_action = 300;
+                release_action = 301;
+            }
+            else if (caps & 8)
+            {
+                ready_action = 260;
+                release_action = 261;
+            }
+        }
+        else if (dir == 3)
+        {
+            if ((caps & 0x20) && shield == -1)
+            {
+                ready_action = 235;
+                release_action = 236;
+            }
+            else if ((caps & 0x200) && shield == -1)
+            {
+                ready_action = 290;
+                release_action = 291;
+            }
+            else if (caps & 2)
+            {
+                ready_action = 265;
+                release_action = 266;
+            }
+            else if ((caps & 0x20000000000000ULL) && shield == -1)
+            {
+                ready_action = 478;
+                release_action = 479;
+            }
+            else if (caps & 0x40000000000000ULL)
+            {
+                ready_action = 484;
+                release_action = 485;
+            }
+        }
+    }
+    else
+    {
+        if (dir == 0)
+        {
+            if (caps & 1)
+            {
+                ready_action = 245;
+                release_action = 246;
+            }
+            else if (caps & 0x4000000)
+            {
+                ready_action = 250;
+                release_action = 251;
+            }
+        }
+        else if (dir == 2)
+        {
+            if (caps & 0x1000000)
+            {
+                if (caps & 0x10000000000000ULL)
+                {
+                    ready_action = 285;
+                    release_action = 286;
+                }
+                else
+                {
+                    ready_action = 275;
+                    release_action = 276;
+                }
+            }
+        }
+        else if (dir == 1)
+        {
+            if (caps & 0x800000)
+            {
+                if (caps & 0x10000000000000ULL)
+                {
+                    ready_action = 280;
+                    release_action = 281;
+                }
+                else
+                {
+                    ready_action = 270;
+                    release_action = 271;
+                }
+            }
+        }
+        else if (dir == 3)
+        {
+            if (caps & 2)
+            {
+                ready_action = 265;
+                release_action = 266;
+            }
+        }
+    }
+}
+
+// Whether the weapon in the given hand can attack in direction dir (see
+// get_attack_action_melee); bare hands can attack in any direction.
+// WBRE_EQUIV _ZNK5Agent25check_attack_dir_validityEii: target tests the capability flags through merged/duplicated branches; 352 vs 488 bytes
+bool Agent::check_attack_dir_validity(int hand, int dir) const
+{
+    int item = get_weapon_item(hand).item_id;
+    if (item == -1)
+        return true;
+    int shield = get_weapon_item(1).item_id;
+    unsigned long long caps = item_kinds[item].capabilities;
+    if (horse_agent_no == -1)
+    {
+        if (dir == 0)
+            return ((caps & 0x10) && shield == -1) || ((caps & 0x100) && shield == -1) || (caps & 1) ||
+                   (caps & 0x4000000) || (caps & 0x80000000000000ULL);
+        if (dir == 1)
+            return ((caps & 0x40) && shield == -1) || ((caps & 0x400) && shield == -1) || (caps & 4);
+        if (dir == 2)
+            return ((caps & 0x80) && shield == -1) || ((caps & 0x800) && shield == -1) || (caps & 8);
+        if (dir == 3)
+            return ((caps & 0x20) && shield == -1) || ((caps & 0x200) && shield == -1) || (caps & 2) ||
+                   ((caps & 0x20000000000000ULL) && shield == -1) || (caps & 0x40000000000000ULL);
+        return false;
+    }
+    if (dir == 0)
+        return (caps & 0x4000001) != 0;
+    if (dir == 2)
+        return (caps & 0x1000000) != 0;
+    if (dir == 1)
+        return (caps & 0x800000) != 0;
+    if (dir == 3)
+        return (caps & 2) != 0;
+    return false;
+}
+
+// Ready/release actions for an attack with the weapon in the given hand:
+// ranged weapons by their kind, melee ones by direction.
+// WBRE_EQUIV _ZNK5Agent17get_attack_actionERKiS1_RiS2_: comparison tree order of the ranged kinds differs; 404 vs 419 bytes
+void Agent::get_attack_action(const int &hand, const int &dir, int &ready_action, int &release_action) const
+{
+    ready_action = -1;
+    release_action = -1;
+    int item = get_weapon_item(hand).item_id;
+    unsigned int ranged;
+    if (item == -1 || (ranged = item_kinds[item].capabilities & 0xff000) == 0)
+    {
+        get_attack_action_melee(hand, dir, ready_action, release_action);
+        return;
+    }
+    switch (ranged)
+    {
+    case 0x1000:
+        ready_action = 178;
+        release_action = 179;
+        break;
+    case 0x4000:
+        ready_action = 182;
+        release_action = 183;
+        break;
+    case 0x70000:
+        if (alt_crossbow_stance)
+        {
+            ready_action = 471;
+            release_action = 472;
+        }
+        else
+        {
+            ready_action = 194;
+            release_action = 195;
+        }
+        break;
+    case 0x80000:
+        ready_action = 197;
+        release_action = 198;
+        break;
+    case 0x10000:
+        ready_action = 192;
+        release_action = 193;
+        break;
+    case 0x20000:
+        ready_action = 188;
+        release_action = 189;
+        break;
+    case 0x30000:
+        ready_action = 190;
+        release_action = 191;
+        break;
+    case 0x40000:
+        ready_action = 186;
+        release_action = 187;
+        break;
+    }
+}
+
+// Ready/release actions for defending in the direction given by dir_flags
+// (0x10000 up, 0x2000 right, 0x4000 left, else down): shield block with a
+// shield, a parry by the weapon's parry capability, else a bare-hand block.
+// WBRE_EQUIV _ZNK5Agent17get_defend_actionERKiRiS2_: order of the capability load and block layout differ (same size, 662 bytes)
+void Agent::get_defend_action(const int &dir_flags, int &ready_action, int &release_action) const
+{
+    ready_action = -1;
+    release_action = -1;
+    int item = get_weapon_item(0).item_id;
+    unsigned long long caps = 0;
+    if (item != -1)
+        caps = item_kinds[item].capabilities;
+    get_weapon_item(1);
+    if (get_weapon_item(1).item_id > 0)
+    {
+        ready_action = 319;
+        release_action = 320;
+        return;
+    }
+    if (item < 1)
+    {
+        ready_action = 310;
+        release_action = 311;
+        return;
+    }
+    if (dir_flags & 0x10000)
+    {
+        if (caps & 0x10000000000ULL)
+        {
+            ready_action = 344;
+            release_action = 345;
+        }
+        else if (caps & 0x100000000000ULL)
+        {
+            ready_action = 324;
+            release_action = 325;
+        }
+        else if (caps & 0x1000000000000ULL)
+        {
+            ready_action = 364;
+            release_action = 365;
+        }
+    }
+    else if (dir_flags & 0x2000)
+    {
+        if (caps & 0x10000000000ULL)
+        {
+            ready_action = 354;
+            release_action = 355;
+        }
+        else if (caps & 0x100000000000ULL)
+        {
+            ready_action = 334;
+            release_action = 335;
+        }
+        else if (caps & 0x1000000000000ULL)
+        {
+            ready_action = 374;
+            release_action = 375;
+        }
+    }
+    else if (dir_flags & 0x4000)
+    {
+        if (caps & 0x10000000000ULL)
+        {
+            ready_action = 359;
+            release_action = 360;
+        }
+        else if (caps & 0x100000000000ULL)
+        {
+            ready_action = 339;
+            release_action = 340;
+        }
+        else if (caps & 0x1000000000000ULL)
+        {
+            ready_action = 379;
+            release_action = 380;
+        }
+    }
+    else
+    {
+        if (caps & 0x10000000000ULL)
+        {
+            ready_action = 349;
+            release_action = 350;
+        }
+        else if (caps & 0x100000000000ULL)
+        {
+            ready_action = 329;
+            release_action = 330;
+        }
+        else if (caps & 0x1000000000000ULL)
+        {
+            ready_action = 369;
+            release_action = 370;
+        }
+    }
+}
+
+// Reaction action to the last blow, by where it came from (behind, from the
+// side we turn away from or towards, front), the bone hit (9 head, 0/7 body,
+// 1-6 limbs, else other) and its strength (0 light, 1 medium, 2 heavy).
+// WBRE_EQUIV _ZN5Agent18get_striked_actionEi: block order of the per-bone returns differs (same size, 1090 bytes)
+int Agent::get_striked_action(int strength)
+{
+    rglVec3 attacker_pos;
+    int attacker = last_blow.attacker_agent_no;
+    if (cur_mission->agents.is_valid(attacker))
+        attacker_pos = cur_mission->agents[attacker].position;
+    else
+    {
+        attacker_pos.x = 0.0f;
+        attacker_pos.y = 0.0f;
+        attacker_pos.z = 0.0f;
+    }
+    if ((attacker_pos.x - position.x) * facing.x + (attacker_pos.y - position.y) * facing.y +
+            (attacker_pos.z - position.z) * facing.z >
+        0.0f)
+    {
+        const rglVec3 &dir = last_blow.dir;
+        int bone = last_blow.bone;
+        if (dir.x * body_dir.x + dir.y * body_dir.y + dir.z * body_dir.z > 0.5f)
+        {
+            if (bone == 9)
+                return strength == 2 ? 417 : strength == 1 ? 401 : 385;
+            if (bone == 0 || bone == 7)
+                return strength == 2 ? 424 : strength == 1 ? 409 : 393;
+            if ((unsigned)(bone - 1) < 6)
+                return strength == 2 ? 424 : strength == 1 ? 413 : 397;
+            return strength == 2 ? 421 : strength == 1 ? 405 : 389;
+        }
+        if (dir.x * -body_dir.x + dir.y * -body_dir.y + dir.z * -body_dir.z > 0.5f)
+        {
+            if (bone == 9)
+                return strength == 2 ? 416 : strength == 1 ? 400 : 384;
+            if (bone == 0 || bone == 7)
+                return strength == 2 ? 423 : strength == 1 ? 408 : 392;
+            if ((unsigned)(bone - 1) < 6)
+                return strength == 2 ? 423 : strength == 1 ? 412 : 396;
+            return strength == 2 ? 420 : strength == 1 ? 404 : 388;
+        }
+        if (bone == 9)
+            return strength == 2 ? 418 : strength == 1 ? 402 : 386;
+        if (bone == 0 || bone == 7)
+            return strength == 2 ? 425 : strength == 1 ? 410 : 394;
+        if ((unsigned)(bone - 1) < 6)
+            return strength == 2 ? 425 : strength == 1 ? 414 : 398;
+        return strength == 2 ? 422 : strength == 1 ? 406 : 390;
+    }
+    int bone = last_blow.bone;
+    if (bone == 9)
+        return strength == 2 ? 419 : strength == 1 ? 403 : 387;
+    if (bone == 0 || bone == 7)
+        return strength == 2 ? 426 : strength == 1 ? 411 : 395;
+    if ((unsigned)(bone - 1) < 6)
+        return strength == 2 ? 426 : strength == 1 ? 415 : 399;
+    return strength == 2 ? 426 : strength == 1 ? 407 : 391;
+}
+
 // Empty both hands.
 void Agent::sheath_weapons()
 {

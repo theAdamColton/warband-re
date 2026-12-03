@@ -2,6 +2,9 @@
   "_ZN15rglCombo_button11set_value_iEi": [
     "0x64d8fa638d8c802e"
   ],
+  "_ZN16Inventory_window11update_goldEi": [
+    "0x9e42bd446a91e98"
+  ],
   "_ZN19Mission_object_kindD1Ev": [
     "0x811611b87d06bdc1"
   ],

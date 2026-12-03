@@ -8,6 +8,7 @@
 #include <vector>
 
 class rglEntity;
+class rglParticle_system;
 struct rglVec3;
 struct rglQuad;
 class rglBody_part;
@@ -35,9 +36,19 @@ class rglScene
     std::vector<rglEntity *> m_entities; // 0xf8
     char pad_b_[0x18];                   // 0x110
     int m_entity_count;                  // 0x128
-    char pad_12c[0x3f0 - 0x12c];         // 0x12c
+    char pad_12c[0x3d0 - 0x12c];         // 0x12c
 
   public:
+    std::vector<rglParticle_system *> m_particle_systems; // 0x3d0
+
+  private:
+    int m_particle_system_count; // 0x3e8
+    char pad_3ec[0x3f0 - 0x3ec]; // 0x3ec
+
+  public:
+    void remove_finished_particle_systems();
+    void clear_particles();
+
     float
         lod_quality_scale; // 0x3f0 entity LOD quality at distance 1 (quality falls off with distance squared)
 };

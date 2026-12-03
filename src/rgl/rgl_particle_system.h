@@ -12,8 +12,9 @@ class rglParticle_system
     void start_up_particle(rglParticle &p);
 
     char pad_0[0x18];
-    rglParticle_data *m_data; // 0x018
-    char pad_0x20[0xfc - 0x20];
+    int *m_data;     // 0x018
+    int *m_data_end; // 0x020 one past the last datum
+    char pad_0x28[0xfc - 0x28];
     unsigned int m_flags; // 0x0fc bit 0: running
     char pad_0x100[4];
     unsigned int m_0x104;

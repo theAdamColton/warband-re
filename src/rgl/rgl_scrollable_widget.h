@@ -7,6 +7,8 @@
 #include "rgl_entity.h"
 #include "rgl_widget.h"
 
+#include "../../include/rgl_window_manager.h"
+
 class rglScrollable_widget : public rglWidget_base
 {
   public:
@@ -73,6 +75,32 @@ class rglScrollbar_widget : public rglWidget_base
     {
         return 0xf;
     }
+
+    ~rglScrollbar_widget()
+    {
+        if (__builtin_expect(f_6b4 == 1, 0))
+        {
+            rgl_window_manager.m_18 = nullptr;
+            f_6b4 = 0;
+            reinterpret_cast<unsigned int *>(this)[54] |= 0x10000;
+            reinterpret_cast<int *>(this)[55] |= 0x10000;
+        }
+    }
+
+    // focus_obtained: not yet matching (register allocation differs)
+
+  private:
+    rglString f_318;
+    rglString f_3b0;
+    rglString f_448;
+    rglString f_4e0;
+    rglString f_578;
+    rglString f_610;
+    unsigned int f_6a8;
+    float f_6ac;
+    char pad_6b0[4];
+    int f_6b4;
+    float f_6b8;
 };
 
 #endif

@@ -4571,10 +4571,15 @@ void Agent::set_ai_move_target_agent(int agent_no)
     if (num_path_points > 0)
     {
         const Agent &target = cur_mission->agents[agent_no];
-        rglVec3 d = path_points[num_path_points - 1].pos - target.position;
-        end_dist = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
-        rglVec3 e = target.position - position;
-        dist = sqrtf(e.x * e.x + e.y * e.y + e.z * e.z);
+        const rglVec3 &end = path_points[num_path_points - 1].pos;
+        float dx = end.x - target.position.x;
+        float dy = end.y - target.position.y;
+        float dz = end.z - target.position.z;
+        end_dist = sqrtf(dx * dx + dy * dy + dz * dz);
+        float ex = target.position.x - position.x;
+        float ey = target.position.y - position.y;
+        float ez = target.position.z - position.z;
+        dist = sqrtf(ex * ex + ey * ey + ez * ez);
     }
     else
     {

@@ -35,6 +35,7 @@ class rglRenderer
     void draw_fullscreen_quad();
     void draw_postFX_node(const rglRender_context *ctx, rglRender_postFX_Node *node);
     void restore_resources();
+    void return_postFX_nodes_rt();
 
     // Drop last frame's render contexts.
     void clear_active_contexts()
@@ -63,7 +64,31 @@ class rglRenderer
     char pad_c8f8[0xcab8 - 0xc8f8];                     // 0xc8f8
     rglOpenGL_effect *m_cab8;                           // 0xcab8
     rglOpenGL_effect *m_cac0;                           // 0xcac0
-    char pad_cac8[0xd6ac - 0xcac8];                     // 0xcac8
+    char pad_cac8[0xcad0 - 0xcac8];                     // 0xcac8
+    rglTexture *m_cad0;                                 // 0xcad0
+    char pad_cad8[0xcb98 - 0xcad8];                     // 0xcad8
+    rglTexture *m_cb98;                                 // 0xcb98
+    char pad_cc00[0xcc60 - 0xcba0];                     // 0xcba0
+    rglTexture *m_cc60;                                 // 0xcc60
+    char pad_cc68[0xcd28 - 0xcc68];                     // 0xcc68
+    rglTexture *m_cd28;                                 // 0xcd28
+    char pad_cd30[0xcdf0 - 0xcd30];                     // 0xcd30
+    rglTexture *m_cdf0;                                 // 0xcdf0
+    char pad_cdf8[0xceb8 - 0xcdf8];                     // 0xcdf8
+    rglTexture *m_ceb8;                                 // 0xceb8
+    char pad_cec0[0xcfa0 - 0xcec0];                     // 0xcec0
+    rglTexture *m_cfa0;                                 // 0xcfa0
+    char pad_cfa8[0xd068 - 0xcfa8];                     // 0xcfa8
+    rglTexture *m_d068;                                 // 0xd068
+    char pad_d070[0xd130 - 0xd070];                     // 0xd070
+    rglTexture *m_d130;                                 // 0xd130
+    char pad_d138[0xd1f8 - 0xd138];                     // 0xd138
+    rglTexture *m_d1f8;                                 // 0xd1f8
+    char pad_d200[0xd2c0 - 0xd200];                     // 0xd200
+    rglTexture *m_d2c0;                                 // 0xd2c0
+    char pad_d2c8[0xd388 - 0xd2c8];                     // 0xd2c8
+    rglTexture *m_d388;                                 // 0xd388
+    char pad_d390[0xd6ac - 0xd390];                     // 0xd390
     bool m_d6ac;                                        // 0xd6ac
 };
 

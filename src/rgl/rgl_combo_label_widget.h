@@ -13,9 +13,25 @@ class rglCombo_label_widget : public rglContainer_widget
   public:
     ~rglCombo_label_widget() {}
 
+    virtual void set_value_i(int v);
+
     virtual int get_type()
     {
         return 0xe;
+    }
+    virtual void add_item(const rglString &text)
+    {
+        int count = rgl_get_num_chars(text);
+        float size = 0.02f;
+        float width = (float)count * 0.02f * 0.39f;
+        if (width > 0.21f)
+            size = (0.21f / width) * 0.02f;
+        if (m_font_size > size)
+            set_text_size(rglVec2{size, size});
+        m_items.emplace_back(text);
+        f_300++;
+        if (m_items.size() == 1)
+            set_value_i(0);
     }
     virtual void clear_items()
     {

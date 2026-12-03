@@ -52,9 +52,22 @@ extern int g_d60;
 class Network_manager
 {
   public:
+    void get_position_grid_index_x_change_event(MPL_event &e, int const &a, int const &b);
     void get_position_grid_index_y_change_event(MPL_event &e, int const &a, int const &b);
     void get_position_grid_index_z_change_event(MPL_event &e, int const &a, int const &b);
 };
+
+void Network_manager::get_position_grid_index_x_change_event(MPL_event &e, int const &a, int const &b)
+{
+    e.type = 0x19;
+    Network_buffer buffer;
+    buffer.append_int(a, g_d64, g_d60);
+    unsigned int value = 0;
+    if (b < 0)
+        value = 1;
+    buffer.append_uint(value, 1, 0);
+    e.append_buffer(buffer);
+}
 
 void Network_manager::get_position_grid_index_y_change_event(MPL_event &e, int const &a, int const &b)
 {

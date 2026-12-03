@@ -14,6 +14,7 @@
 #include <cstring>
 
 #include "../../include/rgl_math.h"
+#include "rgl_snprintf.h"
 #include "rgl_string.h"
 
 void rgl_error(const char *fmt, ...);
@@ -494,8 +495,27 @@ class rglIO_text_stream : public rglIO_Stream
     rglIO_text_stream &operator<<(unsigned long const &);
     rglIO_text_stream &operator<<(long long const &);
     rglIO_text_stream &operator<<(unsigned long long const &);
-    rglIO_text_stream &operator<<(bool const &);
-    rglIO_text_stream &operator<<(float const &);
+    rglIO_text_stream &operator<<(bool const &v)
+    {
+        if (v)
+            m_b.append(rglString("1 "));
+        else
+            m_b.append(rglString("0 "));
+        if (m_auto_flush)
+            flush();
+        return *this;
+    }
+
+    rglIO_text_stream &operator<<(float const &v)
+    {
+        char buffer[0x80];
+        rgl_snprintf(buffer, 0x80, "%f ", v);
+        m_b.append(rglString(buffer));
+        if (m_auto_flush)
+            flush();
+        return *this;
+    }
+
     rglIO_text_stream &operator<<(rglIO_Stream const &);
 
     rglIO_text_stream &operator>>(rglStream_manip const &)

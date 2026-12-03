@@ -4770,6 +4770,34 @@ void Agent::set_item_flags_aux(const int &slot, const int &flags)
 // WBRE_EQUIV _ZN5Agent20check_update_weaponsEv: written as a loop over the four slots; the target unrolls it with the motion-blur reset duplicated
 // Applies the pending weapon requests in agent_flags: bit 9 / 10 empty the
 // right / left hand, bits 5..8 wield weapon slot 0..3 in its hand.
+// The live cached agent with the best score: closeness (100 / (distance + 0.5),
+// capped at 100) over the number of agents already attacking it (+7); -1 if
+// none is alive.
+int Agent::select_nearest_cached_enemy()
+{
+    int best = -1;
+    float best_score = -100.0f;
+    for (int i = 0; i < num_ai_cache; i++)
+    {
+        const Agent &enemy = cur_mission->agents[ai_cache[i].agent_no];
+        if (enemy.status != 1)
+            continue;
+        float dy = enemy.position.y - position.y;
+        float dx = enemy.position.x - position.x;
+        float dz = enemy.position.z - position.z;
+        float closeness = 100.0f / (sqrtf(dx * dx + dy * dy + dz * dz) + 0.5f);
+        closeness = closeness < 100.0f ? closeness : 100.0f;
+        int agent_no = ai_cache[i].agent_no;
+        float score = closeness * (1.0f / ((float)cur_mission->agents[agent_no].num_attackers + 7.0f));
+        if (score > best_score)
+        {
+            best_score = score;
+            best = agent_no;
+        }
+    }
+    return best;
+}
+
 // Eye height of a human: 1.5 * its height scale, raised by 0.9 * the horse's
 // height scale while mounted.
 static float rider_eye_height(const Agent *agent)

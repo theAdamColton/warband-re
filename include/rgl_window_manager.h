@@ -96,7 +96,8 @@ struct rglWindow_manager
     bool m_4ea1; // 0x4ea1
     bool m_4ea2; // 0x4ea2
     bool m_4ea3; // 0x4ea3
-    char pad_4ea4[0x4ea8 - 0x4ea4];
+    bool m_4ea4; // 0x4ea4
+    char pad_4ea5[0x4ea8 - 0x4ea5];
     int m_mouse_wheel; // 0x4ea8 accumulated wheel delta this frame
     char pad_4eac[0xfeb8 - 0x4eac];
     float m_feb8; // 0xfeb8

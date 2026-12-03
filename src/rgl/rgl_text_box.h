@@ -3,11 +3,23 @@
 #ifndef WBRE_RGL_TEXT_BOX_H
 #define WBRE_RGL_TEXT_BOX_H
 
-#include "rgl_widget.h"
+#include "rgl_button.h"
 
-class rglText_box : public rglWidget_base
+#include "../../include/rgl_window_manager.h"
+
+class rglText_box : public rglButton_base
 {
   public:
+    ~rglText_box()
+    {
+        if (has_focus)
+        {
+            has_focus = false;
+            rgl_window_manager.m_4ea4 = false;
+            add_event((rglWindow_event)0x10000);
+            rgl_window_manager.m_18 = nullptr;
+        }
+    }
     virtual void set_value_i(int v)
     {
         if (f_330)
@@ -38,7 +50,42 @@ class rglText_box : public rglWidget_base
         return 6;
     }
 
+    virtual void render(rglRender_context *ctx, float &time, const rglVec2 &a, const rglVec2 &b)
+    {
+        if (has_focus)
+        {
+            f_314 = 0;
+            mesh_flags[4] = false;
+            mesh_flags[3] = true;
+            mesh_flags[5] = false;
+        }
+        else
+        {
+            f_314 = 1;
+            mesh_flags[4] = true;
+            mesh_flags[5] = false;
+            mesh_flags[3] = false;
+        }
+        rglWidget_base::render(ctx, time, a, b);
+    }
+
+    virtual void focus_released();
+
+    virtual void focus_obtained()
+    {
+        if (rgl_window_manager.m_18 && rgl_window_manager.m_18 != this)
+            rgl_window_manager.m_18->focus_released();
+        if (rgl_window_manager.m_18 != this)
+        {
+            has_focus = true;
+            rgl_window_manager.m_18 = this;
+            focus_timer.start_msec = rgl_cur_msec[focus_timer.type];
+            rgl_window_manager.m_4ea4 = true;
+        }
+    }
+
   protected:
+    int f_314;            // 0x314
     rglTimer focus_timer; // 0x318
     bool f_328;           // 0x328
     bool has_focus;       // 0x329

@@ -205,6 +205,22 @@ void rglResource_manager::init_shaders()
     }
 }
 
+// WBRE_EQUIV _ZN19rglResource_manager23get_reference_meta_meshERK9rglString: target inlines the vector grow path; ours calls _M_emplace_back_aux (register allocation/loop layout also differ)
+rglMeta_mesh *rglResource_manager::get_reference_meta_mesh(rglString const &name)
+{
+    std::vector<rglMeta_mesh *>::iterator it = m_meta_meshes.begin();
+    while (__builtin_expect(it != m_meta_meshes.end(), 0))
+    {
+        std::vector<rglMeta_mesh *>::iterator cur = it++;
+        if ((*cur)->name.same_as(name))
+            return *cur;
+    }
+    rglMeta_mesh *mesh = create_meta_mesh_copy(name, true);
+    mesh->name = name;
+    m_meta_meshes.push_back(mesh);
+    return mesh;
+}
+
 rglMaterial *rglResource_manager::get_material(rglString const &name)
 {
     rglMaterial *m = 0;

@@ -15,6 +15,7 @@ class rglResource;
 class rglTexture;
 class rglMesh;
 class rglMaterial;
+class rglMeta_mesh;
 class rglString;
 class rglIO_text_stream;
 class rglOpenGL_effect;
@@ -57,7 +58,8 @@ class rglResource_manager
     unsigned long long get_total_rt_memory_usage(rglIO_text_stream &stream);
     void update_shader_quality_Imp();
     int update_resources_on_file(rglString const &name, int const &flag);
-    void *create_meta_mesh_copy(rglString const &name, bool b);
+    rglMeta_mesh *create_meta_mesh_copy(rglString const &name, bool b);
+    rglMeta_mesh *get_reference_meta_mesh(rglString const &name);
     rglTexture *get_free_depth_stencil_surface(int w, int h, _D3DFORMAT fmt, _D3DMULTISAMPLE_TYPE ms);
     int get_first_mesh_index_in_order(char const &c);
     void init_shaders();
@@ -114,7 +116,9 @@ class rglResource_manager
     rglTexture *get_free_render_target_texture(int w, int h, _D3DFORMAT fmt, int a, int b,
                                                _D3DMULTISAMPLE_TYPE ms);
 
-    char pad_[0x70];                                    // 0x00
+    char pad_0[0x28];                                   // 0x00
+    std::vector<rglMeta_mesh *> m_meta_meshes;          // 0x28 (24 bytes, ends 0x40)
+    char pad_40[0x70 - 0x40];                           // 0x40
     int m_mesh_index_in_order[256];                     // 0x70
     char pad_470[0x478 - 0x470];                        // 0x470
     std::vector<rglTexture *> m_rt_textures;            // 0x478 (24 bytes, ends 0x490)

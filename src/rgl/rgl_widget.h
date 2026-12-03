@@ -128,6 +128,7 @@ class rglWidget_base
     void set_position(const rglVec2 &p);
     void set_size(const rglVec2 &s);
     void set_size_min(const rglVec2 &s);
+    void move_position(const rglVec2 &delta);
 
     // Virtual functions in vtable order (placeholders fill unknown slots).
     virtual void set_tooltip_text(const rglString &text)
@@ -139,7 +140,7 @@ class rglWidget_base
         return false;
     }
     virtual void tick_tooltip();
-    virtual void _vpad4() {}
+    virtual void open_tooltip();
     virtual void _vpad5() {}
     virtual void _vpad6() {}
     virtual void tick(float);
@@ -215,8 +216,18 @@ class rglWidget_base
             f_2dc &= ~1;
         text_position = p;
     }
-    virtual void _vpad29() {}
-    virtual void _vpad30() {}
+    // WBRE_EQUIV _ZN14rglWidget_base14set_text_flagsERKj: target carries a -fstack-protector canary (frame) that suppresses the tail call; ours tail-calls update_text without a canary; behavior identical
+    virtual void set_text_flags(const unsigned int &flags)
+    {
+        f_2dc = flags;
+        update_text();
+    }
+    // WBRE_EQUIV _ZN14rglWidget_base14add_text_flagsERKj: target carries a -fstack-protector canary (frame) that suppresses the tail call; ours tail-calls update_text without a canary; behavior identical
+    virtual void add_text_flags(const unsigned int &flags)
+    {
+        f_2dc |= flags;
+        update_text();
+    }
     virtual void set_mesh(rglWidget_mesh_kind kind, rglMesh *mesh)
     {
         mesh->rescale_mesh_2d(size_min, layout_size);
@@ -249,7 +260,12 @@ class rglWidget_base
     virtual void update_text();
     virtual void set_text_color(const unsigned int &c);
     virtual void _vpad42();
-    virtual void _vpad43() {}
+    // WBRE_EQUIV _ZN14rglWidget_base13set_text_fontEP7rglFont: target carries a -fstack-protector canary (frame) that suppresses the tail call; ours tail-calls update_text without a canary; behavior identical
+    virtual void set_text_font(rglFont *font)
+    {
+        m_font = font;
+        update_text();
+    }
     virtual void set_text(const rglString &text);
     virtual void _vpad45() {}
     virtual float get_text_width() const;

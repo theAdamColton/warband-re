@@ -4,8 +4,17 @@
 #include "../../include/rgl_containers.h"
 
 #include "../rgl/rgl_capsule.h"
+#include "../../include/rgl_skeleton_frames.h"
 
 template rglStable_vector<Missile>::~rglStable_vector();
+
+// WBRE_EQUIV _ZNK7Missile16get_movement_dirEv: instruction scheduling/register allocation in the inlined normalize (x/y evaluation order, xmm4/xmm5)
+rglVec3 Missile::get_movement_dir() const
+{
+    rglVec3 dir = (positions[f_18] - positions[f_14]) * 50.0f;
+    dir.normalize();
+    return dir;
+}
 
 float Missile::missile_length()
 {

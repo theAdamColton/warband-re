@@ -60,6 +60,10 @@ inline void read_bits_from_buffer_to_uint32(unsigned int const *buffer, int &pos
     pos += bits;
 }
 
+class Network_buffer;
+static __attribute__((noinline)) void network_buffer_ensure_capacity(Network_buffer &buffer,
+                                                                     int const &needed);
+
 class Network_buffer
 {
   public:
@@ -126,6 +130,53 @@ class Network_buffer
         {
             unsigned int v = value;
             append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, v, nbits);
+        }
+        num_bits_ += bits;
+    }
+
+    // WBRE_EQUIV _ZN14Network_buffer13append_uint64ERKyRKi: compiler codegen only (register
+    // allocation differs: value/mask/ptr kept in different callee-saved registers, plus
+    // scheduling of the min-count selection), logic identical
+    void append_uint64(unsigned long long const &value, int const &bits)
+    {
+        int total = num_bits_ + bits;
+        if (total > capacity_bits_)
+            network_buffer_ensure_capacity(*this, total);
+        unsigned char *ptr = ptr_;
+        if ((write_bit_ & 7) != 0)
+        {
+            if (bits > 0)
+            {
+                int read = 0;
+                int remaining = bits;
+                do
+                {
+                    unsigned int dst_bit = write_bit_ & 7;
+                    unsigned int src_bit = read & 7;
+                    unsigned int count = 8 - dst_bit;
+                    if ((int)count > remaining)
+                        count = remaining;
+                    unsigned int src_avail = 8 - src_bit;
+                    if (count > src_avail)
+                        count = src_avail;
+                    unsigned char *dst = ptr + (write_bit_ >> 3);
+                    unsigned char src = ((unsigned char *)&value)[read >> 3];
+                    *dst = (~(unsigned char)(basic_game.bit_masks[count] << dst_bit) & *dst) |
+                           (unsigned char)(((src & (basic_game.bit_masks[count] << src_bit)) >> src_bit)
+                                           << dst_bit);
+                    read += count;
+                    write_bit_ += count;
+                    remaining -= count;
+                } while (remaining > 0);
+            }
+        }
+        else
+        {
+            int n = bits >> 3;
+            if ((bits & 7) != 0)
+                n++;
+            memcpy(ptr + (write_bit_ >> 3), &value, n);
+            write_bit_ += bits;
         }
         num_bits_ += bits;
     }
@@ -274,5 +325,11 @@ class Network_buffer
     int write_bit_;               // 0x5fc
     void *f6_;                    // 0x600
 };
+
+static __attribute__((noinline)) void network_buffer_ensure_capacity(Network_buffer &buffer,
+                                                                     int const &needed)
+{
+    buffer.ensure_capacity(needed);
+}
 
 #endif

@@ -33,7 +33,6 @@ class rglProgressbar_widget : public rglWidget_base
         }
     }
 
-    // WBRE_WIP _ZN21rglProgressbar_widget6renderEP17rglRender_contextRfRK7rglVec2S5_: vtable offset differs by 8B due to extra _vpad19 in rglWidget_base (removing it breaks other TUs)
     virtual void render(rglRender_context *ctx, float &time, const rglVec2 &a, const rglVec2 &b)
     {
         mesh_flags[4] = true;

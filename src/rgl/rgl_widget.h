@@ -214,9 +214,8 @@ class rglWidget_base
     virtual void _vpad43() {}
     virtual void set_text(const rglString &text);
     virtual void _vpad45() {}
-    virtual void _vpad46() {}
-    virtual void add_extra_text(const rglString &text, const rglVec2 &pos);
     virtual float get_text_width() const;
+    virtual void add_extra_text(const rglString &text, const rglVec2 &pos);
     virtual void _vpad48() {}
     virtual void _vpad49() {}
     virtual void _vpad50() {}

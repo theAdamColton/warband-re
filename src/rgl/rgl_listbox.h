@@ -3,14 +3,13 @@
 #ifndef WBRE_RGL_LISTBOX_H
 #define WBRE_RGL_LISTBOX_H
 
-#include "rgl_widget.h"
+#include "rgl_container_widget.h"
 
 class rglMesh;
 
-class rglListbox : public rglWidget_base
+class rglListbox : public rglContainer_widget
 {
   public:
-    virtual void tick(float dt);
     virtual int get_type()
     {
         return 0xc;
@@ -21,8 +20,10 @@ class rglListbox : public rglWidget_base
         child_meshes_valid = false;
     }
 
+    virtual bool handle_event(rglWindow_event e);
+
   private:
-    char pad_314[0x3f0 - 0x314];
+    char pad_3c8[0x3f0 - 0x3c8];
     rglMesh *child_meshes[13]; // 0x3f0
     char pad_458[0x45c - 0x458];
     bool child_meshes_valid; // 0x45c

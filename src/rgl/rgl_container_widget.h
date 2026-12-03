@@ -53,10 +53,6 @@ class rglContainer_widget : public rglWidget_base
     virtual bool handle_event(rglWindow_event e);
     virtual void handle_tasks();
 
-    virtual void _vpad_a() {}
-    virtual void _vpad_b() {}
-    virtual void _vpad_c() {}
-    virtual void _vpad_d() {}
     virtual void clear_all()
     {
         for (std::vector<rglWidget_base *>::iterator it = m_children.begin(); it != m_children.end(); ++it)
@@ -64,6 +60,10 @@ class rglContainer_widget : public rglWidget_base
                 delete *it;
         m_children.clear();
     }
+    virtual void add_child(rglWidget_base *child);
+    virtual void insert_child(rglWidget_base *child, const int &index);
+    virtual void remove_child(rglWidget_base *child, const bool &flag);
+    virtual bool is_over_widget(const rglWidget_base *child, unsigned int pos);
 
     char pad_314[0x318 - 0x314];
     rglString m_318;                          // 0x318

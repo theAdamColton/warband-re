@@ -63,6 +63,7 @@ struct Item_kind
     bool is_auto_refilled() const;
     void get_holster_frame(rglMatrix_frame &frame, int &bone, int &flags) const;
     const rglString *get_plural_name() const;
+    int get_default_ammo_item_id() const;
 };
 
 extern Item_kind *item_kinds;

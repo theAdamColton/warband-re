@@ -477,7 +477,7 @@ class Agent
     void set_human_walk_animation(const rglVec2 &vel, const float &speed);
     void auto_select_weapon_mode();
     void set_position_client(const rglVec3 &pos);
-    void get_ammo_info(int slot, int &ammo, int &max_ammo, int &spent) const;
+    Item get_ammo_info(int slot, int &ammo, int &max_ammo, int &ammo_slot) const;
     float get_weapon_quality(const Item &item, float dist, bool a, bool b) const;
     float get_weapon_mode_rating(int mode, float dist, bool a, bool b, bool &keep) const;
     void update_weapons_if_necessary(const int *wielded);

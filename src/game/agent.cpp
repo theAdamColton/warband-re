@@ -4045,6 +4045,64 @@ static inline void run_mission_triggers(int event)
 // WBRE_EQUIV _ZN5Agent11issue_orderEi: trigger loop block layout and register allocation differ
 // Gives an order to the agent's selected groups and fires the mission
 // template's ti_on_order_issued triggers.
+// Finds the ammunition for the weapon in slot (default: the right hand) among
+// the four weapon slots: returns the first matching stack (or one still
+// holding ammo if none counted so far has any), its slot in ammo_slot, and the
+// total ammo left and capacity. Without a match, the weapon's default ammo.
+// WBRE_EQUIV _ZNK5Agent13get_ammo_infoEiRiS0_S0_: code layout differs; on the no-weapon early return the uninitialised cur_ammo half of the result is a stale register in the target
+Item Agent::get_ammo_info(int slot, int &ammo, int &max_ammo, int &ammo_slot) const
+{
+    ammo_slot = -1;
+    if (slot == -1)
+        slot = wielded[0];
+    ammo = -1;
+    max_ammo = -1;
+    Item result;
+    result.item_id = -1;
+    if (slot < 0 || item_slot[slot].item_id < 0)
+        return result;
+    Item_kind &weapon = item_kinds[item_slot[slot].item_id];
+    unsigned char type = weapon.properties;
+    if ((unsigned char)(type - 8) < 3 || (unsigned char)(type - 16) < 2)
+    {
+        ammo = 0;
+        max_ammo = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            const Item &it = item_slot[i];
+            if (it.item_id < 0)
+                continue;
+            char wtype = item_kinds[item_slot[slot].item_id].properties;
+            char atype = item_kinds[it.item_id].properties;
+            bool ok;
+            if (wtype == 8)
+                ok = atype == 5;
+            else if (wtype == 9)
+                ok = atype == 6;
+            else if (wtype == 16 || wtype == 17)
+                ok = atype == 18;
+            else
+                ok = it.item_id == item_slot[slot].item_id && wtype == 10;
+            if (!ok)
+                continue;
+            if (ammo_slot == -1 || (ammo == 0 && it.max_ammo() != it.b0))
+            {
+                result = it;
+                ammo_slot = i;
+            }
+            ammo += it.max_ammo() - it.b0;
+            max_ammo += it.max_ammo();
+        }
+        if (result.item_id != -1)
+            return result;
+    }
+    Item def;
+    def.item_id = 0;
+    def.cur_ammo = 0;
+    def.assign_item_kind(weapon.get_default_ammo_item_id());
+    return def;
+}
+
 // WBRE_EQUIV _ZNK5Agent18get_weapon_qualityERK4Itemfbb: register allocation and block order differ
 float Agent::get_weapon_quality(const Item &item, float dist, bool a, bool b) const
 {

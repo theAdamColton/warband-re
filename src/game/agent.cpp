@@ -2,6 +2,7 @@
 
 #include "../../include/agent.h"
 #include "../../include/basic_game.h"
+#include "../../include/face_generator.h"
 #include "../../include/game.h"
 #include "../../include/game_script.h"
 #include "../../include/item.h"
@@ -52,22 +53,6 @@ template <class T> inline void rglStable_vector<T>::next(int &id)
     while (id < num && !(*this)[id].valid)
         id++;
 }
-
-// Skin (race) entry of the face generator; 0x478 bytes.
-struct Skin
-{
-    char pad_0[0x440];
-    int voices[14]; // 0x440 sound per voice type, -1 if none
-};
-// The face generator; only the skin table is used here.
-struct Face_generator
-{
-    char pad_0[0x18];
-    Skin *skins; // 0x18
-    char pad_20[0x30 - 0x20];
-    unsigned int num_skins; // 0x30
-};
-extern Face_generator face_gen;
 
 class MPL_event;
 
@@ -134,6 +119,7 @@ struct Network_manager
 
   public:
     void get_add_stun_event(MPL_event &event, const float &duration);
+    void get_change_class_leader_event(MPL_event &event, const int &class_idx, const int &agent_id);
 };
 extern Network_manager network_manager;
 
@@ -1535,6 +1521,25 @@ class Agent_group
     void *class_data; // 0x08 base of class entries (0x10c0 stride)
 };
 
+// A group's leader: the agent with the highest score in multiplayer, else the
+// highest level (heroes +50); agents not under AI control (players) always win.
+class Agent_group_class
+{
+  public:
+    bool is_new_leader_better(const int &agent_no) const;
+
+    int leader_agent_no; // 0x00
+    char pad_04[0x5c - 0x04];
+    int field_5c; // 0x5c
+};
+
+static void send_change_class_leader(Agent_group *group, const int &class_idx, const int &agent_id)
+{
+    MPL_event event;
+    network_manager.get_change_class_leader_event(event, class_idx, agent_id);
+    multiplayer_data.players[group->field_0].add_event_to_send(event);
+}
+
 bool Agent_group::is_valid_group()
 {
     if (!basic_game.mode)
@@ -1544,15 +1549,17 @@ bool Agent_group::is_valid_group()
     return (int)multiplayer_data.players[field_0].state == 2;
 }
 
-// A group's leader: the agent with the highest score in multiplayer, else the
-// highest level (heroes +50); agents not under AI control (players) always win.
-class Agent_group_class
+void Agent_group::set_class_leader_agent_id(const int &class_idx, const int &agent_id)
 {
-  public:
-    bool is_new_leader_better(const int &agent_no) const;
-
-    int leader_agent_no; // 0x00
-};
+    Agent_group_class *cls = (Agent_group_class *)((char *)class_data + (long)class_idx * 0x10c0);
+    if (agent_id == cls->leader_agent_no)
+        return;
+    cls->leader_agent_no = agent_id;
+    if (agent_id != -1)
+        cls->field_5c = agent_id;
+    if ((unsigned)(basic_game.mode - 2) <= 1 && field_0 <= 249)
+        send_change_class_leader(this, class_idx, agent_id);
+}
 
 bool Agent_group_class::is_new_leader_better(const int &agent_no) const
 {

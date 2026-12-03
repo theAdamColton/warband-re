@@ -155,6 +155,46 @@ class Mission
         return count;
     }
 
+    int get_num_instances_of_scene_spawned_item(int kind_no)
+    {
+        int count = 0;
+        int i = mission_objects.first();
+        while (i < mission_objects.num)
+        {
+            if (mission_objects[i].meta_type == 6)
+                count += (mission_objects[i].sub_kind_no == kind_no);
+            i++;
+            while (i < mission_objects.num && !mission_objects[i].valid)
+                i++;
+        }
+        return count;
+    }
+
+    // WBRE_EQUIV _ZN7Mission26get_instance_of_scene_propEii: branch polarity and block ordering differ (target falls through on meta_type match, ours on no-match; 213 vs 205 bytes)
+    int get_instance_of_scene_prop(int kind_no, int instance_no)
+    {
+        int i = mission_objects.first();
+        int instance_counter = 0;
+        while (i < mission_objects.num)
+        {
+            Mission_object &obj = mission_objects[i];
+            int mt = obj.meta_type;
+            if (mt == 0 || mt == 10)
+            {
+                if (obj.sub_kind_no == kind_no)
+                {
+                    if (instance_no == instance_counter)
+                        return i;
+                    instance_counter++;
+                }
+            }
+            i++;
+            while (i < mission_objects.num && !mission_objects[i].valid)
+                i++;
+        }
+        return -1;
+    }
+
     static bool use_true_random_faces;
 
     void issue_order_to_group(const int &agent_no, const int &order);

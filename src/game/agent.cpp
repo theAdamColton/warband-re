@@ -1511,16 +1511,6 @@ void Agent::readjust_position_delta(const float &dt)
     }
 }
 
-class Agent_group
-{
-  public:
-    void set_class_leader_agent_id(const int &class_idx, const int &agent_id);
-    bool is_valid_group();
-
-    int field_0;      // 0x00 group id
-    void *class_data; // 0x08 base of class entries (0x10c0 stride)
-};
-
 // A group's leader: the agent with the highest score in multiplayer, else the
 // highest level (heroes +50); agents not under AI control (players) always win.
 class Agent_group_class
@@ -1531,6 +1521,18 @@ class Agent_group_class
     int leader_agent_no; // 0x00
     char pad_04[0x5c - 0x04];
     int field_5c; // 0x5c
+    char pad_60[0x10c0 - 0x60];
+};
+
+class Agent_group
+{
+  public:
+    void set_class_leader_agent_id(const int &class_idx, const int &agent_id);
+    void listen_none(const int &agent_no);
+    bool is_valid_group();
+
+    int field_0;                            // 0x00 group id
+    std::vector<Agent_group_class> classes; // 0x08
 };
 
 static void send_change_class_leader(Agent_group *group, const int &class_idx, const int &agent_id)
@@ -1551,7 +1553,7 @@ bool Agent_group::is_valid_group()
 
 void Agent_group::set_class_leader_agent_id(const int &class_idx, const int &agent_id)
 {
-    Agent_group_class *cls = (Agent_group_class *)((char *)class_data + (long)class_idx * 0x10c0);
+    Agent_group_class *cls = &classes[class_idx];
     if (agent_id == cls->leader_agent_no)
         return;
     cls->leader_agent_no = agent_id;
@@ -1559,6 +1561,16 @@ void Agent_group::set_class_leader_agent_id(const int &class_idx, const int &age
         cls->field_5c = agent_id;
     if ((unsigned)(basic_game.mode - 2) <= 1 && field_0 <= 249)
         send_change_class_leader(this, class_idx, agent_id);
+}
+
+// Clears the leader of every class led by agent agent_no.
+void Agent_group::listen_none(const int &agent_no)
+{
+    for (int i = 0; i < classes.size(); i++)
+    {
+        if (agent_no == classes[i].leader_agent_no)
+            set_class_leader_agent_id(i, -1);
+    }
 }
 
 bool Agent_group_class::is_new_leader_better(const int &agent_no) const

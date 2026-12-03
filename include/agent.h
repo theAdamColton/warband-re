@@ -150,6 +150,7 @@ class Agent
     bool test_agent(int agent_no, unsigned int flags, float max_dist, float &dist);
     bool enemies_sighted();
     int select_agent(unsigned int flags, float max_dist);
+    void get_formation_pos(rglVec3 &pos) const;
     void select_destination(rglVec3 &dest, rglQuad *&quad, const rglVec3 &center, const float &radius);
     void get_straight_velocity(rglVec2 &v) const;
     rglVec2 get_ideal_speed_human() const;
@@ -463,8 +464,12 @@ class Agent
   public:
     float height_scale; // 0x02c0
   private:
-    char pad_2c4[0x2d0 - 0x2c4];     // 0x02c4
-    int troop_no;                    // 0x02d0
+    char pad_2c4[0x2d0 - 0x2c4]; // 0x02c4
+
+  public:
+    int troop_no; // 0x02d0 (read by the file-static class helpers)
+
+  private:
     char pad_2d4[0x2dc - 0x2d4];     // 0x02d4
     float rider_yaw_offset;          // 0x02dc (horses) centre of the rider's allowed body turn
     char pad_2e0[0x2e4 - 0x2e0];     // 0x02e0
@@ -534,7 +539,11 @@ class Agent
     char pad_8b65[0x8b6c - 0x8b65]; // 0x8b65
     int field_8b6c;                 // 0x8b6c
     int ai_substate;                // 0x8b70 cleared on entering a new ai_state
-    char pad_8b74[0x8bd0 - 0x8b74]; // 0x8b74
+    float formation_file;           // 0x8b74 sideways offset in the formation
+    float formation_rank;           // 0x8b78 forward offset in the formation
+    float formation_jitter_x;       // 0x8b7c
+    float formation_jitter_y;       // 0x8b80
+    char pad_8b84[0x8bd0 - 0x8b84]; // 0x8b84
   public:
     int field_8bd0; // 0x8bd0
   private:

@@ -49,10 +49,17 @@ struct Group_orders
     int fire_order; // 0x10 0 fire at will, 1 hold fire (module option 0x184 set)
     char pad_14[0x58 - 0x14];
     int hold_fire; // 0x58 0 none, 1 hold, else release
-    char pad_5c[0x98 - 0x5c];
+    char pad_5c[0x60 - 0x5c];
+    rglVec3 position; // 0x60 formation anchor
+    char pad_70[0x88 - 0x70];
+    float dir_x; // 0x88 formation facing
+    float dir_y; // 0x8c
+    char pad_90[0x98 - 0x90];
     int num_special;  // 0x98 agents set to this group by set_special_class
-    int gap_distance; // 0x9c
-    char pad_a0[0x10c0 - 0xa0];
+    int gap_distance; // 0x9c spacing between ranks/files
+    char pad_a0[0xb4 - 0xa0];
+    int follow_group; // 0xb4 group this one follows, -1 none
+    char pad_b8[0x10c0 - 0xb8];
 };
 
 // One mission team; 0x20 bytes. Holds the orders of its 9 groups.

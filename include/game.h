@@ -45,7 +45,8 @@ struct Troop_kind
     int f2e0;                     // 0x2e0
     int f2e4;                     // 0x2e4
     int level;                    // 0x2e8
-    char pad_2ec[0x5f0 - 0x2ec];
+    int troop_class;              // 0x2ec default group class
+    char pad_2f0[0x5f0 - 0x2f0];
     unsigned int gold; // 0x5f0
     char pad_5f4[0x1070 - 0x5f4];
 };

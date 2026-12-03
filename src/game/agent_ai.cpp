@@ -3,6 +3,8 @@
 // inlined, while agent.cpp calls them out of line.
 
 #include "../../include/agent.h"
+#include "../../include/basic_game.h"
+#include "../../include/game.h"
 #include "../../include/mission.h"
 #include "../../include/rgl_random.h"
 #include "../../include/rgl_skeleton_frames.h"
@@ -83,6 +85,79 @@ bool Agent::agent_is_visible(int agent_no, rglBody_part *obstacle)
         }
     }
     return false;
+}
+
+// The default group class of the agent's troop (0 without one).
+static int get_class_detail(const Agent *agent)
+{
+    if (agent->troop_no < 0)
+        return 0;
+    return cur_game->troop_kinds[agent->troop_no].troop_class;
+}
+
+// Where this agent should stand in its group's formation: the group anchor
+// (following the chain of groups it follows), offset by its rank and file
+// times the group's spacing (wider when mounted), on the ground.
+// WBRE_EQUIV _ZNK5Agent17get_formation_posER7rglVec3: get_class_detail is inlined here (its other callers live in agent.cpp), so the target's IPA-RA register use around the call (this kept in r8, team index in rcx) differs; 545 vs 509 bytes
+void Agent::get_formation_pos(rglVec3 &pos) const
+{
+    long t = group_no_client;
+    if (!basic_game.mode)
+    {
+        if ((unsigned)group_no_client > 7)
+            t = 7;
+    }
+    else if ((unsigned)group_no_client > 250)
+        t = 250;
+    int g = special_class;
+    if (g < 0)
+        g = get_class_detail(this);
+    Group_orders *groups = *(Group_orders **)((char *)cur_mission + (t + 0x537) * 32 + 16);
+    Group_orders *o;
+    long i = g;
+    do
+    {
+        o = &groups[i];
+        i = o->follow_group;
+    } while (i >= 0);
+    float fx = o->dir_x;
+    float fy = o->dir_y;
+    float sx = fy;
+    float sy = -fx;
+    float s;
+    int gap = o->gap_distance;
+    if (gap >= 1 && gap <= 3)
+        s = 0.7f;
+    else if (gap == 4)
+        s = 1.0f;
+    else if (gap == 5)
+        s = 1.65f;
+    else if (gap == 6)
+        s = 2.5f;
+    else
+        s = 1.0f;
+    if (horse_agent_no != -1)
+        s *= 1.6f;
+    pos = o->position;
+    float rank = formation_rank;
+    float ox = fx * rank * s;
+    float oy = fy * rank * s;
+    pos.x += ox;
+    pos.y += oy;
+    float file = formation_file;
+    ox = sx * file * s;
+    oy = sy * file * s;
+    pos.x += ox;
+    pos.y += oy;
+    float k = s * 0.1f;
+    oy = formation_jitter_y * k;
+    ox = formation_jitter_x * k;
+    pos.x += ox;
+    pos.y += oy;
+    float height;
+    rglQuad *quad;
+    cur_mission->scene->get_ground_height_at(pos, height, quad);
+    pos.z = height;
 }
 
 void put_into_cache(const rglVec3 &pos, Agent_cache_record *cache, int &count, const Agent &agent)

@@ -78,6 +78,19 @@ class rglComposite_body : public rglBody_part
         rgl_physics_manager.set_entity_filter_with_body_flags(e, flags);
     }
 
+    virtual void scale_body(const rglVec3 &s)
+    {
+        if (s.x < 0.999999f || s.x > 1.000001f || s.y < 0.999999f || s.y > 1.000001f || s.z < 0.999999f ||
+            s.z > 1.000001f)
+        {
+            for (int i = 0; i < part_count_; ++i)
+            {
+                parts_[i]->scale_body(s);
+            }
+        }
+        refresh_min_max();
+    }
+
   private:
     rglBody_part **parts_; // 0x050
     int part_count_;       // 0x058

@@ -30,18 +30,18 @@ class rglBody_part
     }
     virtual rglVec3 *box_min()
     {
-        return &box_min_;
+        return &m_box_min;
     }
     virtual rglVec3 *box_max()
     {
-        return &box_max_;
+        return &m_box_max;
     }
-    virtual rglVec3 get_box_min_value() const;
-    virtual rglVec3 get_box_max_value() const;
+    virtual rglVec3 box_min_();
+    virtual rglVec3 box_max_();
     virtual void refresh_min_max()
     {
-        box_min_ = get_box_min_value();
-        box_max_ = get_box_max_value();
+        m_box_min = box_min_();
+        m_box_max = box_max_();
     }
     virtual void set_flags(int const &f, bool const &update)
     {
@@ -78,8 +78,8 @@ class rglBody_part
     int flags;     // 0x00c
     int entity_id; // 0x010
     char pad_14[0x30 - 0x14];
-    rglVec3 box_min_; // 0x030
-    rglVec3 box_max_; // 0x040
+    rglVec3 m_box_min; // 0x030
+    rglVec3 m_box_max; // 0x040
 };
 
 #endif

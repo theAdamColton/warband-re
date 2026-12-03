@@ -4638,6 +4638,46 @@ void Agent::set_item_alternative_usage_client(const int &slot, const int &value)
     set_action_channel(channel, action);
 }
 
+// WBRE_EQUIV _ZN5Agent18set_item_flags_auxERKiS1_: register allocation and block order differ
+// Network update of a slot's item flags (ammo, modifier, shield damage);
+// refreshes the quiver and the meshes when what they show changed.
+void Agent::set_item_flags_aux(const int &slot, const int &flags)
+{
+    Item &item = item_slot[slot];
+    if (item.item_id < 0)
+    {
+        item.cur_ammo = flags;
+        return;
+    }
+    Item old = item;
+    int type = item.type();
+    if ((type == 10 || type == 18 || type - 5U <= 1) && entity_ptrs[slot + 17])
+    {
+        int old_left = old.max_ammo() - old.b0;
+        item.cur_ammo = flags;
+        if (item.max_ammo() - item.b0 != old_left)
+            update_quiver_meshes();
+    }
+    item.cur_ammo = flags;
+    int modifier = item.item_id >= 0 ? item.kind : 0;
+    if (old.kind != modifier || (item_kinds[item.item_id].properties & 0xff) == 7 &&
+                                    ((short)old.cur_ammo == 0) != ((short)item.cur_ammo == 0))
+    {
+        if (this->type != 0)
+            return;
+        refresh_meshes_and_encumbrance();
+        int player = cur_mission->player_agent_no;
+        if (no == player && player >= 0)
+        {
+            cur_mission->agents[player].update_weapon_meshes();
+            if (cur_game->field_14174)
+                cur_mission->agents[cur_mission->player_agent_no].hide_head();
+            else
+                cur_mission->agents[cur_mission->player_agent_no].show_head();
+        }
+    }
+}
+
 // WBRE_EQUIV _ZN5Agent27update_weapons_if_necessaryEPKi: the client-side flag switches are if-chains here (jump tables in the target) and agent_flags is or'd as a qword; loop registers differ
 // Switches the wielded slots to want[0] (right hand) and want[1] (left hand)
 // if they differ. A multiplayer client only flags the change for the server.

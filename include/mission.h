@@ -9,6 +9,7 @@
 #include "game.h"
 #include "rgl_containers.h"
 #include "../src/rgl/rgl_string.h"
+#include "../src/rgl/rgl_timer.h"
 
 class rglScene;
 class rglAI_mesh_face;
@@ -121,7 +122,14 @@ class Mission
     int weather_mode;                                        // 0xd8cc 1: agents move 10% slower
     char pad_d8d0[0xd990 - 0xd8d0];                          // 0xd8d0
     rglStable_vector<Mission_object> mission_objects;        // 0xd990
-    char pad_d9c8[0x53bd0 - 0xd9c8];                         // 0xd9c8
+    char pad_d9c8[0xdb94 - 0xd9c8];                          // 0xd9c8
+    unsigned int cam_color_source;                           // 0xdb94
+    unsigned int cam_color_target;                           // 0xdb98
+    float cam_color_duration;                                // 0xdb9c
+    int cam_color_timer_type;                                // 0xdba0
+    char pad_dba4[0xdba8 - 0xdba4];                          // 0xdba4
+    unsigned long cam_color_start_msec;                      // 0xdba8
+    char pad_dbb0[0x53bd0 - 0xdbb0];                         // 0xdbb0
     int m_53bd0;                                             // 0x53bd0
     int m_53bd4;                                             // 0x53bd4
     Player_animation_record player_animation_records[0x400]; // 0x53bd8
@@ -275,6 +283,31 @@ class Mission
                 i++;
         }
         return result;
+    }
+
+    // WBRE_EQUIV _ZN7Mission21get_mission_cam_colorEv: channel-blend register allocation and instruction scheduling differ; identical logic
+    unsigned int get_mission_cam_color()
+    {
+        if (!(cam_color_duration > 0.0f))
+            return cam_color_source;
+        float t = ((float)(long)(rgl_cur_msec[cam_color_timer_type] - cam_color_start_msec) / 100000.0f) /
+                  cam_color_duration;
+        if (!(t >= 1.0f))
+        {
+            unsigned int target = cam_color_target;
+            unsigned int source = cam_color_source;
+            float inv = 1.0f - t;
+            unsigned int result =
+                (unsigned int)((float)(source >> 8 & 0xff) * inv + (float)(target >> 8 & 0xff) * t) << 8;
+            result |= (unsigned int)((float)(source & 0xff) * inv + (float)(target & 0xff) * t);
+            result |= (unsigned int)((float)(source >> 16 & 0xff) * inv + (float)(target >> 16 & 0xff) * t)
+                      << 16;
+            result |= (unsigned int)((float)(source >> 24) * inv + (float)(target >> 24) * t) << 24;
+            return result;
+        }
+        cam_color_duration = 0.0f;
+        cam_color_source = cam_color_target;
+        return cam_color_target;
     }
 
     int get_base_action(int action_no) const;

@@ -199,6 +199,27 @@ rglMaterial *rglResource_manager::get_material(rglString const &name)
     return m_materials[0];
 }
 
+rglMaterial *rglResource_manager::get_material_for_mesh(rglString const &material_name,
+                                                        rglString const &mesh_name)
+{
+    rglMaterial *m = 0;
+    std::vector<rglMaterial *>::iterator it = m_materials.begin();
+    while (!m && it != m_materials.end())
+    {
+        if ((*it)->m_name.same_as(material_name))
+            m = *it;
+        ++it;
+    }
+    if (m)
+        return m;
+    rgl_post_warning_line("WARNING: Unable to find material %s for mesh %s", material_name.char_p(),
+                          mesh_name.char_p());
+    if (material_name != "default")
+        return get_default_material();
+    rgl_warning("default material could not be found!");
+    return m_materials[0];
+}
+
 rglMesh *rglResource_manager::get_mesh(rglString const &name)
 {
     rglMesh *mesh = search_mesh(name);

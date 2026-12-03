@@ -58,6 +58,7 @@ class rglResource_manager
 
   public:
     rglMaterial *get_material(rglString const &name);
+    rglMaterial *get_material_for_mesh(rglString const &material_name, rglString const &mesh_name);
     rglMesh *search_mesh(rglString const &name);
     rglMesh *get_mesh(rglString const &name);
 

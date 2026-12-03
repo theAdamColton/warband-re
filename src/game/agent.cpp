@@ -28,7 +28,7 @@ struct Module_ini_options
     float armor_reduction_factor[3]; // 0x13c against cut, pierce, blunt
     char pad_148[0x188 - 0x148];
     int field_188; // 0x188
-    char pad_18c[0x190 - 0x18c];
+    int field_18c; // 0x18c nonzero: weapon proficiency slows movement while aiming
     int field_190; // 0x190 nonzero: alternative athletics/agility speed formula
     int field_194; // 0x194
     char pad_198[0x22c - 0x198];
@@ -3644,4 +3644,99 @@ void Agent::update_quiver_meshes()
             }
         }
     }
+}
+
+// Weapon proficiency slot used by an item type (one-handed, two-handed,
+// polearm, archery, crossbow, throwing, firearm).
+static inline int proficiency_index(int type)
+{
+    if (type == 8)
+        return 3;
+    if (type == 9)
+        return 4;
+    if (type == 10)
+        return 5;
+    if (type == 16 || type == 17)
+        return 6;
+    if (type == 4)
+        return 2;
+    return type != 2;
+}
+
+// Normalised walking direction from the movement inputs, slowed for walking
+// backwards and, with the module option set, by the aiming action and the
+// wielded ranged weapon's proficiency.
+// WBRE_EQUIV _ZNK5Agent21get_straight_velocityER7rglVec2: register allocation and block layout differ
+void Agent::get_straight_velocity(rglVec2 &v) const
+{
+    bool slow = false;
+    long item_id = -1;
+    if (module_ini_options.field_18c)
+    {
+        int a = action_slot[1].state;
+        slow = a == 0xb6 || a == 0xc2 || a == 0xc5;
+        item_id = -1;
+        if (wielded[0] >= 0 &&
+            (a == 0xc7 || (a >= 0xb8 && a <= 0xb9) || a == 0xc4 || (a >= 0x1d9 && a <= 0x1db) || a == 0x1e3))
+            item_id = item_slot[wielded[0]].item_id;
+    }
+    float y = (float)sprint_energy;
+    float x = (float)move_side;
+    float len2 = y * y + x * x;
+    if (len2 > 0.0f)
+    {
+        unsigned int restricted = (agent_flags >> 32) & 0x100;
+        float inv = 1.0f / sqrtf(len2);
+        y *= inv;
+        x *= inv;
+        if (y < -0.1f)
+        {
+            x *= 0.75f;
+            y *= 0.75f;
+            if (!slow)
+            {
+                if ((int)item_id >= 0)
+                {
+                    int idx = proficiency_index(item_kinds[item_id].properties & 0xff);
+                    float p = (float)(int)cur_game->troop_kinds[troop_no].f2b8[idx] * 0.0015f;
+                    if (p < 0.3f)
+                    {
+                        float f = p + 0.7f;
+                        x *= f;
+                        y *= f;
+                    }
+                }
+                else if (restricted)
+                {
+                    x *= 0.7f;
+                    y *= 0.7f;
+                }
+            }
+            else
+            {
+                x *= 0.7f;
+                y *= 0.7f;
+            }
+        }
+        else if (slow || ((int)item_id < 0 && restricted))
+        {
+            x *= 0.6f;
+            y *= 0.6f;
+        }
+        else if ((int)item_id >= 0)
+        {
+            int idx = proficiency_index(item_kinds[item_id].properties & 0xff);
+            float p = (float)(int)cur_game->troop_kinds[troop_no].f2b8[idx] * 0.0015f;
+            float f = p < 0.3f ? p + 0.6f : 0.9f;
+            x *= f;
+            y *= f;
+        }
+        else if (move_side != 0)
+        {
+            x *= 0.85f;
+            y *= 0.85f;
+        }
+    }
+    v.y = y;
+    v.x = x;
 }

@@ -662,8 +662,9 @@ class Agent
     char pad_923d[0x9244 - 0x923d]; // 0x923d
     float slope;                    // 0x9244 smoothed ground pitch along the facing (radians)
     char pad_9248[0x9260 - 0x9248]; // 0x9248
-    int sprint_energy;              // 0x9260 sprinting needs > 0
-    char pad_9264[0x92a8 - 0x9264]; // 0x9264
+    int sprint_energy;              // 0x9260 forward movement input; sprinting needs > 0
+    int move_side;                  // 0x9264 sideways movement input
+    char pad_9268[0x92a8 - 0x9268]; // 0x9268
     float hit_points_f;             // 0x92a8
     int hit_points_i;               // 0x92ac
     char pad_92b0[0x9340 - 0x92b0]; // 0x92b0

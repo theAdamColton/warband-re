@@ -14,6 +14,8 @@
 #include <cstddef>
 #include <vector>
 
+#include "../../include/rgl_math.h"
+
 class rglTexture;
 
 // Interface whose second virtual (vtable offset 8) cleanup() invokes on each
@@ -97,11 +99,24 @@ class rglRender_context
     rglRender_context *m_at_0x68;  // 0x68
     char pad4_[0x08];              // 0x70
     rglRender_callback *m_at_0x78; // 0x78
-    char pad5_[0x1a8];             // 0x80
-    void *m_at_0x228;              // 0x228
-    char pad6a_[0x10];             // 0x230
-    unsigned char m_at_0x240;      // 0x240
-    char pad6c_[3];                // 0x241
+    char pad5_[0x38];              // 0x80
+
+  public:
+    unsigned char m_perspective; // 0xb8
+  private:
+    char pad5a_[0xc7]; // 0xb9
+  public:
+    rglMat3 m_proj;       // 0x180
+    rglVec3 m_camera_pos; // 0x1b0
+    float m_viewport[4];  // 0x1c0
+    float m_1d0;          // 0x1d0
+    float m_1d4;          // 0x1d4
+  private:
+    char pad5b_[0x50];        // 0x1d8
+    void *m_at_0x228;         // 0x228
+    char pad6a_[0x10];        // 0x230
+    unsigned char m_at_0x240; // 0x240
+    char pad6c_[3];           // 0x241
 
   public:
     int m_at_0x244; // 0x244

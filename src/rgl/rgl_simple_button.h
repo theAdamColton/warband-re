@@ -9,6 +9,8 @@
 class rglSimple_button : public rglButton_base
 {
   public:
+    ~rglSimple_button() {}
+
     virtual int get_type()
     {
         return 1;

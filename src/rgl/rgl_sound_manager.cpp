@@ -95,6 +95,7 @@ class rglSound_manager
 
   private:
     void set_channel_properties_and_play(FMOD::Channel *channel, rglSound_properties const &props);
+    static void set_listener_frame_impl(rglSound_manager *sm, rglMatrix_frame const &frame);
 
     struct track_defaults
     {
@@ -195,6 +196,23 @@ FMOD::Sound *rglSound_manager::get_sound(int const &id)
 rglMatrix_frame *rglSound_manager::get_listener_frame()
 {
     return &listener_frame;
+}
+
+void rglSound_manager::set_listener_frame_impl(rglSound_manager *sm, rglMatrix_frame const &frame)
+{
+    sm->listener_frame = frame;
+    FMOD_VECTOR pos = {sm->listener_frame.o.x, sm->listener_frame.o.y, sm->listener_frame.o.z};
+    FMOD_VECTOR forward = {-sm->listener_frame.rot_u.x, -sm->listener_frame.rot_u.y,
+                           -sm->listener_frame.rot_u.z};
+    FMOD_VECTOR up = {sm->listener_frame.rot_f.x, sm->listener_frame.rot_f.y, sm->listener_frame.rot_f.z};
+    sm->system->set3DListenerAttributes(0, &pos, &forward, &up);
+}
+
+void rglSound_manager::set_listener_frame(rglMatrix_frame const &frame)
+{
+    if (rgl_config.m_at_0xe8)
+        return;
+    set_listener_frame_impl(this, frame);
 }
 
 void rglSound_manager::sound_set_defaults(int const &id, float channels, float spacing, float min_dist,

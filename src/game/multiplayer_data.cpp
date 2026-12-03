@@ -1,5 +1,7 @@
 // Multiplayer_data out-of-line methods.
 
+#include <vector>
+
 struct rglVec3
 {
     float x;
@@ -24,10 +26,14 @@ class rglCritical_section
     char pad_[48];
 };
 
+class MPL_event;
+
 class Network_manager
 {
   public:
     void ensure_server_table_size(const int &a, const int &b);
+    void get_server_disconnect_event(MPL_event &e);
+    void get_client_disconnect_event(MPL_event &e);
     char pad_0[0x60];
     rglCritical_section crit_;
     char pad_end_[8];
@@ -35,13 +41,33 @@ class Network_manager
 
 extern Network_manager network_manager;
 
+class MPL_event
+{
+  public:
+    MPL_event();
+    long long pad_[0x228 / 8];
+};
+
 struct Basic_game
 {
-    char pad_[0x829c];
+    char pad_[0x7e30];
+    int is_multiplayer_client_; // 0x7e30
+    char pad_7e34_[0x829c - 0x7e34];
     int server_table_widths[4];
 };
 
 extern Basic_game basic_game;
+
+class Network_player
+{
+  public:
+    int status;                      // 0x0000
+    char pad_4[0x20 - 0x04];         // 0x0004
+    char disconnecting;              // 0x0020
+    char pad_21[0xf408 - 0x21];      // 0x0021
+    std::vector<MPL_event> events;   // 0xf408
+    char pad_f420[0x103c8 - 0xf420]; // 0xf420
+};
 
 class Multiplayer_data
 {
@@ -57,12 +83,33 @@ class Multiplayer_data
     void edit_server_value_without_update(const int &a, const int &b, const int &c, const rglVec3 &v);
     rglVec3 get_server_vec3_value(const int &a, const int &b, const int &c) const;
     void disconnect_player_later(const int &player_idx);
+    void disconnect_player_later_with_notification(const int &player_idx);
     int get_player_with_agent_id(const int &agent_id);
 };
 
 extern Multiplayer_data multiplayer_data;
 extern unsigned long rgl_cur_msec[5];
 extern unsigned int vc_rand_seed;
+
+// WBRE_EQUIV _ZN16Multiplayer_data41disconnect_player_later_with_notificationERKi: this/index register
+// swap, extra redundant index scaling and reloads around the inlined vector push_back/disconnect tail.
+void Multiplayer_data::disconnect_player_later_with_notification(const int &player_idx)
+{
+    MPL_event event;
+    if (basic_game.is_multiplayer_client_ == 1)
+        network_manager.get_client_disconnect_event(event);
+    else
+        network_manager.get_server_disconnect_event(event);
+
+    Network_player *players = (Network_player *)((char *)this + 0x158);
+    if (!players[player_idx].disconnecting &&
+        (basic_game.is_multiplayer_client_ == 1 || players[player_idx].status != 0))
+    {
+        players[player_idx].events.push_back(event);
+    }
+
+    disconnect_player_later(player_idx);
+}
 
 void Multiplayer_data::disconnect_player_later(const int &player_idx)
 {

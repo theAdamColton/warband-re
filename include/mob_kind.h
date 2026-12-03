@@ -13,10 +13,13 @@ class Simple_trigger_list
     char pad_0[0x18]; // 0x00
 };
 
+#include "../src/rgl/rgl_string.h"
+
 // One scene-prop kind; 0x118 bytes.
 struct Mob_kind
 {
-    char pad_0[0x100];            // 0x000
+    rglString name;               // 0x000
+    char pad_98[0x100 - 0x98];    // 0x098
     Simple_trigger_list triggers; // 0x100
 };
 

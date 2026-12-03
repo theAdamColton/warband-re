@@ -7,6 +7,7 @@
 
 #include "agent.h"
 #include "game.h"
+#include "mob_kind.h"
 #include "rgl_containers.h"
 #include "rgl_random.h"
 #include "../src/rgl/rgl_string.h"
@@ -244,6 +245,24 @@ class Mission
         return -1;
     }
 
+    // WBRE_EQUIV _ZN7Mission36replace_scene_items_with_scene_propsEii: only callee-saved register assignment differs (r12/r13/r14/r15 roles swapped), identical instructions and control flow
+    void replace_scene_items_with_scene_props(int kind_no, int new_kind_no)
+    {
+        int i = mission_objects.first();
+        while (i < mission_objects.num)
+        {
+            if (mission_objects[i].meta_type == 2 && mission_objects[i].sub_kind_no == kind_no)
+            {
+                mission_objects[i].sub_kind_no = new_kind_no;
+                mission_objects[i].m_1c0 = mob_kinds[new_kind_no].name;
+                mission_objects[i].meta_type = 0;
+            }
+            i++;
+            while (i < mission_objects.num && !mission_objects[i].valid)
+                i++;
+        }
+    }
+
     static bool use_true_random_faces;
 
     void issue_order_to_group(const int &agent_no, const int &order);
@@ -340,9 +359,8 @@ class Mission
             unsigned int result =
                 (unsigned int)((float)(source >> 8 & 0xff) * inv + (float)(target >> 8 & 0xff) * t) << 8;
             result |= (unsigned int)((float)(source & 0xff) * inv + (float)(target & 0xff) * t);
-            result |= (unsigned int)((float)(source >> 16 & 0xff) * inv + (float)(target >> 16 & 0xff) * t)
-                      << 16;
-            result |= (unsigned int)((float)(source >> 24) * inv + (float)(target >> 24) * t) << 24;
+            result |= (int)((float)(source >> 16 & 0xff) * inv + (float)(target >> 16 & 0xff) * t) << 16;
+            result |= (int)((float)(source >> 24) * inv + (float)(target >> 24) * t) << 24;
             return result;
         }
         cam_color_duration = 0.0f;

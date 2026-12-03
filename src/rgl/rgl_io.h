@@ -10,6 +10,7 @@
 
 #include <cerrno>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "../../include/rgl_math.h"
@@ -458,7 +459,14 @@ class rglIO_text_stream : public rglIO_Stream
         return *this;
     }
 
-    rglIO_text_stream &operator<<(rglString const &);
+    rglIO_text_stream &operator<<(rglString const &s)
+    {
+        m_b.append(s);
+        m_b.append(rglString(" "));
+        if (m_auto_flush)
+            flush();
+        return *this;
+    }
 
     // Append s and a separating space; flush if auto-flush is on. Kept out of
     // line; the one hot caller (Statement_block::run_aux) uses write(), the
@@ -496,7 +504,16 @@ class rglIO_text_stream : public rglIO_Stream
     }
 
     rglIO_text_stream &operator>>(rglString &);
-    rglIO_text_stream &operator>>(unsigned char &);
+
+    rglIO_text_stream &operator>>(unsigned char &v)
+    {
+        check_has_tokens();
+        char buffer[0x2000];
+        int count;
+        m_b.next_token(buffer, count);
+        v = (unsigned char)strtol(buffer, nullptr, 10);
+        return *this;
+    }
     rglIO_text_stream &operator>>(int &);
     rglIO_text_stream &operator>>(long long &);
     rglIO_text_stream &operator>>(unsigned int &);

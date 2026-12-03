@@ -461,3 +461,26 @@ bool Agent::check_collision_agent_limbs(const rglCapsule &cap, rglVec3 &hit_pos,
     }
     return false;
 }
+
+// WBRE_EQUIV _ZN5Agent28select_and_set_formation_posERK7rglVec3RKf: get_class_detail is inlined (the target calls it)
+// Sends the agent towards pos (within radius) on its group's formation face,
+// remembering the group's formation position.
+void Agent::select_and_set_formation_pos(const rglVec3 &pos, const float &radius)
+{
+    int g = special_class;
+    if (g < 0)
+        g = get_class_detail(this);
+    long t = group_no_client;
+    if (!basic_game.mode)
+    {
+        if ((unsigned)group_no_client > 7)
+            t = 7;
+    }
+    else if ((unsigned)group_no_client > 250)
+        t = 250;
+    Group_orders *groups = *(Group_orders **)((char *)cur_mission + (t + 0x537) * 32 + 16);
+    Group_orders &o = groups[g];
+    int limit = 7;
+    select_and_set_destination_with_limit(pos, radius, o.formation_face, limit);
+    formation_target = o.formation_pos;
+}

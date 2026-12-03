@@ -4,18 +4,41 @@
 #define WBRE_RGL_PHYSICS_MANAGER_H
 
 #include <cstddef>
+#include <vector>
 
 #include "../../include/rgl_math.h"
 
 class rglBody_part;
 class hkpCharacterProxy;
 
+struct rglPhysicsRagdoll
+{
+    char pad_0[0x8];
+    void *system;                    // 0x08
+    std::vector<void *> constraints; // 0x10
+    std::vector<void *> bodies;      // 0x28
+    char pad_40[0x8];
+};
+
 class rglPhysicsManager
 {
-    char pad_0[0x30];
-
   public:
-    void *f_30; // 0x30
+    rglPhysicsManager();
+
+    std::vector<rglPhysicsRagdoll> m_ragdolls; // 0x00
+    int f_18;                                  // 0x18
+    int f_1c;                                  // 0x1c
+    void *f_20;                                // 0x20
+    void *f_28;                                // 0x28
+    void *f_30;                                // 0x30
+    std::vector<void *> m_vec38;               // 0x38
+    void *f_50;                                // 0x50
+    void *f_58;                                // 0x58
+    std::vector<void *> m_vec60;               // 0x60
+    std::vector<void *> m_vec78;               // 0x78
+    std::vector<void *> m_vec90;               // 0x90
+    std::vector<void *> m_vecA8;               // 0xa8
+    std::vector<void *> m_vecC0;               // 0xc0
 
     void create_tree_collision();
     void create_tree_collision_end();
@@ -24,13 +47,7 @@ class rglPhysicsManager
     void set_character_position(hkpCharacterProxy *proxy, rglVec3 pos, bool b);
 
   private:
-    char pad_38[0x60 - 0x38];
-    void *f_60; // 0x60
-    void *f_68; // 0x68
-    char pad_70[0x78 - 0x70];
-    void **m_begin; // 0x78
-    void **m_end;   // 0x80
-    char pad_88[0x90 - 0x88];
+    void init();
 };
 
 extern rglPhysicsManager rgl_physics_manager;

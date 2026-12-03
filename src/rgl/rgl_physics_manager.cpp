@@ -4,9 +4,15 @@
 
 #include "rgl_body_part.h"
 
+rglPhysicsManager::rglPhysicsManager()
+{
+    f_20 = 0;
+    init();
+}
+
 void rglPhysicsManager::create_tree_collision()
 {
-    f_68 = f_60;
+    m_vec60.clear();
 }
 
 void rglPhysicsManager::create_tree_collision_end() {}

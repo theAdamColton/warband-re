@@ -242,7 +242,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--base", help="only clang-format files changed since this rev")
     ap.add_argument("--fix", action="store_true", help="clang-format -i the checked files first")
     ap.add_argument("--json", type=Path)
-    ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 4)
+    default_jobs = int(os.environ.get("WBRE_JOBS", "0") or 0) or (
+        min(4, os.cpu_count() or 4) if os.environ.get("SANDBOX") else (os.cpu_count() or 4)
+    )
+    ap.add_argument("-j", "--jobs", type=int, default=default_jobs)
     a = ap.parse_args(argv)
     t0 = time.time()
     failures: list[str] = []

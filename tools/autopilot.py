@@ -306,6 +306,7 @@ def build_prompt(
     ref_files: list[str],
     vtable_section: str,
     packet: str,
+    allow_equiv: bool = False,
 ) -> str:
     file_hint = (
         "Existing related files (read these FIRST to reuse class layouts and conventions):\n"
@@ -331,6 +332,26 @@ def build_prompt(
         for i, u in enumerate(funcs)
     )
     vt_block = f"\n## Class Vtable(s)\n{vtable_section}\n" if vtable_section else ""
+    if allow_equiv:
+        rule4 = (
+            "4. **3-STRIKE RULE + `WBRE_EQUIV` FALLBACK (critical):** Always aim for exact byte `MATCH` first "
+            "(up to **3** edit-gate iterations). If after 3 tries the function is semantically complete and ONLY "
+            "differs in compiler codegen (register allocation, instruction scheduling, stack canary/frame layout, "
+            "branch polarity, cmov vs branch, or inlining), mark it directly above the definition with "
+            "`// WBRE_EQUIV <mangled_sym>: <concise compiler-diff reason>` and run `uv run tools/gate.py --fix <changed_files>` "
+            "to verify behavioral equivalence via Unicorn. **NEVER re-run `gate.py`/`equiv.py` hoping for a lucky seed** "
+            "and **NEVER hack code to game the fuzzer** (the merge queue re-fuzzes `WBRE_EQUIV` with fresh random seeds "
+            "and auto-demotes flaky ones). If `EQUIV` reports `DIFF`, fix the real semantic bug shown (at most 2 tries), "
+            "otherwise remove the body and move on."
+        )
+        ckpt_label = "`MATCH` or `EQUIV`"
+    else:
+        rule4 = (
+            "4. **3-STRIKE RULE (critical):** If a function does not `MATCH` after **3** edit-gate iterations, "
+            "STOP fighting it immediately — remove its body (leave declared-only if needed) and move to the next "
+            "function. Never burn turns writing brute-force scripts or inspecting compiler internals."
+        )
+        ckpt_label = "`MATCH`"
     return f"""You are a fast, focused decompilation worker on branch `{branch}` (already created from latest `master`).
 
 ## Target batch: `{cls}` (area `{area}`, tier <= {tier}B, {len(funcs)} functions)
@@ -342,29 +363,32 @@ def build_prompt(
 ## Hard Rules (follow strictly for maximum speed)
 1. **Work ONE function at a time (smallest first) and edit early.** Read existing files for `{cls}` first, then implement function #1 and run `gate.py --fix <changed_files>` within your first 2-3 turns — do NOT plan the whole batch in your head before compiling (let GCC give you real diffs fast). Never move, delete, or break already-MATCHing or already-`WBRE_EQUIV` methods (only add missing fields/declarations; if an edit upgrades an existing `WBRE_EQUIV` into a `MATCH`, remove its `WBRE_EQUIV` marker).
 2. **Binding rule:** `weak` -> inline in a header (headers compile standalone: include what you use); `global` -> out-of-line in a `.cpp`.
-3. **Inner loop & checkpoints:** Run `uv run tools/gate.py --fix <changed_files>` after every edit (auto-formats + compiles + diffs in <1s). As soon as a function matches and `gate.py --fix <changed_files>` prints `gate: PASS`, checkpoint it immediately with `git add src include && git commit -m "wip: match <func>"` before starting the next function — that way a later mismatch or timeout never loses completed work.
-4. **3-STRIKE RULE (critical):** If a function does not `MATCH` after **3** edit-gate iterations, STOP fighting it immediately — remove its body (leave declared-only if needed) and move to the next function. Never burn turns writing brute-force scripts or inspecting compiler internals.
+3. **Inner loop & checkpoints:** Run `uv run tools/gate.py --fix <changed_files>` after every edit (auto-formats + compiles + diffs in <1s). As soon as a function achieves {ckpt_label} and `gate.py --fix <changed_files>` prints `gate: PASS`, checkpoint it immediately with `git add src include && git commit -m "wip: match <func>"` before starting the next function — that way a later mismatch or timeout never loses completed work.
+{rule4}
 5. **No `WBRE_WIP`** unless a function is needed by a matching caller in the same TU and is ~99% done. Default for non-matching functions: leave declared-only / omitted.
 6. **Need to inspect a callee, vtable, or another symbol?** Run `uv run tools/inspect_fn.py <name_or_0xaddr> --limit 3` or `uv run tools/inspect_fn.py --vtable <Class>` — do NOT write ad-hoc python/objdump/sqlite3 scripts.
-7. **Ship early & clean (CRITICAL):** The driver **DISCARDS uncommitted edits** if full `uv run tools/gate.py --fix` exits non-zero for **ANY** symbol (including compiler-generated side-effect `D1`/`D2` destructors). Before stopping, revert/remove every non-matching definition (or mark an unavoidable side-effect symbol with `// WBRE_WIP <mangled_sym>: <reason>`) and verify full `uv run tools/gate.py --fix` prints `gate: PASS` (exit 0). Then STOP immediately and print a 2-line summary (matched list, skipped list). Do NOT run `wbre-pr` or `wbre-pr sync` — the driver automatically squashes checkpoints, syncs onto latest master, and submits your PR.
+7. **Ship early & clean (CRITICAL):** The driver **DISCARDS uncommitted edits** if full `uv run tools/gate.py --fix` exits non-zero for **ANY** symbol (including compiler-generated side-effect `D1`/`D2` destructors). Before stopping, revert/remove every non-matching definition (or mark an unavoidable side-effect symbol with `// WBRE_WIP <mangled_sym>: <reason>`) and verify full `uv run tools/gate.py --fix` prints `gate: PASS` (exit 0). Then STOP immediately and print a 2-line summary (matched/equiv list, skipped list). Do NOT run `wbre-pr` or `wbre-pr sync` — the driver automatically squashes checkpoints, syncs onto latest master, and submits your PR.
 {vt_block}
 ## Ground-Truth Function Packet (annotated disassembly + Ghidra reading aid)
 {packet}
 """
 
 
-def session_saw_target_match(session_dir: Path, since_ts: float, target_syms: set[str]) -> set[str]:
-    """Scan session JSONLs modified since `since_ts` for any target symbol that printed MATCH."""
+def session_saw_target_match(
+    session_dir: Path, since_ts: float, target_syms: set[str], allow_equiv: bool = False
+) -> set[str]:
+    """Scan session JSONLs modified since `since_ts` for any target symbol that printed MATCH (or EQUIV)."""
     if not target_syms or not session_dir.is_dir():
         return set()
     hits: set[str] = set()
+    pat = re.compile(r"^\s*(?:MATCH|EQUIV)\s+(\S+)") if allow_equiv else re.compile(r"^\s*MATCH\s+(\S+)")
     for p in session_dir.glob("*.jsonl"):
         try:
             if p.stat().st_mtime < since_ts - 1.0:
                 continue
             with p.open() as fh:
                 for line in fh:
-                    if "MATCH " not in line:
+                    if "MATCH " not in line and not (allow_equiv and "EQUIV " in line):
                         continue
                     try:
                         d = json.loads(line)
@@ -383,7 +407,7 @@ def session_saw_target_match(session_dir: Path, since_ts: float, target_syms: se
                     else:
                         continue
                     for tl in txt.splitlines():
-                        m = re.match(r"^\s*MATCH\s+(\S+)", tl)
+                        m = pat.match(tl)
                         if m and m.group(1) in target_syms:
                             hits.add(m.group(1))
         except OSError:
@@ -399,7 +423,7 @@ def gate_regressions(
 
 
 def recover_last_clean_checkpoint(
-    merge_base: str, base_funcs: set[str], base_equiv: set[str]
+    merge_base: str, base_funcs: set[str], base_equiv: set[str], allow_equiv: bool = False
 ) -> tuple[bool, set[str], set[str], str] | None:
     """Discard dirty edits and walk back checkpoint commits until one passes gate cleanly."""
     ahead = int(sh(["git", "rev-list", "--count", f"{merge_base}..HEAD"]).stdout.strip() or "0")
@@ -413,9 +437,12 @@ def recover_last_clean_checkpoint(
             sh(["git", "reset", "--hard", "HEAD~1"])
             sh(["git", "clean", "-fd", "--", "src", "include"])
         ok, new_f, new_eq, _, err = run_full_gate(fix=True)
-        if ok and (new_f - base_funcs) and not gate_regressions(base_funcs, base_equiv, new_f, new_eq):
+        has_progress = bool(new_f - base_funcs) or (allow_equiv and bool(new_eq - base_equiv))
+        if ok and has_progress and not gate_regressions(base_funcs, base_equiv, new_f, new_eq):
+            n_m = len(new_f - base_funcs)
+            n_e = len(new_eq - base_equiv)
             log(
-                f"  checkpoint recovery: restored HEAD~{step} with +{len(new_f - base_funcs)} clean MATCH(es)"
+                f"  checkpoint recovery: restored HEAD~{step} with +{n_m} MATCH, +{n_e} EQUIV"
             )
             return ok, new_f, new_eq, err
     return None
@@ -518,6 +545,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--once", action="store_true", help="run exactly 1 batch and exit")
     ap.add_argument("--dry-run", action="store_true", help="show next batch and exit without running pi")
     ap.add_argument("--reset-skips", action="store_true", help="clear skipped list before starting")
+    ap.add_argument(
+        "--allow-equiv",
+        action="store_true",
+        help="allow WBRE_EQUIV fallback after 3 byte-MATCH attempts and ship new EQUIV functions",
+    )
     a = ap.parse_args(argv)
 
     areas = {x.strip() for x in a.areas.split(",") if x.strip()}
@@ -541,7 +573,7 @@ def main(argv: list[str] | None = None) -> int:
     log(
         f"autopilot start: sandbox={os.environ.get('SANDBOX', 'host')} areas={sorted(areas)} "
         f"tiers={tiers} min_size={a.min_size} model={a.model} thinking={a.thinking} "
-        f"timeout={a.timeout}s slot={slot} ref={ref_root}"
+        f"allow_equiv={a.allow_equiv} timeout={a.timeout}s slot={slot} ref={ref_root}"
     )
 
     batches_this_run = 0
@@ -608,6 +640,7 @@ def main(argv: list[str] | None = None) -> int:
             ref_files=ref_files,
             vtable_section=vtable_section,
             packet=packet,
+            allow_equiv=a.allow_equiv,
         )
 
         if a.dry_run:
@@ -676,45 +709,57 @@ def main(argv: list[str] | None = None) -> int:
             # Verify full gate locally (with --fix to clean any clang-format slips)
             g_ok, new_funcs, new_equiv, _, g_err = run_full_gate(fix=True)
             new_matches = new_funcs - base_funcs
+            new_equivs = new_equiv - base_equiv
+            has_progress = bool(new_matches) or (a.allow_equiv and bool(new_equivs))
             regressions = gate_regressions(base_funcs, base_equiv, new_funcs, new_equiv)
             merge_base = sh(["git", "merge-base", "origin/master", "HEAD"]).stdout.strip()
             ckpt_count = int(sh(["git", "rev-list", "--count", f"{merge_base}..HEAD"]).stdout.strip() or "0")
 
             # Fast path on timeout: if pi already checkpointed clean commits and dirty work
-            # has no visible new matches (e.g. broke compile on next function), immediately
+            # has no visible new progress (e.g. broke compile on next function), immediately
             # roll back dirty edits to the last clean checkpoint instead of discarding everything.
-            if (not g_ok or regressions) and timed_out and ckpt_count > 0 and not new_matches:
-                rec = recover_last_clean_checkpoint(merge_base, base_funcs, base_equiv)
+            if (not g_ok or regressions) and timed_out and ckpt_count > 0 and not has_progress:
+                rec = recover_last_clean_checkpoint(
+                    merge_base, base_funcs, base_equiv, allow_equiv=a.allow_equiv
+                )
                 if rec is not None:
                     g_ok, new_funcs, new_equiv, g_err = rec
                     new_matches = new_funcs - base_funcs
+                    new_equivs = new_equiv - base_equiv
+                    has_progress = bool(new_matches) or (a.allow_equiv and bool(new_equivs))
                     regressions = gate_regressions(base_funcs, base_equiv, new_funcs, new_equiv)
 
             # 1-shot auto-salvage: if gate failed (or regressed), resume once to drop ONLY the
             # broken/incomplete edits when we have evidence of completed work:
-            #   - gate already sees >=1 new MATCH (normal exit OR timeout), OR
-            #   - pi timed out with dirty edits after matching >=1 target symbol in its session.
+            #   - gate already sees >=1 new MATCH (or EQUIV when allowed) (normal exit OR timeout), OR
+            #   - pi timed out with dirty edits after matching/equiving >=1 target symbol in its session.
             dirty_src = bool(sh(["git", "status", "--porcelain", "--", "src", "include"]).stdout.strip())
             saw_target = (
-                session_saw_target_match(a.session_dir, b_t0, {u["symbol"] for u in funcs})
-                if (timed_out and dirty_src and not new_matches)
+                session_saw_target_match(
+                    a.session_dir, b_t0, {u["symbol"] for u in funcs}, allow_equiv=a.allow_equiv
+                )
+                if (timed_out and dirty_src and not has_progress)
                 else set()
             )
             should_salvage = (not g_ok or regressions) and (
-                (bool(new_matches) and (timed_out or pi_rc == 0))
-                or (timed_out and dirty_src and bool(saw_target))
+                (has_progress and (timed_out or pi_rc == 0)) or (timed_out and dirty_src and bool(saw_target))
             )
             if should_salvage:
                 fail_summary = extract_gate_failures(g_err)
                 reg_note = (
-                    f"\nRegressions ({len(regressions)} previously-MATCHing symbols broken)."
+                    f"\nRegressions ({len(regressions)} previously-MATCHing/EQUIV symbols broken)."
                     if regressions
                     else ""
                 )
+                prog_parts = []
+                if new_matches:
+                    prog_parts.append(f"{len(new_matches)} new MATCH(es)")
+                if a.allow_equiv and new_equivs:
+                    prog_parts.append(f"{len(new_equivs)} new EQUIV(s)")
                 matched_note = (
-                    f"your {len(new_matches)} new MATCH(es)"
-                    if new_matches
-                    else f"the target symbol(s) you already matched ({', '.join(sorted(saw_target)[:4])})"
+                    f"your {' and '.join(prog_parts)}"
+                    if prog_parts
+                    else f"the target symbol(s) you already solved ({', '.join(sorted(saw_target)[:4])})"
                 )
                 cause_note = (
                     "You hit the batch timeout mid-edit, leaving a gate failure"
@@ -731,7 +776,8 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 log(
                     f"  salvage: {'timeout ' if timed_out else ''}gate FAIL "
-                    f"(new_matches={len(new_matches)}, saw_target={len(saw_target)}, regressions={len(regressions)}); "
+                    f"(new_matches={len(new_matches)}, new_equivs={len(new_equivs)}, "
+                    f"saw_target={len(saw_target)}, regressions={len(regressions)}); "
                     "resuming session for 1 cleanup pass..."
                 )
                 s_t0 = time.time()
@@ -765,26 +811,42 @@ def main(argv: list[str] | None = None) -> int:
                     log(f"  salvage timed out after {min(120, a.timeout)}s")
                 g_ok, new_funcs, new_equiv, _, g_err = run_full_gate(fix=True)
                 new_matches = new_funcs - base_funcs
+                new_equivs = new_equiv - base_equiv
+                has_progress = bool(new_matches) or (a.allow_equiv and bool(new_equivs))
                 regressions = gate_regressions(base_funcs, base_equiv, new_funcs, new_equiv)
 
             # Final safety net: if gate still fails after salvage (or salvage didn't run),
             # fall back to the last clean checkpoint commit if pi made any.
             if (not g_ok or regressions) and ckpt_count > 0:
-                rec = recover_last_clean_checkpoint(merge_base, base_funcs, base_equiv)
+                rec = recover_last_clean_checkpoint(
+                    merge_base, base_funcs, base_equiv, allow_equiv=a.allow_equiv
+                )
                 if rec is not None:
                     g_ok, new_funcs, new_equiv, g_err = rec
                     new_matches = new_funcs - base_funcs
+                    new_equivs = new_equiv - base_equiv
+                    has_progress = bool(new_matches) or (a.allow_equiv and bool(new_equivs))
                     regressions = gate_regressions(base_funcs, base_equiv, new_funcs, new_equiv)
 
-            if g_ok and new_matches and not regressions:
-                sub_ok, sub_msg = try_submit_pr(branch, f"{area}: match {cls} (+{len(new_matches)} funcs)")
+            if g_ok and has_progress and not regressions:
+                if new_matches and a.allow_equiv and new_equivs:
+                    pr_msg = f"{area}: {cls} (+{len(new_matches)} MATCH, +{len(new_equivs)} EQUIV)"
+                    local_desc = f"+{len(new_matches)} MATCH, +{len(new_equivs)} EQUIV"
+                elif new_matches:
+                    pr_msg = f"{area}: match {cls} (+{len(new_matches)} funcs)"
+                    local_desc = f"+{len(new_matches)} local"
+                else:
+                    pr_msg = f"{area}: equiv {cls} (+{len(new_equivs)} EQUIV)"
+                    local_desc = f"+{len(new_equivs)} EQUIV"
+                sub_ok, sub_msg = try_submit_pr(branch, pr_msg)
                 if sub_ok:
-                    log(f"  submitted {branch} (+{len(new_matches)} local): {sub_msg}")
+                    log(f"  submitted {branch} ({local_desc}): {sub_msg}")
                     mq_st, mq_msg = wait_for_mergeq(branch, timeout_s=75)
                     if mq_st in ("PASS", "MERGED"):
                         merged = True
                         m_plus = re.search(r"\+(\d+)", mq_msg)
-                        added = int(m_plus.group(1)) if m_plus else len(new_matches)
+                        added_m = int(m_plus.group(1)) if m_plus else len(new_matches)
+                        added = added_m + (len(new_equivs) if a.allow_equiv else 0)
                         log(f"  MERGED: {mq_msg}")
                     elif mq_st == "FAIL" and "does not rebase cleanly" not in mq_msg:
                         log(f"  MERGED FAILED: {mq_msg}")
@@ -795,7 +857,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 reason = (
                     "no new matches"
-                    if g_ok and not new_matches
+                    if g_ok and not has_progress
                     else (f"regressions: {len(regressions)}" if regressions else g_err.splitlines()[-1][:140])
                 )
                 log(f"  no shippable result ({reason}); discarding batch edits")

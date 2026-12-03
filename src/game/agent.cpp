@@ -4767,140 +4767,6 @@ void Agent::set_item_flags_aux(const int &slot, const int &flags)
     }
 }
 
-// WBRE_EQUIV _ZN5Agent20check_update_weaponsEv: written as a loop over the four slots; the target unrolls it with the motion-blur reset duplicated
-// Applies the pending weapon requests in agent_flags: bit 9 / 10 empty the
-// right / left hand, bits 5..8 wield weapon slot 0..3 in its hand.
-// The live cached agent with the best score: closeness (100 / (distance + 0.5),
-// capped at 100) over the number of agents already attacking it (+7); -1 if
-// none is alive.
-int Agent::select_nearest_cached_enemy()
-{
-    int best = -1;
-    float best_score = -100.0f;
-    for (int i = 0; i < num_ai_cache; i++)
-    {
-        const Agent &enemy = cur_mission->agents[ai_cache[i].agent_no];
-        if (enemy.status != 1)
-            continue;
-        float dy = enemy.position.y - position.y;
-        float dx = enemy.position.x - position.x;
-        float dz = enemy.position.z - position.z;
-        float closeness = 100.0f / (sqrtf(dx * dx + dy * dy + dz * dz) + 0.5f);
-        closeness = closeness < 100.0f ? closeness : 100.0f;
-        int agent_no = ai_cache[i].agent_no;
-        float score = closeness * (1.0f / ((float)cur_mission->agents[agent_no].num_attackers + 7.0f));
-        if (score > best_score)
-        {
-            best_score = score;
-            best = agent_no;
-        }
-    }
-    return best;
-}
-
-// Eye height of a human: 1.5 * its height scale, raised by 0.9 * the horse's
-// height scale while mounted.
-static float rider_eye_height(const Agent *agent)
-{
-    if (cur_mission->agents.is_valid(agent->horse_agent_no))
-        return cur_mission->agents[agent->horse_agent_no].height_scale * 0.9f + agent->height_scale * 1.5f;
-    return agent->height_scale * 1.5f;
-}
-
-// WBRE_EQUIV _ZNK5Agent14get_eye_heightEv: the target keeps the rider helper out of line and tail-calls it
-float Agent::get_eye_height() const
-{
-    if (type == 0)
-        return rider_eye_height(this);
-    return height_scale * 1.5f;
-}
-
-// WBRE_EQUIV _ZN5Agent10make_soundERKbRKiS3_RKf: the eye-height helper is inlined; the target calls it
-// Plays a sound at head height, its pitch varied randomly by up to
-// +-pitch_variation.
-void Agent::make_sound(const bool &flag, const int &sound, const int &priority, const float &pitch_variation)
-{
-    if (!input)
-        return;
-    float pitch = 1.0f;
-    if (pitch_variation > 0.001f)
-    {
-        float r = (float)(vc_rand() % 15817) / 15817.0f - 0.5f;
-        r = (r + r) * pitch_variation;
-        if (r > 0.001f)
-            pitch = 1.0f + r;
-        else if (r < -0.001f)
-            pitch = 1.0f / (1.0f - r);
-    }
-    rglVec3 pos = input->frame.o;
-    pos.z += get_eye_height() - 0.3f;
-    bool positional = true;
-    play_sound(flag, 0, positional, sound, priority, pos, pitch);
-}
-
-// WBRE_EQUIV _ZN5Agent17make_splash_soundEf: register allocation differs
-// Plays the splash sound at the agent, pitched up for slower entries.
-void Agent::make_splash_sound(float speed)
-{
-    float t = (1.2f - speed) * 0.3f;
-    float pitch;
-    if (t < 0.0f)
-        pitch = 0.95f;
-    else if (t < 0.5f)
-        pitch = t + 0.95f;
-    else
-        pitch = 1.45f;
-    rglSound_properties props(input->frame.o);
-    props.m_20 = (float)(vc_rand() % 15817) / 15817.0f * 0.1f + pitch;
-    game_sounds.play_sound_code(0x11, &props, 0);
-}
-
-// WBRE_EQUIV _ZN5Agent15enemies_sightedEv: loop layout differs
-// Whether any enemy within 300 units is in the line of sight.
-bool Agent::enemies_sighted()
-{
-    for (int i = cur_mission->agents.first(); i < cur_mission->agents.num; cur_mission->agents.next(i))
-    {
-        float dist;
-        if (test_agent(i, 0x26, 300.0f, dist) && agent_is_visible(i, 0))
-            return true;
-    }
-    return false;
-}
-
-// WBRE_EQUIV _ZNK5Agent24get_current_velocity_vecEv: register allocation differs
-// Current horizontal velocity (the mount's for a rider) rotated from the body
-// frame into world space; unrotated when the agent has no entity.
-rglVec3 Agent::get_current_velocity_vec() const
-{
-    float vx, vy;
-    if (horse_agent_no >= 0)
-    {
-        const Agent &horse = cur_mission->agents[horse_agent_no];
-        vx = horse.kick_vel_x;
-        vy = horse.kick_vel_y;
-    }
-    else
-    {
-        vx = kick_vel_x;
-        vy = kick_vel_y;
-    }
-    rglVec3 r;
-    if (input == 0)
-    {
-        r.x = vx;
-        r.y = vy;
-        r.z = 0.0f;
-        r.w = 0.0f;
-        return r;
-    }
-    r.z = body_dir.z * vx + body_fwd.z * vy + body_up.z * 0.0f;
-    r.y = body_dir.y * vx + body_fwd.y * vy + body_up.y * 0.0f;
-    r.x = body_dir.x * vx + body_fwd.x * vy + body_up.x * 0.0f;
-    r.w = 0.0f;
-    return r;
-}
-
 // WBRE_EQUIV _ZNK5Agent16get_body_capsuleER10rglCapsule: register allocation and block layout differ
 // Fills the body capsule in world space: humans span from between the spine
 // bones to the head bone of the posed skeleton (or a fixed upright capsule,
@@ -5020,6 +4886,9 @@ void Agent::get_quick_body_obj_space(rglCapsule &cap)
     cap.refresh_min_max();
 }
 
+// WBRE_EQUIV _ZN5Agent20check_update_weaponsEv: written as a loop over the four slots; the target unrolls it with the motion-blur reset duplicated
+// Applies the pending weapon requests in agent_flags: bit 9 / 10 empty the
+// right / left hand, bits 5..8 wield weapon slot 0..3 in its hand.
 void Agent::check_update_weapons()
 {
     bool changed = false;

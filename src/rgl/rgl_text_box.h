@@ -92,13 +92,14 @@ class rglText_box : public rglButton_base
     bool f_330;           // 0x330
 };
 
-class rglText_box_simple : public rglWidget_base
+class rglText_box_simple : public rglText_box
 {
   public:
     virtual int get_type()
     {
         return 7;
     }
+    virtual void set_text_box_width(const float &w);
 };
 
 #endif

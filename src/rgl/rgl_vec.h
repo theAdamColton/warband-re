@@ -42,7 +42,15 @@ struct rglVec2
     }
 
     // Rotates by a (radians, counter-clockwise) around the origin.
-    void rotate_ccw(float a);
+    // WBRE_EQUIV _ZN7rglVec210rotate_ccwEf: identical rotation math; differs only in register allocation (xmm4/xmm3 vs xmm3/xmm4 for x/y), load order (this vs stack), and store order (y-then-x vs x-then-y)
+    void rotate_ccw(float a)
+    {
+        float s, c;
+        sincosf(a, &s, &c);
+        float tmp = x * s + y * c;
+        x = c * x - s * y;
+        y = tmp;
+    }
 };
 
 #endif

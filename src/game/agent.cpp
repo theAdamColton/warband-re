@@ -4770,6 +4770,19 @@ void Agent::set_item_flags_aux(const int &slot, const int &flags)
 // WBRE_EQUIV _ZN5Agent20check_update_weaponsEv: written as a loop over the four slots; the target unrolls it with the motion-blur reset duplicated
 // Applies the pending weapon requests in agent_flags: bit 9 / 10 empty the
 // right / left hand, bits 5..8 wield weapon slot 0..3 in its hand.
+// WBRE_EQUIV _ZN5Agent15enemies_sightedEv: loop layout differs
+// Whether any enemy within 300 units is in the line of sight.
+bool Agent::enemies_sighted()
+{
+    for (int i = cur_mission->agents.first(); i < cur_mission->agents.num; cur_mission->agents.next(i))
+    {
+        float dist;
+        if (test_agent(i, 0x26, 300.0f, dist) && agent_is_visible(i, 0))
+            return true;
+    }
+    return false;
+}
+
 // WBRE_EQUIV _ZNK5Agent24get_current_velocity_vecEv: register allocation differs
 // Current horizontal velocity (the mount's for a rider) rotated from the body
 // frame into world space; unrotated when the agent has no entity.

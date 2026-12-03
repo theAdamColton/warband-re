@@ -182,7 +182,10 @@ class rglWidget_base
     virtual void _vpad16() {}
     virtual void _vpad17() {}
     virtual void _vpad18() {}
-    virtual void _vpad19() {}
+    virtual void clear_events()
+    {
+        events = 0;
+    }
     virtual bool get_event(rglWindow_event e)
     {
         unsigned int ev = events;
@@ -314,11 +317,6 @@ class rglWidget_base
     bool check_event(rglWindow_event e)
     {
         return (events & (unsigned int)e) != 0;
-    }
-
-    void clear_events()
-    {
-        events = 0;
     }
 
   private:

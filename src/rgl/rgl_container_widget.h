@@ -13,6 +13,8 @@
 class rglContainer_widget : public rglWidget_base
 {
   public:
+    rglContainer_widget(const rglString &name);
+
     virtual ~rglContainer_widget()
     {
         for (std::vector<rglWidget_base *>::iterator it = m_children.begin(); it != m_children.end(); ++it)
@@ -50,8 +52,23 @@ class rglContainer_widget : public rglWidget_base
             update_child(*it);
     }
 
+    virtual void tick(float dt)
+    {
+        if (flags & 1)
+            return;
+        tick_tooltip();
+        for (std::vector<rglWidget_base *>::iterator it = m_children.begin(); it != m_children.end(); ++it)
+            (*it)->tick(dt);
+    }
+
     virtual bool handle_event(rglWindow_event e);
     virtual void handle_tasks();
+
+    virtual void clear_events()
+    {
+        for (std::vector<rglWidget_base *>::iterator it = m_children.begin(); it != m_children.end(); ++it)
+            (*it)->clear_events();
+    }
 
     virtual void clear_all()
     {

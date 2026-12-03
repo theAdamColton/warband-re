@@ -88,6 +88,7 @@ class rglSound_manager
     void set_channel_position(int const &id, rglVec3 const &pos);
     void start_track(int mood, int const &track_id);
     void play_sound(int id, rglSound_properties const &props);
+    void play_sound(rglString const &name, rglSound_properties const &props);
     void read_track(rglIO_Stream &stream, rglString const &name);
     void load_sound(rglString const &name, bool stream);
     static FMOD_RESULT channel_callback(FMOD_CHANNEL *channel, FMOD_CHANNEL_CALLBACKTYPE type, void *userdata,
@@ -287,6 +288,38 @@ void rglSound_manager::set_channel_position(int const &id, rglVec3 const &pos)
     FMOD::Channel *channel;
     system->getChannel(id, &channel);
     channel->set3DAttributes(&v, 0);
+}
+
+void rglSound_manager::play_sound(rglString const &name, rglSound_properties const &props)
+{
+    cs.enter(true);
+    struct guard
+    {
+        rglCritical_section &cs;
+        ~guard()
+        {
+            cs.leave(true);
+        }
+    } g = {cs};
+    for (int i = 0; i < 100; i++)
+    {
+        if (m_1038[i] == 0)
+        {
+            track_elements[i] = *(track_defaults const *)&props;
+            FMOD::Sound *sound;
+            system->createStream(name.char_p(), 0x10080, 0, &sound);
+            m_1038[i] = sound;
+            float channels;
+            float spacing;
+            float min_dist;
+            int loop;
+            sound->getDefaults(&channels, &spacing, &min_dist, &loop);
+            sound->setDefaults(channels, spacing, min_dist, 0xff);
+            if (props.m_0)
+                *props.m_0 = -1;
+            break;
+        }
+    }
 }
 
 void rglSound_manager::play_sound(int id, rglSound_properties const &props)

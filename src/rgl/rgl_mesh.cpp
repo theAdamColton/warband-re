@@ -4,7 +4,6 @@
 
 #include "rgl_render_context.h"
 
-// WBRE_WIP _ZN7rglMeshD0Ev: inlines D1 into D0 (29 vs 18B) until full D1 is implemented
 // WBRE_WIP _ZN7rglMeshD1Ev: 857B complex destructor (frees vectors, deletes lights/buffers, destroys rglString members)
 // WBRE_WIP _ZN7rglMeshD2Ev: same as D1
 

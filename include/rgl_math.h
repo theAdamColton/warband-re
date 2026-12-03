@@ -46,6 +46,15 @@ struct rglMat3
     }
 };
 
+// Exact 3-component vector (12 bytes, no padding). Distinct from rglVec3
+// (16 bytes) which pads to a power of two.
+struct rglTrueVec3
+{
+    float x; // 0x00
+    float y; // 0x04
+    float z; // 0x08
+};
+
 // Position/orientation frame (a script "position"): three rotation axes and
 // the origin, 0x40 bytes.
 struct rglMatrix_frame

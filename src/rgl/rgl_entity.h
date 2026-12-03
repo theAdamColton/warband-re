@@ -13,11 +13,52 @@
 #include "rgl_scene.h"
 #include "rgl_string.h"
 #include "rgl_texture.h"
+#include "rgl_vec.h"
 
 class rglIO_Stream;
 class rglParticle_system;
 class rglRender_context;
 struct rglRender_prerequisites;
+
+// One corner (vertex instance) of a mesh face: 72 bytes.
+struct rglCorner
+{
+    rglTrueVec3 v0;    // 0x00
+    char pad_0c[0x18]; // 0x0c
+    rglTrueVec3 v1;    // 0x24
+    rglVec2 uv;        // 0x30
+    short s;           // 0x38
+    unsigned int u0;   // 0x3c
+    char pad_40[4];    // 0x40
+    unsigned int u1;   // 0x44
+}; // 0x48
+
+struct rglCorner_skin_data
+{
+    char d[5]; // 5 bytes
+}; // 5
+
+struct rglMesh_vertex
+{
+    char d[24]; // 24 bytes
+}; // 24
+
+struct rglVertex_group
+{
+    ~rglVertex_group()
+    {
+        if (ptr)
+            delete ptr;
+    }
+    char pad_0[8];            // 0x00
+    void *ptr;                // 0x08
+    char pad_10[0x20 - 0x10]; // 0x10
+}; // 32
+
+struct rglMesh_deform
+{
+    char d[6]; // 6 bytes
+}; // 6
 
 class rglShader : public rglResource
 {
@@ -75,9 +116,15 @@ class rglMesh : public rglResource
 
     void set_base_mesh(rglMesh *m);
     void check_deform_to_time();
+    void ensure_local();
     int render(rglRender_context *ctx, rglMatrix_frame const &frame);
     rglMesh *create_copy();
     void scale_vertices(const rglVec3 &scale, bool axis, float factor);
+
+    void add_face_corner(int face_id, const rglVec2 &uv, const unsigned int &mat, const rglTrueVec3 &v,
+                         const unsigned int &flag);
+
+    void clear();
 
     char pad_a0[0xb0 - 0xa0];
     rglMesh *base_mesh; // 0x0b0 shares its vertex/face data when the own flags are clear
@@ -85,9 +132,14 @@ class rglMesh : public rglResource
     rglMaterial *material; // 0x150
     char pad_158[0x164 - 0x158];
     unsigned int color; // 0x164
-    char pad_168[0x230 - 0x168];
-    bool has_own_vertices; // 0x230
-    bool has_own_faces;    // 0x231
+    char pad_168[0x1b8 - 0x168];
+    std::vector<rglCorner> face_corners;          // 0x1b8
+    std::vector<rglCorner_skin_data> corner_skin; // 0x1d0
+    std::vector<rglMesh_vertex> mesh_vertices;    // 0x1e8
+    std::vector<rglVertex_group> vertex_groups;   // 0x200
+    std::vector<rglMesh_deform> deform_weights;   // 0x218
+    bool has_own_vertices;                        // 0x230
+    bool has_own_faces;                           // 0x231
     char pad_232[0x258 - 0x232];
     float deform_time_a; // 0x258
     float deform_time_b; // 0x25c

@@ -115,7 +115,13 @@ class Mission
     int m_53bd4;                                      // 0x53bd4
     char pad_53bd8[0x59cf8 - 0x53bd8];                // 0x53bd8
     bool m_59cf8;                                     // 0x59cf8
-    char pad_59cf9[0x59d60 - 0x59cf9];                // 0x59cf9
+    char pad_59cf9[0x59d18 - 0x59cf9];                // 0x59cf9
+    float agent_grid_cell_size;                       // 0x59d18
+    char pad_59d1c[0x59d28 - 0x59d1c];                // 0x59d1c
+    struct Agent_grid_node ***agent_grid;             // 0x59d28 [x][y] lists of agents
+    unsigned int agent_grid_mask_x;                   // 0x59d30
+    unsigned int agent_grid_mask_y;                   // 0x59d34
+    char pad_59d38[0x59d60 - 0x59d38];                // 0x59d38
     int last_key_press; // 0x59d60 0..3: the last of the four direction keys clicked
 
     int get_num_instances_of_scene_item(int kind_no)

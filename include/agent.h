@@ -193,6 +193,7 @@ class Agent
     bool check_attack_dir_validity(int hand, int dir) const;
     void check_attack_defense_direction();
     void set_stand_action();
+    void fix_movement_flags_for_allies_nearby();
     void become_knocked_down(const int &killer_agent_no);
     void handle_combat_actions_melee_client(const float &dt);
     void set_human_ride_animation();

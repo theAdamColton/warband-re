@@ -4061,3 +4061,99 @@ void Agent::set_stand_action()
         alt_crossbow_stance || (action_slot[0].state == 0x7c && 0.99f > action_slot[0].progress) ? 1 : 0;
     set_action_channel(channel, action);
 }
+
+// Entry of the mission's agent grid cell lists.
+struct Agent_grid_node
+{
+    Agent_grid_node *next; // 0x00
+    Agent *agent;          // 0x08
+};
+
+// Agent grid cell coordinate (wrapped by mask) of a world coordinate.
+static inline int agent_grid_cell(float v, float cell_size, unsigned int mask)
+{
+    float f = v / cell_size;
+    if (!(f > 0.0f))
+        f -= 0.9999999f;
+    return (int)f & mask;
+}
+
+// A sideways swing (left or right only) that would hit a friendly human
+// standing within weapon reach on that side is turned into an overhead swing
+// (or a thrust when overheads aren't possible).
+// WBRE_EQUIV _ZN5Agent36fix_movement_flags_for_allies_nearbyEv: register allocation and block layout differ
+void Agent::fix_movement_flags_for_allies_nearby()
+{
+    unsigned int high = agent_flags >> 32;
+    if (!(high & 0x600))
+        return;
+    int weapon = get_weapon_item(0).item_id;
+    if (weapon < 0)
+        return;
+    float rx = facing.y;
+    float ry = -facing.x;
+    float len = sqrtf(rx * rx + ry * ry + 0.0f);
+    float sx = 0.0f;
+    float sy = 1.0f;
+    if (len > 1e-10f)
+    {
+        float inv = 1.0f / len;
+        sx = rx * inv;
+        sy = inv * ry;
+    }
+    float reach = (float)item_kinds[weapon].missile_len * 0.01f;
+    float reach2 = reach * reach;
+    float px;
+    float py;
+    if (high == 0x200)
+    {
+        float d = reach + 0.4f;
+        px = position.x - sx * d;
+        py = position.y - d * sy;
+    }
+    else
+    {
+        float d = reach + 0.4f;
+        px = position.x + sx * d;
+        py = position.y + d * sy;
+    }
+    Mission *m = cur_mission;
+    float cell = m->agent_grid_cell_size;
+    unsigned int mask_x = m->agent_grid_mask_x;
+    unsigned int mask_y = m->agent_grid_mask_y;
+    int y0 = agent_grid_cell(py - 1.0f, cell, mask_y);
+    int x0 = agent_grid_cell(px - 1.0f, cell, mask_x);
+    int y1 = agent_grid_cell(py + 1.0f, cell, mask_y);
+    int x1 = agent_grid_cell(px + 1.0f, cell, mask_x);
+    Agent_grid_node ***grid = m->agent_grid;
+    int x = x0;
+    int y = y0;
+    for (;;)
+    {
+        for (Agent_grid_node *n = grid[x][y]; n; n = n->next)
+        {
+            Agent *other = n->agent;
+            if (other == this || other->type != 0 || !is_friend(*other))
+                continue;
+            float dy = other->position.y - py;
+            float dx = other->position.x - px;
+            if (!(dy * dy + dx * dx < reach2))
+                continue;
+            agent_flags = (agent_flags & 0xffffffffull) | ((unsigned long long)(high & ~0x1e00u) << 32);
+            if (check_attack_dir_validity(0, 3))
+                agent_flags |= 0x80000000000ull;
+            else if (check_attack_dir_validity(0, 0))
+                agent_flags |= 0x100000000000ull;
+            return;
+        }
+        if (x == x1)
+        {
+            if (y == y1)
+                return;
+            y = (y + 1) & mask_y;
+            x = x0;
+        }
+        else
+            x = (x + 1) & mask_x;
+    }
+}

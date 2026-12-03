@@ -454,6 +454,8 @@ class Agent
     void set_item_3_item_flags_client(const int &flags);
     void clear_entity_and_meta_mesh_refs_after_removal();
     void do_single_step_move(const float &dt, const bool &flag);
+    void try_equip_weapon(const int &slot);
+    void update_weapons_if_necessary(const int *wielded);
     void do_dynamics_havok(const float &dt, const bool &flag);
     void show_head();
     void hide_head();

@@ -4147,6 +4147,47 @@ weapon:
     add_stun((float)stun * 0.25f + 0.02f);
 }
 
+// One physics step: gravity (unless a pending integrate is due), velocity
+// integration, Havok dynamics, then the velocity is cleared.
+void Agent::do_single_step_move(const float &dt, const bool &flag)
+{
+    if (!(integrate_flag & 1) ||
+        !((float)(long long)(rgl_cur_msec[integrate_timer_type] - integrate_msec) / 100000.0f >= 0.0f))
+        vel.z -= 9.8f * dt;
+    integrate_velocity(dt);
+    do_dynamics_havok(dt, flag);
+    vel.x = 0.0f;
+    vel.y = 0.0f;
+    vel.z = 0.0f;
+    readjust_position_delta(dt);
+}
+
+// WBRE_EQUIV _ZN5Agent16try_equip_weaponERKi: block layout differs
+// Wields the item in the given slot: wielding the off-hand item again drops
+// it (when the off hand is usable), otherwise the item goes to the hand
+// chosen by get_weapon_wield_index, clearing the main hand for two-handed
+// use.
+void Agent::try_equip_weapon(const int &slot)
+{
+    int w[2] = {wielded[0], wielded[1]};
+    int s = slot;
+    if (s == w[1] && field_a10 == 0)
+        w[1] = -1;
+    else if (w[0] != s && item_slot[s].item_id >= 0)
+    {
+        bool off = w[0] >= 0;
+        int sl = s;
+        int idx = get_weapon_wield_index(sl, off);
+        if (idx >= 0)
+        {
+            w[idx] = s;
+            if (idx != 0 && w[0] >= 0 && field_a10 != 0)
+                w[0] = -1;
+        }
+    }
+    update_weapons_if_necessary(w);
+}
+
 // Decays the look turning rate and picks the standing action for the
 // current hand mode (crossbow stance and couched lance variants), playing it
 // on the upper-body channel while a lower-body action is still running.

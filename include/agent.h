@@ -196,6 +196,8 @@ class Agent
     int get_striked_action(int strength);
     void fill_blow_kill_info(Blow &blow) const;
     void clear_agent_special_classes_with_leader();
+    int get_immediate_enemy() const;
+    int get_attacker_agent() const;
     void set_wielded_item(const int &hand, const int &slot);
     void update_weapons();
     void sheath_weapons();

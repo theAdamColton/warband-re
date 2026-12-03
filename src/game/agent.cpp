@@ -1414,6 +1414,96 @@ wrap:
         body_rotation += 6.2831855f;
 }
 
+// The live non-horse, non-friendly agent we are most likely engaging: rated
+// by how directly we look at it (2D, plus 0.5, capped at 1.2) times its
+// closeness 1/(dist + 0.5) (capped at 1); -1 if none rates above 0.07.
+// WBRE_EQUIV _ZNK5Agent19get_immediate_enemyEv: register allocation and loop layout differ
+int Agent::get_immediate_enemy() const
+{
+    int best = -1;
+    float best_rating = 0.07f;
+    for (int i = cur_mission->agents.first(); i < cur_mission->agents.num; cur_mission->agents.next(i))
+    {
+        if (i == no)
+            continue;
+        const Agent &other = cur_mission->agents[i];
+        if (other.status != 1 || other.type == 1 || is_friend(other))
+            continue;
+        rglVec3 d = other.position - position;
+        float dist = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
+        if (dist > 1e-10f)
+        {
+            d.x *= 1.0f / dist;
+            d.y *= 1.0f / dist;
+        }
+        else
+        {
+            d.x = 0.0f;
+            d.y = 1.0f;
+        }
+        float facing = d.x * look_dir.x + d.y * look_dir.y + 0.5f;
+        facing = facing < 0.0f ? 0.0f : (facing > 1.2f ? 1.2f : facing);
+        float closeness = 1.0f / (dist + 0.5f);
+        closeness = closeness < 0.0f ? 0.0f : (closeness > 1.0f ? 1.0f : closeness);
+        if (facing * closeness > best_rating)
+        {
+            best_rating = facing * closeness;
+            best = i;
+        }
+    }
+    return best;
+}
+
+// The live enemy most likely to be attacking us: of the enemies in a melee
+// attack action, the one rating highest by how directly we face it (+0.8),
+// closeness 1/(dist + 0.5) and how directly it faces us (0.5 - dot), each
+// clamped to [0, 1]; -1 if none.
+// WBRE_EQUIV _ZNK5Agent18get_attacker_agentEv: register allocation and loop layout differ
+int Agent::get_attacker_agent() const
+{
+    int best = -1;
+    float best_rating = 0.0f;
+    for (int i = cur_mission->agents.first(); i < cur_mission->agents.num; cur_mission->agents.next(i))
+    {
+        const Agent &other = cur_mission->agents[i];
+        int action = other.action_slot[1].state;
+        if (action < 0 || !is_enemy(other) || other.status != 1)
+            continue;
+        int which, kind;
+        get_attack_action_info(action, which, kind);
+        if (which == -1)
+            continue;
+        rglVec3 d = other.position - position;
+        float dist = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
+        if (dist > 1e-10f)
+        {
+            float inv = 1.0f / dist;
+            d.x *= inv;
+            d.y *= inv;
+            d.z *= inv;
+        }
+        else
+        {
+            d.x = 0.0f;
+            d.y = 1.0f;
+            d.z = 0.0f;
+        }
+        float facing = look_dir.x * d.x + look_dir.y * d.y + look_dir.z * d.z + 0.8f;
+        facing = facing < 0.0f ? 0.0f : (facing > 1.0f ? 1.0f : facing);
+        float closeness = 1.0f / (dist + 0.5f);
+        closeness = closeness < 0.0f ? 0.0f : (closeness > 1.0f ? 1.0f : closeness);
+        float facing_us = 0.5f - (d.x * other.look_dir.x + d.y * other.look_dir.y + d.z * other.look_dir.z);
+        facing_us = facing_us < 0.0f ? 0.0f : (facing_us > 1.0f ? 1.0f : facing_us);
+        float rating = facing_us * (facing * closeness);
+        if (rating > best_rating)
+        {
+            best = i;
+            best_rating = rating;
+        }
+    }
+    return best;
+}
+
 // Hand mode for the walk/stand animations, from the item in hand 0: 0 if
 // none; 2 for item type 4 with hand 1 empty; for types 9 and 17, 1 if
 // capabilities bits 36..38 are set, else 2; for types 2..4, 3 if property

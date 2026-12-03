@@ -530,7 +530,8 @@ def parse_pi_session(ws: Path) -> tuple[int, float, float, list[str]]:
                         tname = str(blk.get("name") or "tool")
                         args = blk.get("arguments") or {}
                         if tname == "bash":
-                            cmd = str(args.get("command") or "").strip().splitlines()[0]
+                            cmd_lines = str(args.get("command") or "").strip().splitlines()
+                            cmd = cmd_lines[0] if cmd_lines else ""
                             cmd = cmd.replace("cd /work/warband-re && ", "")
                             events.append(f"{C_CYAN}▸ bash{RESET}  {C_TEXT}{cmd}{RESET}")
                         elif tname in ("edit", "write"):

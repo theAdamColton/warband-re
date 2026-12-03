@@ -36,6 +36,8 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("WBRE_DATA", str(ROOT / "build")))
 MERGEQ_STATE = ROOT / "build" / "mergeq" / "state.json"
 MERGEQ_GATE = ROOT / "build" / "mergeq" / "gate.json"
+MERGEQ_AUDIT = ROOT / "build" / "mergeq" / "equiv_audit.json"
+EQUIV_SEEDS = ROOT / "config" / "equiv_seeds.json"
 SBHOME = Path(os.environ.get("WBRE_SANDBOX_HOME", str(Path.home() / ".local" / "share" / "wbre-sandbox")))
 
 OUT_OF_SCOPE = {"havok", "plt", "crt", "std"}
@@ -71,6 +73,7 @@ C_PURPLE = fg(192, 132, 252)
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 BLOCKS = " ▏▎▍▌▋▊▉█"
 MATCH_RE = re.compile(r"^\s+MATCH\s+", re.MULTILINE)
+EQUIV_RE = re.compile(r"^\s+EQUIV\s+", re.MULTILINE)
 FAIL_RE = re.compile(r"^\s+FAIL\s+", re.MULTILINE)
 WIP_RE = re.compile(r"^\s+WIP\s+", re.MULTILINE)
 AREAS_RE = re.compile(r"--areas\s+([^\s]+)")
@@ -130,27 +133,64 @@ def render_bar(
     width: int,
     c_start: tuple[int, int, int],
     c_end: tuple[int, int, int],
+    *,
+    equiv_ratio: float = 0.0,
+    eq_start: tuple[int, int, int] = (168, 85, 247),
+    eq_end: tuple[int, int, int] = (192, 132, 252),
 ) -> str:
-    """Smooth fractional Unicode block progress bar with horizontal TrueColor gradient."""
+    """Smooth fractional Unicode block progress bar with optional stacked EQUIV segment."""
     if width <= 0:
         return ""
-    ratio = max(0.0, min(1.0, ratio))
-    exact = ratio * width
-    full = int(exact)
-    rem = round((exact - full) * 8)
-    if rem == 8:
-        full += 1
-        rem = 0
-    parts: list[str] = []
-    for i in range(min(full, width)):
+    m_ratio = max(0.0, min(1.0, ratio))
+    e_ratio = max(0.0, min(1.0 - m_ratio, equiv_ratio))
+    if e_ratio <= 0.0:
+        exact = m_ratio * width
+        full = int(exact)
+        rem = round((exact - full) * 8)
+        if rem == 8:
+            full += 1
+            rem = 0
+        parts: list[str] = []
+        for i in range(min(full, width)):
+            t = i / max(1, width - 1)
+            r, g, b = lerp_rgb(c_start, c_end, t)
+            parts.append(f"{fg(r, g, b)}█")
+        used = min(full, width)
+        if rem > 0 and used < width:
+            t = used / max(1, width - 1)
+            r, g, b = lerp_rgb(c_start, c_end, t)
+            parts.append(f"{fg(r, g, b)}{BLOCKS[rem]}")
+            used += 1
+        if used < width:
+            parts.append(f"{C_TRACK}{'░' * (width - used)}")
+        parts.append(RESET)
+        return "".join(parts)
+
+    m_cells = min(width, int(m_ratio * width))
+    t_exact = (m_ratio + e_ratio) * width
+    t_full = min(width, int(t_exact))
+    t_rem = round((t_exact - t_full) * 8)
+    if t_rem == 8:
+        t_full = min(width, t_full + 1)
+        t_rem = 0
+    if t_full == m_cells and t_rem == 0 and m_cells < width:
+        t_rem = 1  # keep non-zero EQUIV visible as a sliver
+
+    parts = []
+    for i in range(m_cells):
         t = i / max(1, width - 1)
         r, g, b = lerp_rgb(c_start, c_end, t)
         parts.append(f"{fg(r, g, b)}█")
-    used = min(full, width)
-    if rem > 0 and used < width:
-        t = used / max(1, width - 1)
-        r, g, b = lerp_rgb(c_start, c_end, t)
-        parts.append(f"{fg(r, g, b)}{BLOCKS[rem]}")
+    eq_span = max(1, (t_full - m_cells) + (1 if t_rem > 0 else 0))
+    for i in range(m_cells, t_full):
+        t = (i - m_cells) / max(1, eq_span - 1)
+        r, g, b = lerp_rgb(eq_start, eq_end, t)
+        parts.append(f"{fg(r, g, b)}█")
+    used = t_full
+    if t_rem > 0 and used < width:
+        t = (used - m_cells) / max(1, eq_span - 1)
+        r, g, b = lerp_rgb(eq_start, eq_end, t)
+        parts.append(f"{fg(r, g, b)}{BLOCKS[t_rem]}")
         used += 1
     if used < width:
         parts.append(f"{C_TRACK}{'░' * (width - used)}")
@@ -240,27 +280,39 @@ class ProgressSnapshot:
     matched_bytes: int = 0
     small_matched_funcs: int = 0
     small_matched_bytes: int = 0
+    equiv_syms: int = 0
+    equiv_funcs: int = 0
+    equiv_bytes: int = 0
+    small_equiv_funcs: int = 0
+    small_equiv_bytes: int = 0
     wip_count: int = 0
+    audit_checked: int = 0
+    audit_total: int = 0
+    audit_failed: int = 0
+    audit_demoted: int = 0
+    audit_elapsed_s: float = 0.0
+    pinned_seeds: int = 0
     mergeq_running: bool = False
     latest_commit: str = ""
     latest_commit_age: str = ""
     commits_1h: int = 0
 
 
-def read_progress(idx: TargetIndex) -> ProgressSnapshot:
+def read_progress(idx: TargetIndex, prev: ProgressSnapshot | None = None) -> ProgressSnapshot:
     snap = ProgressSnapshot()
+    matched_addrs: set[int] = set()
     if MERGEQ_STATE.exists():
         try:
             st = json.loads(MERGEQ_STATE.read_text())
             snap.master = str(st.get("master", ""))[:7] or "-------"
             syms = st.get("master_funcs", [])
             snap.matched_syms = len(syms)
-            addrs = {idx.sym_to_addr[s] for s in syms if s in idx.sym_to_addr}
-            snap.matched_funcs = len(addrs)
-            snap.matched_bytes = sum(idx.addr_size[a] for a in addrs)
-            snap.small_matched_funcs = sum(1 for a in addrs if idx.addr_size[a] <= SMALL_TIER_MAX)
+            matched_addrs = {idx.sym_to_addr[s] for s in syms if s in idx.sym_to_addr}
+            snap.matched_funcs = len(matched_addrs)
+            snap.matched_bytes = sum(idx.addr_size[a] for a in matched_addrs)
+            snap.small_matched_funcs = sum(1 for a in matched_addrs if idx.addr_size[a] <= SMALL_TIER_MAX)
             snap.small_matched_bytes = sum(
-                idx.addr_size[a] for a in addrs if idx.addr_size[a] <= SMALL_TIER_MAX
+                idx.addr_size[a] for a in matched_addrs if idx.addr_size[a] <= SMALL_TIER_MAX
             )
         except (OSError, json.JSONDecodeError, KeyError):
             pass
@@ -268,7 +320,46 @@ def read_progress(idx: TargetIndex) -> ProgressSnapshot:
     if MERGEQ_GATE.exists():
         try:
             g = json.loads(MERGEQ_GATE.read_text())
-            snap.wip_count = len(g.get("wip", []))
+            # Prefer a passing gate.json; if a PR just failed gate, preserve previous master EQUIV/WIP counts.
+            if g.get("ok") or prev is None:
+                snap.wip_count = len(g.get("wip", []))
+                eq_syms = g.get("equiv", [])
+                snap.equiv_syms = len(eq_syms)
+                eq_addrs = {idx.sym_to_addr[s] for s in eq_syms if s in idx.sym_to_addr} - matched_addrs
+                snap.equiv_funcs = len(eq_addrs)
+                snap.equiv_bytes = sum(idx.addr_size[a] for a in eq_addrs)
+                snap.small_equiv_funcs = sum(1 for a in eq_addrs if idx.addr_size[a] <= SMALL_TIER_MAX)
+                snap.small_equiv_bytes = sum(
+                    idx.addr_size[a] for a in eq_addrs if idx.addr_size[a] <= SMALL_TIER_MAX
+                )
+            else:
+                snap.wip_count = prev.wip_count
+                snap.equiv_syms = prev.equiv_syms
+                snap.equiv_funcs = prev.equiv_funcs
+                snap.equiv_bytes = prev.equiv_bytes
+                snap.small_equiv_funcs = prev.small_equiv_funcs
+                snap.small_equiv_bytes = prev.small_equiv_bytes
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    if MERGEQ_AUDIT.exists():
+        try:
+            au = json.loads(MERGEQ_AUDIT.read_text())
+            snap.audit_checked = int(au.get("checked", 0))
+            snap.audit_total = int(au.get("total", 0))
+            failed = au.get("failed", 0)
+            demoted = au.get("demoted", 0)
+            snap.audit_failed = len(failed) if isinstance(failed, list) else int(failed)
+            snap.audit_demoted = len(demoted) if isinstance(demoted, list) else int(demoted)
+            snap.audit_elapsed_s = float(au.get("elapsed_s", 0.0))
+        except (OSError, json.JSONDecodeError, ValueError, TypeError):
+            pass
+
+    if EQUIV_SEEDS.exists():
+        try:
+            seeds = json.loads(EQUIV_SEEDS.read_text())
+            if isinstance(seeds, dict):
+                snap.pinned_seeds = sum(len(v) for v in seeds.values() if isinstance(v, list))
         except (OSError, json.JSONDecodeError):
             pass
 
@@ -340,12 +431,15 @@ def discover_workers(explicit: list[str]) -> list[str]:
 def summarize_tool_result(tool_name: str, text: str, is_error: bool) -> str | None:
     if tool_name == "bash":
         matches = len(MATCH_RE.findall(text))
+        equivs = len(EQUIV_RE.findall(text))
         fails = len(FAIL_RE.findall(text))
         wips = len(WIP_RE.findall(text))
-        if matches or fails or wips:
+        if matches or equivs or fails or wips:
             segs: list[str] = []
             if matches:
                 segs.append(f"{C_GREEN}✓ {matches} MATCH{RESET}")
+            if equivs:
+                segs.append(f"{C_PURPLE}≈ {equivs} EQUIV{RESET}")
             if wips:
                 segs.append(f"{C_AMBER}· {wips} WIP{RESET}")
             if fails:
@@ -590,12 +684,22 @@ def render_hero(
     snap: ProgressSnapshot,
     idx: TargetIndex,
     session_start_funcs: int,
+    session_start_equiv: int,
     width: int,
 ) -> list[str]:
-    fn_pct = (snap.matched_funcs / idx.total_funcs) if idx.total_funcs else 0.0
-    by_pct = (snap.matched_bytes / idx.total_bytes) if idx.total_bytes else 0.0
-    sm_pct = (snap.small_matched_funcs / idx.small_funcs) if idx.small_funcs else 0.0
-    sm_by_pct = (snap.small_matched_bytes / idx.small_bytes * 100.0) if idx.small_bytes else 0.0
+    fn_m_pct = (snap.matched_funcs / idx.total_funcs) if idx.total_funcs else 0.0
+    fn_e_pct = (snap.equiv_funcs / idx.total_funcs) if idx.total_funcs else 0.0
+    fn_pct = fn_m_pct + fn_e_pct
+
+    by_m_pct = (snap.matched_bytes / idx.total_bytes) if idx.total_bytes else 0.0
+    by_e_pct = (snap.equiv_bytes / idx.total_bytes) if idx.total_bytes else 0.0
+    by_pct = by_m_pct + by_e_pct
+
+    sm_m_pct = (snap.small_matched_funcs / idx.small_funcs) if idx.small_funcs else 0.0
+    sm_e_pct = (snap.small_equiv_funcs / idx.small_funcs) if idx.small_funcs else 0.0
+    sm_pct = sm_m_pct + sm_e_pct
+    sm_cov_bytes = snap.small_matched_bytes + snap.small_equiv_bytes
+    sm_by_pct = (sm_cov_bytes / idx.small_bytes * 100.0) if idx.small_bytes else 0.0
 
     mq_dot = f"{C_GREEN}●{RESET}" if snap.mergeq_running else f"{C_ROSE}○{RESET}"
     clock = time.strftime("%H:%M:%S")
@@ -608,42 +712,87 @@ def render_hero(
 
     content_w = max(20, width - 4)
     label_w = 11
-    fn_frac = f"{snap.matched_funcs:,d} / {idx.total_funcs:,d}"
-    by_frac = f"{fmt_bytes(snap.matched_bytes)} / {fmt_bytes(idx.total_bytes)}"
-    sm_frac = f"{snap.small_matched_funcs:,d} / {idx.small_funcs:,d}"
-    frac_w = max(len(fn_frac), len(by_frac), len(sm_frac))
+    fn_eq_s = f" +{snap.equiv_funcs:,d}" if snap.equiv_funcs else ""
+    by_eq_s = f" +{fmt_bytes(snap.equiv_bytes)}" if snap.equiv_bytes else ""
+    sm_eq_s = f" +{snap.small_equiv_funcs:,d}" if snap.small_equiv_funcs else ""
+
+    fn_frac = (f"{snap.matched_funcs:,d}", fn_eq_s, f"{idx.total_funcs:,d}")
+    by_frac = (fmt_bytes(snap.matched_bytes), by_eq_s, fmt_bytes(idx.total_bytes))
+    sm_frac = (f"{snap.small_matched_funcs:,d}", sm_eq_s, f"{idx.small_funcs:,d}")
+
+    def frac_len(t: tuple[str, str, str]) -> int:
+        return len(t[0]) + len(t[1]) + 3 + len(t[2])
+
+    frac_w = max(frac_len(fn_frac), frac_len(by_frac), frac_len(sm_frac))
     pct_w = 7  # " 16.77%"
     bar_w = max(10, content_w - label_w - 2 - 2 - frac_w - 2 - pct_w)
 
-    fn_bar = render_bar(fn_pct, bar_w, (45, 212, 191), (52, 211, 153))
-    by_bar = render_bar(by_pct, bar_w, (129, 140, 248), (56, 189, 248))
-    sm_bar = render_bar(sm_pct, bar_w, (251, 191, 36), (251, 146, 60))
+    fn_bar = render_bar(fn_m_pct, bar_w, (45, 212, 191), (52, 211, 153), equiv_ratio=fn_e_pct)
+    by_bar = render_bar(by_m_pct, bar_w, (129, 140, 248), (56, 189, 248), equiv_ratio=by_e_pct)
+    sm_bar = render_bar(sm_m_pct, bar_w, (251, 191, 36), (251, 146, 60), equiv_ratio=sm_e_pct)
 
-    def fmt_frac(frac: str) -> str:
-        num, den = frac.split(" / ", 1)
-        pad = " " * max(0, frac_w - len(frac))
-        return f"{pad}{C_TEXT}{num}{C_DIM} / {C_MUTED}{den}{RESET}"
+    def fmt_frac(t: tuple[str, str, str]) -> str:
+        num, eq_s, den = t
+        pad = " " * max(0, frac_w - frac_len(t))
+        eq_part = f"{C_PURPLE}{eq_s}{RESET}" if eq_s else ""
+        return f"{pad}{C_TEXT}{num}{eq_part}{C_DIM} / {C_MUTED}{den}{RESET}"
 
     fn_stat = f"{fmt_frac(fn_frac)}  {BOLD}{C_GREEN}{fn_pct * 100:6.2f}%{RESET}"
     by_stat = f"{fmt_frac(by_frac)}  {BOLD}{C_CYAN}{by_pct * 100:6.2f}%{RESET}"
     sm_stat = f"{fmt_frac(sm_frac)}  {BOLD}{C_AMBER}{sm_pct * 100:6.2f}%{RESET}"
 
-    delta = snap.matched_funcs - session_start_funcs
-    delta_seg = f"  {C_DIM}·{RESET}  {C_GREEN}+{delta} this session{RESET}" if delta > 0 else ""
-    meta = (
-        f"{C_MUTED}{snap.matched_syms:,d} symbols{RESET}"
-        f"  {C_DIM}·{RESET}  {C_MUTED}{snap.wip_count} WIP{RESET}"
-        f"  {C_DIM}·{RESET}  {C_MUTED}≤{SMALL_TIER_MAX}B bytes {fmt_bytes(snap.small_matched_bytes)} / {fmt_bytes(idx.small_bytes)} ({sm_by_pct:.2f}%){RESET}"
-        f"  {C_DIM}·{RESET}  {C_MUTED}1h merges: {C_TEXT}{snap.commits_1h}{RESET}"
-        f"{delta_seg}"
+    meta_1 = (
+        f"{C_GREEN}█{RESET} {C_MUTED}MATCH {C_TEXT}{snap.matched_syms:,d}{C_MUTED} "
+        f"({fn_m_pct * 100:.2f}% fn, {by_m_pct * 100:.2f}% B){RESET}"
+        f"  {C_DIM}·{RESET}  "
+        f"{C_PURPLE}█{RESET} {C_MUTED}EQUIV {C_PURPLE}{snap.equiv_syms:,d}{C_MUTED} "
+        f"({snap.equiv_funcs:,d} fn, {fmt_bytes(snap.equiv_bytes)}, +{by_e_pct * 100:.2f}% B){RESET}"
+        f"  {C_DIM}·{RESET}  {C_AMBER}{snap.wip_count}{C_MUTED} WIP{RESET}"
     )
+
+    audit_bits: list[str] = []
+    if snap.audit_total > 0:
+        if snap.audit_demoted > 0 or snap.audit_failed > 0:
+            au_col = C_ROSE
+            au_tag = f"{snap.audit_demoted} demoted" if snap.audit_demoted else f"{snap.audit_failed} fail"
+        else:
+            au_col = C_GREEN
+            au_tag = "ok"
+        audit_bits.append(
+            f"{C_MUTED}audit {C_TEXT}{snap.audit_checked}/{snap.audit_total}{RESET} "
+            f"{au_col}{au_tag}{RESET} {C_DIM}({snap.audit_elapsed_s:.1f}s){RESET}"
+        )
+    if snap.pinned_seeds > 0:
+        seed_lbl = "seed" if snap.pinned_seeds == 1 else "seeds"
+        audit_bits.append(f"{C_AMBER}{snap.pinned_seeds}{C_MUTED} pinned {seed_lbl}{RESET}")
+
+    d_match = snap.matched_funcs - session_start_funcs
+    d_equiv = snap.equiv_funcs - session_start_equiv
+    delta_parts: list[str] = []
+    if d_match > 0:
+        delta_parts.append(f"{C_GREEN}+{d_match} MATCH{RESET}")
+    if d_equiv > 0:
+        delta_parts.append(f"{C_PURPLE}+{d_equiv} EQUIV{RESET}")
+    elif d_equiv < 0 and d_match <= 0:
+        delta_parts.append(f"{C_AMBER}{d_equiv} EQUIV{RESET}")
+    delta_seg = (
+        f"  {C_DIM}·{RESET}  {' '.join(delta_parts)} {C_MUTED}this session{RESET}" if delta_parts else ""
+    )
+
+    meta_2_parts = [
+        *audit_bits,
+        f"{C_MUTED}≤{SMALL_TIER_MAX}B {fmt_bytes(sm_cov_bytes)} / {fmt_bytes(idx.small_bytes)} ({sm_by_pct:.1f}%){RESET}",
+        f"{C_MUTED}1h merges: {C_TEXT}{snap.commits_1h}{RESET}",
+    ]
+    meta_2 = f"  {C_DIM}·{RESET}  ".join(meta_2_parts) + delta_seg
 
     body = [
         f"{BOLD}{C_TEXT}{'Functions':<{label_w}}{RESET}  {fn_bar}  {fn_stat}",
         f"{BOLD}{C_TEXT}{'Bytes':<{label_w}}{RESET}  {by_bar}  {by_stat}",
         f"{C_MUTED}{'≤300B Sweep':<{label_w}}{RESET}  {sm_bar}  {sm_stat}",
         f"{C_DIM}{'─' * content_w}{RESET}",
-        meta,
+        meta_1,
+        meta_2,
     ]
     return draw_box(title_l, title_r, body, width, len(body) + 2, C_BORDER)
 
@@ -707,6 +856,7 @@ def render_frame(
     idx: TargetIndex,
     workers: list[WorkerView],
     session_start_funcs: int,
+    session_start_equiv: int,
     raw_mode: bool,
     cols: int,
     rows: int,
@@ -714,7 +864,7 @@ def render_frame(
     width = max(50, cols)
     out: list[str] = []
 
-    hero = render_hero(snap, idx, session_start_funcs, width)
+    hero = render_hero(snap, idx, session_start_funcs, session_start_equiv, width)
     out.extend(hero)
 
     # Reserve 1 line for footer
@@ -816,19 +966,27 @@ def main(argv: list[str] | None = None) -> int:
     idx = load_target_index()
     raw_mode = args.raw
 
+    prev_snap: ProgressSnapshot | None = None
+
     def collect() -> tuple[ProgressSnapshot, list[WorkerView]]:
+        nonlocal prev_snap
         names = discover_workers(args.workers)
         with ThreadPoolExecutor(max_workers=max(2, len(names) + 1)) as pool:
-            f_prog = pool.submit(read_progress, idx)
+            f_prog = pool.submit(read_progress, idx, prev_snap)
             f_workers = [pool.submit(fetch_worker, n, raw_mode) for n in names]
-            return f_prog.result(), [f.result() for f in f_workers]
+            res_snap = f_prog.result()
+            prev_snap = res_snap
+            return res_snap, [f.result() for f in f_workers]
 
     snap, workers = collect()
     session_start_funcs = snap.matched_funcs
+    session_start_equiv = snap.equiv_funcs
 
     if args.once or not sys.stdin.isatty() or not sys.stdout.isatty():
         sz = shutil.get_terminal_size((120, 34))
-        frame = render_frame(snap, idx, workers, session_start_funcs, raw_mode, sz.columns, sz.lines)
+        frame = render_frame(
+            snap, idx, workers, session_start_funcs, session_start_equiv, raw_mode, sz.columns, sz.lines
+        )
         sys.stdout.write(frame.replace("\r\n", "\n") + "\n")
         return 0
 
@@ -862,7 +1020,9 @@ def main(argv: list[str] | None = None) -> int:
                 resized = False
                 need_draw = False
                 sz = shutil.get_terminal_size((120, 34))
-                frame = render_frame(snap, idx, workers, session_start_funcs, raw_mode, sz.columns, sz.lines)
+                frame = render_frame(
+                    snap, idx, workers, session_start_funcs, session_start_equiv, raw_mode, sz.columns, sz.lines
+                )
                 # Synchronized output update (flicker-free in modern terminals)
                 sys.stdout.write(f"\x1b[?2026h\x1b[H\x1b[2J{frame}\x1b[?2026l")
                 sys.stdout.flush()

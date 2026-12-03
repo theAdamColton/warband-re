@@ -229,6 +229,75 @@ C_LIBC_SIGS: dict[str, list[tuple[str, bool]]] = {
     "exit": [("i32", False)],
     "_exit": [("i32", False)],
     "abort": [],
+    # libm single-precision (XMM args only — must NOT treat dead RDI as an arg)
+    "sqrtf": [("f32", False)],
+    "sinf": [("f32", False)],
+    "cosf": [("f32", False)],
+    "tanf": [("f32", False)],
+    "asinf": [("f32", False)],
+    "acosf": [("f32", False)],
+    "atanf": [("f32", False)],
+    "expf": [("f32", False)],
+    "logf": [("f32", False)],
+    "floorf": [("f32", False)],
+    "ceilf": [("f32", False)],
+    "cbrtf": [("f32", False)],
+    "fabsf": [("f32", False)],
+    "roundf": [("f32", False)],
+    "truncf": [("f32", False)],
+    "atan2f": [("f32", False), ("f32", False)],
+    "__atan2f_finite": [("f32", False), ("f32", False)],
+    "powf": [("f32", False), ("f32", False)],
+    "__powf_finite": [("f32", False), ("f32", False)],
+    "fmodf": [("f32", False), ("f32", False)],
+    "sincosf": [("f32", False), ("ptr", False), ("ptr", False)],
+    # libm double-precision
+    "sqrt": [("f64", False)],
+    "sin": [("f64", False)],
+    "cos": [("f64", False)],
+    "tan": [("f64", False)],
+    "asin": [("f64", False)],
+    "acos": [("f64", False)],
+    "atan": [("f64", False)],
+    "exp": [("f64", False)],
+    "log": [("f64", False)],
+    "floor": [("f64", False)],
+    "ceil": [("f64", False)],
+    "fabs": [("f64", False)],
+    "atan2": [("f64", False), ("f64", False)],
+    "pow": [("f64", False), ("f64", False)],
+    "fmod": [("f64", False), ("f64", False)],
+    "difftime": [("i64", False), ("i64", False)],
+    # additional libc string / stdio / ctype
+    "strcasecmp": [("ptr", True), ("ptr", True)],
+    "strstr": [("ptr", True), ("ptr", True)],
+    "strcat": [("ptr", False), ("ptr", True)],
+    "strncat": [("ptr", False), ("ptr", True), ("i64", False)],
+    "strtok": [("ptr", True), ("ptr", True)],
+    "strchr": [("ptr", True), ("i32", False)],
+    "strrchr": [("ptr", True), ("i32", False)],
+    "strtod": [("ptr", True), ("ptr", False)],
+    "strtol": [("ptr", True), ("ptr", False), ("i32", False)],
+    "strtoll": [("ptr", True), ("ptr", False), ("i32", False)],
+    "strtoul": [("ptr", True), ("ptr", False), ("i32", False)],
+    "strtoull": [("ptr", True), ("ptr", False), ("i32", False)],
+    "snprintf": [("ptr", False), ("i64", False), ("ptr", True)],
+    "__fprintf_chk": [("ptr", False), ("i32", False), ("ptr", True)],
+    "fseek": [("ptr", False), ("i64", False), ("i32", False)],
+    "ftell": [("ptr", False)],
+    "feof": [("ptr", False)],
+    "ferror": [("ptr", False)],
+    "fgetc": [("ptr", False)],
+    "fputc": [("i32", False), ("ptr", False)],
+    "_IO_putc": [("i32", False), ("ptr", False)],
+    "fgets": [("ptr", False), ("i32", False), ("ptr", False)],
+    "isalnum": [("i32", False)],
+    "isalpha": [("i32", False)],
+    "isspace": [("i32", False)],
+    "isxdigit": [("i32", False)],
+    "tolower": [("i32", False)],
+    "time": [("ptr", False)],
+    "clock": [],
 }
 
 
@@ -236,7 +305,16 @@ def parse_arg_specs(demangled: str | None, symbol: str = "") -> list[ArgSpec] | 
     """Parse SysV AMD64 argument register assignment from a demangled C++ signature."""
     if not demangled or "(" not in demangled:
         if symbol and symbol in C_LIBC_SIGS:
-            return [ArgSpec(k, GPR_ARGS[i], is_cstr=is_c) for i, (k, is_c) in enumerate(C_LIBC_SIGS[symbol])]
+            specs_c: list[ArgSpec] = []
+            gi = xi = 0
+            for k, is_c in C_LIBC_SIGS[symbol]:
+                if k in ("f32", "f64"):
+                    specs_c.append(ArgSpec(k, XMM_ARGS[xi], is_cstr=is_c))
+                    xi += 1
+                else:
+                    specs_c.append(ArgSpec(k, GPR_ARGS[gi], is_cstr=is_c))
+                    gi += 1
+            return specs_c
         return None
     # Strip trailing qualifiers like "const", "const volatile"
     m = re.match(r"^(.*)\((.*)\)\s*(?:const)?\s*$", demangled.strip())
@@ -1529,8 +1607,16 @@ def _compare_traces(
         return None
     if tr_t.stop.startswith("fault:"):
         # Both faulted at the exact same address: still check prior calls
-        if tr_t.calls != tr_o.calls:
-            return f"run #{idx} ({case.label}): calls before fault differ"
+        if len(tr_t.calls) != len(tr_o.calls) or any(
+            not _calls_equal(ct, co) for ct, co in zip(tr_t.calls, tr_o.calls, strict=True)
+        ):
+            for ci in range(max(len(tr_t.calls), len(tr_o.calls))):
+                ct = tr_t.calls[ci] if ci < len(tr_t.calls) else None
+                co = tr_o.calls[ci] if ci < len(tr_o.calls) else None
+                if ct is None or co is None or not _calls_equal(ct, co):
+                    tn = f"{tgt.name_at(ct[0])}({ct[1]})" if ct else "<none>"
+                    on = f"{tgt.name_at(co[0])}({co[1]})" if co else "<none>"
+                    return f"run #{idx} ({case.label}): call #{ci} before fault differs: target={tn} vs ours={on}"
         return None
     if tr_t.stop in ("steps", "pages"):
         # Both truncated by the execution budget mid-loop: verify common call prefix matches

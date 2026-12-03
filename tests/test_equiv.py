@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
@@ -421,3 +422,52 @@ def test_demote_equiv_marker_rewrites_cleanly(tmp_path):
     assert not lint_src.lint_text(text, strict=True)
     # Demoting an absent symbol is a no-op
     assert equiv.demote_equiv_marker(src, "_Z3foov", 0x1, "x") is False
+
+
+def test_fault_calls_compare_uses_calls_equal():
+    class _FakeTarget:
+        def name_at(self, addr: int) -> str:
+            return f"sub_{addr:x}"
+
+    def _tr(calls):
+        return equiv.RunTrace(
+            stop="fault:0xdead",
+            ret_val=0,
+            calls=calls,
+            dirty_pages={},
+            callee_saved=(),
+            blocks=set(),
+            reads=[],
+        )
+
+    tgt = cast(Any, _FakeTarget())
+    case = equiv._Case(
+        seed=1, mode="rand", use_real_data=True, regs={}, mem_ov={}, call_ret_ov={}, label="m4:test"
+    )
+    # Identical arg values with different __unk__ written-arg masks must match before a shared fault
+    tr_t = _tr([(0x1000, ("__unk__", frozenset({0, 4}), (0x30000000, 0, 0, 0, 0x3F800000)))])
+    tr_o = _tr([(0x1000, ("__unk__", frozenset({0}), (0x30000000, 0, 0, 0, 0x3F800000)))])
+    assert equiv._compare_traces(0, case, tr_t, tr_o, tgt, "void") is None
+
+    # Differing arg0 on a shared fault must still be caught with diagnostic detail
+    tr_bad = _tr([(0x1000, ("__unk__", frozenset({0}), (0x30000008, 0, 0, 0, 0x3F800000)))])
+    diff = equiv._compare_traces(0, case, tr_t, tr_bad, tgt, "void")
+    assert diff is not None and "before fault differs" in diff
+
+
+def test_libm_c_sigs_use_xmm_regs():
+    sqrtf_specs = equiv.parse_arg_specs(None, "sqrtf")
+    assert sqrtf_specs == [equiv.ArgSpec("f32", equiv.XMM_ARGS[0], is_cstr=False)]
+
+    atan2f_specs = equiv.parse_arg_specs(None, "atan2f")
+    assert atan2f_specs == [
+        equiv.ArgSpec("f32", equiv.XMM_ARGS[0], is_cstr=False),
+        equiv.ArgSpec("f32", equiv.XMM_ARGS[1], is_cstr=False),
+    ]
+
+    sincosf_specs = equiv.parse_arg_specs(None, "sincosf")
+    assert sincosf_specs == [
+        equiv.ArgSpec("f32", equiv.XMM_ARGS[0], is_cstr=False),
+        equiv.ArgSpec("ptr", equiv.GPR_ARGS[0], is_cstr=False),
+        equiv.ArgSpec("ptr", equiv.GPR_ARGS[1], is_cstr=False),
+    ]

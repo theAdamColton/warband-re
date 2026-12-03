@@ -535,6 +535,24 @@ struct Url_table
 const Url_table url_table((Make_index_seq<256>::type()));
 } // namespace
 
+rglString rglString::get_no_extension(const rglString &s, char c)
+{
+    int p = s.rgl_find_last_of(c);
+    if (p != s.length)
+        return s.get_substring(0, p);
+    return s;
+}
+
+// WBRE_WIP _ZN9rglString11get_no_pathERKS_S1_: 3 instructions off, the inlined get_substring loop exits on jne (ours) vs jg and its entry cmp has swapped operands
+rglString rglString::get_no_path(const rglString &s, const rglString &sep)
+{
+    int p = s.rgl_find_last_of(sep);
+    int len = s.length;
+    if (p != len)
+        return s.get_substring(p + 1, len);
+    return s;
+}
+
 rglString rglString::get_url_encoded(const bool &keep_query) const noexcept
 {
     if (length > 0)

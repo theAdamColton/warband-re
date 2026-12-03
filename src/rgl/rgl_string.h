@@ -66,9 +66,12 @@ class rglString
     void remove(const int &start, const int &end);
     rglString replace(const char &c, const rglString &other);
     void replace_new_line_codes_with_new_lines();
-    void get_extension(rglString &out, char c) const;
-    void get_no_extension(rglString &out, char c) const;
-    void get_no_path(rglString &out, const rglString &sep) const;
+    // Path helpers: the part after the last c (or "" when there is none), the
+    // part before it (or the whole string), and the part after the last of
+    // any separator in sep (or the whole string).
+    static rglString get_extension(const rglString &s, char c);
+    static rglString get_no_extension(const rglString &s, char c);
+    static rglString get_no_path(const rglString &s, const rglString &sep);
     rglString get_url_decoded() const;
     rglString get_url_encoded(const bool &keep_query) const noexcept;
     bool has_more_tokens();

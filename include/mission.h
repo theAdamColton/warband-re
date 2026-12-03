@@ -170,6 +170,46 @@ class Mission
         return count;
     }
 
+    // WBRE_EQUIV _ZN7Mission34get_instance_of_scene_spawned_itemEii: branch polarity (je vs jne) for meta_type comparison, identical logic
+    int get_instance_of_scene_spawned_item(int kind_no, int instance_no)
+    {
+        int i = mission_objects.first();
+        int instance_counter = 0;
+        while (i < mission_objects.num)
+        {
+            if (mission_objects[i].meta_type == 6 && mission_objects[i].sub_kind_no == kind_no)
+            {
+                if (instance_no == instance_counter)
+                    return i;
+                instance_counter++;
+            }
+            i++;
+            while (i < mission_objects.num && !mission_objects[i].valid)
+                i++;
+        }
+        return -1;
+    }
+
+    // WBRE_EQUIV _ZN7Mission26get_instance_of_scene_itemEii: branch polarity (je vs jne) for meta_type comparison, identical logic
+    int get_instance_of_scene_item(int kind_no, int instance_no)
+    {
+        int i = mission_objects.first();
+        int instance_counter = 0;
+        while (i < mission_objects.num)
+        {
+            if (mission_objects[i].meta_type == 2 && mission_objects[i].sub_kind_no == kind_no)
+            {
+                if (instance_no == instance_counter)
+                    return i;
+                instance_counter++;
+            }
+            i++;
+            while (i < mission_objects.num && !mission_objects[i].valid)
+                i++;
+        }
+        return -1;
+    }
+
     // WBRE_EQUIV _ZN7Mission26get_instance_of_scene_propEii: branch polarity and block ordering differ (target falls through on meta_type match, ours on no-match; 213 vs 205 bytes)
     int get_instance_of_scene_prop(int kind_no, int instance_no)
     {

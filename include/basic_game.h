@@ -66,6 +66,7 @@ class Basic_game
 
     void subprocess_text_for_ru(rglString &s);
     void subprocess_text_for_ru(char *s);
+    void _fill_local_application_filename(char *buf, int const &size);
     void fill_character_filename_old(char *buf, const int &i);
     void fill_personal_characters_filename(char *buf, const int &i);
     void fill_personal_scenes_filename(char *buf, int const &size);

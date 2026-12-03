@@ -1,11 +1,49 @@
 // Basic_game method implementations.
 
 #include "../../include/basic_game.h"
+#include "../rgl/rgl_snprintf.h"
 #include "../rgl/rgl_string.h"
+
+#include <cerrno>
+#include <cstdlib>
+#include <string.h>
+
+#include <sys/stat.h>
+#include <sys/types.h>
+
+extern "C" char *__strcpy_chk(char *dest, const char *src, unsigned long long size);
+extern "C" char *__strcat_chk(char *dest, const char *src, unsigned long long size);
 
 void Basic_game::subprocess_text_for_ru(rglString &s) {}
 
 void Basic_game::subprocess_text_for_ru(char *s) {}
+
+void Basic_game::_fill_local_application_filename(char *buf, int const &size)
+{
+    char home[260];
+    __strcpy_chk(home, getenv("HOME"), 260);
+
+    char base[260];
+    rgl_snprintf(base, sizeof(base), "%s/%s", home, ".mbwarband");
+
+    char path[260];
+    __strcpy_chk(path, base, 260);
+
+    char mkdir_buf[260] = "";
+    const char *sep = "/";
+    char *token = strtok(path, sep);
+    while (token)
+    {
+        __strcat_chk(mkdir_buf, sep, 260);
+        __strcat_chk(mkdir_buf, token, 260);
+        mkdir(mkdir_buf, 0777);
+        (void)strerror(errno);
+        token = strtok(NULL, sep);
+    }
+
+    __strcpy_chk(home, buf, 260);
+    rgl_snprintf(buf, sizeof(base), "%s/%s", base, home);
+}
 
 void Basic_game::fill_character_filename_old(char *buf, const int &i)
 {

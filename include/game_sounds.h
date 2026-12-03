@@ -37,14 +37,16 @@ struct sound_entry
 class Game_sounds
 {
   public:
+    Game_sounds();
     ~Game_sounds();
     void play_sound_no(int sound_id, rglSound_properties *props, const int &id);
     void play_sound_code(int code, rglSound_properties *props, const int &id);
 
   private:
-    int m_0;            // 0x00
-    sound_entry *m_8;   // 0x08
-    int sound_array[1]; // 0x10 array of sound ids indexed by code
+    int m_0;              // 0x00
+    sound_entry *m_8;     // 0x08
+    int sound_array[130]; // 0x10 sound code to sound id mapping
+    float m_floats[130];  // 0x218 sound parameters
 };
 
 extern Game_sounds game_sounds;

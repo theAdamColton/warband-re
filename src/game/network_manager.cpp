@@ -222,6 +222,18 @@ extern float g_cd0;
 extern int g_ccc;
 extern float g_cc8;
 extern float g_cc4;
+extern int g_d18;
+extern int g_d1c;
+extern int g_d20;
+extern int g_d24;
+extern int g_d28;
+extern int g_d2c;
+extern int g_d30;
+extern int g_d34;
+extern int g_d54;
+// Per-team serialization table: five ints per team (sent via get_team_data_event,
+// received by the client's network event handler).
+extern int team_data[][5];
 
 class Network_manager
 {
@@ -280,6 +292,7 @@ class Network_manager
     void get_send_message_all_event(MPL_event &e, rglString const &s);
     void get_notify_change_team_event(MPL_event &e, int const &a, int const &b);
     void get_notify_change_troop_event(MPL_event &e, int const &a, int const &b);
+    void get_team_data_event(MPL_event &e, int const &team);
 
     void get_change_gold_event(MPL_event &e, unsigned int const &param);
     void get_viewing_presentation_event(MPL_event &e, unsigned int const &param);
@@ -780,6 +793,19 @@ void Network_manager::get_make_voice_event(MPL_event &e, int const &a, int const
     buffer.append_int(c, g_ce4, g_cdc);
     buffer.append_vec3(v, g_cd8, g_cd4, g_cd0);
     buffer.append_float(f, g_ccc, g_cc8, g_cc4);
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_team_data_event(MPL_event &e, int const &team)
+{
+    e.type = 2;
+    Network_buffer buffer;
+    buffer.append_int(team, nb_5_, g_d58);
+    buffer.append_uint((unsigned int)team_data[team][4], nb_a_, g_d54);
+    buffer.append_int(team_data[team][0], g_d34, g_d30);
+    buffer.append_int(team_data[team][2], g_d24, g_d20);
+    buffer.append_uint((unsigned int)team_data[team][3], g_d1c, g_d18);
+    buffer.append_uint((unsigned int)team_data[team][1], g_d2c, g_d28);
     e.append_buffer(buffer);
 }
 

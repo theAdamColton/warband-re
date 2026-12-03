@@ -183,6 +183,7 @@ class rglMesh : public rglResource
                          const unsigned int &flag);
 
     void clear();
+    void clear_with_swap();
 
     char pad_ac[0xb0 - 0xac];
     rglMesh *base_mesh;                  // 0x0b0 shares its vertex/face data when the own flags are clear

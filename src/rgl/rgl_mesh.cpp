@@ -23,3 +23,17 @@ void rglMesh::check_deform_to_time()
         return;
     check_deform_impl(this);
 }
+
+void rglMesh::clear_with_swap()
+{
+    std::vector<rglCorner> a;
+    std::vector<rglCorner_skin_data> b;
+    std::vector<rglMesh_vertex> c;
+    std::vector<rglVertex_group> d;
+    std::vector<rglMesh_deform> e;
+    b.swap(corner_skin);
+    c.swap(mesh_vertices);
+    e.swap(deform_weights);
+    a.swap(face_corners);
+    d.swap(vertex_groups);
+}

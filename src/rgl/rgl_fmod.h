@@ -4,6 +4,8 @@
 #ifndef WBRE_RGL_FMOD_H
 #define WBRE_RGL_FMOD_H
 
+#include "rgl_string.h"
+
 typedef unsigned int FMOD_RESULT;
 typedef int FMOD_CHANNELINDEX;
 
@@ -73,6 +75,11 @@ class Sound
     FMOD_RESULT set3DMinMaxDistance(float min, float max);
     FMOD_RESULT getOpenState(FMOD_OPENSTATE *state, unsigned int *percent, bool *queue, bool *disk);
     FMOD_RESULT release();
+
+  private:
+    void *m_0;      // 0x00
+    void *m_8;      // 0x08
+    rglString m_10; // 0x10
 };
 
 class System

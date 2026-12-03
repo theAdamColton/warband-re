@@ -1,7 +1,9 @@
 // rglSound_manager: FMOD-backed sound manager.
 
 #include <cstring>
+#include <ctime>
 #include <new>
+#include <pthread.h>
 #include <vector>
 
 #include "rgl_fmod.h"
@@ -17,10 +19,22 @@ extern long long rgl_cur_msec[];
 class rglCritical_section
 {
   public:
+    ~rglCritical_section()
+    {
+        pthread_mutex_destroy(reinterpret_cast<pthread_mutex_t *>(pad_ + 8));
+    }
     void enter(bool nested);
     void leave(bool nested);
     char pad_[0x38];
 };
+
+struct rglConfig
+{
+    char pad_[0xe8];
+    int m_at_0xe8;
+};
+extern rglConfig rgl_config;
+void rgl_warning(const char *fmt, ...);
 
 class rglMusic_track
 {
@@ -37,6 +51,7 @@ class rglSound_manager
   public:
     rglSound_manager();
     ~rglSound_manager();
+    bool init_audio_device(unsigned int);
     void set_mood(int mood);
     void close();
     void reset();
@@ -99,6 +114,34 @@ class rglSound_manager
     char pad_13e0[0x1400 - 0x13e0];
     bool m_1400; // 0x1400
 };
+
+void rglSound_manager::initialize()
+{
+    if (rgl_config.m_at_0xe8)
+        return;
+    if (!init_audio_device(0))
+    {
+        struct timespec ts;
+        ts.tv_sec = 0;
+        ts.tv_nsec = 100000000;
+        nanosleep(&ts, nullptr);
+        ts.tv_sec = 0;
+        ts.tv_nsec = 100000000;
+        nanosleep(&ts, nullptr);
+        if (!init_audio_device(0))
+        {
+            ts.tv_sec = 0;
+            ts.tv_nsec = 1000000000;
+            nanosleep(&ts, nullptr);
+            rgl_warning("Audio system was not initialized correctly. Error Code: %d", 0);
+            ts.tv_sec = 0;
+            ts.tv_nsec = 10000000;
+            nanosleep(&ts, nullptr);
+            init_audio_device(0);
+        }
+    }
+    system->set3DSettings(1.0f, 1.0f, 1.0f);
+}
 
 void rglSound_manager::set_mood(int mood)
 {

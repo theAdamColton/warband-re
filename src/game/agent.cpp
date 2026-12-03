@@ -7,6 +7,7 @@
 #include "../../include/game_script.h"
 #include "../../include/item.h"
 #include "../../include/mission.h"
+#include "../../include/mob_kind.h"
 #include "../../include/rgl_random.h"
 #include "../rgl/rgl_scene.h"
 
@@ -4145,6 +4146,69 @@ weapon:
     int channel = 1;
     set_action_channel(channel, action);
     add_stun((float)stun * 0.25f + 0.02f);
+}
+
+// Switches the scene prop the agent is using, firing the props' "stop use"
+// (-48) and "use" (-47) triggers outside of server hosting mode.
+void Agent::set_currently_being_used_item_id(const int &id)
+{
+    if (basic_game.mode != 1)
+    {
+        int old = used_item_id;
+        if (old != id)
+        {
+            if (cur_mission->mission_objects.is_valid(old))
+            {
+                Mission_object &mo = cur_mission->mission_objects[old];
+                basic_game.trigger_params[0] = no;
+                basic_game.trigger_params[1] = old;
+                mob_kinds[mo.sub_kind_no].triggers.tick(-48);
+            }
+            if (cur_mission->mission_objects.is_valid(id))
+            {
+                Mission_object &mo = cur_mission->mission_objects[id];
+                basic_game.trigger_params[0] = no;
+                basic_game.trigger_params[1] = id;
+                mob_kinds[mo.sub_kind_no].triggers.tick(-47);
+            }
+        }
+    }
+    used_item_id = id;
+}
+
+// Base durations of AI states 4..14 (others last 5).
+static const float ai_state_durations[11] = {8.0f, 10.0f, 10.0f, 9.0f,  2.0f, 5.0f,
+                                             5.0f, 10.0f, 5.0f,  10.0f, 10.0f};
+
+// Whether an AI state is one of the ranged (4, 7, 8) or melee (5, 6) ones.
+static inline bool ai_state_is_ranged(unsigned s)
+{
+    return s < 9 && ((1u << s) & 0x190);
+}
+
+static inline bool ai_state_is_melee(unsigned s)
+{
+    return s < 9 && ((1u << s) & 0x60);
+}
+
+// WBRE_EQUIV _ZN5Agent8set_aisbEi: state-kind tests are laid out differently
+// Enters an AI state, reselecting the weapon mode when the state's kind
+// changes, and draws its duration (+-25%).
+void Agent::set_aisb(int state)
+{
+    int old = ai_state;
+    ai_state = state;
+    if (ai_state_is_ranged(old) != ai_state_is_ranged(state) ||
+        ai_state_is_melee(old) != ai_state_is_melee(state) || weapon_mode_dirty)
+    {
+        weapon_mode_dirty = false;
+        auto_select_weapon_mode();
+        state = ai_state;
+    }
+    float duration = 5.0f;
+    if ((unsigned)(state - 4) < 11)
+        duration = ai_state_durations[state - 4];
+    ai_state_timer = ((float)(vc_rand() % 15817) / 15817.0f * 0.5f + 0.75f) * duration;
 }
 
 // One physics step: gravity (unless a pending integrate is due), velocity

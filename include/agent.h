@@ -455,6 +455,9 @@ class Agent
     void clear_entity_and_meta_mesh_refs_after_removal();
     void do_single_step_move(const float &dt, const bool &flag);
     void try_equip_weapon(const int &slot);
+    void set_currently_being_used_item_id(const int &id);
+    void set_aisb(int state);
+    void auto_select_weapon_mode();
     void update_weapons_if_necessary(const int *wielded);
     void do_dynamics_havok(const float &dt, const bool &flag);
     void show_head();
@@ -635,7 +638,7 @@ class Agent
     char pad_a40[0xa78 - 0xa40];  // 0x0a40
     int field_a78;                // 0x0a78
     char pad_a7c[0xac0 - 0xa7c];  // 0x0a7c
-    int field_ac0;                // 0x0ac0 cleared when the alarm is raised
+    float ai_state_timer;         // 0x0ac0 time left in the AI state (cleared when the alarm is raised)
     char pad_ac4[0xac8 - 0xac4];  // 0x0ac4
     unsigned int alarm_flags;     // 0x0ac8 bit 0: alarm active
     int ai_state;                 // 0x0acc AI behavior state
@@ -663,7 +666,9 @@ class Agent
     char pad_8c00[0x8c80 - 0x8c00];  // 0x8c00
     Agent_cache_record ai_cache[16]; // 0x8c80 nearby agents, nearest first
     int num_ai_cache;                // 0x9000
-    char pad_9004[0x9090 - 0x9004];  // 0x9004
+    char pad_9004[0x9068 - 0x9004];  // 0x9004
+    bool weapon_mode_dirty;          // 0x9068 re-run auto_select_weapon_mode on the next AI state change
+    char pad_9069[0x9090 - 0x9069];  // 0x9069
     int num_attackers;               // 0x9090
     int attack_action;               // 0x9094 attack ready action being played
     int attack_release;              // 0x9098 its release action

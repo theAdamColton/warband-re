@@ -16,5 +16,8 @@
   ],
   "_ZN5Agent19select_melee_targetEv": [
     "0x85f731933e001486"
+  ],
+  "_ZN7Mission23calculate_region_countsEPf": [
+    "0x8b35bd3ec3649eb3"
   ]
 }

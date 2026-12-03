@@ -272,7 +272,7 @@ struct Region_map_scene
     Region_map_mesh *mesh; // 0x130
 };
 
-// WBRE_EQUIV _ZN7Mission23calculate_region_countsEPf: loop register allocation and the 0.2-fill unrolling differ (rdx/rax swap, 1 vs 2 stores per iteration)
+// WBRE_WIP _ZN7Mission23calculate_region_countsEPf: loop register allocation and the 0.2-fill unrolling differ (rdx/rax swap, 1 vs 2 stores per iteration) [demoted seed=0x8b35bd3ec3649eb3: run #87 (cret#0=ptr): stop mismatch: target=steps vs ours=fault:0xfffff2c100000]
 // Per-region weights of the map faces around the player's party: 0.2 when the
 // campaign map is not loaded, otherwise 10 / max(distance^2, 1) for every
 // face within 18 units of the party.

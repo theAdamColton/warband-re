@@ -128,7 +128,7 @@ inline int Item::get_difficulty() const
     int difficulty = item_kinds[item_id].difficulty;
     if (difficulty != 0)
     {
-        int k = kind;
+        int k = (unsigned)cur_ammo >> 24;
         if ((item_kinds[item_id].properties & 0xff) == 1)
         {
             if (k == 0x21)

@@ -153,8 +153,10 @@ class Script
 class Script_manager
 {
   public:
-    Script *scripts; // 0x00
-    int num_scripts; // 0x08
+    Script *scripts;        // 0x00
+    int num_scripts;        // 0x08
+    char pad_c[0x10 - 0xc]; // 0x0c
+    int game_scripts[56];   // 0x10 script number per game-script hook, -1 if absent
 };
 
 extern Script_manager script_manager;

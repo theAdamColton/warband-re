@@ -113,6 +113,7 @@ class Agent
     const Item *get_weapon_item_ref(int hand) const;
     const Item *get_weapon_item_ref(int hand);
     Item get_weapon_item(int hand) const;
+    float get_shoot_speed() const;
     void get_straight_velocity(rglVec2 &v) const;
     rglVec2 get_ideal_speed_human() const;
     void compute_body_rotation(float dt);

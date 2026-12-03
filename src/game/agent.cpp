@@ -3,6 +3,7 @@
 #include "../../include/agent.h"
 #include "../../include/basic_game.h"
 #include "../../include/game.h"
+#include "../../include/game_script.h"
 #include "../../include/item.h"
 #include "../../include/mission.h"
 #include "../../include/rgl_random.h"
@@ -1012,6 +1013,53 @@ Item Agent::get_weapon_item(int hand) const
             item.item_id++;
     }
     return item;
+}
+
+// WBRE_EQUIV _ZNK5Agent15get_shoot_speedEv: identical instructions except one backward jmp the original's assembler encoded long (5 vs 2 bytes, absorbed by alignment)
+// Launch speed of the missile the agent's weapon shoots: the weapon's missile
+// speed times sqrt of a draw factor, times 1.2. Bows draw harder with power
+// draw (capped at the bow's difficulty + 4) but lose some strength on
+// horseback without riding skill and in rain; crossbows gain from their skill
+// and suffer the same horseback penalty; thrown weapons are slowed in rain.
+float Agent::get_shoot_speed() const
+{
+    Item item = get_weapon_item(0);
+    float speed, factor;
+    if (item.item_id < 0)
+    {
+        factor = 1.0f;
+        speed = 10.0f;
+    }
+    else
+    {
+        speed = (float)item_kinds[item.item_id].horse_speed;
+        int type = item_kinds[item.item_id].properties & 0xff;
+        if (type == 8)
+        {
+            int level = cur_game->troop_get_skill_level(troop_no, 0x21, true);
+            int max = item.get_difficulty() + 4;
+            if (level > max)
+                level = max;
+            factor = level * 0.12f + 1.0f;
+            if (horse_agent_no != -1)
+                factor *= cur_game->troop_get_skill_level(troop_no, 0x17, true) * 0.019 + 0.8f;
+            if (cur_mission->weather_mode == 1)
+                factor *= 0.9f;
+        }
+        else if (type == 10)
+        {
+            factor = cur_game->troop_get_skill_level(troop_no, 0x22, true) * 0.1f + 1.0f;
+            if (horse_agent_no != -1)
+                factor *= cur_game->troop_get_skill_level(troop_no, 0x17, true) * 0.019f + 0.8f;
+        }
+        else
+        {
+            factor = 1.0f;
+            if (type == 9 && cur_mission->weather_mode == 1)
+                factor = 0.75f;
+        }
+    }
+    return sqrtf(factor) * speed * 1.2f;
 }
 
 // WBRE_EQUIV _ZNK5Agent21get_ideal_speed_humanEv: register allocation and block layout differ (sprint/AI factor blocks merged differently)

@@ -304,6 +304,8 @@ class Network_manager
     void get_prop_instance_set_position_event(MPL_event &e, int const &a, rglMatrix_frame const &m);
     void get_make_voice_event(MPL_event &e, int const &a, int const &b, int const &c, rglVec3 const &v,
                               float const &f, int const &g);
+    void get_make_module_sound_event(MPL_event &e, int const &a, int const &b, int const &c, rglVec3 const &v,
+                                     float const &f, int const &g);
 
   private:
     char pad_0[0x38];
@@ -745,6 +747,20 @@ void Network_manager::get_make_voice_event(MPL_event &e, int const &a, int const
                                            rglVec3 const &v, float const &f, int const &g)
 {
     e.type = 0x15;
+    e.flag_21c_ = g;
+    Network_buffer buffer;
+    buffer.append_int(a, g_d64, g_d60);
+    buffer.append_int(b, nb_e_, g_ce0);
+    buffer.append_int(c, g_ce4, g_cdc);
+    buffer.append_vec3(v, g_cd8, g_cd4, g_cd0);
+    buffer.append_float(f, g_ccc, g_cc8, g_cc4);
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_make_module_sound_event(MPL_event &e, int const &a, int const &b, int const &c,
+                                                  rglVec3 const &v, float const &f, int const &g)
+{
+    e.type = 0x34;
     e.flag_21c_ = g;
     Network_buffer buffer;
     buffer.append_int(a, g_d64, g_d60);

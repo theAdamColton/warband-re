@@ -128,6 +128,40 @@ int Mission::get_hold_fire_order_from_group_class(const int &team_no, const int 
     return order == 1 ? 1 : -1;
 }
 
+// WBRE_EQUIV _ZN7Mission65is_there_a_listening_group_class_whose_fire_order_is_fire_at_willEv: nested loop induction and register allocation differ (309 vs 312 bytes), same guard/count/clamp/field logic
+// Whether some group of the player's team listens to a leader whose group
+// has a fire-at-will order.
+bool Mission::is_there_a_listening_group_class_whose_fire_order_is_fire_at_will()
+{
+    if (!cur_mission->agents.is_valid(cur_mission->player_agent_no))
+        return false;
+    int group_class = cur_mission->agents[player_agent_no].group_no_client;
+    if (basic_game.mode == 0)
+    {
+        if ((unsigned)group_class >= 8)
+            group_class = 7;
+    }
+    else if ((unsigned)group_class >= 0xfb)
+        group_class = 0xfa;
+    Group_orders *groups = teams[group_class].groups;
+    Group_orders *groups_end = teams[group_class].groups_end;
+    long num_groups = cur_mission->teams[group_class].groups_end - cur_mission->teams[group_class].groups;
+    if (!num_groups)
+        return false;
+    for (long i = 0; i != num_groups; i++)
+    {
+        Group_orders *group = &groups[i];
+        if (group->field_0 == -1)
+            continue;
+        for (long j = 0; j != groups_end - groups; j++)
+        {
+            if (groups[j].field_0 == group->field_0 && groups[j].fire_order == 1)
+                return true;
+        }
+    }
+    return false;
+}
+
 template void rglStable_vector<Agent>::next(int &id);
 template void rglStable_vector<Mission_object>::next(int &id);
 template rglStable_vector<Agent>::~rglStable_vector();

@@ -68,8 +68,8 @@ struct Group_orders
 struct Mission_team
 {
     char pad_0[0x10];
-    Group_orders *groups; // 0x10
-    char pad_18[0x20 - 0x18];
+    Group_orders *groups;     // 0x10
+    Group_orders *groups_end; // 0x18 one past the team's groups
 };
 
 // Per-team agent counts kept by the mission; 0x18 bytes.
@@ -249,6 +249,7 @@ class Mission
 
     bool is_enemy(const int &a, const int &b) const;
     int get_hold_fire_order_from_group_class(const int &team_no, const int &group_class);
+    bool is_there_a_listening_group_class_whose_fire_order_is_fire_at_will();
     bool is_friend(const int &a, const int &b) const;
     void store_last_key_press();
     void clear_mission_physics();

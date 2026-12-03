@@ -626,6 +626,7 @@ class Agent
 
   private:
     friend class Agent_group_class;
+    friend class Mission;
     friend class Client_network;
     friend void put_into_cache(const rglVec3 &pos, Agent_cache_record *cache, int &count, const Agent &agent);
     void set_next_action_client(const int &slot, const int &action);

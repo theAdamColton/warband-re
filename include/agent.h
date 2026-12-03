@@ -334,6 +334,7 @@ class Agent
     int get_number_of_enemies_following();
     void make_voice_sound(const bool &flag, const int &sound, bool alt_channel);
     rglVec3 get_current_velocity_vec() const;
+    void make_splash_sound(float depth);
     void make_sound(const bool &flag, const int &sound, const int &priority, const float &pitch_variation);
     void play_sound(const bool &flag, int channel, const bool &positional, const int &sound,
                     const int &priority, const rglVec3 &pos, const float &pitch);

@@ -5,6 +5,7 @@
 #define WBRE_GAME_SOUNDS_H
 
 #include "../src/rgl/rgl_string.h"
+#include "rgl_math.h"
 
 // Per-play sound settings passed with a play request.
 struct rglSound_properties
@@ -12,6 +13,12 @@ struct rglSound_properties
     rglSound_properties() : m_0(0), m_8(-1), m_10(0), m_14(0), m_18(0), m_20(1.0f), m_24(0)
     {
         m_c = 1;
+    }
+
+    // A sound played at a world position (m_10..0x1c hold the position).
+    rglSound_properties(const rglVec3 &pos) : m_0(0), m_8(-1), m_c(0), m_20(1.0f), m_24(0)
+    {
+        *(rglVec3 *)&m_10 = pos;
     }
 
     int *m_0; // 0x00 receives -1 when sound is off

@@ -38,3 +38,21 @@ void Agent::make_sound(const bool &flag, const int &sound, const int &priority, 
         play_sound(flag, 0, positional, sound, priority, pos, pitch);
     }
 }
+
+// Splash when wading: shallower water gives a higher pitch, plus up to 0.1
+// of random variation.
+void Agent::make_splash_sound(float depth)
+{
+    float f = (1.2f - depth) * 0.3f;
+    float pitch;
+    if (f < 0.0f)
+        pitch = 0.95f;
+    else if (f >= 0.5f)
+        pitch = 1.45f;
+    else
+        pitch = f + 0.95f;
+    rglSound_properties props(input->frame.o);
+    props.m_20 = (float)(vc_rand() % 15817) / 15817.0f * 0.1f + pitch;
+    int id = 0;
+    game_sounds.play_sound_code(17, &props, id);
+}

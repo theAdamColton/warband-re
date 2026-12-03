@@ -56,13 +56,15 @@ struct Agent_input_inner
 };
 // Skeleton bone (0x248 bytes): its frame relative to its parent bone at
 // 0x48 and relative to the skeleton at 0x88.
+class rglMeta_mesh;
 struct rglBone
 {
     char pad_0[0x48];
     rglMatrix_frame local; // 0x48
     rglMatrix_frame frame; // 0x88
-    char pad_c8[0x220 - 0xc8];
-    int parent; // 0x220 parent bone index, -1 for the root
+    char pad_c8[0x208 - 0xc8];
+    std::vector<rglMeta_mesh *> meta_meshes; // 0x208 meshes attached to the bone
+    int parent;                              // 0x220 parent bone index, -1 for the root
     char pad_224[0x248 - 0x224];
 };
 
@@ -99,7 +101,9 @@ struct rglSkeleton
     char pad_4[0x8 - 0x4];
     rglBone *bones;                // 0x08
     rglSkeleton_model_data *model; // 0x10
-    char pad_18[0x8c - 0x18];
+    char pad_18[0x58 - 0x18];
+    std::vector<rglMeta_mesh *> meta_meshes; // 0x58 meshes attached to the whole skeleton
+    char pad_70[0x8c - 0x70];
     bool frames_valid; // 0x8c setup_frames() has run
     char pad_8d[0x90 - 0x8d];
     int field_90; // 0x90 cleared by setup_frames
@@ -261,6 +265,7 @@ class Agent
     bool camera_attachable();
     void check_for_sprinting();
     void throw_kick();
+    void add_blood_to_body_meshes(const rglVec3 &pos, float amount);
     void reset_sword_motion_blur();
     void check_update_weapons();
     void get_quick_body_obj_space(rglCapsule &cap);

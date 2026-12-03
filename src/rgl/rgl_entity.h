@@ -282,9 +282,15 @@ class rglMeta_mesh
     rglMesh_lod lods[5]; // 0x48 meshes of each level of detail
     int num_lods;        // 0xc0
     int cur_lod;         // 0xc4
-    char pad_c8[0x110 - 0xc8];
+    char pad_c8[0x108 - 0xc8];
+    int paintable; // 0x108 nonzero: accepts sprayed colour (blood)
+    char pad_10c[0x110 - 0x10c];
     rglString name; // 0x110
 };
+
+// Paints `color` onto the vertices of `mesh` (placed at `frame`) around `pos`.
+void spray_color_mesh(rglMesh *mesh, const rglMatrix_frame &frame, const rglVec3 &pos, const float &size,
+                      const float &strength, const rglVec3 &color);
 
 // Meshes and meta meshes drawn together.
 static inline bool has_animated_texture(const std::vector<rglMesh *> &meshes,

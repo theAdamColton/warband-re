@@ -5293,3 +5293,59 @@ void Agent::fix_movement_flags_for_allies_nearby()
             x = (x + 1) & mask_x;
     }
 }
+
+// WBRE_EQUIV _ZN5Agent24add_blood_to_body_meshesERK7rglVec3f: loop shapes and frame-copy placement differ from the original
+// Paints blood onto the meshes of the agent's skeleton near `pos`.
+void Agent::add_blood_to_body_meshes(const rglVec3 &pos, float amount)
+{
+    float size = amount * amount * 0.036f;
+    if (size < 0.0f)
+        size = 0.0f;
+    else if (size >= 0.49f)
+        size = 0.49f;
+    float strength = amount * 0.07f;
+    if (strength < 0.0f)
+        strength = 0.0f;
+    else if (strength >= 1.0f)
+        strength = 1.0f;
+    rglVec3 color = {0.4f, 0.01f, 0.01f, 1.0f};
+    if (!input)
+        return;
+    rglSkeleton *skel = input->skeleton;
+    rglMeta_mesh *meta_meshes[33];
+    int n = 0;
+    for (size_t i = 0; i < skel->meta_meshes.size(); i++)
+        if (n < 32)
+            meta_meshes[n++] = skel->meta_meshes[i];
+    for (int b = 0; b < skel->num_bones; b++)
+    {
+        std::vector<rglMeta_mesh *> &v = skel->bones[b].meta_meshes;
+        for (size_t i = 0; i < v.size(); i++)
+            if (n < 32)
+                meta_meshes[n++] = v[i];
+    }
+    for (int i = 0; i < n; i++)
+    {
+        rglMeta_mesh *mm = meta_meshes[i];
+        if (!mm || !mm->paintable)
+            continue;
+        int cur = mm->cur_lod;
+        if (cur >= mm->num_lods)
+            continue;
+        for (int j = 0; j < mm->num_lods; j++)
+        {
+            for (unsigned k = 0; k < mm->lods[j].meshes.size(); k++)
+            {
+                rglMesh *mesh = mm->lods[j].meshes[k];
+                if (!mesh)
+                    continue;
+                rglMatrix_frame frame = input->frame;
+                if (cur == j)
+                    frame = mm->lods[cur].meshes[k]->f_2fc;
+                else if (mm->lods[cur].meshes.size() != 0)
+                    frame = mm->lods[cur].meshes[0]->f_2fc;
+                spray_color_mesh(mesh, frame, pos, size, strength, color);
+            }
+        }
+    }
+}

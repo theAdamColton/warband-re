@@ -819,4 +819,134 @@ inline void Agent::reset_sword_motion_blur()
     }
 }
 
+// WBRE_EQUIV _ZN5Agent10throw_kickEv: kick_vel_y is kept in a register across sqrtf (the target reloads it) and the speed branches are laid out differently
+// Kicks: during an attack (the second channel's ready/release states) the
+// kick is action 20; otherwise the run speed (plus a share of the forward
+// speed) picks 21..23, or 24 when standing.
+inline void Agent::throw_kick()
+{
+    float speed = sqrtf(kick_vel_x * kick_vel_x + kick_vel_y * kick_vel_y);
+    if (kick_vel_y > 0.3f)
+        speed += kick_vel_y * 0.5f;
+    int action = 24;
+    int state = action_slot[1].state;
+    bool attacking = false;
+    if (state >= 0)
+    {
+        switch (state)
+        {
+        case 200:
+        case 201:
+        case 205:
+        case 206:
+        case 210:
+        case 211:
+        case 215:
+        case 216:
+        case 220:
+        case 221:
+        case 225:
+        case 226:
+        case 230:
+        case 231:
+        case 235:
+        case 236:
+        case 240:
+        case 241:
+        case 245:
+        case 246:
+        case 250:
+        case 251:
+        case 255:
+        case 256:
+        case 260:
+        case 261:
+        case 265:
+        case 266:
+        case 270:
+        case 271:
+        case 275:
+        case 276:
+        case 280:
+        case 281:
+        case 285:
+        case 286:
+        case 290:
+        case 291:
+        case 295:
+        case 296:
+        case 300:
+        case 301:
+        case 305:
+        case 306:
+        case 478:
+        case 479:
+        case 484:
+        case 485:
+        case 489:
+        case 490:
+            attacking = true;
+            break;
+        default:
+            switch (state)
+            {
+            case 310:
+            case 311:
+            case 312:
+            case 319:
+            case 320:
+            case 321:
+            case 324:
+            case 325:
+            case 326:
+            case 329:
+            case 330:
+            case 331:
+            case 334:
+            case 335:
+            case 336:
+            case 339:
+            case 340:
+            case 341:
+            case 344:
+            case 345:
+            case 346:
+            case 349:
+            case 350:
+            case 351:
+            case 354:
+            case 355:
+            case 356:
+            case 359:
+            case 360:
+            case 361:
+            case 364:
+            case 365:
+            case 366:
+            case 369:
+            case 370:
+            case 371:
+            case 374:
+            case 375:
+            case 376:
+            case 379:
+            case 380:
+            case 381:
+                attacking = true;
+                break;
+            }
+        }
+    }
+    if (attacking)
+        action = 20;
+    else if (speed > 3.5f)
+        action = 21;
+    else if (speed > 2.3f)
+        action = 22;
+    else if (speed > 1.1f)
+        action = 23;
+    int hand = 0;
+    set_action_channel(hand, action);
+}
+
 #endif

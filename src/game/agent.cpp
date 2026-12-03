@@ -22,7 +22,8 @@ struct Module_ini_options
 {
     char pad_0[0x188];
     int field_188; // 0x188
-    char pad_18c[0x194 - 0x18c];
+    char pad_18c[0x190 - 0x18c];
+    int field_190; // 0x190 nonzero: alternative athletics/agility speed formula
     int field_194; // 0x194
 };
 extern Module_ini_options module_ini_options;
@@ -1005,6 +1006,204 @@ Item Agent::get_weapon_item(int hand) const
             item.item_id++;
     }
     return item;
+}
+
+// WBRE_EQUIV _ZNK5Agent21get_ideal_speed_humanEv: register allocation and block layout differ (sprint/AI factor blocks merged differently)
+// Desired walking velocity (x: sideways, y: forward) for a human agent:
+// the straight-line input velocity scaled by sprinting, charging AI, water
+// depth, ground slope and vertical motion, capped by encumbrance and the
+// athletics skill, and limited to 2.25 when the agent may not sprint (flag 40).
+rglVec2 Agent::get_ideal_speed_human() const
+{
+    float sprint = 1.0f;
+    if (sprint_requested)
+    {
+        float t = (float)(long)(rgl_cur_msec[sprint_timer_type] - sprint_start_msec) / 100000.0f;
+        if (t > 0.0f)
+        {
+            t *= 0.2f;
+            if (t < 0.2f)
+                sprint = t + 1.0f;
+            else
+                sprint = 1.2f;
+        }
+    }
+    float ai = ai_state == 15 ? 1.1f : 1.0f;
+    float water;
+    float level = cur_mission->water_level;
+    if (level > position.z)
+    {
+        water = 1.0f - (level - position.z) * 0.5f;
+        if (water < 0.4f)
+            water = 0.4f;
+    }
+    else
+        water = cur_mission->weather_mode == 1 ? 0.9f : 1.0f;
+    float limit = water * ai * sprint * speed_multiplier;
+
+    rglVec2 v;
+    get_straight_velocity(v);
+    v.y = v.y * ai * sprint * speed_multiplier;
+    v.x = v.x * ai * sprint * speed_multiplier;
+    int state = action_slot[1].state;
+    if (state == 0xb2 && action_slot[1].progress > 0.5f)
+        v.y *= 0.8f;
+    else
+    {
+        int id = get_weapon_item(0).item_id;
+        if (id >= 0 && v.y < 0.0f)
+        {
+            int type = (unsigned char)item_kinds[id].properties;
+            if (type == 16 || type == 17 || (type >= 8 && type <= 10))
+            {
+                switch (state)
+                {
+                case 0xb2:
+                case 0xb6:
+                case 0xba:
+                case 0xbb:
+                case 0xbc:
+                case 0xbd:
+                case 0xbe:
+                case 0xc1:
+                case 0xc2:
+                case 0xc3:
+                case 0xc4:
+                case 0xc5:
+                case 0x1d7:
+                    v.y *= 0.6f;
+                    break;
+                }
+            }
+        }
+    }
+
+    // Walking direction in the world, then its slope along the ground.
+    const rglQuad *quad = ground_quad;
+    float dx = v.x, dy = v.y, dz = 0.0f;
+    float len = sqrtf(dy * dy + dx * dx + dz * dz);
+    if (len > 1e-10f)
+    {
+        float inv = 1.0f / len;
+        dx *= inv;
+        dy *= inv;
+        dz *= inv;
+    }
+    else
+    {
+        dx = 0.0f;
+        dy = 1.0f;
+        dz = 0.0f;
+    }
+    float wx = body_dir.x * dx + body_fwd.x * dy + body_up.x * dz;
+    float wy = body_dir.y * dx + body_fwd.y * dy + body_up.y * dz;
+    float wz = body_dir.z * dx + body_fwd.z * dy + body_up.z * dz;
+    const rglVec3 &n = quad->vertices[4];
+    float cx = wy * n.z - wz * n.y;
+    float cy = wz * n.x - wx * n.z;
+    float cz = wx * n.y - wy * n.x;
+    float ex = n.y * cz - n.z * cy;
+    float ey = n.z * cx - n.x * cz;
+    float ez = n.x * cy - n.y * cx;
+    float factor = 1.0f;
+    len = sqrtf(ey * ey + ex * ex + ez * ez);
+    if (len > 1e-10f)
+    {
+        float slope = ez * (1.0f / len);
+        if (slope > 0.01f)
+        {
+            factor = 1.0f - slope * 0.8f;
+            float nz = quad->vertices[4].z;
+            if (nz < 0.6f)
+            {
+                int flags = ground_quad->flags;
+                if (flags & 0x10)
+                {
+                    float t = nz - 0.3f;
+                    factor *= t < 0.0f ? 0.0f : t * 3.3333333f;
+                }
+                else if (flags & 0x80000)
+                {
+                    float t = nz - 0.3f;
+                    factor *= t < 0.0f ? 0.05f : t * 3.3333333f + 0.05f;
+                }
+            }
+        }
+        else if (slope < -0.3f)
+        {
+            factor = slope * 0.5f + 1.0f;
+            float nz = quad->vertices[4].z;
+            if (nz < 0.7f && (ground_quad->flags & 0x80010))
+            {
+                float t = nz - 0.2f;
+                factor *= t < 0.0f ? 0.05f : t + t + 0.05f;
+            }
+        }
+    }
+    float vz = position_delta[2];
+    if (vz > 0.0001f)
+        factor *= 1.0f - vz * 0.2f;
+    else if (vz < -0.0001f)
+    {
+        float k = vz * 0.5f + 0.7f;
+        factor *= k < 0.0f ? 0.0f : k;
+    }
+
+    float speed = ai * factor * sprint * speed_multiplier;
+    if (v.y < -0.1f)
+    {
+        speed *= 0.9f;
+        limit *= 0.9f;
+    }
+    len = sqrtf(v.y * v.y + v.x * v.x);
+    if (len > 0.0f)
+    {
+        float inv = 1.0f / len;
+        v.x *= inv;
+        v.y *= inv;
+    }
+    if (limit > len)
+        limit = len;
+    if (speed > limit)
+        speed = limit;
+
+    // Encumbrance (a ranged weapon in hand counts extra) against athletics
+    // and agility.
+    float weight = equipment_weight;
+    int id = get_weapon_item(0).item_id;
+    if (id >= 0)
+        weight += item_kinds[id].missile_len * 0.01f * (item_kinds[id].weight * 2.5f);
+    const Troop_kind &troop = cur_game->troop_kinds[troop_no];
+    int athletics = troop.get_skill_level(25);
+    if (athletics > skills[25].max_level)
+        athletics = skills[25].max_level;
+    float ability, carry;
+    if (module_ini_options.field_190)
+    {
+        ability = athletics * 6.0f + 25.0f + troop.agility;
+        carry = 30.0f;
+    }
+    else
+    {
+        ability = troop.agility * 0.7f + (athletics * 3.0f + 25.0f);
+        carry = 70.0f;
+    }
+    float mobility = (ability * (carry / (weight + carry)) + 90.0f) / 100.0f;
+
+    rglVec2 r;
+    r.y = v.y * speed * 2.5f * mobility;
+    r.x = speed * v.x * 2.5f * mobility * 0.95f;
+    if (agent_flags & (1ull << 40))
+    {
+        float sq = r.y * r.y + r.x * r.x;
+        if (sq > 5.0625f)
+        {
+            float k = 2.25f / sqrtf(sq);
+            r.x *= k;
+            r.y *= k;
+        }
+    }
+    return r;
 }
 
 // Hand mode for the walk/stand animations, from the item in hand 0: 0 if

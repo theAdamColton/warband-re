@@ -88,7 +88,11 @@ class Mission
     bool battle_started;                              // 0xc864 set by setup_battle_scene
     char pad_c865[0xcc88 - 0xc865];                   // 0xc865
     Mission_team_count team_counts[8];                // 0xcc88
-    char pad_cd48[0xd990 - 0xcd48];                   // 0xcd48
+    char pad_cd48[0xd7a0 - 0xcd48];                   // 0xcd48
+    float water_level;                                // 0xd7a0
+    char pad_d7a4[0xd8cc - 0xd7a4];                   // 0xd7a4
+    int weather_mode;                                 // 0xd8cc 1: agents move 10% slower
+    char pad_d8d0[0xd990 - 0xd8d0];                   // 0xd8d0
     rglStable_vector<Mission_object> mission_objects; // 0xd990
     char pad_d9c8[0x53bd0 - 0xd9c8];                  // 0xd9c8
     int m_53bd0;                                      // 0x53bd0

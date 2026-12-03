@@ -34,7 +34,7 @@ struct Troop_kind
     int upgrade_troop; // 0x288 nonzero: the troop can upgrade
     char pad_28c[0x290 - 0x28c];
     int strength;                 // 0x290
-    int f294;                     // 0x294
+    int agility;                  // 0x294
     int f298;                     // 0x298
     int f29c;                     // 0x29c
     unsigned int skill_levels[6]; // 0x2a0 4-bit skill levels, eight per word

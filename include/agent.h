@@ -9,6 +9,7 @@
 #include <cmath>
 #include <vector>
 
+#include "../src/rgl/rgl_vec.h"
 #include "item.h"
 #include "rgl_math.h"
 #include "rgl_quad.h"
@@ -39,7 +40,8 @@ struct Agent_action_slot
     char pad_08[0x14 - 0x08]; // 0x08
     int action_id;            // 0x14
     int action_id_b;          // 0x18
-    char pad_1c[0x24 - 0x1c]; // 0x1c
+    float progress;           // 0x1c
+    char pad_20[0x24 - 0x20]; // 0x20
     float speed;              // 0x24
     char pad_28[0x30 - 0x28]; // 0x28
 };
@@ -81,6 +83,8 @@ class Agent
     const Item *get_weapon_item_ref(int hand) const;
     const Item *get_weapon_item_ref(int hand);
     Item get_weapon_item(int hand) const;
+    void get_straight_velocity(rglVec2 &v) const;
+    rglVec2 get_ideal_speed_human() const;
     int get_hand_mode() const;
     void set_wielded_item(const int &hand, const int &slot);
     void update_weapons();
@@ -301,8 +305,10 @@ class Agent
     char pad_54[0x74 - 0x54];  // 0x0054
     float face_heading;        // 0x0074
     char pad_78[0x88 - 0x78];  // 0x0078
-    rglVec3 body_dir;          // 0x0088
-    char pad_98[0x120 - 0x98]; // 0x0098
+    rglVec3 body_dir;          // 0x0088 body frame side axis
+    rglVec3 body_fwd;          // 0x0098 body frame forward axis
+    rglVec3 body_up;           // 0x00a8 body frame up axis
+    char pad_b8[0x120 - 0xb8]; // 0x00b8
   public:
     int horse_agent_no; // 0x0120 mount (riders)
     int rider_agent_no; // 0x0124 (horses)
@@ -410,7 +416,8 @@ class Agent
     char pad_9144[4];               // 0x9144
     Blow last_blow;                 // 0x9148
     unsigned char field_91d0;       // 0x91d0
-    char pad_91d1[0x91f8 - 0x91d1]; // 0x91d1
+    char pad_91d1[0x91f4 - 0x91d1]; // 0x91d1
+    float speed_multiplier;         // 0x91f4
     float field_91f8;               // 0x91f8
     char pad_91fc[0x9200 - 0x91fc]; // 0x91fc
     float vel_x;                    // 0x9200

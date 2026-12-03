@@ -103,6 +103,43 @@ class rglScrollbar_widget : public rglWidget_base
         }
     }
 
+    // WBRE_EQUIV _ZN19rglScrollbar_widget14focus_releasedEv: instruction scheduling only (vptr load hoisted before global store); semantics identical
+    void focus_released() override
+    {
+        rgl_window_manager.m_18 = nullptr;
+        f_6b4 = 0;
+        add_event((rglWindow_event)0x10000);
+    }
+
+    void scroll_up_down(float param)
+    {
+        float dim = ((float *)&layout_size)[f_6a8];
+        float delta = param * 0.0005f * f_6ac / dim;
+        float dyn = dim - f_6ac;
+        float range = f_30c - f_308;
+        float result = ((value_f - f_308) / range * dyn + delta) / dyn * range + f_308;
+        if (f_308 > result)
+            value_f = f_308;
+        else
+            value_f = f_30c < result ? f_30c : result;
+    }
+
+    // WBRE_EQUIV _ZN19rglScrollbar_widget6renderEP17rglRender_contextRfRK7rglVec2S5_: register allocation differs (target uses r9 for axis with SIB scale, ours uses eax+shl for pre-scaled offset); semantics identical
+    void render(rglRender_context *ctx, float &time, const rglVec2 &a, const rglVec2 &b) override
+    {
+        rglMesh *m = meshes[4];
+        mesh_flags[4] = true;
+        mesh_flags[0] = true;
+        if (m != nullptr)
+        {
+            float ratio = (value_f - f_308) / (f_30c - f_308);
+            float dim = ((float *)&layout_size)[f_6a8];
+            float value = ratio * (dim - f_6ac);
+            ((float *)&m->f_278.o)[f_6a8] = value;
+        }
+        rglWidget_base::render(ctx, time, a, b);
+    }
+
     // focus_obtained: not yet matching (register allocation differs)
 
   private:

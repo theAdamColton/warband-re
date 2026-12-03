@@ -4,7 +4,11 @@
 #ifndef WBRE_INVENTORY_WINDOW_H
 #define WBRE_INVENTORY_WINDOW_H
 
+#include "../src/rgl/rgl_snprintf.h"
+#include "../src/rgl/rgl_widget.h"
+#include "game.h"
 #include "game_window.h"
+#include "language_manager.h"
 #include "rgl_window_manager.h"
 
 class Inventory_window : public Game_window
@@ -21,6 +25,22 @@ class Inventory_window : public Game_window
     {
         rgl_window_manager.clear_all();
     }
+
+    // Refresh a money label: which == 0 shows the player's gold, otherwise the
+    // gold of the currently selected troop (m_18).
+    // WBRE_EQUIV _ZN16Inventory_window11update_goldEi: target hoists the cur_game load and player_troop read before the branch; ours sinks them into the zero arm and reloads cur_game at the call (same semantics)
+    void update_gold(int which)
+    {
+        int troop_no = which ? m_18 : cur_game->player_troop;
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, language_manager.get_text(rglString("ui_money_value")).char_p(),
+                     cur_game->get_money_string(cur_game->troop_kinds[troop_no].gold).char_p());
+        m_180[which]->set_text(rglString(buf));
+    }
+
+  private:
+    char pad_150[0x180 - 0x150];
+    rglWidget_base *m_180[2]; // 0x180 money labels
 };
 
 #endif

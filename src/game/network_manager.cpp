@@ -306,6 +306,8 @@ class Network_manager
                               float const &f, int const &g);
     void get_make_module_sound_event(MPL_event &e, int const &a, int const &b, int const &c, rglVec3 const &v,
                                      float const &f, int const &g);
+    void get_mob_hit_point_change_event(MPL_event &e, int const &a, int const &b, rglMatrix_frame const &m,
+                                        int const &c, int const &d);
 
   private:
     char pad_0[0x38];
@@ -768,5 +770,18 @@ void Network_manager::get_make_module_sound_event(MPL_event &e, int const &a, in
     buffer.append_int(c, g_ce4, g_cdc);
     buffer.append_vec3(v, g_cd8, g_cd4, g_cd0);
     buffer.append_float(f, g_ccc, g_cc8, g_cc4);
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_mob_hit_point_change_event(MPL_event &e, int const &a, int const &b,
+                                                     rglMatrix_frame const &m, int const &c, int const &d)
+{
+    e.type = 0x30;
+    Network_buffer buffer;
+    buffer.append_int(a, g_cec, g_ce8);
+    buffer.append_int(b, g_d64, g_d60);
+    buffer.append_matrix_frame(m, g_c64, g_c60, g_c5c, g_c58, g_c54, g_c50);
+    buffer.append_int(c, 14, -1000);
+    buffer.append_int(d, 1, 0);
     e.append_buffer(buffer);
 }

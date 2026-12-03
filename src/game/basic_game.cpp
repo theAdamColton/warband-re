@@ -62,9 +62,9 @@ bool Basic_game::is_valid_username(const rglString &name)
         return false;
     for (int i = 0; i < name.get_length(); i++)
     {
-        if ((*name[i] < 'a' || *name[i] > 'z') && (*name[i] < 'A' || *name[i] > 'Z') &&
-            (*name[i] < '0' || *name[i] > '9') && *name[i] != '_' && *name[i] != '[' && *name[i] != ']' &&
-            *name[i] != '*' && *name[i] != '-' && *name[i] != '~')
+        if ((name[i] < 'a' || name[i] > 'z') && (name[i] < 'A' || name[i] > 'Z') &&
+            (name[i] < '0' || name[i] > '9') && name[i] != '_' && name[i] != '[' && name[i] != ']' &&
+            name[i] != '*' && name[i] != '-' && name[i] != '~')
             return false;
     }
     return true;
@@ -76,8 +76,8 @@ bool Basic_game::is_valid_password(const rglString &name)
         return false;
     for (int i = 0; i < name.get_length(); i++)
     {
-        if ((*name[i] < 'a' || *name[i] > 'z') && (*name[i] < 'A' || *name[i] > 'Z') &&
-            (*name[i] < '0' || *name[i] > '9') && *name[i] != '_')
+        if ((name[i] < 'a' || name[i] > 'z') && (name[i] < 'A' || name[i] > 'Z') &&
+            (name[i] < '0' || name[i] > '9') && name[i] != '_')
             return false;
     }
     return true;

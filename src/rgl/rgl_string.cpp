@@ -6,89 +6,12 @@
 
 #include "rgl_string.h"
 
-namespace
-{
-// The target inlines its assert-check thunks; reproduce a frameless single call.
-void rgl_string_bounds_fail()
-{
-    abort();
-}
-} // namespace
+#include <assert.h>
 
-void rglString::replace_underscores_with_spaces()
-{
-    for (int i = 0; i < length; i++)
-        if (data[i] == '_')
-            data[i] = ' ';
-}
-
-void rglString::replace_spaces_with_underscores()
-{
-    for (int i = 0; i < length; i++)
-        if (data[i] == ' ')
-            data[i] = '_';
-}
-
-void rglString::convert_to_uppercase()
-{
-    for (int i = 0; i < length; i++)
-        if (data[i] >= 'a' && data[i] <= 'z')
-            data[i] -= 'a' - 'A';
-}
-
-void rglString::convert_to_lowercase()
-{
-    for (int i = 0; i < length; i++)
-        if (data[i] >= 'A' && data[i] <= 'Z')
-            data[i] += 'a' - 'A';
-}
-
-// Index of the last c, or length if absent.
-int rglString::rgl_find_last_of(char c) const
-{
-    int r = length;
-    for (int i = 0; i < length; i++)
-        if (data[i] == c)
-            r = i;
-    return r;
-}
-
-void rglString::reset_cursor()
-{
-    cursor = 0;
-}
-
-char *rglString::buffer_p() const
-{
-    return data ? data + cursor : (char *)&data;
-}
-
-void rglString::clear()
-{
-    length = 0;
-    if (data != 0)
-        data[0] = 0;
-}
-
-rglString::~rglString()
-{
-    if (data != (char *)this + 24)
-        free(data);
-}
-
-bool rglString::operator==(const rglString &other) const
-{
-    return strcmp(data, other.data) == 0;
-}
-
-void rglString::capitalize_initial()
-{
-    if (length <= 0)
-        return;
-    unsigned char c = data[0];
-    if (c >= 'a' && c <= 'z')
-        data[0] = c - ('a' - 'A');
-}
+// The original's bounds asserts: expression text as written upstream, and
+// the line numbers of rglString.cpp they were on.
+#define RGL_STRING_ASSERT(expr, text, line)                                                                  \
+    (static_cast<bool>(expr) ? void(0) : __assert_fail(text, "rglString.cpp", line, __ASSERT_FUNCTION))
 
 void rglString::str_init()
 {
@@ -106,101 +29,6 @@ rglString::rglString()
     length = 0;
     inline_storage[0] = 0;
     cursor = 0;
-}
-
-char *rglString::operator[](unsigned int i) const
-{
-    if (length <= i)
-        rgl_string_bounds_fail();
-    return data + i;
-}
-
-char *rglString::char_p() const
-{
-    char *d = data;
-    return d ? d : (char *)&data;
-}
-
-bool rglString::operator!=(const char *other) const
-{
-    return (*this == other) ^ 1;
-}
-
-bool rglString::operator>(const rglString &other) const
-{
-    if (length == 0)
-        return false;
-    if (other.length == 0)
-        return true;
-    return strcmp(data, other.data) > 0;
-}
-
-void rglString::push_back(const void *src, unsigned int count)
-{
-    int len = length;
-    int newlen = len + count;
-    if (newlen != 0)
-    {
-        ensure_length_impl(newlen);
-        len = length;
-    }
-    memcpy(data + len, src, count);
-    length = newlen;
-    data[newlen] = 0;
-}
-
-bool rglString::operator<=(const rglString &other) const
-{
-    if (length == 0)
-        return true;
-    if (other.length == 0)
-        return false;
-    return strcmp(data, other.data) <= 0;
-}
-
-bool rglString::operator<(const rglString &other) const
-{
-    if (other.length == 0)
-        return false;
-    if (length == 0)
-        return true;
-    return strcmp(other.data, data) > 0;
-}
-
-bool rglString::operator>=(const rglString &other) const
-{
-    if (other.length == 0)
-        return true;
-    if (length == 0)
-        return false;
-    return strcmp(other.data, data) <= 0;
-}
-
-bool rglString::same_as(const rglString &other) const
-{
-    if (length == other.length && length != 0 && other.length != 0)
-        return strcmp(data, other.data) == 0;
-    return (length | other.length) == 0;
-}
-
-void rglString::append(char c)
-{
-    int newlen = length + 1;
-    if (newlen != 0)
-        ensure_length_impl(newlen);
-    data[length] = c;
-    data[length + 1] = 0;
-    length++;
-}
-
-void rglString::read_file(struct _IO_FILE *file, unsigned int count)
-{
-    unsigned int n = count + 1;
-    if (n != 0)
-        ensure_length_discard_impl(n);
-    unsigned int r = fread(data, 1, count, file);
-    data[r] = 0;
-    length = r;
 }
 
 rglString::rglString(const char *other)
@@ -231,6 +59,45 @@ rglString::rglString(const rglString &other)
     }
 }
 
+rglString::~rglString()
+{
+    if (data != (char *)this + 24)
+        free(data);
+}
+
+void rglString::read_file(struct _IO_FILE *file, unsigned int count)
+{
+    unsigned int n = count + 1;
+    if (n != 0)
+        ensure_length_discard_impl(n);
+    unsigned int r = fread(data, 1, count, file);
+    data[r] = 0;
+    length = r;
+}
+
+char *rglString::char_p() const
+{
+    char *d = data;
+    return d ? d : (char *)&data;
+}
+
+char *rglString::buffer_p() const
+{
+    return data ? data + cursor : (char *)&data;
+}
+
+char &rglString::operator[](rglUint32 i)
+{
+    RGL_STRING_ASSERT(i < (unsigned int)length, "i<str_length", 198);
+    return data[i];
+}
+
+const char &rglString::operator[](rglUint32 i) const
+{
+    RGL_STRING_ASSERT(i < (unsigned int)length, "i<str_length", 204);
+    return data[i];
+}
+
 rglString &rglString::operator=(const rglString &other)
 {
     int len = other.length;
@@ -245,6 +112,20 @@ rglString &rglString::operator=(const rglString &other)
     cursor = other.cursor;
 }
 
+rglString &rglString::operator=(const char *other)
+{
+    int len = (int)strlen(other);
+    if (len != 0)
+    {
+        ensure_length_discard_impl(len);
+        memcpy(data, other, (unsigned int)len);
+    }
+    length = len;
+    if (data != 0)
+        data[len] = 0;
+    cursor = 0;
+}
+
 bool rglString::operator==(const char *other) const
 {
     if (length == 0 && *other == 0)
@@ -252,6 +133,77 @@ bool rglString::operator==(const char *other) const
     if (length == 0 || *other == 0)
         return false;
     return strcmp(data, other) == 0;
+}
+
+bool rglString::operator==(const rglString &other) const
+{
+    return strcmp(data, other.data) == 0;
+}
+
+bool rglString::operator!=(const char *other) const
+{
+    return (*this == other) ^ 1;
+}
+
+bool rglString::same_as(const rglString &other) const
+{
+    if (length == other.length && length != 0 && other.length != 0)
+        return strcmp(data, other.data) == 0;
+    return (length | other.length) == 0;
+}
+
+bool rglString::operator>(const rglString &other) const
+{
+    if (length == 0)
+        return false;
+    if (other.length == 0)
+        return true;
+    return strcmp(data, other.data) > 0;
+}
+
+bool rglString::operator<=(const rglString &other) const
+{
+    if (length == 0)
+        return true;
+    if (other.length == 0)
+        return false;
+    return strcmp(data, other.data) <= 0;
+}
+
+bool rglString::operator<(const rglString &other) const
+{
+    if (other.length == 0)
+        return false;
+    if (length == 0)
+        return true;
+    return strcmp(other.data, data) > 0;
+}
+
+bool rglString::operator>=(const rglString &other) const
+{
+    if (other.length == 0)
+        return true;
+    if (length == 0)
+        return false;
+    return strcmp(other.data, data) <= 0;
+}
+
+int rglString::begins_with(const rglString &other) const
+{
+    int n = other.length;
+    if (n > length)
+        return 0;
+    for (int i = 0; i < n; i++)
+        if (data[i] != other.data[i])
+            return 0;
+    return 1;
+}
+
+void rglString::clear()
+{
+    length = 0;
+    if (data != 0)
+        data[0] = 0;
 }
 
 void rglString::append(const rglString &other)
@@ -273,18 +225,108 @@ rglString rglString::operator+(const rglString &other) const noexcept
     return r;
 }
 
-rglString &rglString::operator=(const char *other)
+void rglString::append(char c)
 {
-    int len = (int)strlen(other);
-    if (len != 0)
-    {
-        ensure_length_discard_impl(len);
-        memcpy(data, other, (unsigned int)len);
-    }
-    length = len;
-    if (data != 0)
-        data[len] = 0;
+    int newlen = length + 1;
+    if (newlen != 0)
+        ensure_length_impl(newlen);
+    data[length] = c;
+    data[length + 1] = 0;
+    length++;
+}
+
+// Skips whitespace at the cursor; true when a token follows.
+bool is_white_space(unsigned char c)
+{
+    return c < 0x21;
+}
+
+void rglString::reset_cursor()
+{
     cursor = 0;
+}
+
+// WBRE_WIP _ZN9rglString15has_more_tokensEv: 3 bytes off, the entry cursor/length cmp has its operands swapped (cmp length,cursor vs cmp cursor,length); kept as the non-const operator[] caller that makes it split like the target
+bool rglString::has_more_tokens()
+{
+    while (cursor < length && is_white_space((*this)[cursor]))
+        cursor++;
+    if (cursor < length)
+        return !is_white_space((*this)[cursor]);
+    return false;
+}
+
+void rglString::push_back(const void *src, unsigned int count)
+{
+    int len = length;
+    int newlen = len + count;
+    if (newlen != 0)
+    {
+        ensure_length_impl(newlen);
+        len = length;
+    }
+    memcpy(data + len, src, count);
+    length = newlen;
+    data[newlen] = 0;
+}
+
+void rglString::replace_underscores_with_spaces()
+{
+    for (int i = 0; i < length; i++)
+        if (data[i] == '_')
+            data[i] = ' ';
+}
+
+void rglString::replace_spaces_with_underscores()
+{
+    for (int i = 0; i < length; i++)
+        if (data[i] == ' ')
+            data[i] = '_';
+}
+
+void rglString::convert_to_uppercase()
+{
+    for (int i = 0; i < length; i++)
+        if (data[i] >= 'a' && data[i] <= 'z')
+            data[i] -= 'a' - 'A';
+}
+
+void rglString::convert_to_lowercase()
+{
+    for (int i = 0; i < length; i++)
+        if (data[i] >= 'A' && data[i] <= 'Z')
+            data[i] += 'a' - 'A';
+}
+
+void rglString::capitalize_initial()
+{
+    if (length <= 0)
+        return;
+    unsigned char c = data[0];
+    if (c >= 'a' && c <= 'z')
+        data[0] = c - ('a' - 'A');
+}
+
+// Index of the last c, or length if absent.
+int rglString::rgl_find_last_of(char c) const
+{
+    int r = length;
+    for (int i = 0; i < length; i++)
+        if (data[i] == c)
+            r = i;
+    return r;
+}
+
+// Index of the last character (before the final one) that occurs in other,
+// or length if none does.
+int rglString::rgl_find_last_of(const rglString &other) const
+{
+    int r = length;
+    for (int i = 0; i < length - 1; i++)
+        for (int j = 0; j < other.length; j++)
+            if (data[i] == other[j])
+                r = i;
+    return r;
 }
 
 // Characters kept verbatim by get_url_encoded: a 256-entry table that the

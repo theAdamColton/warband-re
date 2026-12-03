@@ -3,6 +3,11 @@
 #ifndef WBRE_RGL_STRING_H
 #define WBRE_RGL_STRING_H
 
+typedef unsigned int rglUint32;
+
+// True for spaces and control characters (the token separators).
+bool is_white_space(unsigned char c);
+
 class rglString
 {
   public:
@@ -19,8 +24,8 @@ class rglString
     void push_back(const void *data, unsigned int count);
     void ensure_length(unsigned int);
     void ensure_length_discard(unsigned int);
-    char *operator[](unsigned int);
-    char *operator[](unsigned int) const;
+    char &operator[](rglUint32 i);
+    const char &operator[](rglUint32 i) const;
     bool operator==(const rglString &other) const;
     bool operator==(const char *other) const;
     bool operator!=(const char *other) const;
@@ -32,7 +37,7 @@ class rglString
     rglString operator+(const int &other) const;
     bool same_as(const rglString &other) const;
     int begins_with(const rglString &other) const;
-    int substring_equals(const int &start, const int &end, const rglString &other) const;
+    bool substring_equals(const int &start, const int &end, const rglString &other) const;
     void capitalize_initial();
     int get_length() const
     {

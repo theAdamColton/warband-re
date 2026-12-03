@@ -12,7 +12,7 @@ inline const rglString &Language_Manager::get_text(const rglString &id)
     for (i = 0; i < (unsigned int)id.get_length(); i++)
     {
         h *= 59;
-        h += *id[i];
+        h += id[i];
         h = (unsigned int)h % NUM_BUCKETS;
     }
     unsigned int b = h;
@@ -33,7 +33,7 @@ inline const rglString *Language_Manager::get_data_text(const rglString &id)
     for (i = 0; i < (unsigned int)id.get_length(); i++)
     {
         h *= 59;
-        h += *id[i];
+        h += id[i];
         h = (unsigned int)h % NUM_BUCKETS;
     }
     unsigned int b = h;

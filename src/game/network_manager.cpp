@@ -245,6 +245,13 @@ extern int g_d54;
 // received by the client's network event handler).
 extern int team_data[][5];
 
+// Mission-object sound event serialisation bit widths (const in .rodata).
+static int const g_mos_bits0 = 0;
+static int const g_mos_bits0b = 0;
+static int const g_mos_bits12 = 12;
+static int const g_mos_bits0c = 0;
+static int const g_mos_bits14 = 14;
+
 class Network_manager
 {
   public:
@@ -340,6 +347,7 @@ class Network_manager
                               float const &f, int const &g);
     void get_make_module_sound_event(MPL_event &e, int const &a, int const &b, int const &c, rglVec3 const &v,
                                      float const &f, int const &g);
+    void get_make_mission_object_sound_event(MPL_event &e, int const &a, int const &b, int const &c);
     void get_mob_hit_point_change_event(MPL_event &e, int const &a, int const &b, rglMatrix_frame const &m,
                                         int const &c, int const &d);
     void get_change_agent_modifier_event(MPL_event &e, int a, int b, float c);
@@ -880,6 +888,18 @@ void Network_manager::get_make_module_sound_event(MPL_event &e, int const &a, in
     buffer.append_int(c, g_ce4, g_cdc);
     buffer.append_vec3(v, g_cd8, g_cd4, g_cd0);
     buffer.append_float(f, g_ccc, g_cc8, g_cc4);
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_make_mission_object_sound_event(MPL_event &e, int const &a, int const &b,
+                                                          int const &c)
+{
+    e.type = 0x14;
+    Network_buffer buffer(0);
+    buffer.append_int(1, 1, 0);
+    buffer.append_int(a, g_mos_bits14, g_mos_bits0c);
+    buffer.append_int(b, nb_e_, g_mos_bits0);
+    buffer.append_int(c, g_mos_bits12, g_mos_bits0b);
     e.append_buffer(buffer);
 }
 

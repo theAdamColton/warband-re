@@ -74,6 +74,7 @@ struct Blow
 class Agent
 {
   public:
+    virtual ~Agent();
     void _rgl_construct_obj() {}
 
     int get_currently_being_used_item_id() const;
@@ -276,8 +277,6 @@ class Agent
     void set_item_alternative_usage_client(const int &slot, const int &usage);
     void set_item_flags_aux(const int &slot, const int &flags);
     void compute_blow_damage(Blow &blow) const;
-
-    char pad_0[0x08]; // 0x0000 (vtable)
 
   public:
     int valid; // 0x0008 slot in use (rglStable_vector)

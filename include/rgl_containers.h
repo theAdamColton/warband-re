@@ -6,6 +6,7 @@
 #define WBRE_RGL_CONTAINERS_H
 
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 void rgl_error(const char *fmt, ...);
@@ -63,6 +64,31 @@ template <class T> class rglStable_vector
     int num_allocated;         // 0x04 slots backed by chunks
     std::vector<int> free_ids; // 0x08
     std::vector<T *> chunks;   // 0x20 16 elements each
+
+    ~rglStable_vector()
+    {
+        for (auto it = chunks.begin(); it < chunks.end(); ++it)
+        {
+            T *chunk = *it;
+            if (chunk)
+            {
+                int64_t count = *(int64_t *)((char *)chunk - 8);
+                T *chunk_end = chunk + (size_t)count;
+                while (chunk != chunk_end)
+                {
+                    --chunk_end;
+                    chunk_end->~T();
+                }
+                operator delete[]((char *)chunk - 16);
+            }
+            *it = 0;
+        }
+        num = 0;
+        num_allocated = 0;
+        char *base = (char *)this;
+        *(int *)(base + 0x3c) = 0;
+        *(int *)(base + 0x38) = 0;
+    }
 };
 
 // Id-addressed vector: a hash table from id to slot in front of the slot

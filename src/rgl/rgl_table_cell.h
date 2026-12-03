@@ -92,6 +92,14 @@ class rglTable_player_count_cell : public rglTable_cell
             return (int)other->value_u64 > (int)value_u64;
         return false;
     }
+    virtual rglString get_value_text() const
+    {
+        rglString s;
+        s.append(value_i);
+        s.append("/");
+        s.append((int &)value_u64);
+        return s;
+    }
 };
 
 #endif

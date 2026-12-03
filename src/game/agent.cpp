@@ -34,8 +34,9 @@ struct Module_ini_options
     char pad_198[0x1d4 - 0x198];
     int field_1d4; // 0x1d4 nonzero: on foot, only agents with bit 0 of 0x134 attack
     char pad_1d8[0x1e0 - 0x1d8];
-    int field_1e0; // 0x1e0 nonzero: held defend directions stick longer in some modes
-    char pad_1e4[0x22c - 0x1e4];
+    int field_1e0;   // 0x1e0 nonzero: held defend directions stick longer in some modes
+    float field_1e4; // 0x1e4 look turning below which a held lance stays couched
+    char pad_1e8[0x22c - 0x1e8];
     float extra_penetration_factor_soak;      // 0x22c
     float extra_penetration_factor_reduction; // 0x230
     char pad_234[0x28c - 0x234];
@@ -4005,4 +4006,58 @@ void Agent::become_knocked_down(const int &killer_agent_no)
     }
     hit_points_f = hit_points_base;
     hit_points_i = (int)ceilf(hit_points_base);
+}
+
+// Decays the look turning rate and picks the standing action for the
+// current hand mode (crossbow stance and couched lance variants), playing it
+// on the upper-body channel while a lower-body action is still running.
+// WBRE_EQUIV _ZN5Agent16set_stand_actionEv: block layout and register allocation differ
+void Agent::set_stand_action()
+{
+    int mode = get_hand_mode();
+    float old = look_yaw_extra;
+    float now = (float)(long long)rgl_cur_msec[2] / 100000.0f;
+    float elapsed = now - look_turn_time;
+    look_turn_time = now;
+    float decay = (0.5f - elapsed) * 2.0f;
+    decay = decay < 0.0f ? 0.0f : decay;
+    look_turn_rate = decay * look_turn_rate + fabsf(old - look_yaw_extra) * rgl_dt[2];
+    look_turn_rate = look_turn_rate > 1.0f ? 1.0f : look_turn_rate;
+    if ((action_slot[0].action_id & 0xfff) || horse_agent_no != -1 || type != 0)
+        return;
+    int action;
+    if (mode == 2)
+    {
+        if (get_weapon_item(0).item_id >= 0 &&
+            (item_kinds[get_weapon_item(0).item_id].properties & 0xff) == 9)
+            action = alt_crossbow_stance ? 0x1d6 : 0xb;
+        else if (!alt_crossbow_stance)
+            action = 0xa;
+        else
+        {
+            action = 0x1d5;
+            if (get_weapon_item(0).item_id >= 0 &&
+                (item_kinds[get_weapon_item(0).item_id].properties & 0x2000000000000ull))
+            {
+                float limit = 0.01f > module_ini_options.field_1e4 ? 0.01f : module_ini_options.field_1e4;
+                if (limit > look_turn_rate)
+                    action = 0x1dc;
+            }
+        }
+    }
+    else if (mode == 3)
+        action = alt_crossbow_stance ? 0x1d4 : 9;
+    else if (mode == 1)
+        action = alt_crossbow_stance ? 0x1d3 : 8;
+    else if (!(alarm_flags & 1) &&
+             (no != cur_mission->player_agent_no ||
+              (!(mission_templates[cur_mission->mission_template_no].flags & 2) &&
+               !(cur_mission->field_d77c & 1))) &&
+             basic_game.mode == 0)
+        action = stand_action;
+    else
+        action = alt_crossbow_stance ? 0x1d2 : 7;
+    int channel =
+        alt_crossbow_stance || (action_slot[0].state == 0x7c && 0.99f > action_slot[0].progress) ? 1 : 0;
+    set_action_channel(channel, action);
 }

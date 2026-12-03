@@ -192,6 +192,7 @@ class Agent
     void get_attack_action_melee(int hand, int dir, int &ready_action, int &release_action) const;
     bool check_attack_dir_validity(int hand, int dir) const;
     void check_attack_defense_direction();
+    void set_stand_action();
     void become_knocked_down(const int &killer_agent_no);
     void handle_combat_actions_melee_client(const float &dt);
     void set_human_ride_animation();
@@ -520,7 +521,9 @@ class Agent
     int horse_agent_no; // 0x0120 mount (riders)
     int rider_agent_no; // 0x0124 (horses)
   private:
-    char pad_128[0x134 - 0x128];      // 0x0128
+    char pad_128[0x12c - 0x128];      // 0x0128
+    int stand_action;                 // 0x012c idle action when nothing is wielded
+    char pad_130[0x134 - 0x130];      // 0x0130
     unsigned char integrate_flag;     // 0x0134 bit 0: integrate on next tick
     char pad_135[0x138 - 0x135];      // 0x0135
     bool alt_crossbow_stance;         // 0x0138 crossbow attacks use the alternate ready/release actions

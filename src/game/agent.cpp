@@ -4770,6 +4770,23 @@ void Agent::set_item_flags_aux(const int &slot, const int &flags)
 // WBRE_EQUIV _ZN5Agent20check_update_weaponsEv: written as a loop over the four slots; the target unrolls it with the motion-blur reset duplicated
 // Applies the pending weapon requests in agent_flags: bit 9 / 10 empty the
 // right / left hand, bits 5..8 wield weapon slot 0..3 in its hand.
+// WBRE_EQUIV _ZN5Agent17make_splash_soundEf: register allocation differs
+// Plays the splash sound at the agent, pitched up for slower entries.
+void Agent::make_splash_sound(float speed)
+{
+    float t = (1.2f - speed) * 0.3f;
+    float pitch;
+    if (t < 0.0f)
+        pitch = 0.95f;
+    else if (t < 0.5f)
+        pitch = t + 0.95f;
+    else
+        pitch = 1.45f;
+    rglSound_properties props(input->frame.o);
+    props.m_20 = (float)(vc_rand() % 15817) / 15817.0f * 0.1f + pitch;
+    game_sounds.play_sound_code(0x11, &props, 0);
+}
+
 // WBRE_EQUIV _ZN5Agent15enemies_sightedEv: loop layout differs
 // Whether any enemy within 300 units is in the line of sight.
 bool Agent::enemies_sighted()

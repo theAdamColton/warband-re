@@ -170,6 +170,59 @@ class Network_buffer
         return v;
     }
 
+    // WBRE_EQUIV _ZN14Network_buffer11read_uint64ERKi: compiler codegen only (register allocation,
+    // instruction scheduling, branch polarity, and the inlined bit-copy helper's layout)
+    unsigned long long read_uint64(int const &bits)
+    {
+        unsigned long long v = 0;
+        if (write_bit_ + bits <= num_bits_)
+        {
+            int n_bits = bits;
+            int read = 0;
+            int byte = 10000;
+            if (n_bits > 0)
+            {
+                do
+                {
+                    unsigned int dst_bit = read & 7;
+                    unsigned int src_avail = 8 - (write_bit_ & 7);
+                    unsigned int dst_avail = 8 - dst_bit;
+                    byte = read >> 3;
+                    if ((int)dst_avail < (int)src_avail)
+                        src_avail = dst_avail;
+                    unsigned int count = n_bits - read;
+                    if ((int)src_avail <= (int)(n_bits - read))
+                        count = src_avail;
+                    read += count;
+                    unsigned char *dst = (unsigned char *)&v + byte;
+                    *dst = (~(unsigned char)(basic_game.bit_masks[count] << dst_bit) & *dst) |
+                           (unsigned char)((((unsigned int)ptr_[write_bit_ >> 3] &
+                                             (basic_game.bit_masks[count] << (write_bit_ & 7))) >>
+                                            (write_bit_ & 7))
+                                           << dst_bit);
+                    write_bit_ += count;
+                    n_bits = bits;
+                } while (read < n_bits);
+            }
+            int sign_bits = 0;
+            if (read < sign_bits && ((int)(unsigned int)((unsigned char *)&v)[byte] >> ((read - 1) & 7)) != 0)
+            {
+                do
+                {
+                    unsigned int dst_avail = 8 - (read & 7);
+                    unsigned int count = sign_bits - read;
+                    if ((int)dst_avail <= (int)(sign_bits - read))
+                        count = dst_avail;
+                    unsigned char *dst = (unsigned char *)&v + (read >> 3);
+                    *dst = *dst | (unsigned char)(basic_game.bit_masks[count] << (read & 7));
+                    read += count;
+                    n_bits = sign_bits;
+                } while (read < n_bits);
+            }
+        }
+        return v;
+    }
+
     unsigned short read_uint16(int const &bits, int const &offset)
     {
         if (write_bit_ + bits > num_bits_)

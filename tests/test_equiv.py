@@ -592,3 +592,55 @@ int main() { return 0; }
         compare.ObjFile(obj_bad).func(sym), tgt, *loc, syms=syms, seed_base=1, seeds_file=None
     )
     assert r_bad.status == "DIFF"
+
+
+def test_ours_regions_avoid_small_mode_collision_and_track_static_writes(built):
+    # OURS_CODE_BASE / OURS_DATA_BASE / FS_BASE must stay outside [OBS_LO, OBS_HI],
+    # fit within signed 32-bit addresses (< 2GB), and avoid round byte-shifted small ints
+    # like 0x1000_0000 (0x10 << 24) that unaligned "small"-mode pointer reads produce.
+    for base in (equiv.OURS_CODE_BASE, equiv.OURS_DATA_BASE, equiv.FS_BASE):
+        assert base >= equiv.OBS_HI
+        assert base < equiv.RET_ADDR < 0x8000_0000
+        assert (base & 0x00FF_0000) != 0  # non-zero byte 2 cannot be assembled by +1 shift of small ints
+
+    d, _, _, _ = built
+    src = d / "addr_region.cpp"
+    src.write_text(
+        r"""
+#include <stdint.h>
+struct Node {
+    uint64_t next;
+    int val;
+};
+int chase_0x10000000(int flag) {
+    // Explicit dereference of 0x1000_0000 (previously collided with OURS_CODE_BASE's 0xCC padding!)
+    volatile uint64_t *p = (volatile uint64_t *)(uintptr_t)0x10000000ULL;
+    uint64_t v = *p;
+#ifdef STRAY_STATIC_WRITE
+    static volatile int local_leak = 0;
+    local_leak = flag + (int)v;
+#endif
+    return (int)(v ^ (uint64_t)flag);
+}
+int main() { return 0; }
+"""
+    )
+    base_o = _compile(d, src, "addr_base")
+    subprocess.run([GXX, "-rdynamic", base_o.name, "-o", "addr_target"], cwd=d, check=True)
+    tgt = compare.Target(d / "addr_target")
+    syms = equiv.SymIndex(tgt, data_dir=None)
+    sym = "_Z16chase_0x10000000i"
+    loc = tgt.locate(sym)
+    assert loc is not None
+
+    # Identical dereference of 0x1000_0000 must pass EQUIV (not read ours's 0xCC .text padding)
+    obj_ok = _compile(d, src, "addr_ok")
+    r_ok = equiv.check_equiv(compare.ObjFile(obj_ok).func(sym), tgt, *loc, syms=syms, seed_base=1, seeds_file=None)
+    assert r_ok.status == "EQUIV", equiv.render(r_ok)
+
+    # A stray write to a TU-local static in OURS_DATA_BASE must still be caught as DIFF
+    obj_bad = _compile(d, src, "addr_bad", ["-DSTRAY_STATIC_WRITE"])
+    r_bad = equiv.check_equiv(
+        compare.ObjFile(obj_bad).func(sym), tgt, *loc, syms=syms, seed_base=1, seeds_file=None
+    )
+    assert r_bad.status == "DIFF", equiv.render(r_bad)

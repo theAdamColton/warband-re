@@ -113,10 +113,9 @@ PAGE = 0x1000
 PAGE_MASK = ~(PAGE - 1)
 
 # Fixed virtual address regions (chosen so mb_warband_linux < 0x0500_0000 and
-# ours @ 0x1000_0000 stay within signed 32-bit PC-relative distance < 2GB).
-OURS_CODE_BASE = 0x1000_0000
-OURS_DATA_BASE = 0x1200_0000
-FS_BASE = 0x2000_0000
+# ours @ 0x7953_0000 stay within signed 32-bit PC-relative distance < 2GB,
+# while placing ours code/data and FS outside [OBS_LO, OBS_HI] at non-round
+# addresses that unaligned "small"/"float" synthetic reads cannot assemble).
 ARG_HEAP_BASE = 0x3000_0000  # arg i at ARG_HEAP_BASE + i * 0x10_0000
 ARG_HEAP_STRIDE = 0x0010_0000
 SYNTH_PTR_BASE = 0x4000_0000
@@ -126,6 +125,9 @@ VSLOT_END = 0x7000_0000
 STACK_BASE = 0x7000_0000  # private stack (OUTSIDE [OBS_LO, OBS_HI]!)
 STACK_SIZE = 0x0004_0000  # 256 KB stack
 STACK_TOP = STACK_BASE + STACK_SIZE
+OURS_CODE_BASE = 0x7953_0000  # ours .text (OUTSIDE [OBS_LO, OBS_HI], non-round)
+OURS_DATA_BASE = 0x7B53_0000  # ours .rodata/.data/.bss (OUTSIDE [OBS_LO, OBS_HI], non-round)
+FS_BASE = 0x7D53_0000  # private TLS/stack-canary page (OUTSIDE [OBS_LO, OBS_HI])
 RET_ADDR = 0x7FFF_0000  # unmapped return sentinel
 STUB_CANARY = 0x5A5A_CAFE_BABE_0000
 
@@ -1027,6 +1029,10 @@ class Sandbox:
         mu.hook_add(UC_HOOK_INTR, self._on_intr)
         mu.hook_add(UC_HOOK_MEM_READ_UNMAPPED | UC_HOOK_MEM_WRITE_UNMAPPED, self._on_mem_unmapped)
         mu.hook_add(UC_HOOK_MEM_WRITE, self._on_mem_write, begin=self._obs_lo, end=OBS_HI)
+        if is_ours:
+            # Also track writes to TU-local .data/.bss mapped under OURS_DATA_BASE so stray static
+            # writes in our build are never hidden outside [self._obs_lo, OBS_HI].
+            mu.hook_add(UC_HOOK_MEM_WRITE, self._on_mem_write, begin=OURS_DATA_BASE, end=FS_BASE - 1)
         self._block_hook = mu.hook_add(UC_HOOK_BLOCK, self._on_block, begin=code_lo, end=code_hi - 1)
         self._read_hook = None
         self._callsite_regs_cache: dict[int, frozenset[int]] = {}

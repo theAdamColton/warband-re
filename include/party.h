@@ -55,6 +55,7 @@ class Party : public rglGame_object
     void sort_heroes();
     void set_move_mode_point(const rglVec2 &p);
     void set_move_mode_point(const rglVec2 &p, rglQuad *q);
+    void set_move_mode_formation(const int &party_no);
     void raise_stack_to_non_prisoner(int stack);
 
     // WBRE_EQUIV _ZN5Party19add_particle_systemEi: target inlines emplace_back and calls the rvalue _M_emplace_back_aux<int> slow path; gate's -fkeep-inline-functions keeps the const& instantiation
@@ -99,7 +100,8 @@ class Party : public rglGame_object
     rglString str_b0;                  // 0x00b0
     float map_pos_x;                   // 0x0148 position on the campaign map
     float map_pos_y;                   // 0x014c
-    char pad_150[0x170 - 0x150];       // 0x0150
+    float map_pos_z;                   // 0x0150
+    char pad_154[0x170 - 0x154];       // 0x0154
     rglString str_170;                 // 0x0170
     char pad_208[0x230 - 0x208];       // 0x0208
     int visibility;                    // 0x0230
@@ -122,12 +124,14 @@ class Party : public rglGame_object
     int move_point_reset;              // 0x5370
     int move_point_kind;               // 0x5374
     int move_point_valid;              // 0x5378
-    char pad_537c[0x5388 - 0x537c];    // 0x537c..0x5388
+    char pad_537c[0x5380 - 0x537c];    // 0x537c..0x5380
+    rglVec2 formation_pos;             // 0x5380 last seen position of the formation target
     int move_mode;                     // 0x5388
     rglVec2 move_point;                // 0x538c
     char pad_5394[0x5398 - 0x5394];    // 0x5394..0x5398
     rglQuad *move_quad;                // 0x5398
-    char pad_53a0[0x53b8 - 0x53a0];    // 0x53a0..0x53b8
+    int move_target;                   // 0x53a0 party the formation follows
+    char pad_53a4[0x53b8 - 0x53a4];    // 0x53a4..0x53b8
     rglStrategic_entity *map_entity;   // 0x53b8 the party's entity in the map scene
     char pad_53c0[0x53d8 - 0x53c0];    // 0x53c0..0x53d8
     void *m53d8;                       // 0x53d8

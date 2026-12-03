@@ -65,6 +65,32 @@ void Party::set_move_mode_hold()
     move_point_valid = 0;
 }
 
+void Party::set_move_mode_formation(const int &party_no)
+{
+    move_mode = 3;
+    move_target = party_no;
+    const Party &target = cur_game->parties[move_target];
+    rglVec3 target_pos;
+    target_pos.x = target.map_pos_x;
+    target_pos.y = target.map_pos_y;
+    target_pos.z = target.map_pos_z;
+    rglVec3 my_pos;
+    my_pos.x = map_pos_x;
+    my_pos.y = map_pos_y;
+    my_pos.z = map_pos_z;
+    const Party &target_2d = cur_game->parties[move_target];
+    float dy = target_2d.map_pos_y - formation_pos.y;
+    float dx = target_2d.map_pos_x - formation_pos.x;
+    if (dy * dy + dx * dx > 10.0f)
+    {
+        move_point_reset = 0;
+        rglVec3 delta = target_pos - my_pos;
+        if (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z > 10.0f)
+            move_point_valid = 1;
+        formation_pos = *(const rglVec2 *)&cur_game->parties[move_target].map_pos_x;
+    }
+}
+
 float Party::get_visibility() const
 {
     if (visibility == -1)

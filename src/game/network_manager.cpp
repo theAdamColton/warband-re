@@ -206,6 +206,15 @@ extern float g_c54;
 extern float g_c50;
 extern float g_c30;
 extern float g_c34;
+extern int g_ce0;
+extern int g_ce4;
+extern int g_cdc;
+extern int g_cd8;
+extern float g_cd4;
+extern float g_cd0;
+extern int g_ccc;
+extern float g_cc8;
+extern float g_cc4;
 
 class Network_manager
 {
@@ -293,6 +302,8 @@ class Network_manager
     void get_change_class_leader_event(MPL_event &e, int const &a, int const &b);
     void get_add_fall_event(MPL_event &e, int const &a, unsigned int const &b);
     void get_prop_instance_set_position_event(MPL_event &e, int const &a, rglMatrix_frame const &m);
+    void get_make_voice_event(MPL_event &e, int const &a, int const &b, int const &c, rglVec3 const &v,
+                              float const &f, int const &g);
 
   private:
     char pad_0[0x38];
@@ -727,5 +738,19 @@ void Network_manager::get_particle_system_burst_event(MPL_event &e, int const &a
     buffer.append_int(a, g_cec, g_ce8);
     buffer.append_matrix_frame(m, g_c64, g_c60, g_c5c, g_c58, g_c54, g_c50);
     buffer.append_float(s, 17, g_c30, g_c34);
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_make_voice_event(MPL_event &e, int const &a, int const &b, int const &c,
+                                           rglVec3 const &v, float const &f, int const &g)
+{
+    e.type = 0x15;
+    e.flag_21c_ = g;
+    Network_buffer buffer;
+    buffer.append_int(a, g_d64, g_d60);
+    buffer.append_int(b, nb_e_, g_ce0);
+    buffer.append_int(c, g_ce4, g_cdc);
+    buffer.append_vec3(v, g_cd8, g_cd4, g_cd0);
+    buffer.append_float(f, g_ccc, g_cc8, g_cc4);
     e.append_buffer(buffer);
 }

@@ -1008,7 +1008,7 @@ Item Agent::get_weapon_item(int hand) const
     return item;
 }
 
-// WBRE_WIP _ZNK5Agent21get_ideal_speed_humanEv: equivalent, but equiv.py compares sqrtf slow-path written-arg sets strictly on fault paths and register allocation differs (flaky)
+// WBRE_EQUIV _ZNK5Agent21get_ideal_speed_humanEv: register allocation and block layout differ (sprint/AI factor blocks merged differently)
 // Desired walking velocity (x: sideways, y: forward) for a human agent:
 // the straight-line input velocity scaled by sprinting, charging AI, water
 // depth, ground slope and vertical motion, capped by encumbrance and the

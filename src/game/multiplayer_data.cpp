@@ -144,3 +144,31 @@ void Multiplayer_data::init_server_name()
         server_name_.append(val % 9999 + 1);
     }
 }
+
+// WBRE_EQUIV _ZN16Multiplayer_data32edit_server_value_without_updateERKiS1_S1_S1_: this/param_1 register swap (r12 vs rbp), movsxd scheduling before/after call, missing unwind cleanup path after noreturn __stack_chk_fail.
+void Multiplayer_data::edit_server_value_without_update(const int &a, const int &b, const int &c,
+                                                        const int &val)
+{
+    network_manager.crit_.enter(true);
+    int idx = basic_game.server_table_widths[a] * b + c;
+    int size = idx + 1;
+    network_manager.ensure_server_table_size(a, size);
+    long long ta = a;
+    void **tables = (void **)((char *)this + 0xfdb300);
+    *(int *)((char *)tables[ta * 3] + (long long)idx * 48) = val;
+    network_manager.crit_.leave(true);
+}
+
+// WBRE_EQUIV _ZN16Multiplayer_data32edit_server_value_without_updateERKiS1_S1_RK7rglVec3: this/param_1 register swap, movsxd scheduling before/after call, missing unwind cleanup path.
+void Multiplayer_data::edit_server_value_without_update(const int &a, const int &b, const int &c,
+                                                        const rglVec3 &v)
+{
+    network_manager.crit_.enter(true);
+    int idx = basic_game.server_table_widths[a] * b + c;
+    int size = idx + 1;
+    network_manager.ensure_server_table_size(a, size);
+    long long ta = a;
+    void **tables = (void **)((char *)this + 0xfdb300);
+    *(rglVec3 *)((char *)tables[ta * 3] + (long long)idx * 48 + 0xc) = v;
+    network_manager.crit_.leave(true);
+}

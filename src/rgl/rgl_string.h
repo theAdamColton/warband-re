@@ -106,3 +106,6 @@ class rglString
 };
 
 #endif
+
+// Number of UTF-8 code points in a string.
+int rgl_get_num_chars(const rglString &text);

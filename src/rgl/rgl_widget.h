@@ -383,7 +383,7 @@ class rglWidget_base
   protected:
     rglString text; // 0x230
 
-  private:
+  protected:
     rglVec2 text_position; // 0x2c8
     float m_font_size;     // 0x2d0
     float f_2d4;           // 0x2d4

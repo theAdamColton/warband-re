@@ -192,6 +192,7 @@ class Agent
     void get_attack_action_melee(int hand, int dir, int &ready_action, int &release_action) const;
     bool check_attack_dir_validity(int hand, int dir) const;
     void handle_combat_actions_melee_client(const float &dt);
+    void set_human_ride_animation();
     void get_attack_action(const int &hand, const int &dir, int &ready_action, int &release_action) const;
     void get_defend_action(const int &dir_flags, int &ready_action, int &release_action) const;
     int get_striked_action(int strength);

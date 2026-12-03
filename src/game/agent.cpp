@@ -3767,3 +3767,61 @@ void Agent::handle_combat_actions_melee_client(const float &dt)
     int hand = 1;
     set_action_channel(hand, attack_action);
 }
+
+// Plays the rider's lower-body action matching the horse's gait and, with a
+// couchable lance wielded, the lance-holding (or couched) upper-body action.
+// WBRE_EQUIV _ZN5Agent24set_human_ride_animationEv: the gait switch is a compare chain, not a jump table
+void Agent::set_human_ride_animation()
+{
+    if (horse_agent_no < 0)
+        return;
+    Agent &horse = cur_mission->agents[horse_agent_no];
+    int state = horse.action_slot[0].state;
+    int action;
+    if (state == 0x22a)
+        action = 0x7e;
+    else if (state == 0x22b)
+        action = 0x81;
+    else if (state == 0x22c)
+        action = 0x82;
+    else if (state == 0x22d)
+        action = 0x83;
+    else if (state == 0x22f)
+        action = 0x86;
+    else if (state == 0x230)
+        action = 0x88;
+    else if (state == 0x231)
+        action = 0x89;
+    else if (state == 0x232)
+        action = 0x8a;
+    else if (state == 0x233)
+        action = 0x8b;
+    else
+        action = 0x7d;
+    int channel = 0;
+    set_action_channel(channel, action);
+    if (wielded[0] < 0)
+        return;
+    int item_id = item_slot[wielded[0]].item_id;
+    if (item_id < 0 || !(item_kinds[item_id].properties & 0x80000000))
+        return;
+    if (couched_lance_ready && horse.kick_vel_y > 6.5f)
+    {
+        if (wielded[1] < 0 || item_slot[wielded[1]].item_id < 0 || field_a10)
+            action = 0x85;
+        else
+            action = 0x84;
+        channel = 1;
+        set_action_channel(channel, action);
+    }
+    else
+    {
+        if (cur_mission->agents[horse_agent_no].action_slot[0].state == 0x229)
+            action = 0x8e;
+        else
+            action = 0x7f;
+        channel = 1;
+        set_action_channel(channel, action);
+        couched_lance_ready = 0;
+    }
+}

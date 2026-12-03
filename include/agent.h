@@ -208,6 +208,7 @@ class Agent
     void get_straight_velocity(rglVec2 &v) const;
     rglVec2 get_ideal_speed_human() const;
     void compute_body_rotation(float dt);
+    void handle_body_rotation_horseback(const float &dt);
     int get_hand_mode() const;
     void get_attack_action_melee(int hand, int dir, int &ready_action, int &release_action) const;
     bool check_attack_dir_validity(int hand, int dir) const;

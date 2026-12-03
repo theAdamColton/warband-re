@@ -1489,6 +1489,31 @@ wrap:
         body_rotation += 6.2831855f;
 }
 
+// Allowed body rotation range (min, max) of a rider for each riding stance
+// (bits 12-15 of the upper-body action id).
+struct Ride_rotation_limits
+{
+    float min;
+    float max;
+};
+static const Ride_rotation_limits ride_rotation_limits[12] = {
+    {0.0f, 0.0f},  {-0.5f, 3.14159265f}, {-1.3f, 2.8f}, {-1.5f, 2.5f},   {-3.0f, 1.0f}, {-2.0f, 2.0f},
+    {-1.5f, 2.4f}, {-2.0f, 2.0f},        {-2.0f, 2.0f}, {-0.65f, 0.75f}, {-1.3f, 3.0f}, {-2.0f, 2.0f},
+};
+
+// WBRE_WIP _ZN5Agent30handle_body_rotation_horsebackERKf: the target folds only the min limit into the not-riding branch and loads the max after the min store (we load both up front); equiv also differs on stance ids 12-15, which read past the table into the next .rodata
+// Eases the rider's body rotation range towards the limits of the current
+// riding stance, then turns the body within it.
+void Agent::handle_body_rotation_horseback(const float &dt)
+{
+    ride_rotation_kind = 0;
+    if (action_slot[1].state >= 0 && horse_agent_no >= 0)
+        ride_rotation_kind = ((unsigned int)action_slot[1].action_id & 0xf000) >> 12;
+    body_rotation_min += (ride_rotation_limits[ride_rotation_kind].min - body_rotation_min) * 2.0f * dt;
+    body_rotation_max += (ride_rotation_limits[ride_rotation_kind].max - body_rotation_max) * 2.0f * dt;
+    compute_body_rotation(dt);
+}
+
 // The live non-horse, non-friendly agent we are most likely engaging: rated
 // by how directly we look at it (2D, plus 0.5, capped at 1.2) times its
 // closeness 1/(dist + 0.5) (capped at 1); -1 if none rates above 0.07.

@@ -9,6 +9,8 @@
 class rglPostFX_params
 {
   public:
+    ~rglPostFX_params() {}
+
     rglString m_name; // 0x00 (size 0x98)
     int m_98;         // 0x98
     int m_9c;         // 0x9c

@@ -14,6 +14,10 @@ class rglListbox : public rglContainer_widget
     {
         return 0xc;
     }
+    virtual void tick(float dt)
+    {
+        tick_tooltip();
+    }
     virtual void set_child_mesh(rglWidget_mesh_kind kind, rglMesh *mesh)
     {
         child_meshes[kind] = mesh;

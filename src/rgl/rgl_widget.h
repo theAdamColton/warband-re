@@ -137,11 +137,11 @@ class rglWidget_base
     // Virtual functions in vtable order (placeholders fill unknown slots).
     virtual void _vpad1() {}
     virtual void _vpad2() {}
-    virtual void _vpad3() {}
+    virtual void tick_tooltip();
     virtual void _vpad4() {}
     virtual void _vpad5() {}
     virtual void _vpad6() {}
-    virtual void _vpad7() {}
+    virtual void tick(float);
     virtual void _vpad8() {}
     virtual void _vpad9() {}
     virtual void _vpad10() {}

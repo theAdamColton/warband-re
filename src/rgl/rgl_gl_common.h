@@ -33,6 +33,7 @@ extern "C"
     void glEnable(unsigned int cap);
     void glDisable(unsigned int cap);
     void glDrawArrays(unsigned int mode, int first, int count);
+    void glBlendFunc(unsigned int sfactor, unsigned int dfactor);
     void glTexEnvi(unsigned int target, unsigned int pname, int params);
     void glDeleteTextures(unsigned int n, const unsigned int *);
     void glDeleteBuffers(unsigned int n, const unsigned int *);
@@ -147,14 +148,33 @@ enum rglAlpha_blend_mode
     rglAlpha_blend_additive,
 };
 
+// D3D types whose Itanium mangling must match: single-member structs so
+// the source-name encoding produces the target symbol names.
+struct _D3DBLEND
+{
+    int value;
+};
+struct _D3DBLENDOP
+{
+    int value;
+};
+struct _D3DCMPFUNC
+{
+    int value;
+};
+struct _D3DTEXTUREADDRESS
+{
+    int value;
+};
+
 // The D3D blend-state table entry the blend-mode setter walks.
 struct rglBlendState
 {
-    bool enabled;      // 0x00
-    char pad_[3];      // 0x01
-    int d3d_blend;     // 0x04
-    int d3d_blend_sep; // 0x08
-    int d3d_blend_op;  // 0x0c
+    bool enabled;             // 0x00
+    char pad_[3];             // 0x01
+    _D3DBLEND d3d_blend;      // 0x04
+    _D3DBLEND d3d_blend_sep;  // 0x08
+    _D3DBLENDOP d3d_blend_op; // 0x0c
 };
 
 // Direct3D enums the D3D->GL translation layer still spells out by name (kept
@@ -183,25 +203,6 @@ enum _D3DMULTISAMPLE_TYPE
     D3DMULTISAMPLE_15_SAMPLES = 15,
     D3DMULTISAMPLE_16_SAMPLES = 16,
     D3DMULTISAMPLE_FORCE_DWORD = 0x7fffffff
-};
-
-// D3D types whose Itanium mangling must match: single-member structs so
-// the source-name encoding produces the target symbol names.
-struct _D3DBLEND
-{
-    int value;
-};
-struct _D3DBLENDOP
-{
-    int value;
-};
-struct _D3DCMPFUNC
-{
-    int value;
-};
-struct _D3DTEXTUREADDRESS
-{
-    int value;
 };
 
 // D3D enum -> GL enum bridges (defined by the D3D translation unit).

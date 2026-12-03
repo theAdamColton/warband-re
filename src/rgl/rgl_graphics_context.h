@@ -32,6 +32,7 @@ class rglGraphics_context
     bool check_msaa_supported(_D3DMULTISAMPLE_TYPE, _D3DFORMAT, _D3DFORMAT, bool);
     int set_scissor_rect(const tagRECT *rect);
     void set_alpha_test_mode(int mode);
+    void set_alpha_blend_mode(rglAlpha_blend_mode mode);
     void update_supported_postfx_msaa_array();
     void update_supported_pure_msaa_array();
 
@@ -50,23 +51,25 @@ class rglGraphics_context
     unsigned int m_at_0x108; // 0x108 quad VBO handle
 
   private:
-    char pad_10c[0x158 - 0x10c]; // 0x10c
-    void *m_ptrs_0x158[16];      // 0x158
-    void *m_ptrs_0x1d8[5];       // 0x1d8
-    void *m_ptrs_0x200[5];       // 0x200
-    void *m_ptr_0x228;           // 0x228
-    void *m_ptr_0x230;           // 0x230
-    void *m_ptr_0x238;           // 0x238
-    void *m_ptr_0x240;           // 0x240
-    void *m_ptrs_0x248[5];       // 0x248
-    char pad_270[0x288 - 0x270]; // 0x270
-    void *m_postfx_msaa_src;     // 0x288
-    void *m_postfx_msaa;         // 0x290
-    char pad_c_[0x08];           // 0x298
-    void *m_pure_msaa_src;       // 0x2a0
-    void *m_pure_msaa;           // 0x2a8
-    char pad_d_[0x260];          // 0x2b0
-    float m_alpha_ref;           // 0x510
+    char pad_10c[0x158 - 0x10c];          // 0x10c
+    void *m_ptrs_0x158[16];               // 0x158
+    void *m_ptrs_0x1d8[5];                // 0x1d8
+    void *m_ptrs_0x200[5];                // 0x200
+    void *m_ptr_0x228;                    // 0x228
+    void *m_ptr_0x230;                    // 0x230
+    void *m_ptr_0x238;                    // 0x238
+    void *m_ptr_0x240;                    // 0x240
+    void *m_ptrs_0x248[5];                // 0x248
+    char pad_270[0x278 - 0x270];          // 0x270
+    rglBlendState *m_current_blend_state; // 0x278
+    char pad_280[0x288 - 0x280];          // 0x280
+    void *m_postfx_msaa_src;              // 0x288
+    void *m_postfx_msaa;                  // 0x290
+    char pad_c_[0x08];                    // 0x298
+    void *m_pure_msaa_src;                // 0x2a0
+    void *m_pure_msaa;                    // 0x2a8
+    char pad_d_[0x260];                   // 0x2b0
+    float m_alpha_ref;                    // 0x510
 };
 
 inline rglGraphics_context::~rglGraphics_context()

@@ -91,6 +91,7 @@ struct rglSkeleton_model_data
 };
 
 // Minimal rglSkeleton: the bone array and the frames-valid flag.
+class rglMesh;
 struct rglSkeleton
 {
     int num_bones; // 0x00
@@ -106,6 +107,8 @@ struct rglSkeleton
 
     void setup_frames();
     void setup_frames_dynamic();
+    static void deform_mesh_Imp(rglSkeleton *skel, rglMesh *mesh);
+    void deform_mesh(rglMesh *mesh, bool flag);
 };
 
 struct Agent_input_subobj

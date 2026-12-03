@@ -159,6 +159,25 @@ void rglGraphics_context::set_diffuse_texture_earlyz(int handle)
     set_texture_sampler(this, 9, handle, (SamplerState *)m_ptrs_0x158[9], 0);
 }
 
+void rglGraphics_context::set_alpha_blend_mode(rglAlpha_blend_mode mode)
+{
+    rglBlendState *state = (rglBlendState *)m_ptrs_0x200[(int)mode];
+    if (state != m_current_blend_state)
+    {
+        if (state->enabled)
+        {
+            glEnable(0xbe2);
+            __glewBlendEquation(d3d_blend_op_to_gl_blend_op(state->d3d_blend_op));
+            glBlendFunc(d3d_blend_to_gl_blend(state->d3d_blend), d3d_blend_to_gl_blend(state->d3d_blend_sep));
+        }
+        else
+        {
+            glDisable(0xbe2);
+        }
+        m_current_blend_state = state;
+    }
+}
+
 int rglGraphics_context::set_depth_stencil_surface(int)
 {
     failedAssert("/home/taleworlds/Develop/MBExp/rgl/rglGraphics_context.cpp", 953, "Not implemented yet!");

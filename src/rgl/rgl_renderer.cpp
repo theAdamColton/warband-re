@@ -4,6 +4,10 @@
 #include "rgl_gl_common.h"
 #include "rgl_graphics_context.h"
 
+#include <utility>
+
+extern int rgl_HLSL_mode;
+
 void rglRenderer::draw_fullscreen_quad()
 {
     glDisable(0xb44);
@@ -84,5 +88,25 @@ void rglRenderer::return_postFX_nodes_rt()
     {
         rgl_rm.return_render_target_texture(m_d388);
         m_d388 = 0;
+    }
+}
+
+void rglRenderer::restore_hardcoded_fxs()
+{
+    if (rgl_HLSL_mode == 0)
+        return;
+    using_call_vectors_cs.enter(true);
+    struct guard
+    {
+        ~guard()
+        {
+            using_call_vectors_cs.leave(true);
+        }
+    } g;
+    {
+        directx_thread_call call;
+        call.code = 9;
+        call.param = 0;
+        directx_calls.emplace_back(std::move(call));
     }
 }

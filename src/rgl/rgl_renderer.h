@@ -35,6 +35,7 @@ class rglRenderer
     void draw_fullscreen_quad();
     void draw_postFX_node(const rglRender_context *ctx, rglRender_postFX_Node *node);
     void restore_resources();
+    void restore_hardcoded_fxs();
     void return_postFX_nodes_rt();
 
     // Drop last frame's render contexts.

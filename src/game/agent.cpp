@@ -4770,6 +4770,46 @@ void Agent::set_item_flags_aux(const int &slot, const int &flags)
 // WBRE_EQUIV _ZN5Agent20check_update_weaponsEv: written as a loop over the four slots; the target unrolls it with the motion-blur reset duplicated
 // Applies the pending weapon requests in agent_flags: bit 9 / 10 empty the
 // right / left hand, bits 5..8 wield weapon slot 0..3 in its hand.
+// Eye height of a human: 1.5 * its height scale, raised by 0.9 * the horse's
+// height scale while mounted.
+static float rider_eye_height(const Agent *agent)
+{
+    if (cur_mission->agents.is_valid(agent->horse_agent_no))
+        return cur_mission->agents[agent->horse_agent_no].height_scale * 0.9f + agent->height_scale * 1.5f;
+    return agent->height_scale * 1.5f;
+}
+
+// WBRE_EQUIV _ZNK5Agent14get_eye_heightEv: the target keeps the rider helper out of line and tail-calls it
+float Agent::get_eye_height() const
+{
+    if (type == 0)
+        return rider_eye_height(this);
+    return height_scale * 1.5f;
+}
+
+// WBRE_EQUIV _ZN5Agent10make_soundERKbRKiS3_RKf: the eye-height helper is inlined; the target calls it
+// Plays a sound at head height, its pitch varied randomly by up to
+// +-pitch_variation.
+void Agent::make_sound(const bool &flag, const int &sound, const int &priority, const float &pitch_variation)
+{
+    if (!input)
+        return;
+    float pitch = 1.0f;
+    if (pitch_variation > 0.001f)
+    {
+        float r = (float)(vc_rand() % 15817) / 15817.0f - 0.5f;
+        r = (r + r) * pitch_variation;
+        if (r > 0.001f)
+            pitch = 1.0f + r;
+        else if (r < -0.001f)
+            pitch = 1.0f / (1.0f - r);
+    }
+    rglVec3 pos = input->frame.o;
+    pos.z += get_eye_height() - 0.3f;
+    bool positional = true;
+    play_sound(flag, 0, positional, sound, priority, pos, pitch);
+}
+
 // WBRE_EQUIV _ZN5Agent17make_splash_soundEf: register allocation differs
 // Plays the splash sound at the agent, pitched up for slower entries.
 void Agent::make_splash_sound(float speed)

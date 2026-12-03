@@ -518,8 +518,25 @@ class rglIO_text_stream : public rglIO_Stream
     rglIO_text_stream &operator>>(long long &);
     rglIO_text_stream &operator>>(unsigned int &);
     rglIO_text_stream &operator>>(unsigned long long &);
-    rglIO_text_stream &operator>>(bool &);
-    rglIO_text_stream &operator>>(float &);
+    rglIO_text_stream &operator>>(bool &v)
+    {
+        check_has_tokens();
+        char buffer[0x2000];
+        int count;
+        m_b.next_token(buffer, count);
+        v = (int)strtol(buffer, nullptr, 10) != 0;
+        return *this;
+    }
+
+    rglIO_text_stream &operator>>(float &v)
+    {
+        check_has_tokens();
+        char buffer[0x2000];
+        int count;
+        m_b.next_token(buffer, count);
+        v = (float)strtod(buffer, nullptr);
+        return *this;
+    }
     rglIO_text_stream &operator>>(rglIO_Stream &);
 };
 

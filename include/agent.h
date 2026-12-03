@@ -963,7 +963,7 @@ done:
     set_action_channel(hand, action);
 }
 
-// WBRE_EQUIV _ZN5Agent15add_agent_offerERKiRKf: the target pushes agent_no through _M_emplace_back_aux<int> and walks the two vectors with pointers (495 vs 398 bytes)
+// WBRE_WIP _ZN5Agent15add_agent_offerERKiRKf: the target pushes agent_no through _M_emplace_back_aux<int> and walks the two vectors with pointers (495 vs 398 bytes) [demoted seed=0x5fdcf9058c56df91: run #1 (small): stop mismatch: target=steps vs ours=ret]
 // Records an offer to agent_no lasting duration seconds (0: practically
 // forever), refreshing an existing offer or reusing a lapsed slot.
 inline void Agent::add_agent_offer(const int &agent_no, const float &duration)

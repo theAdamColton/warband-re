@@ -199,7 +199,7 @@ def check_file(
                     else:
                         if syms is None:
                             syms = equiv.SymIndex(tgt, wbre_config.DATA)
-                        eq_res = equiv.check_equiv(fn, tgt, *loc, syms=syms, seed_base=0x1000)
+                        eq_res = equiv.check_equiv(fn, tgt, *loc, syms=syms)
                         if eq_res.status == "EQUIV":
                             equiv_funcs.append(n)
                             tb_c, tb_n = eq_res.target_blocks

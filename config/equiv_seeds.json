@@ -11,11 +11,17 @@
   "_ZN5Agent12select_agentEjf": [
     "0x8f3c553f212855a"
   ],
+  "_ZN5Agent15add_agent_offerERKiRKf": [
+    "0x5fdcf9058c56df91"
+  ],
   "_ZN5Agent19become_knocked_downERKi": [
     "0x90e9df4b4597572a"
   ],
   "_ZN5Agent19select_melee_targetEv": [
     "0x85f731933e001486"
+  ],
+  "_ZN5Agent24add_blood_to_body_meshesERK7rglVec3f": [
+    "0x2a4fdfc9eebb396c"
   ],
   "_ZN7Mission23calculate_region_countsEPf": [
     "0x8b35bd3ec3649eb3"

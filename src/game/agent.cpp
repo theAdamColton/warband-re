@@ -5294,7 +5294,7 @@ void Agent::fix_movement_flags_for_allies_nearby()
     }
 }
 
-// WBRE_EQUIV _ZN5Agent24add_blood_to_body_meshesERK7rglVec3f: loop shapes and frame-copy placement differ from the original
+// WBRE_WIP _ZN5Agent24add_blood_to_body_meshesERK7rglVec3f: loop shapes and frame-copy placement differ from the original [demoted seed=0x2a4fdfc9eebb396c: run #47: spray_color_mesh size 1-ULP float diff (0.49f)]
 // Paints blood onto the meshes of the agent's skeleton near `pos`.
 void Agent::add_blood_to_body_meshes(const rglVec3 &pos, float amount)
 {

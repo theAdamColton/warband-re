@@ -54,6 +54,16 @@ class Network_buffer
         num_bits_ = 0;
         f6_ = 0;
     }
+    Network_buffer(int)
+    {
+        f0_ = 0;
+        f1_ = 0x2ee0;
+        data_ = 0;
+        ptr_ = inline_;
+        bit_state_ = 0;
+        num_bits_ = 0;
+        f6_ = 0;
+    }
     ~Network_buffer()
     {
         if (data_)
@@ -331,6 +341,7 @@ class Network_manager
                                      float const &f, int const &g);
     void get_mob_hit_point_change_event(MPL_event &e, int const &a, int const &b, rglMatrix_frame const &m,
                                         int const &c, int const &d);
+    void get_change_agent_modifier_event(MPL_event &e, int a, int b, float c);
 
   private:
     char pad_0[0x38];
@@ -864,5 +875,15 @@ void Network_manager::get_mob_hit_point_change_event(MPL_event &e, int const &a,
     buffer.append_matrix_frame(m, g_c64, g_c60, g_c5c, g_c58, g_c54, g_c50);
     buffer.append_int(c, 14, -1000);
     buffer.append_int(d, 1, 0);
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_change_agent_modifier_event(MPL_event &e, int a, int b, float c)
+{
+    e.type = 0x33;
+    Network_buffer buffer(0);
+    buffer.append_int(b, g_d64, g_d60);
+    buffer.append_int(a, 2, 0);
+    buffer.append_float(c, 10, 0.0f, 0.01f);
     e.append_buffer(buffer);
 }

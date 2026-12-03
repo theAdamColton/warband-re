@@ -45,7 +45,8 @@ class Custom_data
 class Basic_game
 {
   public:
-    char pad_0[0x800];            // 0x0000
+    rglString m_0;                // 0x0000 username (char_p used by fill_personal_screenshots_filename)
+    char pad_98[0x800 - 0x98];    // 0x0098
     long scratch;                 // 0x0800 script result register (read back after run_game_script)
     int fixed_point_multiplier;   // 0x0808 scale of script fixed-point values
     char pad_80c[0x810 - 0x80c];  // 0x080c
@@ -71,6 +72,7 @@ class Basic_game
     void fill_personal_characters_filename(char *buf, const int &i);
     void fill_personal_scenes_filename(char *buf, int const &size);
     void fill_personal_common_filename(char *buf, int const &size);
+    void fill_personal_screenshots_filename(char *buf, int const &size);
     bool is_mission_object_meta_type_spawned_item(const int &i);
     bool is_valid_username(const rglString &name);
     bool is_valid_password(const rglString &name);

@@ -14,27 +14,45 @@
 
 class rglIO_Stream;
 
-extern long long rgl_cur_msec[];
+extern unsigned long rgl_cur_msec[5];
+void rgl_warning(const char *fmt, ...);
+
+extern "C"
+{
+    int SDL_AtomicSet(int *a, int v);
+}
+
+class rglConfig
+{
+  public:
+    char pad_0[0xe8];
+    int m_at_0xe8;
+};
+extern rglConfig rgl_config;
 
 class rglCritical_section
 {
   public:
-    ~rglCritical_section()
+    inline ~rglCritical_section()
     {
-        pthread_mutex_destroy(reinterpret_cast<pthread_mutex_t *>(pad_ + 8));
+        pthread_mutex_destroy(&m_mutex);
+    }
+    inline void initialize()
+    {
+        SDL_AtomicSet(&m_atomic, -1);
+        pthread_mutexattr_init(&m_mutexattr);
+        pthread_mutexattr_settype(&m_mutexattr, 1);
+        pthread_mutex_init(&m_mutex, &m_mutexattr);
     }
     void enter(bool nested);
     void leave(bool nested);
-    char pad_[0x38];
-};
 
-struct rglConfig
-{
-    char pad_[0xe8];
-    int m_at_0xe8;
+  private:
+    int m_atomic;                    // 0x00
+    char pad_[4];                    // 0x04
+    pthread_mutex_t m_mutex;         // 0x08
+    pthread_mutexattr_t m_mutexattr; // 0x30
 };
-extern rglConfig rgl_config;
-void rgl_warning(const char *fmt, ...);
 
 class rglMusic_track
 {
@@ -80,15 +98,15 @@ class rglSound_manager
 
     struct track_defaults
     {
-        void *m_0;      // 0x00
-        int m_8;        // 0x08
-        int m_c;        // 0x0c
-        int m_10;       // 0x10
-        int m_14;       // 0x14
-        int m_18;       // 0x18
-        char pad_1c[4]; // 0x1c
-        float m_20;     // 0x20
-        int m_24;       // 0x24
+        void *m_0 = 0;
+        int m_8 = -1;
+        int m_c = 0;
+        int m_10 = 0;
+        int m_14 = 0;
+        int m_18 = 0;
+        char pad_1c[4];
+        float m_20 = 1.0f;
+        int m_24 = 0;
     };
 
     rglCritical_section cs;                     // 0x0000
@@ -106,14 +124,30 @@ class rglSound_manager
     FMOD::Channel *ptrs[2];                     // 0x1368
     rglMatrix_frame listener_frame;             // 0x1378
     bool flags[2];                              // 0x13b8
-    char pad_13ba[0x13d0 - 0x13ba];
-    int sound_ids[2];     // 0x13d0
-    bool track_flags2[2]; // 0x13d8
-    char pad_13da[0x13dc - 0x13da];
-    int m_13dc; // 0x13dc
-    char pad_13e0[0x1400 - 0x13e0];
-    bool m_1400; // 0x1400
+    char pad_13ba[2];
+    int m_13bc;     // 0x13bc
+    int m_13c0 = 0; // 0x13c0
+    int pad_13c4;
+    long long m_13c8 = rgl_cur_msec[0]; // 0x13c8
+    int sound_ids[2];                   // 0x13d0
+    bool track_flags2[2];               // 0x13d8
+    char pad_13da[2];
+    int m_13dc;     // 0x13dc
+    int m_13e0 = 0; // 0x13e0
+    char pad_13e4[4];
+    long long m_13e8 = rgl_cur_msec[0]; // 0x13e8
+    int m_13f0 = 0;                     // 0x13f0
+    char pad_13f4[4];
+    long long m_13f8 = rgl_cur_msec[0]; // 0x13f8
+    bool m_1400;                        // 0x1400
 };
+
+rglSound_manager::rglSound_manager()
+{
+    cs.initialize();
+    system = nullptr;
+    reset();
+}
 
 void rglSound_manager::initialize()
 {

@@ -7,6 +7,8 @@
 #include "rgl_io.h"
 #include "rgl_resource.h"
 
+class rglOpenGL_effect;
+
 class rglSkeleton_model : public rglResource
 {
   public:
@@ -42,6 +44,7 @@ class rglHLSLTechnique : public rglResource
     {
         return 9;
     }
+    void restore(rglOpenGL_effect *effect);
 
   private:
     unsigned char m_restored;  // 0xac

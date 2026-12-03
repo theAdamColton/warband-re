@@ -40,6 +40,13 @@ class rglResource_manager
     rglTexture *get_free_depth_stencil_surface(int w, int h, _D3DFORMAT fmt, _D3DMULTISAMPLE_TYPE ms);
     int get_first_mesh_index_in_order(char const &c);
     void init_shaders();
+    void restore_hlsl_techniques_Imp(rglOpenGL_effect *effect);
+    int delete_image_textures();
+    rglTexture *get_technique(rglString const &name);
+    int delete_image_textures_for_newconfig(bool b1, bool b2);
+    void create_hlsl_techniques();
+    int init_image_textures();
+    void *add_technique(rglString const &name);
 
   public:
     rglMaterial *get_material(rglString const &name);
@@ -105,7 +112,9 @@ class rglResource_manager
     void *m_at_0x5c8;                                 // 0x5c8
     char pad_5d0[0x5d8 - 0x5d0];                      // 0x5d0
     rglMesh *m_fallback_mesh;                         // 0x5d8 ("battle_track")
-    char pad_5e0[0x760 - 0x5e0];                      // 0x5e0
+    char pad_5e0[0x610 - 0x5e0];                      // 0x5e0
+    rglString m_at_0x610;                             // 0x610
+    char pad_6a8[0x760 - 0x6a8];                      // 0x6a8
     std::vector<rglTexture *> m_full_loaded_textures; // 0x760
 };
 

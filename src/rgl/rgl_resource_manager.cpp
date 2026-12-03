@@ -24,6 +24,9 @@ extern Module_ini_options module_ini_options;
 // Forward declaration of the free function in rgl_util.cpp.
 void set_rgl_need_to_reset_device(bool b);
 
+// Forward declaration of the free function for image loading.
+void clear_image_loading_memory_pool();
+
 void rglResource_manager::add_full_loaded_texture(rglTexture *texture)
 {
     m_full_loaded_textures.emplace_back(std::move(texture));
@@ -205,4 +208,42 @@ rglMesh *rglResource_manager::get_mesh(rglString const &name)
         m_fallback_mesh = get_mesh(fallback);
     }
     return m_fallback_mesh;
+}
+
+void rglResource_manager::restore_hlsl_techniques_Imp(rglOpenGL_effect *effect)
+{
+    for (auto it = m_ondemand_textures.begin(); it != m_ondemand_textures.end(); ++it)
+        reinterpret_cast<rglHLSLTechnique *>(*it)->restore(effect);
+}
+
+int rglResource_manager::delete_image_textures()
+{
+    for (auto it = m_rt_textures.begin(); it != m_rt_textures.end(); ++it)
+    {
+        if ((*it)->m_level == 0)
+            (*it)->_delete();
+    }
+    return 0;
+}
+
+int rglResource_manager::delete_image_textures_for_newconfig(bool b1, bool b2)
+{
+    for (auto it = m_rt_textures.begin(); it != m_rt_textures.end(); ++it)
+    {
+        rglTexture *tex = *it;
+        if (tex->m_level == 0 && b1 && (tex->m_flags & 2) == 0)
+            tex->_delete();
+    }
+    return 0;
+}
+
+int rglResource_manager::init_image_textures()
+{
+    for (auto it = m_rt_textures.begin(); it != m_rt_textures.end(); ++it)
+    {
+        if ((*it)->m_level == 0)
+            (*it)->init(2, m_at_0x610);
+    }
+    clear_image_loading_memory_pool();
+    return 0;
 }

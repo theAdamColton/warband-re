@@ -4295,6 +4295,43 @@ keep_path:
 
 extern int rgl_HLSL_mode;
 
+// WBRE_EQUIV _ZN5Agent14update_weaponsEv: r10 instead of r9 for the right-hand item and the HLSL test is scheduled before the wielded[0] load
+// Re-derives everything that depends on the wielded weapons: the two-handed
+// flag, weapon meshes, haptics and the attack/defend direction timers.
+void Agent::update_weapons()
+{
+    field_a10 = 0;
+    int right = get_weapon_item(0).item_id;
+    int left = get_weapon_item(1).item_id;
+    if ((right >= 0 && (item_kinds[right].properties & 0x200000)) ||
+        (horse_agent_no != -1 && left >= 0 && (item_kinds[left].properties & 0x10000000)))
+        field_a10 = 1;
+    update_weapon_meshes();
+    update_haptic_mode();
+    field_220 = -20000000.0f;
+    field_260 = -20000000.0f;
+    if (rgl_HLSL_mode != 0 && wielded[0] >= 0)
+    {
+        rglMeta_mesh *meta = (rglMeta_mesh *)entity_ptrs[wielded[0] + 9];
+        if (meta)
+        {
+            int n = meta->num_lods;
+            for (int i = 0; i < n; i++)
+            {
+                rglMesh *mesh = meta->lods[i].meshes[0];
+                mesh->f_174 = 0;
+                mesh->color = 0xffffffff;
+                if ((mesh->material->flags & 0x700) == 0x700)
+                    mesh->sorting_key_valid = false;
+            }
+        }
+    }
+    agent_class = 0;
+    field_90a0 = 0;
+    defend_msec = rgl_cur_msec[defend_timer_type];
+    attack_msec = rgl_cur_msec[attack_timer_type];
+}
+
 // WBRE_EQUIV _ZN5Agent27update_weapons_if_necessaryEPKi: the client-side flag switches are if-chains here (jump tables in the target) and agent_flags is or'd as a qword; loop registers differ
 // Switches the wielded slots to want[0] (right hand) and want[1] (left hand)
 // if they differ. A multiplayer client only flags the change for the server.

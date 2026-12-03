@@ -480,6 +480,7 @@ class Agent
     void update_weapon_meshes();
     void refresh_meshes_and_encumbrance();
     void issue_order(int order);
+    void update_haptic_mode();
     void update_quiver_meshes();
     void register_blow(Blow &blow, const bool &flag);
     static FMOD_RESULT voice_callback(FMOD_CHANNEL *channel, FMOD_CHANNEL_CALLBACKTYPE type, void *ud1,
@@ -575,7 +576,11 @@ class Agent
     int attack_dir;                   // 0x01d0 direction of the attack being started
     char pad_1d4[0x1dc - 0x1d4];      // 0x01d4
     int field_1dc;                    // 0x01dc nonzero: an attack release can't be cancelled into a parry
-    char pad_1e0[0x270 - 0x1e0];      // 0x01e0
+    char pad_1e0[0x220 - 0x1e0];      // 0x01e0
+    float field_220;                  // 0x0220 reset to -2e7 when the weapons change
+    char pad_224[0x260 - 0x224];      // 0x0224
+    float field_260;                  // 0x0260 reset to -2e7 when the weapons change
+    char pad_264[0x270 - 0x264];      // 0x0264
     int defend_timer_type;            // 0x0270 rgl_cur_msec index
     unsigned long defend_msec;        // 0x0278 when the current defend direction was chosen
     int attack_timer_type;            // 0x0280 rgl_cur_msec index

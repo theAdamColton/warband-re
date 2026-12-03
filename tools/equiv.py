@@ -64,6 +64,8 @@ from unicorn.x86_const import (
     UC_X86_REG_FS_BASE,
     UC_X86_REG_R8,
     UC_X86_REG_R9,
+    UC_X86_REG_R10,
+    UC_X86_REG_R11,
     UC_X86_REG_R12,
     UC_X86_REG_R13,
     UC_X86_REG_R14,
@@ -85,6 +87,14 @@ from unicorn.x86_const import (
     UC_X86_REG_XMM5,
     UC_X86_REG_XMM6,
     UC_X86_REG_XMM7,
+    UC_X86_REG_XMM8,
+    UC_X86_REG_XMM9,
+    UC_X86_REG_XMM10,
+    UC_X86_REG_XMM11,
+    UC_X86_REG_XMM12,
+    UC_X86_REG_XMM13,
+    UC_X86_REG_XMM14,
+    UC_X86_REG_XMM15,
 )
 
 _TOOLS_DIR = str(Path(__file__).resolve().parent)
@@ -138,6 +148,19 @@ CALLEE_SAVED = [
     UC_X86_REG_R14,
     UC_X86_REG_R15,
 ]
+SCRATCH_GPRS = [UC_X86_REG_RAX, UC_X86_REG_R10, UC_X86_REG_R11]
+SCRATCH_XMMS = [
+    UC_X86_REG_XMM8,
+    UC_X86_REG_XMM9,
+    UC_X86_REG_XMM10,
+    UC_X86_REG_XMM11,
+    UC_X86_REG_XMM12,
+    UC_X86_REG_XMM13,
+    UC_X86_REG_XMM14,
+    UC_X86_REG_XMM15,
+]
+CALLER_SAVED_GPRS = [*GPR_ARGS, UC_X86_REG_R10, UC_X86_REG_R11]
+CALLER_SAVED_XMMS = [*XMM_ARGS[1:], *SCRATCH_XMMS]
 
 # Memory range where writes are considered observable side effects (exe data/bss + heap)
 OBS_LO = 0x0140_0000
@@ -986,6 +1009,7 @@ class Sandbox:
         self._mem_ov: dict[int, bytes] = {}  # addr -> override bytes (applied lazily on page fill too!)
         self._mem_ov_pages: dict[int, list[tuple[int, bytes]]] = {}
         self._call_ret_ov: dict[int, int] = {}  # call_idx -> forced return value (rax & xmm0)
+        self._uninit_poison: int | None = None
         self._resume_rip: int | None = None
         self._in_call_trap = False
 
@@ -1197,6 +1221,15 @@ class Sandbox:
 
         self.mu.reg_write(UC_X86_REG_RAX, ret_i)
         self.mu.reg_write(UC_X86_REG_XMM0, ret_f_bits)
+        # During uninit-taint poison runs, clobber caller-saved regs per SysV ABI so
+        # post-call reads of uninitialized registers (e.g. rglVec3::w) stay tainted.
+        if self._uninit_poison is not None:
+            p64 = int.from_bytes(bytes([self._uninit_poison & 0xFF]) * 8, "little")
+            p128 = (p64 << 64) | p64
+            for r in CALLER_SAVED_GPRS:
+                self.mu.reg_write(r, p64)
+            for r in CALLER_SAVED_XMMS:
+                self.mu.reg_write(r, p128)
 
         self.mu.reg_write(UC_X86_REG_RSP, rsp + 8)
         if ret_pc == RET_ADDR:
@@ -1300,6 +1333,8 @@ class Sandbox:
         mem_overrides: dict[int, bytes] | None = None,
         call_ret_overrides: dict[int, int] | None = None,
         trace_reads: bool = False,
+        uninit_poison: int | None = None,
+        live_arg_regs: frozenset[int] | None = None,
     ) -> RunTrace:
         mu = self.mu
         self._seed = seed
@@ -1314,6 +1349,7 @@ class Sandbox:
         self._reads = []
         self._reads_seen = set()
         self._call_ret_ov = call_ret_overrides or {}
+        self._uninit_poison = uninit_poison
         self._mem_ov = mem_overrides or {}
         ov_pages: dict[int, list[tuple[int, bytes]]] = {}
         for a, b in self._mem_ov.items():
@@ -1337,23 +1373,47 @@ class Sandbox:
         for p in self._run_pages:
             mu.mem_write(p, self._fill_page(p))
 
-        # Reset stack top (only top 2 pages need zeroing for cleanliness)
-        mu.mem_write(STACK_TOP - 2 * PAGE, b"\x00" * (2 * PAGE))
+        # Reset stack top (only top 2 pages need initialization)
+        stack_fill = bytes([uninit_poison & 0xFF]) if uninit_poison is not None else b"\x00"
+        mu.mem_write(STACK_TOP - 2 * PAGE, stack_fill * (2 * PAGE))
         rsp = STACK_TOP - 8
         mu.mem_write(rsp, struct.pack("<Q", RET_ADDR))
         mu.reg_write(UC_X86_REG_RSP, rsp)
         mu.reg_write(UC_X86_REG_FS_BASE, FS_BASE)
 
-        # Sentinel callee-saved regs so we verify ABI preservation
-        for idx, r in enumerate(CALLEE_SAVED):
-            mu.reg_write(r, 0xCAFE_0000_0000_0000 + idx)
-
-        # Clear/set argument registers
-        mu.reg_write(UC_X86_REG_RAX, 0)
-        for r in GPR_ARGS:
-            mu.reg_write(r, regs.get(r, 0))
-        for r in XMM_ARGS:
-            mu.reg_write(r, regs.get(r, 0))
+        # Sentinel callee-saved regs so we verify ABI preservation (keep upper 32 bits zero on
+        # normal runs so GCC's `and reg, 0xffffffff00000000` on uninit float padding stays quiet,
+        # and flip all bytes during poison runs to taint-detect uninitialized reads).
+        if uninit_poison is not None:
+            p64 = int.from_bytes(stack_fill * 8, "little")
+            p128 = (p64 << 64) | p64
+            for idx, r in enumerate(CALLEE_SAVED):
+                mu.reg_write(r, (p64 & ~0xFFFF) | (0x5A00 + idx))
+            for r in SCRATCH_GPRS:
+                mu.reg_write(r, p64)
+            for r in SCRATCH_XMMS:
+                mu.reg_write(r, p128)
+            for r in GPR_ARGS:
+                if live_arg_regs is None or r in live_arg_regs:
+                    mu.reg_write(r, regs.get(r, 0))
+                else:
+                    mu.reg_write(r, p64)
+            for r in XMM_ARGS:
+                if live_arg_regs is None or r in live_arg_regs:
+                    mu.reg_write(r, regs.get(r, 0))
+                else:
+                    mu.reg_write(r, p128)
+        else:
+            for idx, r in enumerate(CALLEE_SAVED):
+                mu.reg_write(r, 0x0000_0000_CAFE_0000 + idx)
+            for r in SCRATCH_GPRS:
+                mu.reg_write(r, 0)
+            for r in SCRATCH_XMMS:
+                mu.reg_write(r, 0)
+            for r in GPR_ARGS:
+                mu.reg_write(r, regs.get(r, 0))
+            for r in XMM_ARGS:
+                mu.reg_write(r, regs.get(r, 0))
 
         if trace_reads:
             self._read_hook = mu.hook_add(UC_HOOK_MEM_READ, self._on_mem_read, begin=self._obs_lo, end=OBS_HI)
@@ -1593,6 +1653,7 @@ def _compare_traces(
     tgt: compare.Target,
     rk: str,
     ours_writes_i8: bool = False,
+    target_poison: RunTrace | None = None,
 ) -> str | None:
     if tr_t.stop.startswith("err:") or tr_o.stop.startswith("err:"):
         return f"run #{idx} ({case.label}): emulator error: target={tr_t.stop} vs ours={tr_o.stop}"
@@ -1647,14 +1708,26 @@ def _compare_traces(
             f"run #{idx} ({case.label}): written pages differ: "
             f"target_only={[hex(p) for p in only_t[:4]]} ours_only={[hex(p) for p in only_o[:4]]}"
         )
+    poison_valid = (
+        target_poison is not None
+        and target_poison.stop == tr_t.stop
+        and len(target_poison.calls) == len(tr_t.calls)
+        and all(_calls_equal(ct, cp) for ct, cp in zip(tr_t.calls, target_poison.calls, strict=True))
+        and target_poison.dirty_pages.keys() == tr_t.dirty_pages.keys()
+    )
     for p, bt in tr_t.dirty_pages.items():
         bo = tr_o.dirty_pages[p]
         if bt != bo:
-            off = next(k for k in range(PAGE) if bt[k] != bo[k])
-            return (
-                f"run #{idx} ({case.label}): memory write differs at {p + off:#x}: "
-                f"target={bt[off : off + 8].hex()} vs ours={bo[off : off + 8].hex()}"
+            bt_p = target_poison.dirty_pages[p] if poison_valid and target_poison is not None else None
+            off = next(
+                (k for k in range(PAGE) if bt[k] != bo[k] and (bt_p is None or bt[k] == bt_p[k])),
+                None,
             )
+            if off is not None:
+                return (
+                    f"run #{idx} ({case.label}): memory write differs at {p + off:#x}: "
+                    f"target={bt[off : off + 8].hex()} vs ours={bo[off : off + 8].hex()}"
+                )
     # Return value & ABI preservation on normal return
     if tr_t.stop == "ret":
         ret_match = tr_t.ret_val == tr_o.ret_val
@@ -1728,6 +1801,7 @@ def _check_equiv_once(
     rk = ret_kind or inferred_rk
     res.ret_kind = rk
     arg_specs = syms.arg_specs(addr)
+    live_arg_regs = frozenset(sp.reg for sp in arg_specs) if arg_specs is not None else None
     all_ints = sorted(set(t_ints) | set(o_ints))
     all_floats = sorted(set(t_floats) | set(o_floats))
 
@@ -1890,6 +1964,25 @@ def _check_equiv_once(
         res.runs = idx
 
         err = _compare_traces(idx - 1, case, tr_t, tr_o, tgt, rk, ours_writes_i8)
+        if err is not None and "memory write differs at " in err and tr_t.stop == "ret":
+            # Only on a memory-write diff: re-run target with poisoned uninitialized ABI state
+            # (stack, non-arg regs, callee-saved regs, post-call scratch). Any byte where target
+            # itself changes between 0x00 and 0xA5 is proven uninitialized (e.g. rglVec3::w padding).
+            tr_t_p = sb_t.run(
+                seed=case.seed,
+                mode=case.mode,
+                use_real_data=case.use_real_data,
+                regs=case.regs,
+                int_pool=all_ints,
+                float_pool=all_floats,
+                ret_kind=rk,
+                mem_overrides=case.mem_ov,
+                call_ret_overrides=case.call_ret_ov,
+                trace_reads=False,
+                uninit_poison=0xA5,
+                live_arg_regs=live_arg_regs,
+            )
+            err = _compare_traces(idx - 1, case, tr_t, tr_o, tgt, rk, ours_writes_i8, target_poison=tr_t_p)
         if err is not None:
             res.status = "DIFF"
             res.problems.append(err)

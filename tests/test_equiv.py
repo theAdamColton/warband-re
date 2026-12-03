@@ -471,3 +471,124 @@ def test_libm_c_sigs_use_xmm_regs():
         equiv.ArgSpec("ptr", equiv.GPR_ARGS[0], is_cstr=False),
         equiv.ArgSpec("ptr", equiv.GPR_ARGS[1], is_cstr=False),
     ]
+
+
+def test_uninit_padding_memory_write_poison_check():
+    class _FakeTarget:
+        def name_at(self, addr: int) -> str:
+            return f"sub_{addr:x}"
+
+    def _tr(page_bytes: bytes, stop: str = "ret"):
+        return equiv.RunTrace(
+            stop=stop,
+            ret_val=0,
+            calls=[],
+            dirty_pages={0x30000000: page_bytes},
+            callee_saved=(),
+            blocks=set(),
+            reads=[],
+        )
+
+    tgt = cast(Any, _FakeTarget())
+    case = equiv._Case(
+        seed=1, mode="rand", use_real_data=True, regs={}, mem_ov={}, call_ret_ov={}, label="uninit"
+    )
+    base = bytearray(equiv.PAGE)
+    base[0:12] = b"\x00\x00\x80\x3f" * 3  # defined x, y, z = 1.0f
+    base[12:16] = b"\x00\x00\x00\x00"  # uninitialized w in target (normal run)
+
+    poison = bytearray(base)
+    poison[12:16] = b"\xa5\xa5\xa5\xa5"  # target w changes under poison -> proven uninit!
+
+    ours_diff_w = bytearray(base)
+    ours_diff_w[12:16] = b"\x00\x00\xfe\xca"  # ours wrote different junk to w
+
+    # Without poison, diff is reported; with poison proving w is uninit in target, it passes!
+    assert equiv._compare_traces(0, case, _tr(bytes(base)), _tr(bytes(ours_diff_w)), tgt, "void") is not None
+    assert (
+        equiv._compare_traces(
+            0, case, _tr(bytes(base)), _tr(bytes(ours_diff_w)), tgt, "void", target_poison=_tr(bytes(poison))
+        )
+        is None
+    )
+
+    # A real bug in defined lane z (bytes 8..11) must STILL be caught even with target_poison!
+    ours_bad_z = bytearray(ours_diff_w)
+    ours_bad_z[8:12] = b"\x00\x00\x00\x40"  # wrong z = 2.0f (first differing byte is 0x3000000a)
+    diff = equiv._compare_traces(
+        0, case, _tr(bytes(base)), _tr(bytes(ours_bad_z)), tgt, "void", target_poison=_tr(bytes(poison))
+    )
+    assert diff is not None and "memory write differs at 0x3000000a" in diff
+
+    # If poison run diverged (e.g. different stop), do not mask the diff
+    diff_div = equiv._compare_traces(
+        0,
+        case,
+        _tr(bytes(base)),
+        _tr(bytes(ours_diff_w)),
+        tgt,
+        "void",
+        target_poison=_tr(bytes(poison), stop="fault:0x0"),
+    )
+    assert diff_div is not None and "memory write differs" in diff_div
+
+
+def test_uninit_vec_w_lane_end_to_end(built):
+    d, _, _, _ = built
+    vec_src = d / "vec_pad.cpp"
+    vec_src.write_text(
+        r"""
+struct Vec4 {
+    union {
+        struct { float x, y, z, w; };
+        float v[4];
+    };
+};
+struct Frame4 {
+    Vec4 s, f, u, o;
+};
+static inline Vec4 xform_v(const Frame4 &m, const Vec4 &p) {
+    Vec4 r;
+    r.z = m.s.z * p.x + m.f.z * p.y + m.u.z * p.z + m.o.z;
+    r.y = m.s.y * p.x + m.f.y * p.y + m.u.y * p.z + m.o.y;
+    r.x = m.s.x * p.x + m.f.x * p.y + m.u.x * p.z + m.o.x;
+#ifdef OURS_DIFF_W
+    r.w = 123.456f;
+#elif defined(OURS_BAD_Z)
+    r.z = 0.0f;
+#endif
+    return r;
+}
+void write_frame(int n, const Frame4 *a, const Frame4 *b, Frame4 *out) {
+    if (n > 8) n = 8;
+    for (int i = 0; i < n; i++) {
+        Frame4 r;
+        r.o = xform_v(a[i], b[i].o);
+        r.s = xform_v(a[i], b[i].s);
+        r.f = xform_v(a[i], b[i].f);
+        r.u = xform_v(a[i], b[i].u);
+        out[i] = r;
+    }
+}
+int main() { return 0; }
+"""
+    )
+    base_o = _compile(d, vec_src, "vec_base")
+    subprocess.run([GXX, "-rdynamic", base_o.name, "-o", "vec_target"], cwd=d, check=True)
+    tgt = compare.Target(d / "vec_target")
+    syms = equiv.SymIndex(tgt, data_dir=None)
+    sym = "_Z11write_frameiPK6Frame4S1_PS_"
+    loc = tgt.locate(sym)
+    assert loc is not None
+
+    # Setting w = 123.456f while target leaves w uninitialized must pass EQUIV
+    obj_ok = _compile(d, vec_src, "vec_ok", ["-DOURS_DIFF_W"])
+    r_ok = equiv.check_equiv(compare.ObjFile(obj_ok).func(sym), tgt, *loc, syms=syms, seed_base=1, seeds_file=None)
+    assert r_ok.status == "EQUIV", equiv.render(r_ok)
+
+    # Corrupting defined lane z must still be caught as DIFF
+    obj_bad = _compile(d, vec_src, "vec_bad", ["-DOURS_BAD_Z"])
+    r_bad = equiv.check_equiv(
+        compare.ObjFile(obj_bad).func(sym), tgt, *loc, syms=syms, seed_base=1, seeds_file=None
+    )
+    assert r_bad.status == "DIFF"

@@ -160,6 +160,13 @@ extern unsigned int vc_rand_seed;
 extern char g_net_flag;
 extern int num_item_kinds;
 extern int num_mob_kinds;
+struct Module_ini_options
+{
+    char pad_0[0x1b8];
+    int field_1b8; // 0x1b8
+};
+extern Module_ini_options module_ini_options;
+
 struct Game_sounds
 {
     char pad_[0x10];
@@ -302,6 +309,8 @@ class Network_manager
     void get_change_class_leader_event(MPL_event &e, int const &a, int const &b);
     void get_add_fall_event(MPL_event &e, int const &a, unsigned int const &b);
     void get_prop_instance_set_position_event(MPL_event &e, int const &a, rglMatrix_frame const &m);
+    void get_make_sound_event(MPL_event &e, int const &a, int const &b, rglVec3 const &v, float const &f,
+                              int const &g);
     void get_make_voice_event(MPL_event &e, int const &a, int const &b, int const &c, rglVec3 const &v,
                               float const &f, int const &g);
     void get_make_module_sound_event(MPL_event &e, int const &a, int const &b, int const &c, rglVec3 const &v,
@@ -742,6 +751,21 @@ void Network_manager::get_particle_system_burst_event(MPL_event &e, int const &a
     buffer.append_int(a, g_cec, g_ce8);
     buffer.append_matrix_frame(m, g_c64, g_c60, g_c5c, g_c58, g_c54, g_c50);
     buffer.append_float(s, 17, g_c30, g_c34);
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_make_sound_event(MPL_event &e, int const &a, int const &b, rglVec3 const &v,
+                                           float const &f, int const &g)
+{
+    e.type = 0x14;
+    e.flag_21c_ = g;
+    Network_buffer buffer;
+    if (module_ini_options.field_1b8)
+        buffer.append_int(0, 1, 0);
+    buffer.append_int(a, nb_e_, g_ce4);
+    buffer.append_int(b, g_ce8, g_cdc);
+    buffer.append_vec3(v, g_cd8, g_cd4, g_cd0);
+    buffer.append_float(f, g_ccc, g_cc8, g_cc4);
     e.append_buffer(buffer);
 }
 

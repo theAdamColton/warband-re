@@ -58,7 +58,9 @@ extern Network_manager network_manager;
 
 struct Multiplayer_data
 {
-    char pad_0[0x158];           // 0x000
+    char pad_0[0xf0];            // 0x000
+    int local_player_no;         // 0x0f0
+    char pad_f4[0x158 - 0xf4];   // 0x0f4
     Network_player players[250]; // 0x158
     char pad_tail[0xfdb5c4 - 0xfdb1a8];
 };
@@ -75,6 +77,9 @@ class Server_network
     void add_auth_code(const int &code);
     bool is_auth_code_valid(const int &code);
     void broadcast_event_to_players_on_map(const MPL_event &event);
+    void broadcast_event_to_players_on_map_with_distance(const MPL_event &event, rglMatrix_frame frame,
+                                                         const float &distance);
+    rglVec3 get_player_position(const int &player_no) const;
     void broadcast_event_to_players_on_map_except_player(const MPL_event &event, const int &except);
     void broadcast_event_to_all_players(const MPL_event &event);
     float get_network_player_priority_multiplier(const int &a, const int &b) const;
@@ -156,6 +161,34 @@ void Server_network::broadcast_event_to_players_on_map(const MPL_event &event)
 {
     for (Network_player *p = network_players; p != network_players + 249; p++)
         p->add_event_to_send(event);
+}
+
+// WBRE_EQUIV _ZN14Server_network47broadcast_event_to_players_on_map_with_distanceERK9MPL_event15rglMatrix_frameRKf: loop index spilled/reloaded instead of kept in ebx, pointer takes ebx instead of ebp (308 vs 310 bytes)
+void Server_network::broadcast_event_to_players_on_map_with_distance(const MPL_event &event,
+                                                                     rglMatrix_frame frame,
+                                                                     const float &distance)
+{
+    float max_dist_sq = distance * distance;
+    int i = 1;
+    Network_player *p = multiplayer_data.players + 1;
+    while (i != 250)
+    {
+        if (p->status == 2 && p->team_chat_state == 1)
+        {
+            rglVec3 pos = get_player_position(i);
+            float dz = frame.o.z - pos.z;
+            float dy = frame.o.y - pos.y;
+            float dx = frame.o.x - pos.x;
+            if (dx * dx + dy * dy + dz * dz <= max_dist_sq && multiplayer_data.local_player_no != i)
+            {
+                MPL_event unused_event;
+                (void)unused_event;
+                p->add_event_to_send(event);
+            }
+        }
+        i++;
+        p++;
+    }
 }
 
 float Server_network::get_network_player_priority_multiplier(const int &a, const int &b) const

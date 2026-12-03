@@ -38,12 +38,13 @@ class Game_window
     }
 
   protected:
-    int m_8;          // 0x08
-    int m_c;          // 0x0c
-    char pad_10[0xc]; // 0x10
-    int m_1c;         // 0x1c
-    rglString m_20;   // 0x20
-    rglString m_b8;   // 0xb8
+    int m_8;        // 0x08
+    int m_c;        // 0x0c
+    char pad_10[8]; // 0x10
+    int m_18;       // 0x18
+    int m_1c;       // 0x1c
+    rglString m_20; // 0x20
+    rglString m_b8; // 0xb8
 };
 
 #endif

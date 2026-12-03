@@ -5,6 +5,7 @@
 #define WBRE_CHARACTER_WINDOW_H
 
 #include "game_window.h"
+#include "game.h"
 #include "rgl_window_manager.h"
 #include "../src/rgl/rgl_scene.h"
 
@@ -26,7 +27,23 @@ class Character_window : public Game_window
         }
     }
 
-    void restore_stats();
+    void restore_stats()
+    {
+        Troop_kind *t = &cur_game->troop_kinds[m_18];
+        t->f2dc = f_8f4;
+        t->f2e0 = f_8f8;
+        int v = f_8fc;
+        t->health = f_8f0;
+        t->f2e4 = v;
+        t->strength = f_8c4;
+        t->agility = f_8c8;
+        t->f298 = f_8cc;
+        t->f29c = f_8d0;
+        for (int i = 0; i < 6; i++)
+            t->skill_levels[i] = f_900[i];
+        for (int i = 0; i < 7; i++)
+            t->f2b8[i] = f_8d4[i];
+    }
 
     ~Character_window() {}
 

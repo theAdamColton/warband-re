@@ -10,11 +10,36 @@
 class Face_generator
 {
   public:
-    char pad_0[0x18];
+    void build_meta_mesh(bool p1, bool p2, rglMeta_mesh *&m1, rglMeta_mesh *&m2, rglMeta_mesh *&m3)
+    {
+        Face_instance *fi = skins + skins_index;
+        weights[fi->num_faces - 1] = 1.0f;
+        int value = variant;
+        if (p1)
+        {
+            tex_buf_entry &tex = fi->textures[material];
+            int *b = (int *)tex.buf_begin;
+            int *e = (int *)tex.buf_end;
+            unsigned long count = (unsigned long)(e - b);
+            unsigned long v = variant;
+            value = b[v % count];
+        }
+        fi->build_meta_mesh(m1, m2, m3, weights, field_4, field_0, material, value, scale_x, scale_y, p2);
+    }
+
+    int field_0;          // 0x00
+    int field_4;          // 0x04
+    int skins_index;      // 0x08
+    int variant;          // 0x0c
+    char pad_10[4];       // 0x10
+    int material;         // 0x14
     Face_instance *skins; // 0x18 begin of the raw array
     Face_instance *end;   // 0x20 one past the last element
     char pad_28[0x30 - 0x28];
     unsigned int num_skins; // 0x30
+    float weights[63];      // 0x34 (63 * 4 = 0xfc, ends at 0x130)
+    float scale_x;          // 0x130
+    float scale_y;          // 0x134
 };
 
 extern Face_generator face_gen;

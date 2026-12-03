@@ -7,6 +7,7 @@
 
 #include "../src/rgl/rgl_io.h"
 #include "rgl_math.h"
+#include <cmath>
 
 class rglQuad
 {
@@ -55,12 +56,46 @@ class rglQuad
 
     void skip_reading(rglIO_Stream &stream);
 
+    // Recomputes the per-edge normals (vertices[5..8]) from the transformed
+    // world vertices and the face normal (vertices[4]).
+    // WBRE_EQUIV _ZN7rglQuad20refresh_edge_normalsEv: identical math; GCC picks a different register
+    // allocation/scheduling (cross component and square-sum order, edge.y-based addressing, +8 bytes)
+    void refresh_edge_normals()
+    {
+        for (int i = 0; i < vertex_count; i++)
+        {
+            const rglVec3 &a = world_vertices[i];
+            const rglVec3 &b = world_vertices[(i + 1) % vertex_count];
+            rglVec3 d;
+            d.z = b.z - a.z;
+            d.y = b.y - a.y;
+            d.x = b.x - a.x;
+            rglVec3 &edge = vertices[5 + i];
+            edge = cross(vertices[4], d);
+            edge.w = edge.x * edge.x + edge.y * edge.y + edge.z * edge.z;
+            if (edge.w > 0.0f)
+            {
+                float inv = 1.0f / sqrtf(edge.w);
+                edge.x *= inv;
+                edge.y *= inv;
+                edge.z *= inv;
+            }
+            else
+            {
+                edge.x = 0.0f;
+                edge.y = 1.0f;
+                edge.z = 0.0f;
+            }
+        }
+    }
+
     int id;        // 0x08
     int flags;     // 0x0c
     int entity_no; // 0x10 index of the scene entity the quad belongs to (-1: terrain)
-    char pad_14[0x90 - 0x14];
-    rglVec3 vertices[9]; // 0x90
-    int vertex_count;    // 0x120
+    char pad_14[0x50 - 0x14];
+    rglVec3 world_vertices[4]; // 0x50 transformed vertices
+    rglVec3 vertices[9];       // 0x90 local vertices, then normal (4), edge normals (5..8)
+    int vertex_count;          // 0x120
 };
 
 #endif

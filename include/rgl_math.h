@@ -39,6 +39,16 @@ inline rglVec3 operator-(const rglVec3 &a, const rglVec3 &b)
     return r;
 }
 
+// Cross product of the x/y/z parts (w left unset).
+inline rglVec3 cross(const rglVec3 &a, const rglVec3 &b)
+{
+    rglVec3 r;
+    r.x = a.y * b.z - a.z * b.y;
+    r.y = a.z * b.x - a.x * b.z;
+    r.z = a.x * b.y - a.y * b.x;
+    return r;
+}
+
 // Component-wise sum of the x/y/z parts (w left unset).
 inline rglVec3 operator+(const rglVec3 &a, const rglVec3 &b)
 {

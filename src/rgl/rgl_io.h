@@ -504,7 +504,16 @@ class rglIO_text_stream : public rglIO_Stream
 
     rglIO_text_stream &operator<<(unsigned char const &);
     rglIO_text_stream &operator<<(int const &);
-    rglIO_text_stream &operator<<(unsigned int const &);
+    rglIO_text_stream &operator<<(unsigned int const &v)
+    {
+        char buffer[0x80];
+        sprintf(buffer, "%d", v);
+        m_b.append(rglString(buffer));
+        m_b.append(rglString(" "));
+        if (m_auto_flush)
+            flush();
+        return *this;
+    }
     rglIO_text_stream &operator<<(unsigned long const &);
     rglIO_text_stream &operator<<(long long const &);
     rglIO_text_stream &operator<<(unsigned long long const &);
@@ -559,7 +568,28 @@ class rglIO_text_stream : public rglIO_Stream
     rglIO_text_stream &operator>>(int &);
     rglIO_text_stream &operator>>(long long &);
     rglIO_text_stream &operator>>(unsigned int &);
-    rglIO_text_stream &operator>>(unsigned long long &);
+    rglIO_text_stream &operator>>(unsigned long long &v)
+    {
+        check_has_tokens();
+        char buffer[0x2000];
+        int count;
+        m_b.next_token(buffer, count);
+        v = 0;
+        int i = count - 1;
+        if (i >= 0)
+        {
+            long long multiplier = 1;
+            long long result = 0;
+            do
+            {
+                result += (long long)(buffer[i] - '0') * multiplier;
+                multiplier *= 10;
+                i--;
+            } while (i != -1);
+            v = (unsigned long long)result;
+        }
+        return *this;
+    }
     rglIO_text_stream &operator>>(bool &v)
     {
         check_has_tokens();

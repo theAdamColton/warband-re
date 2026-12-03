@@ -341,3 +341,12 @@ void rglSound_manager::reset()
     }
     cs.leave(true);
 }
+
+rglSound_manager rgl_sound_manager;
+
+// WBRE_WIP _ZN16rglSound_manager16channel_callbackEP12FMOD_CHANNEL25FMOD_CHANNEL_CALLBACKTYPEPvS3_: GCC reorganizes cold path (type==0 block) to function end; target keeps it inline
+FMOD_RESULT rglSound_manager::channel_callback(FMOD_CHANNEL *channel, FMOD_CHANNEL_CALLBACKTYPE type,
+                                               void *userdata, void *userdata2)
+{
+    return 0;
+}

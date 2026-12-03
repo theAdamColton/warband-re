@@ -16,6 +16,8 @@ class rglMaterial;
 class rglString;
 class rglIO_text_stream;
 class rglOpenGL_effect;
+class rglSkeleton_model;
+class rglShader;
 
 class rglResource_manager
 {
@@ -89,6 +91,9 @@ class rglResource_manager
         return m_ui_font_background_material;
     }
 
+    rglSkeleton_model *get_skeleton_model(rglString const &name);
+    rglShader *get_working_shader(rglString const &name);
+
   private:
     void update_material_shaders();
     void process_stream(rglString const &name, int flag, bool b);
@@ -101,10 +106,10 @@ class rglResource_manager
     std::vector<rglTexture *> m_rt_textures;            // 0x478 (24 bytes, ends 0x490)
     std::vector<rglTexture *> m_render_target_textures; // 0x490 (24 bytes, ends 0x4a8)
     std::vector<void *> m_shader_objects;               // 0x4a8 (24 bytes, ends 0x4c0)
-    char pad_4c0[0x4d8 - 0x4c0];                        // 0x4c0
+    std::vector<rglMaterial *> m_at_0x4c0;              // 0x4c0 (24 bytes, ends 0x4d8)
     std::vector<rglMaterial *> m_materials;             // 0x4d8
     std::vector<void *> m_bodies;                       // 0x4f0 (24 bytes, ends 0x508)
-    char pad_508[0x520 - 0x508];                        // 0x508
+    std::vector<rglSkeleton_model *> m_skeleton_models; // 0x508 (24 bytes, ends 0x520)
     std::vector<void *> m_skeleton_anims;               // 0x520 (24 bytes, ends 0x538)
     std::vector<rglTexture *> m_ondemand_textures;      // 0x538 (24 bytes, ends 0x550)
     char pad_550[0x580 - 0x550];                        // 0x550

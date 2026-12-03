@@ -327,3 +327,23 @@ void *rglResource_manager::get_skeleton_anim(rglString const &name)
 {
     return 0;
 }
+
+void rglResource_manager::update_material_shaders()
+{
+    for (auto it = m_materials.begin(); it != m_materials.end(); ++it)
+    {
+        rglMaterial *m = *it;
+        m->shader = rgl_rm.get_working_shader(m->m_at_0xb8);
+    }
+    for (auto it2 = m_at_0x4c0.begin(); it2 != m_at_0x4c0.end(); ++it2)
+    {
+        rglMaterial *m = *it2;
+        m->shader = rgl_rm.get_working_shader(m->m_at_0xb8);
+    }
+}
+
+// WBRE_WIP _ZN19rglResource_manager18get_skeleton_modelERK9rglString: register allocation and loop restructuring differ (target: r13=this rbp=name, no initial jmp; ours: r13=name r12=this, jmp to end-check)
+rglSkeleton_model *rglResource_manager::get_skeleton_model(rglString const &name)
+{
+    return 0;
+}

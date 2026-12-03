@@ -1680,6 +1680,79 @@ int Agent::get_attack_dir(int hand) const
     return primary;
 }
 
+// Picks the agent to fight in melee from the nearby-agent cache: closer is
+// better (less so on horseback), ranged-weapon wielders get 1.5x, riders
+// 0.85x, and agents already busy with attackers are less attractive, with
+// up to 20% random variation. AI agents in state 15 are strongly penalised.
+// Without any cached candidate the nearest live human enemy is returned.
+// WBRE_EQUIV _ZN5Agent19select_melee_targetEv: register allocation and loop layout differ
+int Agent::select_melee_target()
+{
+    int selected = -1;
+    float best = -100.0f;
+    for (int i = 0; i < num_ai_cache; i++)
+    {
+        int agent_no = ai_cache[i].agent_no;
+        const Agent &other = cur_mission->agents[agent_no];
+        if (other.status != 1)
+            continue;
+        rglVec3 d = other.position - position;
+        float dist = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
+        float rating;
+        if (horse_agent_no < 0)
+        {
+            rating = 100.0f / (dist + 0.5f);
+            rating = rating < 100.0f ? rating : 100.0f;
+        }
+        else
+        {
+            rating = 100.0 / (dist + 20.0);
+            rating = rating < 100.0f ? rating : 100.0f;
+        }
+        Item weapon = cur_mission->agents[agent_no].get_weapon_item(0);
+        if (weapon.item_id >= 0)
+        {
+            unsigned char kind = item_kinds[weapon.item_id].properties & 0xff;
+            if ((unsigned char)(kind - 8) < 3 || (unsigned char)(kind - 16) < 2)
+                rating *= 1.5f;
+        }
+        const Agent &target = cur_mission->agents[ai_cache[i].agent_no];
+        if (target.horse_agent_no != -1)
+            rating *= 0.85f;
+        if (target.controller == 1 && target.ai_state == 15)
+        {
+            int n = target.num_attackers + 1;
+            rating *= 1.0f / ((float)(n * n) + 4.0f);
+            if (horse_agent_no == -1 || target.horse_agent_no != -1)
+                rating *= 0.05f;
+        }
+        else
+            rating *= 1.0f / ((float)target.num_attackers + 4.0f);
+        rating *= (float)(vc_rand() % 15817) / 15817.0f * 0.2f + 1.0f;
+        if (rating <= best)
+            continue;
+        best = rating;
+        selected = ai_cache[i].agent_no;
+    }
+    if (selected >= 0)
+        return selected;
+    float best_dist2 = 1e9f;
+    for (int i = cur_mission->agents.first(); i < cur_mission->agents.num; cur_mission->agents.next(i))
+    {
+        Agent &other = cur_mission->agents[i];
+        if (other.status != 1 || other.type != 0 || i == no || !is_enemy(other))
+            continue;
+        rglVec3 d = other.position - position;
+        float dist2 = d.x * d.x + d.y * d.y + d.z * d.z;
+        if (dist2 < best_dist2)
+        {
+            best_dist2 = dist2;
+            selected = i;
+        }
+    }
+    return selected;
+}
+
 // Hand mode for the walk/stand animations, from the item in hand 0: 0 if
 // none; 2 for item type 4 with hand 1 empty; for types 9 and 17, 1 if
 // capabilities bits 36..38 are set, else 2; for types 2..4, 3 if property

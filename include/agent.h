@@ -201,6 +201,7 @@ class Agent
     int get_defend_movement_flag(const int &block_mode) const;
     int player_attack_dir(int enemy) const;
     int get_attack_dir(int hand) const;
+    int select_melee_target();
     void set_wielded_item(const int &hand, const int &slot);
     void update_weapons();
     void sheath_weapons();

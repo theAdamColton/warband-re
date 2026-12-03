@@ -11,6 +11,45 @@ class rglSimple_button : public rglButton_base
   public:
     ~rglSimple_button() {}
 
+    virtual void render(rglRender_context *ctx, float &time, const rglVec2 &a, const rglVec2 &b)
+    {
+        if (!(flags_31c & 1))
+        {
+            if (!field_318)
+            {
+                state_314 = 1;
+                mesh_flags[4] = true;
+                mesh_flags[5] = false;
+                mesh_flags[3] = false;
+            }
+            else
+            {
+                state_314 = 0;
+                mesh_flags[4] = false;
+                mesh_flags[3] = true;
+                mesh_flags[5] = false;
+            }
+        }
+        else
+        {
+            if (!value_i)
+            {
+                state_314 = 1;
+                mesh_flags[4] = true;
+                mesh_flags[5] = false;
+                mesh_flags[3] = false;
+            }
+            else
+            {
+                state_314 = 0;
+                mesh_flags[4] = false;
+                mesh_flags[3] = true;
+                mesh_flags[5] = false;
+            }
+        }
+        rglWidget_base::render(ctx, time, a, b);
+    }
+
     virtual int get_type()
     {
         return 1;
@@ -60,8 +99,9 @@ class rglSimple_button : public rglButton_base
     }
 
   private:
-    char pad_314[4];        // 0x314
-    bool field_318;         // 0x318
+    int state_314;  // 0x314
+    bool field_318; // 0x318
+    char pad_319[3];
     unsigned int flags_31c; // 0x31c
 };
 

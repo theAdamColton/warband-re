@@ -72,7 +72,7 @@ struct rglShader_stage
 class rglShader : public rglResource
 {
   public:
-    virtual ~rglShader();
+    inline ~rglShader() {}
     virtual int resource_type()
     {
         return 4;

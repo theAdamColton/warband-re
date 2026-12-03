@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "rgl_container_widget.h"
+#include "rgl_widget.h"
 
 class rglCombo_label_widget : public rglContainer_widget
 {
@@ -16,9 +17,16 @@ class rglCombo_label_widget : public rglContainer_widget
     {
         return 0xe;
     }
+    virtual void clear_items()
+    {
+        m_items.clear();
+        f_300 = 0;
+        value_i = 0;
+    }
 
   private:
-    char pad_3c8[0x3e8 - 0x3c8];    // 0x3c8
+    char pad_3c8[0x3e0 - 0x3c8];    // 0x3c8
+    rglWidget_base *m_label;        // 0x3e0
     std::vector<rglString> m_items; // 0x3e8
 };
 

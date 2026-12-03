@@ -50,9 +50,10 @@ struct rglVertex_group
         if (ptr)
             delete ptr;
     }
-    char pad_0[8];            // 0x00
-    void *ptr;                // 0x08
-    char pad_10[0x20 - 0x10]; // 0x10
+    char pad_0[8];  // 0x00
+    char *ptr;      // 0x08
+    char *f_10;     // 0x10
+    char pad_18[8]; // 0x18
 }; // 32
 
 struct rglMesh_deform
@@ -170,6 +171,8 @@ class rglMesh : public rglResource
     void set_base_mesh(rglMesh *m);
     void check_deform_to_time();
     void ensure_local();
+    void set_mesh_render_state() const;
+    int get_unique_allocated_size();
     int render(rglRender_context *ctx, rglMatrix_frame const &frame);
     void rescale_mesh_2d_repeat_x(const rglVec2 &a, const rglVec2 &b, const float &scale, const int &flag);
     // Both defined inline in their own headers (rgl_mesh_ctor.h,

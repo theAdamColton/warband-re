@@ -2,6 +2,7 @@
 
 #include "rgl_entity.h"
 
+#include "rgl_graphics_context.h"
 #include "rgl_render_context.h"
 
 // WBRE_WIP _ZN7rglMeshD1Ev: 857B complex destructor (frees vectors, deletes lights/buffers, destroys rglString members)
@@ -19,6 +20,18 @@ extern void wbre_mesh_render_body(rglMesh *mesh, rglRender_context *ctx, rglMatr
 void rglMesh::set_base_mesh(rglMesh *m)
 {
     base_mesh = m;
+}
+
+void rglMesh::set_mesh_render_state() const
+{
+    rglAlpha_blend_mode mode;
+    if (f_160)
+        mode = rglAlpha_blend_normal;
+    else if ((material->flags & 0x700) == 0x700)
+        mode = (color & 0xff000000) != 0xff000000 ? rglAlpha_blend_normal : rglAlpha_blend_opaque;
+    else
+        mode = (rglAlpha_blend_mode)((material->flags & 0x700) >> 8);
+    rgl_gc.set_alpha_blend_mode(mode);
 }
 
 rglMesh::~rglMesh() {}

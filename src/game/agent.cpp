@@ -4592,6 +4592,52 @@ void Agent::update_weapons()
     attack_msec = rgl_cur_msec[attack_timer_type];
 }
 
+// WBRE_EQUIV _ZN5Agent33set_item_alternative_usage_clientERKiS1_: register allocation and block order differ
+// Network update of a weapon slot's alternative usage; when it changes the
+// wielded weapon kind, refreshes meshes and switches the upper-body stance.
+void Agent::set_item_alternative_usage_client(const int &slot, const int &value)
+{
+    int old_item = get_weapon_item(0).item_id;
+    alternate_mode[slot] = value;
+    if (!input || slot != wielded[0])
+        return;
+    if (old_item == get_weapon_item(0).item_id)
+        return;
+    refresh_meshes_and_encumbrance();
+    update_weapons();
+    int player = cur_mission->player_agent_no;
+    if (no == player && player >= 0)
+    {
+        cur_mission->agents[player].update_weapon_meshes();
+        if (cur_game->field_14174)
+            cur_mission->agents[cur_mission->player_agent_no].hide_head();
+        else
+            cur_mission->agents[cur_mission->player_agent_no].show_head();
+    }
+    int channel;
+    int action;
+    if (item_kinds[get_weapon_item(0).item_id].properties & 0x200000000000ULL)
+    {
+        agent_class = 0;
+        action = (action_slot[1].action_id & 0xfff) == 0x3c ? -0x3c : -0xc;
+        channel = 1;
+        set_action_channel(channel, action);
+        action = (item_kinds[get_weapon_item(0).item_id].capabilities & 0x7000000000ULL) ? 0x1ee : 0x1d0;
+    }
+    else
+    {
+        if (!(item_kinds[old_item].properties & 0x200000000000ULL))
+            return;
+        agent_class = 0;
+        action = (action_slot[1].action_id & 0xfff) == 0x3c ? -0x3c : -0xc;
+        channel = 1;
+        set_action_channel(channel, action);
+        action = (item_kinds[get_weapon_item(0).item_id].capabilities & 0x7000000000ULL) ? 0x1ef : 0x1d1;
+    }
+    channel = 1;
+    set_action_channel(channel, action);
+}
+
 // WBRE_EQUIV _ZN5Agent27update_weapons_if_necessaryEPKi: the client-side flag switches are if-chains here (jump tables in the target) and agent_flags is or'd as a qword; loop registers differ
 // Switches the wielded slots to want[0] (right hand) and want[1] (left hand)
 // if they differ. A multiplayer client only flags the change for the server.

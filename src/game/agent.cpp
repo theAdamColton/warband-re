@@ -9,6 +9,7 @@
 #include "../../include/mission.h"
 #include "../../include/mob_kind.h"
 #include "../../include/rgl_random.h"
+#include "../rgl/rgl_capsule.h"
 #include "../rgl/rgl_entity.h"
 #include "../rgl/rgl_physics_manager.h"
 #include "../rgl/rgl_scene.h"
@@ -4744,6 +4745,72 @@ void Agent::set_item_flags_aux(const int &slot, const int &flags)
 // WBRE_EQUIV _ZN5Agent20check_update_weaponsEv: written as a loop over the four slots; the target unrolls it with the motion-blur reset duplicated
 // Applies the pending weapon requests in agent_flags: bit 9 / 10 empty the
 // right / left hand, bits 5..8 wield weapon slot 0..3 in its hand.
+// WBRE_EQUIV _ZN5Agent24get_quick_body_obj_spaceER10rglCapsule: register allocation and block layout differ
+// Fills the quick collision capsule in the agent's object space: the torso for
+// humans (between the spine and head bones when the skeleton is posed), the
+// barrel for horses. A capsule that should not collide is parked far below.
+void Agent::get_quick_body_obj_space(rglCapsule &cap)
+{
+    rglVec3 a, b;
+    float r;
+    float s = height_scale;
+    if (type == 0)
+    {
+        rglVec3 base, delta, lo, hi;
+        base.x = 0.0f;
+        base.y = 0.0f;
+        base.z = horse_agent_no == -1 ? 0.95f : 1.5f;
+        delta.x = position_delta[0];
+        delta.y = position_delta[1];
+        delta.z = position_delta[2];
+        rglVec3 p = base * s - delta;
+        lo.x = 0.0f;
+        lo.y = 0.0f;
+        lo.z = -0.2f;
+        hi.x = 0.0f;
+        hi.y = 0.0f;
+        hi.z = 0.5f;
+        a = p + lo * s;
+        b = p + hi * s;
+        if (input != 0 && (action_slot[0].action_id & 0x800000))
+        {
+            rglBone *bones = input->skeleton->bones;
+            a = (bones[2].frame.o + bones[5].frame.o) * 0.5f;
+            b = bones[9].frame.o;
+        }
+        r = field_92e8 ? 0.25f : 0.37f;
+        if (field_9384 != 2)
+        {
+            r = 0.0f;
+            a.z = -1000.0f;
+            b.z = -1000.1f;
+        }
+    }
+    else
+    {
+        rglVec3 lo, hi;
+        lo.x = 0.0f;
+        lo.y = -0.3f;
+        lo.z = 1.05f;
+        hi.x = 0.0f;
+        hi.y = 0.67f;
+        hi.z = 1.15f;
+        a = lo * s;
+        b = hi * s;
+        r = field_92e8 ? 0.25f : 0.4f;
+        if (type == 1 && status != 1)
+        {
+            r = 0.0f;
+            a.z = -1000.0f;
+            b.z = -1000.1f;
+        }
+    }
+    cap.radius = r;
+    cap.world_a = a;
+    cap.world_b = b;
+    cap.refresh_min_max();
+}
+
 void Agent::check_update_weapons()
 {
     bool changed = false;

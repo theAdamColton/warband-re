@@ -262,6 +262,7 @@ class Agent
     void throw_kick();
     void reset_sword_motion_blur();
     void check_update_weapons();
+    void get_quick_body_obj_space(rglCapsule &cap);
     // Classify an attack action id: which is 0 or 1 within its action pair (-1
     // for a non-attack action), type is the attack class 1..3 (0 if none).
     static void get_attack_action_info(const int &action, int &which, int &type)

@@ -462,6 +462,8 @@ class rglInput_binary_file_stream_no_cache : public rglIO_Input_binary_file_stre
 class rglIO_text_stream : public rglIO_Stream
 {
   public:
+    ~rglIO_text_stream() {}
+
     void check_has_tokens()
     {
         if (!m_b.has_more_tokens())

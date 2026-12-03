@@ -136,3 +136,32 @@ bool Basic_game::is_valid_password(const rglString &name)
     }
     return true;
 }
+
+FILE *Basic_game::open_personal_common_file(char *a, char *b)
+{
+    char home[260];
+    __strcpy_chk(home, getenv("HOME"), 260);
+
+    char base[260];
+    rgl_snprintf(base, sizeof(base), "%s/%s", home, ".mbwarband");
+
+    char path[260];
+    __strcpy_chk(path, home, 260);
+
+    char mkdir_buf[260] = "";
+    const char *sep = "/";
+    char *token = strtok(path, sep);
+    while (token)
+    {
+        __strcat_chk(mkdir_buf, sep, 260);
+        __strcat_chk(mkdir_buf, token, 260);
+        mkdir(mkdir_buf, 0777);
+        (void)strerror(errno);
+        token = strtok(NULL, sep);
+    }
+
+    rgl_snprintf(base, sizeof(base), "%s/%s/%s", home, ".mbwarband", a);
+    FILE *f = fcaseopen(base, b);
+    (void)strerror(errno);
+    return f;
+}

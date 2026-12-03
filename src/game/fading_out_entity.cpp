@@ -6,6 +6,8 @@
 #include "../../include/mission.h"
 #include "fading_out_entity.h"
 
+template rglStable_vector<Fading_out_entity>::~rglStable_vector();
+
 void Fading_out_entity::remove_from_scene()
 {
     cur_mission->scene->do_remove(entity->m_index);

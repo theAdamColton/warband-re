@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <new>
 
 #include "../../include/rgl_math.h"
 #include "rgl_snprintf.h"
@@ -381,6 +382,18 @@ class rglInput_binary_file_stream_no_cache : public rglIO_Input_binary_file_stre
 
     rglInput_binary_file_stream_no_cache &operator>>(rglStream_manip const &)
     {
+        return *this;
+    }
+
+    rglInput_binary_file_stream_no_cache &operator>>(rglString &s)
+    {
+        int n;
+        *this >> n;
+        char *buf = (char *)operator new[](n + 1);
+        fread(buf, 1, n, m_file);
+        buf[n] = 0;
+        s = buf;
+        operator delete(buf);
         return *this;
     }
 

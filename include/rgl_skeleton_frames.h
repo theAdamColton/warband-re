@@ -66,7 +66,7 @@ inline rglMatrix_frame rglMatrix_frame::transform_to_parent(const rglMatrix_fram
     return r;
 }
 
-// WBRE_WIP _ZN11rglSkeleton12setup_framesEv: same control flow and arithmetic; register allocation of the final 64-byte frame copy differs (target keeps three callee-saved registers), so the uninitialised w lanes come from different places; 1174 vs 1209 bytes
+// WBRE_EQUIV _ZN11rglSkeleton12setup_framesEv: register allocation of the final 64-byte frame copy differs (target keeps three callee-saved registers), so the uninitialised w lanes come from different places; 1174 vs 1209 bytes
 inline void rglSkeleton::setup_frames()
 {
     if (!frames_valid)

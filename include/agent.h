@@ -230,6 +230,66 @@ class Agent
             return;
         }
     }
+    // Map an attack action (which == 1 in get_attack_action_info) to the
+    // corresponding blocked reaction action.
+    static int get_attack_blocked_action(int action)
+    {
+        switch (action)
+        {
+        case 201:
+            return 203;
+        case 206:
+            return 208;
+        case 211:
+            return 213;
+        case 216:
+            return 218;
+        case 221:
+            return 223;
+        case 226:
+            return 228;
+        case 231:
+            return 233;
+        case 236:
+            return 238;
+        case 241:
+            return 243;
+        case 246:
+            return 248;
+        case 251:
+            return 253;
+        case 256:
+            return 258;
+        case 261:
+            return 263;
+        case 266:
+            return 268;
+        case 271:
+            return 273;
+        case 276:
+            return 278;
+        case 281:
+            return 283;
+        case 286:
+            return 288;
+        case 291:
+            return 293;
+        case 296:
+            return 298;
+        case 301:
+            return 303;
+        case 306:
+            return 308;
+        case 479:
+            return 482;
+        case 485:
+            return 488;
+        case 490:
+            return 493;
+        default:
+            return -1;
+        }
+    }
     void check_cheer();
     float calculate_encumberance() const;
     int get_number_of_enemies_following();

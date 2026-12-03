@@ -516,7 +516,16 @@ class rglIO_text_stream : public rglIO_Stream
         return *this;
     }
 
-    rglIO_text_stream &operator<<(rglIO_Stream const &);
+    rglIO_text_stream &operator<<(rglIO_Stream const &s)
+    {
+        int n = s.m_b.length;
+        *this << n;
+        m_b.append(rglString(" "));
+        m_b.append(s.m_b);
+        if (m_auto_flush)
+            flush();
+        return *this;
+    }
 
     rglIO_text_stream &operator>>(rglStream_manip const &)
     {

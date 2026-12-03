@@ -248,6 +248,16 @@ class rglIO_binary_stream : public rglIO_Stream
         return *this;
     }
 
+    rglIO_binary_stream &operator>>(rglIO_Stream &other)
+    {
+        int n;
+        *this >> n;
+        other.clear();
+        unsigned int count = n;
+        other.m_b.get_front_str(m_b, count);
+        return *this;
+    }
+
     void seek_forward_string()
     {
         int n;

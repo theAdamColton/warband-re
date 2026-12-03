@@ -34,6 +34,8 @@ struct Module_ini_options
     char pad_198[0x22c - 0x198];
     float extra_penetration_factor_soak;      // 0x22c
     float extra_penetration_factor_reduction; // 0x230
+    char pad_234[0x28c - 0x234];
+    int ai_decide_direction_according_to_damage; // 0x28c
 };
 extern Module_ini_options module_ini_options;
 
@@ -1567,6 +1569,115 @@ int Agent::get_defend_movement_flag(const int &block_mode) const
     if (rgl_keys.mouse_dx < -dy)
         return 0x4000;
     return 0x10000;
+}
+
+// Attack direction (0 thrust, 1 right, 2 left, 3 overhead) for an attack
+// with the item in hand. Mounted agents swing to the side they are looking
+// at; otherwise two random candidates are drawn, weighted by the damage of
+// each valid direction when the module asks for it. The player picks with
+// player_attack_dir. If the primary choice is not valid for the weapon, the
+// secondary is retried with random redraws, then the first valid one taken.
+// Weapons with fixed attack capabilities (the 0xff000 bits) return 0.
+// WBRE_EQUIV _ZNK5Agent14get_attack_dirEi: register allocation and block layout differ
+int Agent::get_attack_dir(int hand) const
+{
+    unsigned fixed = 0;
+    Item item = get_weapon_item(hand);
+    if (item.item_id != -1)
+        fixed = item_kinds[item.item_id].capabilities & 0xff000;
+    int primary;
+    int secondary;
+    if (horse_agent_no < 0)
+    {
+        if (!module_ini_options.ai_decide_direction_according_to_damage)
+        {
+            primary = vc_rand() & 3;
+            secondary = vc_rand() & 3;
+        }
+        else
+        {
+            int swing = item.strike_damage(0);
+            if (swing > 0)
+            {
+                swing = (int)((float)swing * 0.75f);
+                if (swing < 1)
+                    swing = 1;
+            }
+            int thrust = item.strike_damage(1);
+            int weights[4] = {0, 0, 0, 0};
+            if (check_attack_dir_validity(hand, 0))
+                weights[0] = thrust;
+            if (check_attack_dir_validity(hand, 1))
+                weights[1] = swing;
+            if (check_attack_dir_validity(hand, 2))
+                weights[2] = swing;
+            if (check_attack_dir_validity(hand, 3))
+            {
+                if (item.item_id >= 0 && (item_kinds[item.item_id].properties & 0x20000000000000ULL))
+                    weights[3] = thrust;
+                else
+                    weights[3] = swing;
+            }
+            int total = weights[0] + weights[1] + weights[2] + weights[3];
+            int r1 = 0;
+            int r2 = 0;
+            if (total >= 2)
+            {
+                r1 = vc_rand() % total;
+                r2 = vc_rand() % total;
+            }
+            primary = r1;
+            for (int i = 0; i < 4; i++)
+            {
+                primary -= weights[i];
+                if (primary < 0)
+                {
+                    primary = i;
+                    break;
+                }
+            }
+            secondary = r2;
+            for (int i = 0; i < 4; i++)
+            {
+                secondary -= weights[i];
+                if (secondary < 0)
+                {
+                    secondary = i;
+                    break;
+                }
+            }
+        }
+        if (primary == secondary)
+            secondary = 3 - primary;
+    }
+    else
+    {
+        rglVec2 look;
+        look.x = look_dir.x;
+        look.y = look_dir.y;
+        secondary = 0;
+        primary = get_move_look_angle_dif(*(const rglVec2 *)&facing, look) < 0.0f ? 1 : 2;
+    }
+    if (no == cur_mission->player_agent_no)
+    {
+        int enemy = get_immediate_enemy();
+        if (rgl_config.control_attack_direction != 0 || enemy != -1)
+            primary = player_attack_dir(enemy);
+    }
+    if (fixed)
+        return 0;
+    if (check_attack_dir_validity(hand, primary))
+        return primary;
+    for (int tries = 10; tries != 0; tries--)
+    {
+        if (check_attack_dir_validity(hand, secondary))
+            return secondary;
+        secondary = vc_rand() & 3;
+    }
+    for (int dir = 0; dir < 4; dir++)
+        if (check_attack_dir_validity(hand, dir))
+            return dir;
+    return primary;
 }
 
 // Hand mode for the walk/stand animations, from the item in hand 0: 0 if

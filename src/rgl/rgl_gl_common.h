@@ -69,7 +69,7 @@ class rglConfig
     char pad_0[0x1c];
     int invert_mouse_y; // 0x1c
     char pad_20[0x78 - 0x20];
-    int control_block_direction; // 0x78 0 auto, 1 mouse, 2 mouse (reversed), 3 keys
+    int control_attack_direction; // 0x78 0 auto, 1 mouse, 2 mouse (reversed), 3 keys
     char pad_7c[0x80 - 0x7c];
     int lance_difficulty; // 0x80 options-window difficulty setting (0: easiest)
     char pad_84[0x9c - 0x84];

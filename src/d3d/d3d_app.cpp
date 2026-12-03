@@ -1,6 +1,7 @@
 // Warband's D3D9-on-OpenGL layer (CD3DApplication etc.).
 #include "../../include/d3d_app.h"
 #include "../../include/rgl_window_manager.h"
+#include "../../include/basic_game.h"
 #include "../rgl/rgl_io.h"
 #include "../rgl/rgl_keys.h"
 #include "../rgl/rgl_graphics_context.h"
@@ -346,6 +347,27 @@ CD3DApplication::CD3DApplication()
     DXUtil_Timer_Init();
     Pause(true);
     _pad_f8[0] = 1;
+}
+
+void CD3DApplication::Pause(bool bPause)
+{
+    static int dwAppPausedCount = 0;
+
+    if (basic_game.mode != 0 && dwAppPausedCount == 0)
+        return;
+
+    dwAppPausedCount += (bPause ? 1 : -1);
+    b_1d = (dwAppPausedCount == 0);
+
+    if (bPause && dwAppPausedCount == 1)
+    {
+        if (!m_bFrameMoving)
+            return;
+        DXUtil_Timer(TIMER_STOP);
+    }
+
+    if (dwAppPausedCount == 0 && m_bFrameMoving)
+        DXUtil_Timer(TIMER_START);
 }
 
 void CD3DApplication::Cleanup3DEnvironment()

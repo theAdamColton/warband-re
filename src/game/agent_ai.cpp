@@ -83,3 +83,58 @@ bool Agent::agent_is_visible(int agent_no, rglBody_part *obstacle)
     }
     return false;
 }
+
+void put_into_cache(const rglVec3 &pos, Agent_cache_record *cache, int &count, const Agent &agent)
+{
+    rglVec3 d = agent.position - pos;
+    float dist2 = d.x * d.x + d.y * d.y + d.z * d.z;
+    int i = 0;
+    while (i < count && dist2 > cache[i].dist2)
+        i++;
+    if (i < 16)
+    {
+        if (count < 16)
+            count++;
+        for (int j = count - 1; j > i; j--)
+            cache[j] = cache[j - 1];
+        cache[i].dist2 = dist2;
+        cache[i].delta = d;
+        cache[i].agent_no = agent.no;
+        cache[i].field_10 = 0;
+    }
+}
+
+// Rebuilds the cache of the nearest living human enemies (the
+// put_into_cache insertion and the stable-vector advance are inline here).
+// WBRE_EQUIV _ZN5Agent16fill_agent_cacheEv: register allocation differs (target spills the cached delta to the stack), 739 vs 757 bytes
+void Agent::fill_agent_cache()
+{
+    num_ai_cache = 0;
+    rglStable_vector<Agent> &agents = cur_mission->agents;
+    for (int i = agents.first(); i < agents.num;)
+    {
+        Agent &agent = agents[i];
+        if (agent.type == 0 && agent.status == 1 && no != i && is_enemy(agent))
+        {
+            rglVec3 d = agent.position - position;
+            float dist2 = d.x * d.x + d.y * d.y + d.z * d.z;
+            int k = 0;
+            while (k < num_ai_cache && dist2 > ai_cache[k].dist2)
+                k++;
+            if (k < 16)
+            {
+                if (num_ai_cache < 16)
+                    num_ai_cache++;
+                for (int j = num_ai_cache - 1; j > k; j--)
+                    ai_cache[j] = ai_cache[j - 1];
+                ai_cache[k].agent_no = agent.no;
+                ai_cache[k].dist2 = dist2;
+                ai_cache[k].delta = d;
+                ai_cache[k].field_10 = 0;
+            }
+        }
+        i++;
+        while (i < agents.num && !agents[i].valid)
+            i++;
+    }
+}

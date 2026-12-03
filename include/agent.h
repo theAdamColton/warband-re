@@ -128,6 +128,10 @@ struct Agent_cache_record
     rglBody_part *blocker;  // 0x30 what blocked the last line-of-sight check
 };
 
+class Agent;
+// Inserts agent into the distance-sorted cache of count entries (at most 16) around pos.
+void put_into_cache(const rglVec3 &pos, Agent_cache_record *cache, int &count, const Agent &agent);
+
 class Agent
 {
   public:
@@ -141,6 +145,7 @@ class Agent
     float get_shoot_speed() const;
     void get_ai_eye(rglVec3 &pos, rglVec3 &dir) const;
     bool agent_is_visible(int agent_no, rglBody_part *obstacle);
+    void fill_agent_cache();
     void get_straight_velocity(rglVec2 &v) const;
     rglVec2 get_ideal_speed_human() const;
     void compute_body_rotation(float dt);
@@ -395,6 +400,7 @@ class Agent
   private:
     friend class Agent_group_class;
     friend class Client_network;
+    friend void put_into_cache(const rglVec3 &pos, Agent_cache_record *cache, int &count, const Agent &agent);
     void set_next_action_client(const int &slot, const int &action);
     void set_item_id_aux(const int &slot, const int &item_id);
     void set_item_alternative_usage_client(const int &slot, const int &usage);

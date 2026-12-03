@@ -29,6 +29,16 @@ struct rglVec3
     void rotate_around_z(float a);
 };
 
+// Component-wise difference of the x/y/z parts (w left unset).
+inline rglVec3 operator-(const rglVec3 &a, const rglVec3 &b)
+{
+    rglVec3 r;
+    r.y = a.y - b.y;
+    r.x = a.x - b.x;
+    r.z = a.z - b.z;
+    return r;
+}
+
 // 3-row basis matrix (rows 0x10 apart), the rotation part of a frame.
 struct rglMat3
 {

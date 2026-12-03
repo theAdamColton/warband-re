@@ -6,6 +6,8 @@
 #define WBRE_PARTY_H
 
 #include "../src/rgl/rgl_game_object.h"
+#include "../src/rgl/rgl_particle_system_manager.h"
+#include "../src/rgl/rgl_strategic_entity.h"
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_vec.h" // rglVec2
 
@@ -54,6 +56,22 @@ class Party : public rglGame_object
     void set_move_mode_point(const rglVec2 &p);
     void set_move_mode_point(const rglVec2 &p, rglQuad *q);
     void raise_stack_to_non_prisoner(int stack);
+
+    // WBRE_EQUIV _ZN5Party19add_particle_systemEi: target inlines emplace_back and calls the rvalue _M_emplace_back_aux<int> slow path; gate's -fkeep-inline-functions keeps the const& instantiation
+    void add_particle_system(int tag)
+    {
+        if (map_entity)
+        {
+            rglVec3 pos;
+            rglParticle_system *ps =
+                psys_manager.create_particle_system_instance(tag, (pos.x = 0, pos.y = 0, pos.z = 0, pos), 0);
+            if (ps)
+            {
+                map_entity->add_particle_system(ps);
+                m5410.push_back(tag);
+            }
+        }
+    }
 
     virtual void _rgl_construct_obj();
 
@@ -108,12 +126,12 @@ class Party : public rglGame_object
     char pad_5394[0x5398 - 0x5394];    // 0x5394..0x5398
     rglQuad *move_quad;                // 0x5398
     char pad_53a0[0x53b8 - 0x53a0];    // 0x53a0..0x53b8
-    rglEntity *map_entity;             // 0x53b8 the party's entity in the map scene
+    rglStrategic_entity *map_entity;   // 0x53b8 the party's entity in the map scene
     char pad_53c0[0x53d8 - 0x53c0];    // 0x53c0..0x53d8
     void *m53d8;                       // 0x53d8
     char pad_53e0[0x5410 - 0x53e0];    // 0x53e0..0x5410
-    void *m5410;                       // 0x5410
-    char pad_5418[0x5470 - 0x5418];    // 0x5418..0x5470
+    std::vector<int> m5410;            // 0x5410 particle-system tags
+    char pad_5428[0x5470 - 0x5428];    // 0x5428..0x5470
     rglString str_array[16];           // 0x5470 (16 * 0x98 = 0x980, ends at 0x5DF0)
     char pad_tail[0x5e10 - 0x5df0];    // end at 0x5e10
 };

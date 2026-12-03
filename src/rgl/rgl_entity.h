@@ -342,6 +342,8 @@ class rglEntity
     {
         lod_quality = q;
     }
+    virtual void render(rglRender_context *ctx, rglRender_prerequisites &prereqs);
+    virtual void calculate_current_lod_quality(const rglVec3 &camera);
     virtual int re_plot_body() const
     {
         return 0;
@@ -354,7 +356,6 @@ class rglEntity
     {
         return &initial_frame.o;
     }
-    virtual void render(rglRender_context *ctx, rglRender_prerequisites &prereqs);
     virtual rglVec3 *box_max()
     {
         return &m_box_max;
@@ -363,8 +364,17 @@ class rglEntity
     {
         return &m_box_min;
     }
-    virtual void write(rglIO_Stream &stream) const {}
+    virtual bool frame_changed()
+    {
+        return f_171 || f_172 || f_158;
+    }
     virtual void read(rglIO_Stream &stream);
+    virtual void write(rglIO_Stream &stream) const {}
+    virtual void set_shadow(int shadow)
+    {
+        flags = shadow | (flags & 0xfffffffc);
+    }
+    virtual void clear_meshes();
     virtual void set_initial_frame(rglMatrix_frame const &frame)
     {
         initial_frame = frame;
@@ -374,16 +384,9 @@ class rglEntity
         initial_frame = frame;
         f_171 = true;
     }
-    virtual void set_shadow(int shadow)
-    {
-        flags = shadow | (flags & 0xfffffffc);
-    }
-    virtual bool frame_changed()
-    {
-        return f_171 || f_172 || f_158;
-    }
+    virtual void set_initial_frame_and_scale(rglMatrix_frame const &frame, const rglVec3 &scale);
+    virtual void change_frame_and_scale(rglMatrix_frame const &frame, const rglVec3 &scale);
 
-    void calculate_current_lod_quality(const rglVec3 &camera);
     bool has_animated_texture() const;
 
     rglScene *m_scene; // 0x008

@@ -7,6 +7,8 @@
 #include "rgl_entity.h"
 #include "rgl_particle_system.h"
 
+class rglBody_part;
+
 class rglStrategic_entity : public rglEntity
 {
   public:
@@ -27,6 +29,8 @@ class rglStrategic_entity : public rglEntity
     {
         return 1;
     }
+    virtual void set_factor_for_all_meshes(const unsigned int &factor);
+    virtual void set_factor_alpha_for_all_meshes(const unsigned int &factor);
     virtual void add_particle_system(rglParticle_system *ps)
     {
         m_particle_systems.push_back(ps);
@@ -42,6 +46,7 @@ class rglStrategic_entity : public rglEntity
                 result = (int)i;
         return result;
     }
+    virtual void add_static_body_part(rglBody_part *part, rglMatrix_frame frame, bool flag);
 };
 
 #endif

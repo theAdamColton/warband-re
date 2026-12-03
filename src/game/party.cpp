@@ -33,10 +33,11 @@ struct Module_ini_options
 {
     char pad_0[0xa8]; // 0x00
     float f_a8;       // 0xa8
-    int f_b4;         // 0xb4
-    int f_b8;         // 0xb8
-    int f_bc;         // 0xbc
-    char pad_b8[0xcc - 0xb8];
+    char pad_ac[0xb4 - 0xac];
+    int f_b4; // 0xb4
+    int f_b8; // 0xb8
+    int f_bc; // 0xbc
+    char pad_c0[0xcc - 0xc0];
     float min_hero_health_to_fight;   // 0xcc a wounded hero below this does not fight
     float min_player_health_to_fight; // 0xd0 the same for the player
 };
@@ -157,6 +158,23 @@ void Party::add_experience_to_stack(int stack_no, int xp)
     }
     if ((float)stacks[stack_no].num_upgradeable >= (float)stacks[stack_no].cur)
         stacks[stack_no].xp = 0.0f;
+}
+
+int Party::get_limit_prisoner_members() const
+{
+    if (cur_game->run_game_script(0x16, id, 0))
+        return (int)basic_game.scratch;
+    int troop = stacks[0].troop;
+    int sl = (cur_game->troop_kinds[troop].skill_levels[0] >> 8) & 0xf;
+    int mult = module_ini_options.f_b8;
+    basic_game.scratch = 0;
+    cur_game->run_game_script(0x1b, troop, 2);
+    int level = sl + (int)basic_game.scratch;
+    if (level < 0)
+        return 0;
+    if (level > skills[2].max_level)
+        level = skills[2].max_level;
+    return level * mult;
 }
 
 // Clamp negative stack sizes to zero and, for non-hero stacks, keep the

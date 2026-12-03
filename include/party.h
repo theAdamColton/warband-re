@@ -1,16 +1,12 @@
 // Reconstructed Party class (the campaign-map party). Members are named at
-// their absolute offsets from the object start; pads stand in for the rest
-// (the vtable, the rglString members and the rglString array the destructor
-// touches, and other data the reconstructed out-of-line methods do not read).
+// their absolute offsets from the object start; pads stand in for the rest.
 // The offset layout is pinned from the method disassembly.
-//
-// Only the members the reconstructed methods actually use are named; everything
-// else is opaque padding, so the class stays a strict superset of the layout
-// game.h relied on (attached_parties at 0x290, total size 0x5e10).
 
 #ifndef WBRE_PARTY_H
 #define WBRE_PARTY_H
 
+#include "../src/rgl/rgl_game_object.h"
+#include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_vec.h" // rglVec2
 
 #include <vector>
@@ -33,7 +29,7 @@ struct Party_stack
     int f1c;             // 0x1c
 };
 
-class Party
+class Party : public rglGame_object
 {
   public:
     // Out-of-line (global) methods reconstructed in src/game/party.cpp.
@@ -59,20 +55,33 @@ class Party
     void set_move_mode_point(const rglVec2 &p, rglQuad *q);
     void raise_stack_to_non_prisoner(int stack);
 
+    virtual void _rgl_construct_obj();
+
     // Party methods referenced by the above but reconstructed elsewhere (or
     // left undefined): declared so the call sites compile and emit the real
     // out-of-line symbol.
     int get_skill_level(int skill) const;
     int count_members_in_stack(int stack, int kind) const;
-    ~Party();
+
+    // Complementary (D1) destructor: the target also calls operator delete on
+    // m5410, m53d8, and stacks; the compiler schedules those differently from
+    // the member destructors in a way we cannot reproduce.
+    // WBRE_WIP _ZN5PartyD1Ev: compiler scheduling of user-body vs implicit member destructors differs
+    // WBRE_WIP _ZN5PartyD0Ev: side effect of D1
+    // WBRE_WIP _ZN5PartyD2Ev: side effect of D1
+    ~Party() {}
 
     // Data members (public: script.cpp and other methods reach attached_parties;
     // access specifiers do not change layout or codegen). Offsets are absolute
     // from the object start.
-    char pad_0[0x8];                   // 0x0000 vtable
     int valid;                         // 0x0008 slot in use (rglHash_vector)
     int id;                            // 0x000c
-    char pad_c[0x230 - 0x10];          // 0x0010..0x0230 rglString members, pads
+    rglString str_10;                  // 0x0010
+    char pad_a8[0xb0 - 0xa8];          // 0x00a8
+    rglString str_b0;                  // 0x00b0
+    char pad_148[0x170 - 0x148];       // 0x0148
+    rglString str_170;                 // 0x0170
+    char pad_208[0x230 - 0x208];       // 0x0208
     int visibility;                    // 0x0230
     int f234;                          // 0x0234
     char pad_238[0x258 - 0x238];       // 0x0238..0x0258
@@ -104,7 +113,9 @@ class Party
     void *m53d8;                       // 0x53d8
     char pad_53e0[0x5410 - 0x53e0];    // 0x53e0..0x5410
     void *m5410;                       // 0x5410
-    char pad_tail[0x5e10 - 0x5418];    // end at 0x5e10
+    char pad_5418[0x5470 - 0x5418];    // 0x5418..0x5470
+    rglString str_array[16];           // 0x5470 (16 * 0x98 = 0x980, ends at 0x5DF0)
+    char pad_tail[0x5e10 - 0x5df0];    // end at 0x5e10
 };
 
 #endif // WBRE_PARTY_H

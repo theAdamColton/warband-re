@@ -7,8 +7,8 @@ class rglGame_object
 {
   public:
     virtual ~rglGame_object() {}
+    virtual void _rgl_construct_obj() {}
     virtual void destruct_obj() {}
-    void _rgl_construct_obj() {}
 };
 
 class rglSimple_game_object

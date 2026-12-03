@@ -502,7 +502,16 @@ class rglIO_text_stream : public rglIO_Stream
             flush();
     }
 
-    rglIO_text_stream &operator<<(unsigned char const &);
+    rglIO_text_stream &operator<<(unsigned char const &v)
+    {
+        char buffer[0x80];
+        sprintf(buffer, "%d", v);
+        m_b.append(rglString(buffer));
+        m_b.append(rglString(" "));
+        if (m_auto_flush)
+            flush();
+        return *this;
+    }
     rglIO_text_stream &operator<<(int const &v)
     {
         char buffer[0x80];

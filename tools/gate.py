@@ -273,6 +273,8 @@ def main(argv: list[str] | None = None) -> int:
     units_path = wbre_config.DATA / "units.json"
     salt = GATE_VERSION + b"\0" + (ROOT / "tools" / "compare.py").read_bytes()
     salt += b"\0" + (ROOT / "tools" / "equiv.py").read_bytes()
+    if equiv.SEEDS_FILE.is_file():
+        salt += b"\0" + equiv.SEEDS_FILE.read_bytes()
     salt += b"\0" + hashlib.sha256(units_path.read_bytes()).digest()
     if a.files:
         sources = [f.resolve() for f in a.files if f.suffix in CPP | STANDALONE]

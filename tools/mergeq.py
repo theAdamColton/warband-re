@@ -146,6 +146,81 @@ def refresh_master(st: dict) -> None:
     st["master"], st["master_funcs"] = master, sorted(funcs)
 
 
+def audit_equiv(st: dict, max_seconds: float = 10.0) -> None:
+    """Post-merge time-boxed random re-fuzz of WBRE_EQUIV functions on master.
+
+    Runs only on the merge queue (never in the agent inner loop). If a fresh random seed
+    exposes a bug in a previously accepted WBRE_EQUIV function, demotes it to WBRE_WIP,
+    pins the killer seed in config/equiv_seeds.json, and commits the demotion to master
+    provided the gate stays green.
+    """
+    master = st["master"]
+    out = Q / "equiv_audit.json"
+    out.unlink(missing_ok=True)
+    checkout(master)
+    r = subprocess.run(
+        [
+            "uv",
+            "run",
+            "-q",
+            "tools/equiv.py",
+            "--audit",
+            "--demote",
+            "--max-seconds",
+            str(max_seconds),
+            "--root",
+            str(WT),
+            "--json",
+            str(out),
+        ],
+        cwd=WT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if not out.exists():
+        if r.returncode:
+            print(f"equiv audit error: {r.stderr.strip()[:200]}", flush=True)
+        return
+    rep = json.loads(out.read_text())
+    demoted: list[str] = rep.get("demoted", [])
+    if not demoted:
+        if rep.get("checked", 0):
+            print(
+                f"equiv audit: {rep['checked']}/{rep['total']} EQUIV checked OK ({rep['elapsed_s']:.1f}s)",
+                flush=True,
+            )
+        return
+
+    print(f"equiv audit: demoting {len(demoted)} failing WBRE_EQUIV: {', '.join(demoted)}", flush=True)
+    log: list[str] = []
+    ok, funcs = gate(log, master)
+    lost = sorted(set(st["master_funcs"]) - funcs)
+    if not ok or lost:
+        print(
+            f"equiv audit: demotion kept uncommitted because gate would fail (ok={ok}, lost={lost})",
+            flush=True,
+        )
+        checkout(master)
+        return
+    git("add", "--", "src", "include", "config/equiv_seeds.json", cwd=WT)
+    summary = ", ".join(demoted[:3]) + (f" (+{len(demoted) - 3})" if len(demoted) > 3 else "")
+    subprocess.run(
+        ["git", "commit", "-q", "-m", f"equiv: demote failing WBRE_EQUIV ({summary})"],
+        cwd=WT,
+        check=True,
+        env={**os.environ, **IDENT},
+    )
+    demote_sha = git("rev-parse", "HEAD", cwd=WT)
+    if fast_forward(demote_sha, master):
+        st["master"] = demote_sha
+        st["master_funcs"] = sorted(funcs)
+        print(f"equiv audit: committed demotion as {demote_sha[:12]}", flush=True)
+    else:
+        print("equiv audit: fast-forward blocked by host checkout edits; will retry next merge", flush=True)
+        checkout(master)
+
+
 def process(name: str, head: str, st: dict) -> None:
     master = st["master"]
     blocked = st["blocked"].get(name)
@@ -204,6 +279,7 @@ def process(name: str, head: str, st: dict) -> None:
             head,
             log,
         )
+        audit_equiv(st)
     except Reject as e:
         st["done"][name] = head
         write_status(name, f"FAIL {e}", head, log)

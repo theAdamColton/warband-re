@@ -25,13 +25,17 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import re
+import secrets
+import shutil
 import sqlite3
 import struct
 import subprocess
 import sys
 import time
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, ClassVar
@@ -87,8 +91,12 @@ _TOOLS_DIR = str(Path(__file__).resolve().parent)
 if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
 
+import build_wbre
 import compare
+import lint_src
 import wbre_config
+
+SEEDS_FILE = wbre_config.ROOT / "config" / "equiv_seeds.json"
 
 CS = Cs(CS_ARCH_X86, CS_MODE_64)
 PAGE = 0x1000
@@ -1332,8 +1340,9 @@ def generate_inputs(
     int_consts: list[int],
     float_consts: list[float],
     runs: int,
+    seed_base: int = 0x1000,
 ) -> list[tuple[int, str, bool, dict[int, int]]]:
-    """Build deterministic (seed, mem_mode, use_real_data, regs) schedule."""
+    """Build (seed, mem_mode, use_real_data, regs) schedule from seed_base."""
     # Expand harvested constants with c-1, c, c+1 + classic boundaries
     int_pool = [0, 1, -1, 2, -2, 3, 4, 8, 16, 100, 0x7FFFFFFF, -0x80000000]
     for c in int_consts:
@@ -1367,7 +1376,7 @@ def generate_inputs(
                 pair_sched.append((a, b) + (0,) * (int_specs_count - 2))
 
     for i in range(runs):
-        seed = 0x1000 + i * 0x9E37_79B9
+        seed = (seed_base + i * 0x9E37_79B9_7F4A_7C15) & 0xFFFFFFFFFFFFFFFF
         mode = "zero" if i == 0 else modes[i % len(modes)]
         use_real_data = (i % 2) == 0
         regs: dict[int, int] = {}
@@ -1432,9 +1441,47 @@ class EquivResult:
     runs: int = 0
     elapsed_ms: float = 0.0
     ret_kind: str = ""
+    seed_base: int = 0
     target_blocks: tuple[int, int] = (0, 0)  # (covered, total)
     ours_blocks: tuple[int, int] = (0, 0)
     problems: list[str] = field(default_factory=list)
+
+
+def load_regression_seeds(path: Path = SEEDS_FILE) -> dict[str, list[int]]:
+    """Load pinned killer seeds {symbol: [seed_int, ...]} from config/equiv_seeds.json."""
+    if not path.is_file():
+        return {}
+    raw = json.loads(path.read_text())
+    out: dict[str, list[int]] = {}
+    for sym, seeds in raw.items():
+        out[sym] = [int(s, 0) if isinstance(s, str) else int(s) for s in seeds]
+    return out
+
+
+def record_regression_seed(symbol: str, seed_base: int, path: Path = SEEDS_FILE) -> None:
+    """Persist a failing seed_base for symbol so future checks always replay it first."""
+    data = load_regression_seeds(path)
+    existing = data.setdefault(symbol, [])
+    if seed_base not in existing:
+        existing.append(seed_base)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    formatted = {sym: [f"{s:#x}" for s in seeds] for sym, seeds in sorted(data.items())}
+    path.write_text(json.dumps(formatted, indent=2) + "\n")
+
+
+def demote_equiv_marker(src: Path, symbol: str, seed_base: int, detail: str) -> bool:
+    """Rewrite `// WBRE_EQUIV <symbol>: <reason>` to `// WBRE_WIP <symbol>: <reason> [demoted ...]`."""
+    text = src.read_text(errors="replace")
+    short = detail.splitlines()[0].strip()[:120]
+    pat = re.compile(
+        rf"^([ \t]*//[ \t]*)WBRE_EQUIV([ \t]+{re.escape(symbol)}[ \t]*:[ \t]*[^\n]*?)[ \t]*$",
+        re.MULTILINE,
+    )
+    new_text, n = pat.subn(rf"\1WBRE_WIP\2 [demoted seed={seed_base:#x}: {short}]", text, count=1)
+    if n == 0:
+        return False
+    src.write_text(new_text)
+    return True
 
 
 @dataclass
@@ -1540,21 +1587,20 @@ def _compare_traces(
     return None
 
 
-def check_equiv(
+def _check_equiv_once(
     fn: compare.ObjFunc,
     tgt: compare.Target,
     addr: int,
     size: int,
     *,
-    syms: SymIndex | None = None,
-    runs: int = DEFAULT_RUNS,
-    budget_ms: float = DEFAULT_BUDGET_MS,
-    ret_kind: str | None = None,
+    syms: SymIndex,
+    runs: int,
+    budget_ms: float,
+    ret_kind: str | None,
+    seed_base: int,
 ) -> EquivResult:
     t0 = time.perf_counter()
-    res = EquivResult(fn.name, addr)
-    if syms is None:
-        syms = SymIndex(tgt, wbre_config.DATA)
+    res = EquivResult(fn.name, addr, seed_base=seed_base)
 
     loaded = load_obj_function(fn, tgt)
     if loaded.unresolved:
@@ -1601,7 +1647,7 @@ def check_equiv(
 
     # Phase 1: diverse seed batch; Phase 2: coverage-guided field/call-return mutations!
     seed_runs = min(runs, max(16, runs // 3))
-    seed_sched = generate_inputs(arg_specs, all_ints, all_floats, seed_runs)
+    seed_sched = generate_inputs(arg_specs, all_ints, all_floats, seed_runs, seed_base=seed_base)
 
     sb_t = Sandbox(
         entry=addr,
@@ -1779,6 +1825,59 @@ def check_equiv(
     return res
 
 
+def check_equiv(
+    fn: compare.ObjFunc,
+    tgt: compare.Target,
+    addr: int,
+    size: int,
+    *,
+    syms: SymIndex | None = None,
+    runs: int = DEFAULT_RUNS,
+    budget_ms: float = DEFAULT_BUDGET_MS,
+    ret_kind: str | None = None,
+    seed_base: int | None = None,
+    seeds_file: Path | None = SEEDS_FILE,
+) -> EquivResult:
+    """Verify behavioral equivalence using pinned regression seeds (if any) + a fresh random seed.
+
+    Pass an explicit `seed_base` to reproduce a specific run deterministically; omit it
+    to draw a fresh cryptographic random 64-bit seed on every call.
+    """
+    if syms is None:
+        syms = SymIndex(tgt, wbre_config.DATA)
+
+    # Replay any pinned regression seeds first so a previously demoted bug can never sneak back in.
+    if seed_base is None and seeds_file is not None:
+        pinned = load_regression_seeds(seeds_file).get(fn.name, [])
+        for p_seed in pinned:
+            r = _check_equiv_once(
+                fn,
+                tgt,
+                addr,
+                size,
+                syms=syms,
+                runs=runs,
+                budget_ms=budget_ms,
+                ret_kind=ret_kind,
+                seed_base=p_seed,
+            )
+            if r.status != "EQUIV":
+                return r
+
+    actual_seed = secrets.randbits(64) if seed_base is None else (seed_base & 0xFFFFFFFFFFFFFFFF)
+    return _check_equiv_once(
+        fn,
+        tgt,
+        addr,
+        size,
+        syms=syms,
+        runs=runs,
+        budget_ms=budget_ms,
+        ret_kind=ret_kind,
+        seed_base=actual_seed,
+    )
+
+
 def render(res: EquivResult) -> str:
     tb_c, tb_n = res.target_blocks
     ob_c, ob_n = res.ours_blocks
@@ -1786,23 +1885,216 @@ def render(res: EquivResult) -> str:
         (
             f"{res.status} {res.symbol} @ {res.target_addr:#x}  "
             f"({res.runs} runs, {res.elapsed_ms:.1f}ms, ret={res.ret_kind}, "
-            f"cov target={tb_c}/{tb_n} ours={ob_c}/{ob_n})"
+            f"seed={res.seed_base:#x}, cov target={tb_c}/{tb_n} ours={ob_c}/{ob_n})"
         )
     ]
     lines += [f"  problem: {p}" for p in res.problems]
     return "\n".join(lines)
 
 
+def audit_repo(
+    root: Path = wbre_config.ROOT,
+    *,
+    target_path: Path | None = None,
+    units_path: Path | None = None,
+    demote: bool = False,
+    max_seconds: float = 10.0,
+    runs: int = 128,
+    budget_ms: float = 400.0,
+    jobs: int | None = None,
+    seeds_file: Path | None = None,
+) -> dict:
+    """Re-fuzz WBRE_EQUIV functions in `root` with fresh random seeds within a wall-clock budget.
+
+    Shuffles files so repeated post-merge audits rotate across the whole codebase even when
+    hundreds of WBRE_EQUIV functions exist. With `demote=True`, any failing function is
+    rewritten to `WBRE_WIP` and its killer seed is pinned in `config/equiv_seeds.json`.
+    """
+    t0 = time.perf_counter()
+    deadline = t0 + max_seconds
+    seeds_path = seeds_file or (root / "config" / "equiv_seeds.json")
+
+    cxx_files = sorted((root / "src").rglob("*.cpp")) + [
+        f for f in lint_src.files([root / "src", root / "include"]) if f.suffix in build_wbre.HEADER_SUFFIXES
+    ]
+    by_file: list[tuple[Path, list[str]]] = []
+    total_marked = 0
+    for p in cxx_files:
+        syms_in_file = sorted(lint_src.equiv_markers(p.read_text(errors="replace")))
+        if syms_in_file:
+            by_file.append((p, syms_in_file))
+            total_marked += len(syms_in_file)
+
+    if not by_file:
+        return {
+            "ok": True,
+            "total": 0,
+            "checked": 0,
+            "passed": 0,
+            "failed": [],
+            "demoted": [],
+            "elapsed_s": round(time.perf_counter() - t0, 3),
+        }
+
+    secrets.SystemRandom().shuffle(by_file)
+    cfg = build_wbre.load_build_config()
+    u_path = units_path or (wbre_config.DATA / "units.json")
+    t_path = target_path or wbre_config.require_target(wbre_config.load())
+    tgt = compare.Target(t_path, u_path)
+    syms_idx = SymIndex(tgt, wbre_config.DATA)
+    gxx = str(wbre_config.ROOT / "tools" / "bin" / "wbre-g++")
+    n_jobs = jobs or min(8, os.cpu_count() or 4)
+
+    work_dir = root / "build" / f"equiv_audit_{os.getpid()}"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    checked = 0
+    passed = 0
+    failed: list[dict] = []
+    demoted: list[str] = []
+
+    def _compile_one(item: tuple[Path, list[str]]) -> tuple[Path, list[str], Path | None]:
+        p, syms_list = item
+        if time.perf_counter() >= deadline:
+            return p, syms_list, None
+        header = p.suffix not in {".c", ".cc", ".cpp", ".cxx"}
+        flags = [
+            *cfg["flags"]["src"],
+            *build_wbre.tu_flags(cfg, p),
+            *(build_wbre.HEADER_FLAGS if header else []),
+        ]
+        rel_tag = p.relative_to(root).as_posix().replace("/", "_").replace(".", "_")
+        obj = work_dir / f"{rel_tag}.o"
+        r = subprocess.run(
+            [gxx, *flags, "-c", str(p), "-o", str(obj)],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return p, syms_list, obj if r.returncode == 0 else None
+
+    try:
+        with ThreadPoolExecutor(max_workers=n_jobs) as ex:
+            compiled = list(ex.map(_compile_one, by_file))
+
+        # Build flat list of (path, obj, sym, ea, sz) and shuffle for fair time-boxed coverage
+        tasks: list[tuple[Path, compare.ObjFile, str, int, int]] = []
+        for p, syms_list, obj_path in compiled:
+            if obj_path is None:
+                continue
+            of = compare.ObjFile(obj_path)
+            for sym in syms_list:
+                loc = tgt.locate(sym)
+                if loc is not None:
+                    tasks.append((p, of, sym, loc[0], loc[1]))
+        secrets.SystemRandom().shuffle(tasks)
+
+        for p, of, sym, ea, sz in tasks:
+            if time.perf_counter() >= deadline:
+                break
+            try:
+                fn = of.func(sym)
+            except KeyError:
+                continue
+            rem_ms = max(50.0, min(budget_ms, (deadline - time.perf_counter()) * 1000.0))
+            res = check_equiv(
+                fn,
+                tgt,
+                ea,
+                sz,
+                syms=syms_idx,
+                runs=runs,
+                budget_ms=rem_ms,
+                seed_base=None,
+                seeds_file=seeds_path,
+            )
+            checked += 1
+            if res.status == "EQUIV":
+                passed += 1
+            else:
+                prob = res.problems[0] if res.problems else res.status
+                failed.append(
+                    {
+                        "file": p.relative_to(root).as_posix(),
+                        "symbol": sym,
+                        "status": res.status,
+                        "seed": f"{res.seed_base:#x}",
+                        "problem": prob,
+                    }
+                )
+                if demote and res.status == "DIFF" and demote_equiv_marker(p, sym, res.seed_base, prob):
+                    record_regression_seed(sym, res.seed_base, seeds_path)
+                    demoted.append(sym)
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
+
+    return {
+        "ok": not failed,
+        "total": total_marked,
+        "checked": checked,
+        "passed": passed,
+        "failed": failed,
+        "demoted": sorted(demoted),
+        "elapsed_s": round(time.perf_counter() - t0, 3),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("obj", type=Path)
-    ap.add_argument("symbol", help="mangled function name in the object")
+    ap.add_argument("obj", nargs="?", type=Path)
+    ap.add_argument("symbol", nargs="?", help="mangled function name in the object")
     ap.add_argument("--target", type=Path, help="linked executable (default: pinned game binary)")
     ap.add_argument("--units", type=Path, default=wbre_config.DATA / "units.json")
     ap.add_argument("--runs", type=int, default=DEFAULT_RUNS)
+    ap.add_argument("--budget-ms", type=float, default=DEFAULT_BUDGET_MS)
+    ap.add_argument("--seed", help="explicit 64-bit seed (hex or int) to reproduce a run deterministically")
     ap.add_argument("--ret", help="override return kind (void|i8|i16|i32|i64|f32|f64)")
-    ap.add_argument("--json", action="store_true")
+    ap.add_argument(
+        "--audit", action="store_true", help="fuzz WBRE_EQUIV functions in the repo with fresh seeds"
+    )
+    ap.add_argument(
+        "--demote", action="store_true", help="with --audit: demote failing WBRE_EQUIV -> WBRE_WIP"
+    )
+    ap.add_argument(
+        "--max-seconds", type=float, default=10.0, help="with --audit: wall-clock cap (default: 10s)"
+    )
+    ap.add_argument("--root", type=Path, default=wbre_config.ROOT, help="with --audit: repo root")
+    ap.add_argument("-j", "--jobs", type=int, default=None, help="with --audit: parallel compile workers")
+    ap.add_argument("--json", type=Path, nargs="?", const=Path("-"), help="write JSON (stdout if no path)")
     a = ap.parse_args(argv)
+
+    if a.audit:
+        report = audit_repo(
+            a.root.resolve(),
+            target_path=a.target,
+            units_path=a.units if a.target is None else None,
+            demote=a.demote,
+            max_seconds=a.max_seconds,
+            runs=max(a.runs, 128),
+            budget_ms=max(a.budget_ms, 400.0),
+            jobs=a.jobs,
+        )
+        if a.json is not None:
+            payload = json.dumps(report, indent=1)
+            if str(a.json) == "-":
+                print(payload)
+            else:
+                a.json.write_text(payload)
+        else:
+            print(
+                f"equiv audit: {'PASS' if report['ok'] else 'FAIL'}  "
+                f"{report['checked']}/{report['total']} checked, {report['passed']} EQUIV, "
+                f"{len(report['failed'])} failed, {len(report['demoted'])} demoted ({report['elapsed_s']:.1f}s)"
+            )
+            for item in report["failed"]:
+                print(
+                    f"  {item['status']} {item['symbol']} ({item['file']}) "
+                    f"seed={item['seed']}: {item['problem']}"
+                )
+        return 0 if report["ok"] else 1
+
+    if a.obj is None or a.symbol is None:
+        ap.error("obj and symbol are required unless --audit is specified")
 
     target = a.target or wbre_config.require_target(wbre_config.load())
     tgt = compare.Target(target, a.units if a.target is None else None)
@@ -1810,9 +2102,22 @@ def main(argv: list[str] | None = None) -> int:
     loc = tgt.locate(a.symbol)
     if loc is None:
         raise SystemExit(f"{a.symbol!r} not found in target")
-    res = check_equiv(fn, tgt, *loc, runs=a.runs, ret_kind=a.ret)
-    if a.json:
-        print(json.dumps(res.__dict__, indent=1))
+    seed_val = int(a.seed, 0) if a.seed is not None else None
+    res = check_equiv(
+        fn,
+        tgt,
+        *loc,
+        runs=a.runs,
+        budget_ms=a.budget_ms,
+        ret_kind=a.ret,
+        seed_base=seed_val,
+    )
+    if a.json is not None:
+        payload = json.dumps(res.__dict__, indent=1)
+        if str(a.json) == "-":
+            print(payload)
+        else:
+            a.json.write_text(payload)
     else:
         print(render(res))
     return 0 if res.status == "EQUIV" else 1

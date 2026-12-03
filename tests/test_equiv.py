@@ -22,6 +22,7 @@ import pytest
 
 import compare
 import equiv
+import lint_src
 import wbre_config
 
 GXX = str(wbre_config.ROOT / "tools" / "bin" / "wbre-g++")
@@ -357,3 +358,66 @@ def test_cli_exit_codes(built):
     assert equiv.main([str(d / "base.o"), "_Z13compute_scoreii", "--target", target]) == 0
     bad = _compile(d, src, "cli_bad", ["-DMUT_OP"])
     assert equiv.main([str(bad), "_Z13compute_scoreii", "--target", target]) == 1
+
+
+def test_fresh_random_seed_and_reproduction(built):
+    d, src, tgt, syms = built
+    loc = tgt.locate("_Z13compute_scoreii")
+    assert loc is not None
+    fn = compare.ObjFile(d / "base.o").func("_Z13compute_scoreii")
+    r1 = equiv.check_equiv(fn, tgt, *loc, syms=syms, seeds_file=None)
+    r2 = equiv.check_equiv(fn, tgt, *loc, syms=syms, seeds_file=None)
+    assert r1.status == "EQUIV" and r2.status == "EQUIV"
+    assert r1.seed_base != r2.seed_base, "expected fresh random seed_base per run"
+    assert f"seed={r1.seed_base:#x}" in equiv.render(r1)
+
+    # Explicit --seed reproduces a failing run deterministically with the exact same seed_base
+    bad = _compile(d, src, "seed_bad", ["-DMUT_OP"])
+    fn_bad = compare.ObjFile(bad).func("_Z13compute_scoreii")
+    r_bad = equiv.check_equiv(fn_bad, tgt, *loc, syms=syms, seed_base=0xDEADBEEF1234, seeds_file=None)
+    assert r_bad.status == "DIFF" and r_bad.seed_base == 0xDEADBEEF1234
+    assert (
+        equiv.main(
+            [str(bad), "_Z13compute_scoreii", "--target", str(d / "target"), "--seed", "0xdeadbeef1234"]
+        )
+        == 1
+    )
+
+
+def test_regression_seed_pinning_and_replay(built, tmp_path):
+    d, src, tgt, syms = built
+    seeds_path = tmp_path / "equiv_seeds.json"
+    pinned_seed = 0xCAFEBABE5678
+    equiv.record_regression_seed("_Z13compute_scoreii", pinned_seed, seeds_path)
+    equiv.record_regression_seed("_Z13compute_scoreii", pinned_seed, seeds_path)  # idempotent
+    loaded = equiv.load_regression_seeds(seeds_path)
+    assert loaded == {"_Z13compute_scoreii": [pinned_seed]}
+
+    # Replaying on a broken object must fail immediately on the pinned regression seed!
+    bad = _compile(d, src, "pin_bad", ["-DMUT_OP"])
+    loc = tgt.locate("_Z13compute_scoreii")
+    assert loc is not None
+    r = equiv.check_equiv(
+        compare.ObjFile(bad).func("_Z13compute_scoreii"), tgt, *loc, syms=syms, seeds_file=seeds_path
+    )
+    assert r.status == "DIFF"
+    assert r.seed_base == pinned_seed
+
+
+def test_demote_equiv_marker_rewrites_cleanly(tmp_path):
+    src = tmp_path / "sample.cpp"
+    src.write_text(
+        "// WBRE_EQUIV _Z3foov: register order differs\n"
+        "void foo() {}\n"
+        "// WBRE_EQUIV _Z3barv: layout differs\n"
+        "void bar() {}\n"
+    )
+    changed = equiv.demote_equiv_marker(src, "_Z3foov", 0x1234ABCD, "run #7: return differs\nextra line")
+    assert changed is True
+    text = src.read_text()
+    assert lint_src.equiv_markers(text) == {"_Z3barv"}
+    assert lint_src.wip_markers(text) == {"_Z3foov"}
+    assert "[demoted seed=0x1234abcd: run #7: return differs]" in text
+    assert not lint_src.lint_text(text, strict=True)
+    # Demoting an absent symbol is a no-op
+    assert equiv.demote_equiv_marker(src, "_Z3foov", 0x1, "x") is False

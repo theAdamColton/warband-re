@@ -91,7 +91,8 @@ class Mission
     int team_relations[8][16];                        // 0xc64c -1 enemy, 0 neutral, 1 friend
     char pad_c84c[0xc858 - 0xc84c];                   // 0xc84c
     int mission_template_no;                          // 0xc858
-    char pad_c85c[0xc864 - 0xc85c];                   // 0xc85c
+    int scene_no;                                     // 0xc85c index into cur_game->sites
+    char pad_c860[0xc864 - 0xc860];                   // 0xc860
     bool battle_started;                              // 0xc864 set by setup_battle_scene
     char pad_c865[0xcc88 - 0xc865];                   // 0xc865
     Mission_team_count team_counts[8];                // 0xcc88
@@ -101,7 +102,9 @@ class Mission
     float bounds_max_x;                               // 0xd798
     float bounds_max_y;                               // 0xd79c
     float water_level;                                // 0xd7a0
-    char pad_d7a4[0xd8cc - 0xd7a4];                   // 0xd7a4
+    char pad_d7a4[0xd7a9 - 0xd7a4];                   // 0xd7a4
+    bool no_agent_sounds;                             // 0xd7a9 agents make no step sounds
+    char pad_d7aa[0xd8cc - 0xd7aa];                   // 0xd7aa
     int weather_mode;                                 // 0xd8cc 1: agents move 10% slower
     char pad_d8d0[0xd990 - 0xd8d0];                   // 0xd8d0
     rglStable_vector<Mission_object> mission_objects; // 0xd990

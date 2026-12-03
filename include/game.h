@@ -63,6 +63,14 @@ struct Skill
 extern Skill skills[42];
 
 // A battle / map event; 0x130 bytes.
+// A scene (site); 0x8328 bytes.
+struct Site
+{
+    char pad_0[0x158];
+    unsigned int flags; // 0x158 bit 0: indoors
+    char pad_15c[0x8328 - 0x15c];
+};
+
 class Map_event
 {
   public:
@@ -261,7 +269,9 @@ class Game
     int conv_sentence_option; // 0x141c8
     char pad_141cc[0x141e0 - 0x141cc];
     int report_gold; // 0x141e0 nonzero: the player is told of gold lost
-    char pad_141e4[0x194f4 - 0x141e4];
+    char pad_141e4[0x14208 - 0x141e4];
+    Site *sites; // 0x14208
+    char pad_14210[0x194f4 - 0x14210];
     int trace_scripts;                 // 0x194f4 log runs of the script named trace_script_name
     rglString trace_script_name;       // 0x194f8
     int trace_flags;                   // 0x19590 low half of a traced script run's trace argument

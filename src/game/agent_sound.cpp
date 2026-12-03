@@ -1,6 +1,7 @@
 // Agent sound helpers (eye height, sounds made by the agent).
 
 #include "../../include/agent.h"
+#include "../../include/item.h"
 #include "../../include/mission.h"
 #include "../../include/rgl_random.h"
 
@@ -55,4 +56,99 @@ void Agent::make_splash_sound(float depth)
     props.m_20 = (float)(vc_rand() % 15817) / 15817.0f * 0.1f + pitch;
     int id = 0;
     game_sounds.play_sound_code(17, &props, id);
+}
+
+// Step/landing sound sample of the given kind (0-1 steps, 2 jump, 3 land,
+// 4 horse snort...) for the agent's footing; humans in water splash, horses
+// pick a sound by gait. Played non-positional with a random pitch of 0.8-1.2.
+// WBRE_EQUIV _ZN5Agent18setup_sound_sampleERKiRKb: scheduling and register choice (rax/rdx) for the input->frame.o and &pitch call arguments differ
+void Agent::setup_sound_sample(const int &kind, const bool &flag)
+{
+    if (cur_mission->no_agent_sounds)
+        return;
+    int sound = -1;
+    if (type == 0)
+    {
+        switch (kind)
+        {
+        case 0:
+        case 1:
+            if (position.z < cur_mission->water_level)
+                sound = 17;
+            else
+                sound = (cur_game->sites[cur_mission->scene_no].flags & 1) == 0 ? 15 : 16;
+            break;
+        case 3:
+            sound = 14;
+            break;
+        }
+    }
+    else if (kind == 4)
+        sound = 97;
+    else if (position.z > cur_mission->water_level)
+    {
+        if ((gait_flags & 5) == 0)
+        {
+            if (kind == 0 || kind == 2)
+                sound = 103;
+        }
+        else if ((gait_flags & 7) == 3)
+        {
+            if (kind == 0 || kind == 2)
+                sound = 104;
+        }
+        else if ((gait_flags & 7) == 4)
+        {
+            if (kind == 0)
+                sound = 105;
+        }
+        else if ((gait_flags & 7) == 5)
+        {
+            if (kind == 0)
+                sound = 106;
+        }
+    }
+    else if (kind == 2 || kind == 3)
+        sound = 17;
+    if (sound != -1 && (item_kind_no < 0 || !(item_kinds[item_kind_no].properties & 0x40000000000000ULL)))
+    {
+        bool positional = false;
+        float pitch = (float)(vc_rand() % 15817) / 15817.0f * 0.4f + 0.8f;
+        play_sound(flag, 0, positional, sound, sound, input->frame.o, pitch);
+    }
+}
+
+// Voice sound on channel 1 (or 2 for alt_channel), cutting off whatever that
+// voice channel was playing. Male humans other than the local player get a
+// fixed per-agent pitch of up to +-15%.
+// WBRE_EQUIV _ZN5Agent16make_voice_soundERKbRKib: block layout of the non-alt male-human check differs (skin_no test placed out of line); 524 vs 515 bytes
+void Agent::make_voice_sound(const bool &flag, const int &sound, bool alt_channel)
+{
+    if (sound == -1 || !input)
+        return;
+    if (!alt_channel)
+    {
+        if (voice_channel_a >= 0)
+            voice_channel_a = -1;
+    }
+    else
+    {
+        if (voice_channel_b >= 0)
+            voice_channel_b = -1;
+    }
+    float pitch = 1.0f;
+    if (type == 0 && skin_no == 0)
+    {
+        if (basic_game.mode != 0 || no != cur_mission->player_agent_no)
+        {
+            int seed = (no * 3 + 87 + troop_no * 17 + field_978 * 83) * 1791 % 6977 * 1311 % 871;
+            float r = ((float)seed / 871.0f - 0.5f) * 0.3f;
+            if (r > 0.001f)
+                pitch = r + 1.0f;
+            else if (r < -0.001f)
+                pitch = 1.0f / (1.0f - r);
+        }
+    }
+    bool positional = true;
+    play_sound(flag, alt_channel ? 2 : 1, positional, sound, sound, input->frame.o, pitch);
 }

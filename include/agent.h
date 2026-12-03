@@ -334,6 +334,7 @@ class Agent
     int get_number_of_enemies_following();
     void make_voice_sound(const bool &flag, const int &sound, bool alt_channel);
     rglVec3 get_current_velocity_vec() const;
+    void setup_sound_sample(const int &kind, const bool &flag);
     void make_splash_sound(float depth);
     void make_sound(const bool &flag, const int &sound, const int &priority, const float &pitch_variation);
     void play_sound(const bool &flag, int channel, const bool &positional, const int &sound,
@@ -475,14 +476,16 @@ class Agent
     int troop_no; // 0x02d0 (read by the file-static class helpers)
 
   private:
-    char pad_2d4[0x2dc - 0x2d4];     // 0x02d4
+    int item_kind_no;                // 0x02d4 own item kind (horses), -1 none
+    char pad_2d8[0x2dc - 0x2d8];     // 0x02d8
     float rider_yaw_offset;          // 0x02dc (horses) centre of the rider's allowed body turn
     char pad_2e0[0x2e4 - 0x2e0];     // 0x02e0
     float position_delta[3];         // 0x02e4 eased back towards 0 by readjust_position_delta
     char pad_2f0[0x2f4 - 0x2f0];     // 0x02f0
     float kick_vel_x;                // 0x02f4 horizontal velocity x for throw/kick speed
     float kick_vel_y;                // 0x02f8 horizontal velocity y for throw/kick speed
-    char pad_2fc[0x30c - 0x2fc];     // 0x02fc
+    char pad_2fc[0x308 - 0x2fc];     // 0x02fc
+    unsigned int gait_flags;         // 0x0308 low 3 bits: horse gait
     bool sprinting;                  // 0x030c
     bool sprint_requested;           // 0x030d set by check_for_sprinting
     char pad_30e[0x320 - 0x30e];     // 0x030e
@@ -510,7 +513,9 @@ class Agent
     Action_table *actions_table;      // 0x0858
     char pad_860[0x870 - 0x860];      // 0x0860
     void *entity_ptrs[28];            // 0x0870 (entity pointer table)
-    char pad_950[0x980 - 0x950];      // 0x0950
+    char pad_950[0x978 - 0x950];      // 0x0950
+    int field_978;                    // 0x0978 seeds the voice pitch
+    char pad_97c[0x980 - 0x97c];      // 0x097c
     int team;                         // 0x0980
     int group_no_client;              // 0x0984 group index for client-side orders
     int special_class;                // 0x0988 group override, -1 none

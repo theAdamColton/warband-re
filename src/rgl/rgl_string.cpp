@@ -593,6 +593,58 @@ rglString rglString::get_url_encoded(const bool &keep_query) const noexcept
     return rglString(*this);
 }
 
+// WBRE_EQUIV _ZNK9rglString16substring_equalsERKiS1_RKS_: compiler codegen only - cmp uses reg-vs-reg vs mem-vs-reg operand, movsxd vs mov for *start load timing, 14B size diff from scheduling
+bool rglString::substring_equals(const int &start, const int &end, const rglString &other) const
+{
+    if (length != 0)
+    {
+        int e = length;
+        if (end <= e)
+            e = end;
+        if (e - start > 0)
+        {
+            if (e - start != other.length)
+                return false;
+            if (start >= e)
+                return true;
+            for (int i = start; i < e; i++)
+                if (data[i] != other.data[i])
+                    return false;
+            return true;
+        }
+    }
+    return other.length == 0;
+}
+
+// WBRE_EQUIV _ZNK9rglString13search_stringERKS_i: compiler codegen only - target uses r12 for precomputed max_pos (3 callee-saved regs vs our 2), different register allocation and scheduling in the outer loop
+int rglString::search_string(const rglString &other, int start) const
+{
+    int max_pos = length - other.length;
+    if (start > max_pos)
+        return -1;
+    do
+    {
+        if (other.length > 0)
+        {
+            if (data[start] == other.data[0])
+            {
+                int j = 0, k = 0;
+                do
+                {
+                    k++;
+                    if (k == other.length)
+                        return start;
+                    j++;
+                } while (data[start + j] == other.data[j]);
+            }
+        }
+        else if (other.length == 0)
+            return start;
+        start++;
+    } while (start <= max_pos);
+    return -1;
+}
+
 // WBRE_EQUIV _ZN9rglString13get_int_valueEv: compiler codegen only - value/char register choice in the loop body and 8-byte padding of the cold return block
 int rglString::get_int_value()
 {

@@ -29,6 +29,21 @@ class rglComposite_body : public rglBody_part
     {
         return "composite_body";
     }
+    // WBRE_EQUIV _ZNK17rglComposite_body4copyEv: identical instructions; GCC schedule/register allocation (r13/r14 swap, loop increment placement) differs
+    virtual rglBody_part *copy() const
+    {
+        rglComposite_body *body = new rglComposite_body;
+        body->part_count_ = part_count_;
+        body->parts_ = new rglBody_part *[part_count_];
+        for (int i = 0; i < body->part_count_; ++i)
+        {
+            body->parts_[i] = parts_[i]->copy();
+        }
+        body->field_8 = field_8;
+        body->flags = flags;
+        body->rglBody_part::refresh_min_max();
+        return body;
+    }
     virtual void display(rglRender_context *ctx)
     {
         for (int i = 0; i < part_count_; ++i)

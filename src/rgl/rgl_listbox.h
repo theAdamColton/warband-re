@@ -3,6 +3,7 @@
 #ifndef WBRE_RGL_LISTBOX_H
 #define WBRE_RGL_LISTBOX_H
 
+#include <algorithm>
 #include <utility>
 
 #include "rgl_container_widget.h"
@@ -74,6 +75,7 @@ class rglListbox : public rglContainer_widget
         value_i = 0;
         child_meshes_valid = false;
     }
+    virtual void remove_item(const int &index);
 
   private:
     char pad_3c8[0x3d8 - 0x3c8];
@@ -82,5 +84,15 @@ class rglListbox : public rglContainer_widget
     char pad_458[0x45c - 0x458];
     bool child_meshes_valid; // 0x45c
 };
+
+// WBRE_EQUIV _ZN10rglListbox11remove_itemERKi: same logic; GCC does not inline set_value_i here
+// (the target had its definition earlier in the TU), so this remains an out-of-line virtual call.
+inline void rglListbox::remove_item(const int &index)
+{
+    items.erase(items.begin() + index);
+    f_300--;
+    set_value_i(std::max(value_i, f_300 - 1));
+    child_meshes_valid = false;
+}
 
 #endif

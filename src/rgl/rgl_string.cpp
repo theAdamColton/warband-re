@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "rgl_string.h"
+#include "rgl_snprintf.h"
 
 #include <assert.h>
 
@@ -233,6 +234,59 @@ void rglString::append(char c)
     data[length] = c;
     data[length + 1] = 0;
     length++;
+}
+
+void rglString::append(const int &other)
+{
+    char buf[16];
+    sprintf(buf, "%d", other);
+    append(rglString(buf));
+}
+
+rglString rglString::operator+(const int &other) const noexcept
+{
+    rglString r;
+    r = *this;
+    r.append(other);
+    return r;
+}
+
+void rglString::append(const unsigned int &other)
+{
+    char buf[32];
+    rgl_snprintf(buf, sizeof buf, "%lld", other);
+    append(rglString(buf));
+}
+
+void rglString::append(const float &other)
+{
+    char buf[16];
+    rgl_snprintf(buf, sizeof buf, "%f", other);
+    append(rglString(buf));
+}
+
+void rglString::append(const long long &other)
+{
+    char buf[32];
+    rgl_snprintf(buf, sizeof buf, "%lld", other);
+    append(rglString(buf));
+}
+
+void rglString::append(const unsigned long long &other)
+{
+    char buf[32];
+    rgl_snprintf(buf, sizeof buf, "%lu", other);
+    append(rglString(buf));
+}
+
+void rglString::delete_range(int start, int count)
+{
+    if (start + count > length)
+        count = length - start;
+    for (int i = start + count; i < length; i++)
+        data[i - count] = data[i];
+    length -= count;
+    data[length] = 0;
 }
 
 // Skips whitespace at the cursor; true when a token follows.

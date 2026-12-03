@@ -34,7 +34,7 @@ class rglString
     bool operator<(const rglString &other) const;
     bool operator>=(const rglString &other) const;
     rglString operator+(const rglString &other) const noexcept;
-    rglString operator+(const int &other) const;
+    rglString operator+(const int &other) const noexcept;
     bool same_as(const rglString &other) const;
     int begins_with(const rglString &other) const;
     bool substring_equals(const int &start, const int &end, const rglString &other) const;
@@ -88,8 +88,8 @@ class rglString
     friend class rglIO_Output_text_file_stream;
 
     void str_init();
-    void ensure_length_impl(unsigned int);
-    void ensure_length_discard_impl(unsigned int);
+    void ensure_length_impl(unsigned int) noexcept;
+    void ensure_length_discard_impl(unsigned int) noexcept;
 
     int cursor;   // 0x00
     char *data;   // 0x08

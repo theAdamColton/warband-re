@@ -413,6 +413,7 @@ class Agent
     void set_movement_dirf_client(const float &angle);
     void set_look_dirf_server(const float &angle);
     void set_look_dirf_client(const float &angle);
+    void start_parry_action(int current);
     int get_weapon_wield_index(const int &slot, const bool &off_hand) const;
     void get_ground_height_at(const rglVec3 &pos, float &height, rglQuad *&quad);
     void stop_running_away();
@@ -439,7 +440,8 @@ class Agent
     void hide_head();
     void update_weapon_meshes();
     void register_blow(Blow &blow, const bool &flag);
-    static void voice_callback(FMOD_CHANNEL *channel, FMOD_CHANNEL_CALLBACKTYPE type, void *ud1, void *ud2);
+    static FMOD_RESULT voice_callback(FMOD_CHANNEL *channel, FMOD_CHANNEL_CALLBACKTYPE type, void *ud1,
+                                      void *ud2);
 
     bool is_alive() const
     {
@@ -524,7 +526,9 @@ class Agent
     bool has_relation_overrides;      // 0x0188
     std::vector<int> relation_agents; // 0x0190 agents with an overridden relation
     std::vector<int> relations;       // 0x01a8 their relation (-1 enemy, 0 neutral, 1 friend)
-    char pad_1c0[0x2a8 - 0x1c0];      // 0x01c0
+    char pad_1c0[0x1dc - 0x1c0];      // 0x01c0
+    int field_1dc;                    // 0x01dc nonzero: an attack release can't be cancelled into a parry
+    char pad_1e0[0x2a8 - 0x1e0];      // 0x01e0
     int controller;                   // 0x02a8 1: AI
     char pad_2ac[0x2c0 - 0x2ac];      // 0x02ac
   public:
@@ -630,7 +634,13 @@ class Agent
   public:
     int agent_class;                // 0x909c
     int field_90a0;                 // 0x90a0
-    char pad_90a4[0x90e4 - 0x90a4]; // 0x90a4
+    int field_90a4;                 // 0x90a4
+    char pad_90a8[0x90bc - 0x90a8]; // 0x90a8
+    int parry_action;               // 0x90bc defend ready action being played
+    int parry_release;              // 0x90c0 its release action
+    int next_parry_action;          // 0x90c4 defend action requested by the network
+    int next_parry_release;         // 0x90c8
+    char pad_90cc[0x90e4 - 0x90cc]; // 0x90cc
     int reload_action;              // 0x90e4
     char pad_90e8[0x9140 - 0x90e8]; // 0x90e8
     int last_blow_valid;            // 0x9140 nonzero: a blow has been stored

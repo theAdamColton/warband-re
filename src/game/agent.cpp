@@ -3436,3 +3436,96 @@ void Agent::set_look_dirf_client(const float &angle)
         d += 6.2831855f;
     look_yaw += d;
 }
+
+// Starts the defend action for the current block direction (AI agents and
+// auto-blocking players choose it; otherwise the one requested over the
+// network) unless it is already current. An attack being released can only
+// be cancelled early in its release (and not when field_1dc is set).
+// WBRE_EQUIV _ZN5Agent18start_parry_actionEi: register allocation and block layout differ
+void Agent::start_parry_action(int current)
+{
+    switch (action_slot[1].state)
+    {
+    case 201:
+    case 206:
+    case 211:
+    case 216:
+    case 221:
+    case 226:
+    case 231:
+    case 236:
+    case 241:
+    case 246:
+    case 251:
+    case 256:
+    case 261:
+    case 266:
+    case 271:
+    case 276:
+    case 281:
+    case 286:
+    case 291:
+    case 296:
+    case 301:
+    case 306:
+    case 479:
+    case 485:
+    case 490:
+    {
+        float limit = basic_game.mode == 1 ? 0.3f : 0.4f;
+        if (action_slot[1].progress > limit || field_1dc != 0)
+            return;
+    }
+    }
+    int ready;
+    int release;
+    if (controller == 1 || ((agent_flags & 0x2000000000000ULL) &&
+                            (basic_game.mode == 0 || network_manager.disallow_auto_block == 0)))
+    {
+        int flags = 0;
+        flags = get_defend_movement_flag(flags) & 0x3e000;
+        get_defend_action(flags, ready, release);
+    }
+    else
+    {
+        ready = next_parry_action;
+        release = next_parry_release;
+    }
+    if (current != ready && ready != -1 && (action_slot[1].action_id & 0xfff) < 0x10)
+    {
+        parry_action = ready;
+        field_90a0 = 1;
+        field_90a4 = 0;
+        agent_class = 0;
+        parry_release = release;
+        int channel = 1;
+        int action = -15;
+        set_action_channel(channel, action);
+        action = 1;
+        set_action_channel(action, parry_action);
+    }
+}
+
+// FMOD channel callback for agent voices (the channel's user data is the
+// agent number): forgets the channel when its sound ends.
+// WBRE_EQUIV _ZN5Agent14voice_callbackEP12FMOD_CHANNEL25FMOD_CHANNEL_CALLBACKTYPEPvS3_: register allocation differs
+FMOD_RESULT Agent::voice_callback(FMOD_CHANNEL *channel, FMOD_CHANNEL_CALLBACKTYPE type, void *ud1, void *ud2)
+{
+    void *user_data;
+    ((FMOD::Channel *)channel)->getUserData(&user_data);
+    int agent_no = (int)(long)user_data;
+    if (cur_mission && agent_no >= 0 && agent_no < cur_mission->agents.num_allocated)
+    {
+        Agent &agent = cur_mission->agents[agent_no];
+        if (agent.valid)
+        {
+            int index;
+            ((FMOD::Channel *)channel)->getIndex(&index);
+            if (agent.voice_channel_a == index && type == 0)
+                agent.voice_channel_a = -1;
+            if (agent.voice_channel_b == index && type == 0)
+                agent.voice_channel_b = -1;
+        }
+    }
+    return 0;
+}

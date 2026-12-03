@@ -1,4 +1,7 @@
 {
+  "_ZN15rglCombo_button11set_value_iEi": [
+    "0x64d8fa638d8c802e"
+  ],
   "_ZN19Mission_object_kindD1Ev": [
     "0x811611b87d06bdc1"
   ],
@@ -7,6 +10,9 @@
   ],
   "_ZN5Agent12select_agentEjf": [
     "0x8f3c553f212855a"
+  ],
+  "_ZN5Agent19become_knocked_downERKi": [
+    "0x90e9df4b4597572a"
   ],
   "_ZN5Agent19select_melee_targetEv": [
     "0x85f731933e001486"

@@ -6,7 +6,7 @@
 #include "rgl_combo_button.h"
 #include "rgl_string.h"
 
-// WBRE_EQUIV _ZN15rglCombo_button11set_value_iEi: GCC canonicalises the size clamp as last=items.size()-1 with a 64-bit compare, target uses a 32-bit modular-inverse count and cmovge; same bounds.
+// WBRE_WIP _ZN15rglCombo_button11set_value_iEi: GCC canonicalises the size clamp as last=items.size()-1 with a 64-bit compare, target uses a 32-bit modular-inverse count and cmovge; same bounds. [demoted seed=0x64d8fa638d8c802e: run #9 (float): call #0 differs: target=0x68000198(('__unk__', frozenset({0, 1, 2, 3}), (805306368, 4812096369043439616,]
 inline void rglCombo_button::set_value_i(int v)
 {
     value_i = v;

@@ -3,19 +3,24 @@
 #ifndef WBRE_BANNER_SELECTION_WINDOW_H
 #define WBRE_BANNER_SELECTION_WINDOW_H
 
+#include "game_screen.h"
 #include "game_window.h"
+#include "presentation_container.h"
+#include "../src/rgl/rgl_container_widget.h"
 #include "rgl_window_manager.h"
 
 extern void *cur_presentation_container;
+extern void *cur_game;
+extern unsigned long rgl_cur_msec[];
 
 class Banner_selection_window : public Game_window
 {
   public:
     ~Banner_selection_window()
     {
-        void *old = presentation;
+        void *old = m_presentation.m_0;
         cur_presentation_container = 0;
-        presentation_backup = old;
+        m_presentation.m_8 = old;
         if (old != 0)
             delete old;
     }
@@ -30,6 +35,8 @@ class Banner_selection_window : public Game_window
         create_window();
     }
 
+    void check(float dt);
+
     bool full_screen()
     {
         return true;
@@ -38,9 +45,9 @@ class Banner_selection_window : public Game_window
   private:
     void create_window();
 
-    char pad_150[0x158 - 0x150]; // 0x150
-    void *presentation;          // 0x158
-    void *presentation_backup;   // 0x160
+    void *m_150;                           // 0x150
+    Presentation_container m_presentation; // 0x158
+    rglContainer_widget *m_190;            // 0x190
 };
 
 #endif

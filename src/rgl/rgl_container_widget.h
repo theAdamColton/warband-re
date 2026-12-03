@@ -53,6 +53,18 @@ class rglContainer_widget : public rglWidget_base
     virtual bool handle_event(rglWindow_event e);
     virtual void handle_tasks();
 
+    virtual void _vpad_a() {}
+    virtual void _vpad_b() {}
+    virtual void _vpad_c() {}
+    virtual void _vpad_d() {}
+    virtual void clear_all()
+    {
+        for (std::vector<rglWidget_base *>::iterator it = m_children.begin(); it != m_children.end(); ++it)
+            if (*it)
+                delete *it;
+        m_children.clear();
+    }
+
     char pad_314[0x318 - 0x314];
     rglString m_318;                          // 0x318
     std::vector<rglWidget_base *> m_children; // 0x3b0

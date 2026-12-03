@@ -7,6 +7,7 @@ class Presentation_container
 {
   public:
     void tick(float const &dt);
+    void init(void *popup, int window_id, void *vec);
 
     void *m_0;      // 0x00
     void *m_8;      // 0x08

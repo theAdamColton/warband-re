@@ -3,11 +3,13 @@
 #ifndef WBRE_RGL_CHECK_BOX_WIDGET_H
 #define WBRE_RGL_CHECK_BOX_WIDGET_H
 
-#include "rgl_widget.h"
+#include "rgl_container_widget.h"
 
-class rglCheck_box_widget : public rglWidget_base
+class rglCheck_box_widget : public rglContainer_widget
 {
   public:
+    inline ~rglCheck_box_widget() {}
+
     void set_text_color(const unsigned int &c)
     {
         rglWidget_base::set_text_color(c);
@@ -23,7 +25,7 @@ class rglCheck_box_widget : public rglWidget_base
     }
 
   private:
-    char pad_314[0x3d8 - 0x314];
+    char pad_3c8[0x3d8 - 0x3c8];
     rglWidget_base *m_child; // 0x3d8
 };
 

@@ -27,7 +27,13 @@ class rglResource_manager
     void delete_shaders();
     void restore_hlsl_techniques();
     void update_shader_quality();
-    void restore_resources(rglOpenGL_effect *effect);
+    int restore_resources(rglOpenGL_effect *effect);
+    void validate_core_textures(rglString const &name);
+    void invalidate_hlsl_techniques();
+    int garbage_collect_render_target_textures(bool b);
+    void *get_body(rglString const &name);
+    void *get_skeleton_anim(rglString const &name);
+    void delete_render_target_texture(rglTexture *texture);
     int invalidate_resources();
     void update_full_loaded_textures();
     int delete_resources();
@@ -89,33 +95,36 @@ class rglResource_manager
     rglTexture *get_free_render_target_texture(int w, int h, _D3DFORMAT fmt, int a, int b,
                                                _D3DMULTISAMPLE_TYPE ms);
 
-    char pad_[0x70];                                  // 0x00
-    int m_mesh_index_in_order[256];                   // 0x70
-    char pad_470[0x478 - 0x470];                      // 0x470
-    std::vector<rglTexture *> m_rt_textures;          // 0x478 (24 bytes, ends 0x490)
-    char pad_490[0x4a8 - 0x490];                      // 0x490
-    std::vector<void *> m_shader_objects;             // 0x4a8 (24 bytes, ends 0x4c0)
-    char pad_4c0[0x4d8 - 0x4c0];                      // 0x4c0
-    std::vector<rglMaterial *> m_materials;           // 0x4d8
-    char pad_4f0[0x538 - 0x4f0];                      // 0x4f0
-    std::vector<rglTexture *> m_ondemand_textures;    // 0x538 (24 bytes, ends 0x550)
-    char pad_550[0x580 - 0x550];                      // 0x550
-    void *m_at_0x580;                                 // 0x580
-    void *m_at_0x588;                                 // 0x588
-    rglMaterial *m_default_material;                  // 0x590
-    rglMaterial *m_ui_font_material;                  // 0x598
-    void *m_at_0x5a0;                                 // 0x5a0
-    rglMaterial *m_ui_font_background_material;       // 0x5a8
-    void *m_at_0x5b0;                                 // 0x5b0
-    void *m_at_0x5b8;                                 // 0x5b8
-    char pad_5c0[0x5c8 - 0x5c0];                      // 0x5c0
-    void *m_at_0x5c8;                                 // 0x5c8
-    char pad_5d0[0x5d8 - 0x5d0];                      // 0x5d0
-    rglMesh *m_fallback_mesh;                         // 0x5d8 ("battle_track")
-    char pad_5e0[0x610 - 0x5e0];                      // 0x5e0
-    rglString m_at_0x610;                             // 0x610
-    char pad_6a8[0x760 - 0x6a8];                      // 0x6a8
-    std::vector<rglTexture *> m_full_loaded_textures; // 0x760
+    char pad_[0x70];                                    // 0x00
+    int m_mesh_index_in_order[256];                     // 0x70
+    char pad_470[0x478 - 0x470];                        // 0x470
+    std::vector<rglTexture *> m_rt_textures;            // 0x478 (24 bytes, ends 0x490)
+    std::vector<rglTexture *> m_render_target_textures; // 0x490 (24 bytes, ends 0x4a8)
+    std::vector<void *> m_shader_objects;               // 0x4a8 (24 bytes, ends 0x4c0)
+    char pad_4c0[0x4d8 - 0x4c0];                        // 0x4c0
+    std::vector<rglMaterial *> m_materials;             // 0x4d8
+    std::vector<void *> m_bodies;                       // 0x4f0 (24 bytes, ends 0x508)
+    char pad_508[0x520 - 0x508];                        // 0x508
+    std::vector<void *> m_skeleton_anims;               // 0x520 (24 bytes, ends 0x538)
+    std::vector<rglTexture *> m_ondemand_textures;      // 0x538 (24 bytes, ends 0x550)
+    char pad_550[0x580 - 0x550];                        // 0x550
+    void *m_at_0x580;                                   // 0x580
+    void *m_at_0x588;                                   // 0x588
+    rglMaterial *m_default_material;                    // 0x590
+    rglMaterial *m_ui_font_material;                    // 0x598
+    void *m_at_0x5a0;                                   // 0x5a0
+    rglMaterial *m_ui_font_background_material;         // 0x5a8
+    void *m_at_0x5b0;                                   // 0x5b0
+    void *m_at_0x5b8;                                   // 0x5b8
+    char pad_5c0[0x5c8 - 0x5c0];                        // 0x5c0
+    void *m_at_0x5c8;                                   // 0x5c8
+    char pad_5d0[0x5d8 - 0x5d0];                        // 0x5d0
+    rglMesh *m_fallback_mesh;                           // 0x5d8 ("battle_track")
+    char pad_5e0[0x610 - 0x5e0];                        // 0x5e0
+    rglString m_at_0x610;                               // 0x610
+    char pad_6a8[0x748 - 0x6a8];                        // 0x6a8
+    std::vector<rglTexture *> m_core_textures;          // 0x748 (24 bytes, ends 0x760)
+    std::vector<rglTexture *> m_full_loaded_textures;   // 0x760
 };
 
 // The global resource manager; cleanup() returns textures to it.

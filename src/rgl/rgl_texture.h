@@ -31,6 +31,7 @@ class rglTexture : public rglResource
     int init(int type, rglString const &name);
     int init_Imp(int type, rglString const &name);
     int restore();
+    void restore_Imp();
     void is_ondemand_texture_calc();
     void delete_full();
     int _delete();

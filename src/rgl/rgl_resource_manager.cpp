@@ -21,6 +21,9 @@ struct Module_ini_options
 };
 extern Module_ini_options module_ini_options;
 
+// Forward declaration of the global HLSL mode flag.
+extern int rgl_HLSL_mode;
+
 // Forward declaration of the free function in rgl_util.cpp.
 void set_rgl_need_to_reset_device(bool b);
 
@@ -245,5 +248,82 @@ int rglResource_manager::init_image_textures()
             (*it)->init(2, m_at_0x610);
     }
     clear_image_loading_memory_pool();
+    return 0;
+}
+
+void rglResource_manager::validate_core_textures(rglString const &name)
+{
+    int i = 0;
+    while (m_core_textures.size() > (size_t)i)
+    {
+        m_core_textures[i]->init(1, name);
+        ++i;
+    }
+}
+
+void rglResource_manager::invalidate_hlsl_techniques()
+{
+    if (rgl_HLSL_mode != 0)
+    {
+        auto it = m_ondemand_textures.begin();
+        auto end = m_ondemand_textures.end();
+        while (it != end)
+        {
+            rglTexture *tex = *it;
+            tex->m_level = 0;
+            tex->m_flags = 0;
+            tex->m_num_handles = 0;
+            tex->m_at_0xc0 = 0;
+            tex->m_at_0xc4 = 0;
+            tex->m_at_0xc8 = 0;
+            tex->m_loaded = 0;
+            ++it;
+        }
+    }
+}
+
+int rglResource_manager::restore_resources(rglOpenGL_effect *effect)
+{
+    int count = 0;
+    auto it = m_rt_textures.begin();
+    while (it != m_rt_textures.end())
+    {
+        rglTexture *tex = *it;
+        if (tex->f_a0 > 0)
+        {
+            if (tex->m_flags & 0x20000000)
+            {
+                if (count <= 19)
+                {
+                    tex->restore_Imp();
+                    ++count;
+                }
+            }
+            else
+                tex->restore_Imp();
+        }
+        ++it;
+    }
+    return 0;
+}
+
+// WBRE_WIP _ZN19rglResource_manager28delete_render_target_textureEP10rglTexture: body not yet reconstructed
+void rglResource_manager::delete_render_target_texture(rglTexture *texture) {}
+
+// WBRE_WIP _ZN19rglResource_manager38garbage_collect_render_target_texturesEb: register allocation differs (target uses rbx/r12/ebp callee-saved)
+int rglResource_manager::garbage_collect_render_target_textures(bool b)
+{
+    return 0;
+}
+
+// WBRE_WIP _ZN19rglResource_manager8get_bodyERK9rglString: register allocation (target uses r13/rbp/r12, ours uses rbp/r12)
+void *rglResource_manager::get_body(rglString const &name)
+{
+    return 0;
+}
+
+// WBRE_WIP _ZN19rglResource_manager17get_skeleton_animERK9rglString: register allocation (same as get_body)
+void *rglResource_manager::get_skeleton_anim(rglString const &name)
+{
     return 0;
 }

@@ -1,5 +1,9 @@
 // Mission out-of-line (global) methods. See include/mission.h for the layout.
 
+// Keep rglHash_vector::operator[] out of line here so callers emit the shared
+// template instance instead of inlining the header definition.
+#define WBRE_NO_HASH_VECTOR_OP_DEF
+
 #include "../../include/mission.h"
 #include "../../include/game_keys.h"
 #include "../rgl/rgl_entity.h"
@@ -243,4 +247,69 @@ bool Mission::check_defend_dir_blocks_attack_dir(const int &defend_dir, const in
     else if (attack_dir == 3)
         return defend_dir == 3;
     return (defend_dir | attack_dir) == 0;
+}
+
+// Campaign map terrain used by calculate_region_counts: one 0x90-byte face per
+// map quad, carrying its region index (0..15) and centre position.
+struct Region_map_face
+{
+    char pad_0[0x24];
+    int region; // 0x24
+    char pad_28[0x74 - 0x28];
+    float x; // 0x74
+    float y; // 0x78
+    char pad_7c[0x90 - 0x7c];
+};
+struct Region_map_mesh
+{
+    char pad_0[0x18];
+    Region_map_face *faces;     // 0x18
+    Region_map_face *faces_end; // 0x20
+};
+struct Region_map_scene
+{
+    char pad_0[0x130];
+    Region_map_mesh *mesh; // 0x130
+};
+
+// WBRE_EQUIV _ZN7Mission23calculate_region_countsEPf: loop register allocation and the 0.2-fill unrolling differ (rdx/rax swap, 1 vs 2 stores per iteration)
+// Per-region weights of the map faces around the player's party: 0.2 when the
+// campaign map is not loaded, otherwise 10 / max(distance^2, 1) for every
+// face within 18 units of the party.
+void Mission::calculate_region_counts(float *counts)
+{
+    for (int i = 0; i < 16; i++)
+        counts[i] = 0.0f;
+
+    Party &party = cur_game->parties[cur_game->main_party];
+    Region_map_scene *map = (Region_map_scene *)basic_game.map_scene;
+    if (!map)
+    {
+        for (int i = 0; i < 16; i++)
+            counts[i] = 0.2f;
+        return;
+    }
+
+    Region_map_face *face = map->mesh->faces;
+    Region_map_face *end = map->mesh->faces_end;
+    if (face < end)
+    {
+        float px = party.map_pos_x;
+        float py = party.map_pos_y;
+        do
+        {
+            float dx = face->x - px;
+            float dy = face->y - py;
+            float d = dx * dx + dy * dy;
+            if (d < 1.0f)
+                d = 1.0f;
+            if (d < 324.0f)
+            {
+                int region = face->region;
+                if (region <= 15)
+                    counts[region] += 10.0f / d;
+            }
+            face++;
+        } while (face < end);
+    }
 }

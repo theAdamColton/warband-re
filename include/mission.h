@@ -176,6 +176,7 @@ class Mission
     bool check_scene_prop_instance_has_agent_on_it(const int &instance_no, const int &agent_no);
 
     void add_new_player_animation_record(int, const int &, const int &);
+    void calculate_region_counts(float *counts);
 
     // Id of the agent playing the given troop (the last valid match, -1 none).
     int get_agent_id_of_troop(int troop)

@@ -159,6 +159,7 @@ template <class T> class rglHash_vector
 
 // Not declared inline: callers keep the call (it is too big for the
 // non-inline auto-inlining limit).
+#ifndef WBRE_NO_HASH_VECTOR_OP_DEF
 template <class T> T &rglHash_vector<T>::operator[](unsigned int id)
 {
     if (id >= (unsigned int)end_id)
@@ -183,5 +184,6 @@ template <class T> T &rglHash_vector<T>::operator[](unsigned int id)
     T *const *chunks = items.chunks.data();
     return chunks[index >> 4][index & 15];
 }
+#endif // WBRE_NO_HASH_VECTOR_OP_DEF
 
 #endif

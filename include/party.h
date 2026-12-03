@@ -97,7 +97,9 @@ class Party : public rglGame_object
     rglString str_10;                  // 0x0010
     char pad_a8[0xb0 - 0xa8];          // 0x00a8
     rglString str_b0;                  // 0x00b0
-    char pad_148[0x170 - 0x148];       // 0x0148
+    float map_pos_x;                   // 0x0148 position on the campaign map
+    float map_pos_y;                   // 0x014c
+    char pad_150[0x170 - 0x150];       // 0x0150
     rglString str_170;                 // 0x0170
     char pad_208[0x230 - 0x208];       // 0x0208
     int visibility;                    // 0x0230

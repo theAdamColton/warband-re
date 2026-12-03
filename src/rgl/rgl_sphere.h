@@ -29,7 +29,6 @@ class rglSphere : public rglBody_part
 
     virtual void set_frame(const rglMatrix_frame &frame);
 
-    // WBRE_EQUIV _ZN9rglSphere8box_min_Ev: codegen differs (stack-based return construction with canary in target)
     virtual rglVec3 box_min_()
     {
         rglVec3 r;
@@ -40,7 +39,6 @@ class rglSphere : public rglBody_part
         return r;
     }
 
-    // WBRE_EQUIV _ZN9rglSphere8box_max_Ev: codegen differs (stack-based return construction with canary in target)
     virtual rglVec3 box_max_()
     {
         rglVec3 r;

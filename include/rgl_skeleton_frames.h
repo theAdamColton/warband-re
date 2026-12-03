@@ -1,0 +1,90 @@
+// Inline bodies of the vector/frame/skeleton helpers. Most translation units
+// (e.g. agent.cpp) only see the declarations and call the emitted weak copies;
+// code that inlines them in the original (Agent::get_ai_eye) includes this.
+
+#pragma once
+
+#include "agent.h"
+#include "rgl_math.h"
+
+#include <math.h>
+
+inline float rglVec3::normalize()
+{
+    float len = sqrtf(x * x + y * y + z * z);
+    if (len > 1e-10f)
+    {
+        float inv = 1.0f / len;
+        x *= inv;
+        y *= inv;
+        z *= inv;
+    }
+    else
+    {
+        x = 0.0f;
+        y = 1.0f;
+        z = 0.0f;
+    }
+    return len;
+}
+
+inline rglVec3 rglMat3::transform_to_parent(const rglVec3 &p) const
+{
+    rglVec3 r;
+    r.z = rot_s.z * p.x + rot_f.z * p.y + rot_u.z * p.z;
+    r.y = rot_s.y * p.x + rot_f.y * p.y + rot_u.y * p.z;
+    r.x = rot_s.x * p.x + rot_f.x * p.y + rot_u.x * p.z;
+    return r;
+}
+
+inline rglMat3 rglMat3::transform_to_parent(const rglMat3 &c) const
+{
+    rglVec3 u = transform_to_parent(c.rot_u);
+    rglVec3 f = transform_to_parent(c.rot_f);
+    rglVec3 s = transform_to_parent(c.rot_s);
+    rglMat3 r;
+    r.rot_s = s;
+    r.rot_f = f;
+    r.rot_u = u;
+    return r;
+}
+
+inline rglVec3 rglMatrix_frame::transform_to_parent(const rglVec3 &p) const
+{
+    rglVec3 r;
+    r.z = rot_s.z * p.x + rot_f.z * p.y + rot_u.z * p.z + o.z;
+    r.y = rot_s.y * p.x + rot_f.y * p.y + rot_u.y * p.z + o.y;
+    r.x = rot_s.x * p.x + rot_f.x * p.y + rot_u.x * p.z + o.x;
+    return r;
+}
+
+inline rglMatrix_frame rglMatrix_frame::transform_to_parent(const rglMatrix_frame &c) const
+{
+    rglMatrix_frame r;
+    r.o = transform_to_parent(c.o);
+    (rglMat3 &)r = rglMat3::transform_to_parent(c);
+    return r;
+}
+
+// WBRE_WIP _ZN11rglSkeleton12setup_framesEv: same control flow and arithmetic; register allocation of the final 64-byte frame copy differs (target keeps three callee-saved registers), so the uninitialised w lanes come from different places; 1174 vs 1209 bytes
+inline void rglSkeleton::setup_frames()
+{
+    if (!frames_valid)
+    {
+        if (field_a4 == 0)
+            setup_frames_dynamic();
+        else
+        {
+            for (int i = 0; i < num_bones; i++)
+            {
+                rglBone &b = bones[i];
+                if (b.parent == -1)
+                    b.frame = b.local;
+                else
+                    b.frame = bones[b.parent].frame.transform_to_parent(b.local);
+            }
+            field_90 = 0;
+            frames_valid = true;
+        }
+    }
+}

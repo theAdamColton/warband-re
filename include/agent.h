@@ -53,28 +53,40 @@ struct Agent_input_inner
     char pad_0[0x70];
     void *elems; // 0x70
 };
-// Skeleton bone (0x248 bytes); its frame relative to the skeleton is at 0x88.
+// Skeleton bone (0x248 bytes): its frame relative to its parent bone at
+// 0x48 and relative to the skeleton at 0x88.
 struct rglBone
 {
-    char pad_0[0x88];
+    char pad_0[0x48];
+    rglMatrix_frame local; // 0x48
     rglMatrix_frame frame; // 0x88
-    char pad_c8[0x248 - 0xc8];
+    char pad_c8[0x220 - 0xc8];
+    int parent; // 0x220 parent bone index, -1 for the root
+    char pad_224[0x248 - 0x224];
 };
 
 // Minimal rglSkeleton: the bone array and the frames-valid flag.
 struct rglSkeleton
 {
-    char pad_0[0x8];
+    int num_bones; // 0x00
+    char pad_4[0x8 - 0x4];
     rglBone *bones; // 0x08
     char pad_10[0x8c - 0x10];
     bool frames_valid; // 0x8c setup_frames() has run
+    char pad_8d[0x90 - 0x8d];
+    int field_90; // 0x90 cleared by setup_frames
+    char pad_94[0xa4 - 0x94];
+    int field_a4; // 0xa4 zero: frames come from setup_frames_dynamic
 
     void setup_frames();
+    void setup_frames_dynamic();
 };
 
 struct Agent_input_subobj
 {
-    char pad_0[0x338];
+    char pad_0[0x68];
+    rglMatrix_frame frame; // 0x68 world frame
+    char pad_a8[0x338 - 0xa8];
     union
     {
         Agent_input_inner *inner; // 0x338
@@ -114,6 +126,7 @@ class Agent
     const Item *get_weapon_item_ref(int hand);
     Item get_weapon_item(int hand) const;
     float get_shoot_speed() const;
+    void get_ai_eye(rglVec3 &pos, rglVec3 &dir) const;
     void get_straight_velocity(rglVec2 &v) const;
     rglVec2 get_ideal_speed_human() const;
     void compute_body_rotation(float dt);

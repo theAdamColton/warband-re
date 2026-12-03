@@ -5,7 +5,10 @@
 
 #include <cstddef>
 
+#include "../../include/rgl_math.h"
+
 class rglBody_part;
+class hkpCharacterProxy;
 
 class rglPhysicsManager
 {
@@ -18,6 +21,7 @@ class rglPhysicsManager
     void create_tree_collision_end();
     void *find_entity_with_data(const rglBody_part *body_part);
     void set_entity_filter_with_body_flags(void *entity, int flags);
+    void set_character_position(hkpCharacterProxy *proxy, rglVec3 pos, bool b);
 
   private:
     char pad_38[0x60 - 0x38];

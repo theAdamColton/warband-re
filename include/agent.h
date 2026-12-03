@@ -473,6 +473,7 @@ class Agent
     void set_foot_action_for_client();
     void set_human_walk_animation(const rglVec2 &vel, const float &speed);
     void auto_select_weapon_mode();
+    void set_position_client(const rglVec3 &pos);
     void get_ammo_info(int slot, int &ammo, int &max_ammo, int &spent) const;
     float get_weapon_quality(const Item &item, float dist, bool a, bool b) const;
     float get_weapon_mode_rating(int mode, float dist, bool a, bool b, bool &keep) const;
@@ -545,7 +546,9 @@ class Agent
     rglVec3 position; // 0x0044 (read by the script interpreter's try_for_agents)
 
   private:
-    char pad_54[0x74 - 0x54];    // 0x0054
+    rglVec3 position_correction; // 0x0054 accumulated client-side position corrections
+    float field_64;              // 0x0064
+    int position_offset[3];      // 0x0068 position offset in 20-unit steps
     float face_heading;          // 0x0074
     float look_yaw;              // 0x0078 added to the body heading for the look direction
     float look_pitch;            // 0x007c
@@ -709,68 +712,72 @@ class Agent
     int attack_action;               // 0x9094 attack ready action being played
     int attack_release;              // 0x9098 its release action
   public:
-    int agent_class;                // 0x909c
-    int field_90a0;                 // 0x90a0
-    int field_90a4;                 // 0x90a4
-    char pad_90a8[0x90bc - 0x90a8]; // 0x90a8
-    int parry_action;               // 0x90bc defend ready action being played
-    int parry_release;              // 0x90c0 its release action
-    int next_parry_action;          // 0x90c4 defend action requested by the network
-    int next_parry_release;         // 0x90c8
-    int next_attack_action;         // 0x90cc attack action requested by the network
-    int next_attack_release;        // 0x90d0
-    int next_attack_dir;            // 0x90d4
-    char pad_90d8[0x90e4 - 0x90d8]; // 0x90d8
-    int reload_action;              // 0x90e4
-    char pad_90e8[0x9130 - 0x90e8]; // 0x90e8
-    rglVec3 client_velocity;        // 0x9130 velocity reported for a client-side agent
-    int last_blow_valid;            // 0x9140 nonzero: a blow has been stored
-    char pad_9144[4];               // 0x9144
-    Blow last_blow;                 // 0x9148
-    unsigned char field_91d0;       // 0x91d0
-    char pad_91d1[0x91f4 - 0x91d1]; // 0x91d1
-    float speed_multiplier;         // 0x91f4
-    float field_91f8;               // 0x91f8
-    char pad_91fc[0x9200 - 0x91fc]; // 0x91fc
-    rglVec3 vel;                    // 0x9200
-    rglVec3 pos_vel;                // 0x9210
-    char pad_9220[0x9230 - 0x9220]; // 0x9220
-    float turn_accum;               // 0x9230 recent turning, decaying
-    int ride_rotation_kind;         // 0x9234 bits 12-15 of the riding action id
-    float body_rotation;            // 0x9238 upper body yaw relative to the movement direction
-    bool body_rotation_active;      // 0x923c still turning towards the target
-    char pad_923d[0x9244 - 0x923d]; // 0x923d
-    float slope;                    // 0x9244 smoothed ground pitch along the facing (radians)
-    char pad_9248[0x9260 - 0x9248]; // 0x9248
-    int sprint_energy;              // 0x9260 forward movement input; sprinting needs > 0
-    int move_side;                  // 0x9264 sideways movement input
-    char pad_9268[0x92a4 - 0x9268]; // 0x9268
-    float hit_points_base;          // 0x92a4 hit points restored on knock-down
-    float hit_points_f;             // 0x92a8
-    int hit_points_i;               // 0x92ac
-    char pad_92b0[0x92e8 - 0x92b0]; // 0x92b0
-    bool field_92e8;                // 0x92e8 nonzero: thinner quick body capsule
-    char pad_92e9[0x9340 - 0x92e9]; // 0x92e9
-    int death_timer_type;           // 0x9340 rgl_cur_msec index
-    unsigned long death_msec;       // 0x9348 time of death
-    char pad_9350[0x9384 - 0x9350]; // 0x9350
-    int field_9384;                 // 0x9384 humans get a quick body capsule only when 2
-    char pad_9388[0x93a0 - 0x9388]; // 0x9388
-    int voice_channel_a;            // 0x93a0 FMOD channel index of voice sound A (-1 none)
-    int voice_channel_b;            // 0x93a4 FMOD channel index of voice sound B (-1 none)
-    char pad_93a8[0x9434 - 0x93a8]; // 0x93a8
-    float walk_anim_speed;          // 0x9434
-    char pad_9438[0x9454 - 0x9438]; // 0x9438
-    float body_rotation_min;        // 0x9454
-    float body_rotation_max;        // 0x9458
-    char pad_945c[0x9470 - 0x945c]; // 0x945c
-    unsigned int prev_flags_hi;     // 0x9470 high word of agent_flags at the last direction check
-    float look_yaw_extra;           // 0x9474
-    rglVec3 look_dir;               // 0x9478 facing direction (z is the look pitch's sine)
-    float look_turn_rate;           // 0x9488 recent look turning, 0..1
-    float look_turn_time;           // 0x948c time of the last look update (seconds)
-    unsigned long long agent_flags; // 0x9490 bit 40: no sprinting
-    char pad_9498[0x94c0 - 0x9498]; // 0x9498 (sizeof(Agent): rglStable_vector stride)
+    int agent_class;                    // 0x909c
+    int field_90a0;                     // 0x90a0
+    int field_90a4;                     // 0x90a4
+    char pad_90a8[0x90bc - 0x90a8];     // 0x90a8
+    int parry_action;                   // 0x90bc defend ready action being played
+    int parry_release;                  // 0x90c0 its release action
+    int next_parry_action;              // 0x90c4 defend action requested by the network
+    int next_parry_release;             // 0x90c8
+    int next_attack_action;             // 0x90cc attack action requested by the network
+    int next_attack_release;            // 0x90d0
+    int next_attack_dir;                // 0x90d4
+    char pad_90d8[0x90e4 - 0x90d8];     // 0x90d8
+    int reload_action;                  // 0x90e4
+    char pad_90e8[0x9100 - 0x90e8];     // 0x90e8
+    rglVec3 client_position;            // 0x9100 last position received from the server
+    int client_timer_type;              // 0x9110 rgl_cur_msec index
+    unsigned long client_position_msec; // 0x9118 time client_position was received
+    char pad_9120[0x9130 - 0x9120];     // 0x9120
+    rglVec3 client_velocity;            // 0x9130 velocity reported for a client-side agent
+    int last_blow_valid;                // 0x9140 nonzero: a blow has been stored
+    char pad_9144[4];                   // 0x9144
+    Blow last_blow;                     // 0x9148
+    unsigned char field_91d0;           // 0x91d0
+    char pad_91d1[0x91f4 - 0x91d1];     // 0x91d1
+    float speed_multiplier;             // 0x91f4
+    float field_91f8;                   // 0x91f8
+    char pad_91fc[0x9200 - 0x91fc];     // 0x91fc
+    rglVec3 vel;                        // 0x9200
+    rglVec3 pos_vel;                    // 0x9210
+    char pad_9220[0x9230 - 0x9220];     // 0x9220
+    float turn_accum;                   // 0x9230 recent turning, decaying
+    int ride_rotation_kind;             // 0x9234 bits 12-15 of the riding action id
+    float body_rotation;                // 0x9238 upper body yaw relative to the movement direction
+    bool body_rotation_active;          // 0x923c still turning towards the target
+    char pad_923d[0x9244 - 0x923d];     // 0x923d
+    float slope;                        // 0x9244 smoothed ground pitch along the facing (radians)
+    char pad_9248[0x9260 - 0x9248];     // 0x9248
+    int sprint_energy;                  // 0x9260 forward movement input; sprinting needs > 0
+    int move_side;                      // 0x9264 sideways movement input
+    char pad_9268[0x92a4 - 0x9268];     // 0x9268
+    float hit_points_base;              // 0x92a4 hit points restored on knock-down
+    float hit_points_f;                 // 0x92a8
+    int hit_points_i;                   // 0x92ac
+    char pad_92b0[0x92e8 - 0x92b0];     // 0x92b0
+    bool field_92e8;                    // 0x92e8 nonzero: thinner quick body capsule
+    char pad_92e9[0x9340 - 0x92e9];     // 0x92e9
+    int death_timer_type;               // 0x9340 rgl_cur_msec index
+    unsigned long death_msec;           // 0x9348 time of death
+    char pad_9350[0x9384 - 0x9350];     // 0x9350
+    int field_9384;                     // 0x9384 humans get a quick body capsule only when 2
+    char pad_9388[0x93a0 - 0x9388];     // 0x9388
+    int voice_channel_a;                // 0x93a0 FMOD channel index of voice sound A (-1 none)
+    int voice_channel_b;                // 0x93a4 FMOD channel index of voice sound B (-1 none)
+    char pad_93a8[0x9434 - 0x93a8];     // 0x93a8
+    float walk_anim_speed;              // 0x9434
+    char pad_9438[0x9454 - 0x9438];     // 0x9438
+    float body_rotation_min;            // 0x9454
+    float body_rotation_max;            // 0x9458
+    char pad_945c[0x9470 - 0x945c];     // 0x945c
+    unsigned int prev_flags_hi;         // 0x9470 high word of agent_flags at the last direction check
+    float look_yaw_extra;               // 0x9474
+    rglVec3 look_dir;                   // 0x9478 facing direction (z is the look pitch's sine)
+    float look_turn_rate;               // 0x9488 recent look turning, 0..1
+    float look_turn_time;               // 0x948c time of the last look update (seconds)
+    unsigned long long agent_flags;     // 0x9490 bit 40: no sprinting
+    char pad_9498[0x94c0 - 0x9498];     // 0x9498 (sizeof(Agent): rglStable_vector stride)
 };
 
 #endif

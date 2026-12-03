@@ -10,6 +10,7 @@
 #include "../../include/mob_kind.h"
 #include "../../include/rgl_random.h"
 #include "../rgl/rgl_entity.h"
+#include "../rgl/rgl_physics_manager.h"
 #include "../rgl/rgl_scene.h"
 
 #include <math.h>
@@ -4053,6 +4054,38 @@ float Agent::get_weapon_mode_rating(int mode, float dist, bool a, bool b, bool &
     if (!keep && wielded[0] == preferred_weapon_slot && preferred_weapon_slot != -1)
         keep = true;
     return best;
+}
+
+// WBRE_WIP _ZN5Agent19set_position_clientERK7rglVec3: equivalent, but equiv.py passes the by-value rglVec3 in a GPR and so compares the unused rcx as the bool arg
+void Agent::set_position_client(const rglVec3 &pos)
+{
+    if ((no == cur_mission->player_agent_no ||
+         (cur_mission->player_agent_no == rider_agent_no && rider_agent_no >= 0)) &&
+        cur_mission->m_59cf8)
+        return;
+    rglVec3 p;
+    p.x = pos.x + position_offset[0] * 20.0f;
+    p.y = pos.y + position_offset[1] * 20.0f;
+    p.z = pos.z + position_offset[2] * 20.0f;
+    p.w = 0;
+    rglVec3 old = position;
+    position = p;
+    position_correction.z += old.z - p.z;
+    position_correction.y += old.y - p.y;
+    position_correction.x += old.x - p.x;
+    if (physics_entity && rgl_physics_manager.f_30)
+        rgl_physics_manager.set_character_position((hkpCharacterProxy *)physics_entity, p, true);
+    if (type == 1 && cur_mission->agents.is_valid(rider_agent_no))
+    {
+        Agent &rider = cur_mission->agents[rider_agent_no];
+        rider.position_correction.x = 0;
+        rider.position_correction.y = 0;
+        rider.position_correction.z = 0;
+        rider.position = position;
+        cur_mission->agents[rider_agent_no].field_64 = 0;
+    }
+    client_position = p;
+    client_position_msec = rgl_cur_msec[client_timer_type];
 }
 
 void Agent::issue_order(int order)

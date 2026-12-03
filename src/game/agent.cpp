@@ -1162,10 +1162,8 @@ rglVec2 Agent::get_ideal_speed_human() const
         v.x *= inv;
         v.y *= inv;
     }
-    if (limit > len)
-        limit = len;
-    if (speed > limit)
-        speed = limit;
+    limit = limit < len ? limit : len;
+    speed = speed < limit ? speed : limit;
 
     // Encumbrance (a ranged weapon in hand counts extra) against athletics
     // and agility.
@@ -1204,6 +1202,176 @@ rglVec2 Agent::get_ideal_speed_human() const
         }
     }
     return r;
+}
+
+float get_move_look_angle_dif(const rglVec2 &move, const rglVec2 &look);
+
+// WBRE_EQUIV _ZN5Agent21compute_body_rotationEf: branch layout of the target-angle clamp and the turn-rate selection differ
+// Turn the upper body towards the look direction: the target is the angle
+// between movement and look, clamped to [body_rotation_min,
+// body_rotation_max] (to the nearer bound when outside). On horseback, aiming
+// low with a weapon keeps the body out of a window around the horse's rider
+// offset. The rotation then eases towards the target at a rate set by the
+// current upper-body action and the weapon in hand, and is wrapped to [-pi, pi].
+void Agent::compute_body_rotation(float dt)
+{
+    rglVec2 move, look;
+    float a = look_yaw_extra + look_yaw;
+    float s = sinf(a), c = cosf(a);
+    look.x = 0.0f * c - s;
+    look.y = c + s * 0.0f;
+    a = face_heading + face_angle;
+    s = sinf(a);
+    c = cosf(a);
+    move.x = 0.0f * c - s;
+    move.y = c + s * 0.0f;
+    float target = get_move_look_angle_dif(move, look);
+
+    float r;
+    bool inside;
+    if (target >= body_rotation_min && target < body_rotation_max)
+    {
+        r = target;
+        inside = true;
+    }
+    else
+    {
+        float d_min = fabsf(body_rotation_min - target);
+        if (d_min > 3.1415927f)
+            d_min = 6.2831855f - d_min;
+        float d_max = fabsf(body_rotation_max - target);
+        if (d_max > 3.1415927f)
+            d_max = 6.2831855f - d_max;
+        r = d_min < d_max ? body_rotation_min : body_rotation_max;
+        inside = false;
+    }
+
+    int state = action_slot[1].state;
+    int aim;
+    if (state == 0x109 || state == 0x10a)
+        aim = 3;
+    else if (state == 0x113 || state == 0x114 || state == 0x11d || state == 0x11e)
+        aim = 2;
+    else if (state == 0x10e || state == 0x10f || state == 0x118 || state == 0x119)
+        aim = 1;
+    else if (state == 0xf0 || state == 0xf1 || state == 0xf5 || state == 0xf6 || state == 0xfa ||
+             state == 0xfb || state == 0x84 || state == 0x85)
+        aim = 0;
+    else
+        aim = -1;
+
+    if (cur_mission->agents.is_valid(horse_agent_no) && aim != -1)
+    {
+        float up, down, pitch_limit;
+        if (aim == 2)
+        {
+            up = 1.5f;
+            down = -1.16f;
+            pitch_limit = -0.1f;
+        }
+        else if (aim == 1)
+        {
+            up = 1.0f;
+            down = -1.1f;
+            pitch_limit = -0.1f;
+        }
+        else if (aim == 3)
+        {
+            up = 0.8f;
+            down = -0.2f;
+            pitch_limit = 10.0f;
+        }
+        else if (aim == 0)
+        {
+            up = 0.6f;
+            down = -0.0f;
+            pitch_limit = -0.1f;
+        }
+        else
+        {
+            up = 0.3f;
+            down = -0.5f;
+            pitch_limit = -0.1f;
+        }
+        if (asinf(look_pitch + look_pitch_extra) < pitch_limit)
+        {
+            float centre = cur_mission->agents[horse_agent_no].rider_yaw_offset;
+            float lo = down + centre;
+            float hi = centre + up;
+            if (r > lo && r < hi)
+            {
+                r = r > 0.0f ? hi : lo;
+                body_rotation_active = true;
+                goto turn;
+            }
+        }
+    }
+    if ((unsigned)(action_slot[1].state - 0x84) < 2 || !inside)
+        body_rotation_active = true;
+    else if (!body_rotation_active)
+    {
+        body_rotation = r;
+        goto wrap;
+    }
+
+turn:
+    {
+        state = action_slot[1].state;
+        const Item *item = 0;
+        int slot = wielded[0];
+        if (slot >= 0 && item_slot[slot].item_id >= 0)
+            item = &item_slot[slot];
+        float rate, max_step;
+        if (state == 0x10f || state == 0x114 || state == 0x119 || state == 0x11e)
+        {
+            rate = 0.0f;
+            max_step = 0.0f;
+        }
+        else if (state == 0xf1 || state == 0xf6 || state == 0xfb || state == 0x10a)
+        {
+            rate = 8.0f;
+            max_step = 2.0f;
+        }
+        else if (state == 0x84 || state == 0x85)
+        {
+            rate = 6.4f;
+            max_step = 1.6f;
+        }
+        else
+        {
+            int type = -1;
+            if (item && item->item_id >= 0)
+                type = (unsigned char)item_kinds[item->item_id].properties;
+            if ((type >= 8 && type <= 10) || type == 16 || type == 17)
+            {
+                rate = 12.8f;
+                max_step = 3.2f;
+            }
+            else
+            {
+                rate = 19.2f;
+                max_step = 4.8f;
+            }
+        }
+        float k = rate * dt;
+        if (k > 1.0f)
+            k = 1.0f;
+        max_step *= dt;
+        float step = (r - body_rotation) * k;
+        if (step < -max_step)
+            step = -max_step;
+        else if (step >= max_step)
+            step = max_step;
+        body_rotation += step;
+        if (fabsf(target - body_rotation) < 0.01f)
+            body_rotation_active = false;
+    }
+
+wrap:
+    while (body_rotation > 3.1415927f)
+        body_rotation -= 6.2831855f;
+    while (body_rotation < -3.1415927f)
+        body_rotation += 6.2831855f;
 }
 
 // Hand mode for the walk/stand animations, from the item in hand 0: 0 if

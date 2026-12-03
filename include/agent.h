@@ -85,6 +85,7 @@ class Agent
     Item get_weapon_item(int hand) const;
     void get_straight_velocity(rglVec2 &v) const;
     rglVec2 get_ideal_speed_human() const;
+    void compute_body_rotation(float dt);
     int get_hand_mode() const;
     void set_wielded_item(const int &hand, const int &slot);
     void update_weapons();
@@ -304,7 +305,9 @@ class Agent
   private:
     char pad_54[0x74 - 0x54];  // 0x0054
     float face_heading;        // 0x0074
-    char pad_78[0x88 - 0x78];  // 0x0078
+    float look_yaw;            // 0x0078 added to the body heading for the look direction
+    float look_pitch;          // 0x007c
+    char pad_80[0x88 - 0x80];  // 0x0080
     rglVec3 body_dir;          // 0x0088 body frame side axis
     rglVec3 body_fwd;          // 0x0098 body frame forward axis
     rglVec3 body_up;           // 0x00a8 body frame up axis
@@ -331,7 +334,9 @@ class Agent
   private:
     char pad_2c4[0x2d0 - 0x2c4];     // 0x02c4
     int troop_no;                    // 0x02d0
-    char pad_2d4[0x2e4 - 0x2d4];     // 0x02d4
+    char pad_2d4[0x2dc - 0x2d4];     // 0x02d4
+    float rider_yaw_offset;          // 0x02dc (horses) centre of the rider's allowed body turn
+    char pad_2e0[0x2e4 - 0x2e0];     // 0x02e0
     float position_delta[3];         // 0x02e4 eased back towards 0 by readjust_position_delta
     char pad_2f0[0x2f4 - 0x2f0];     // 0x02f0
     float kick_vel_x;                // 0x02f4 horizontal velocity x for throw/kick speed
@@ -427,7 +432,10 @@ class Agent
     float pos_vel_x;                // 0x9210
     float pos_vel_y;                // 0x9214
     float pos_vel_z;                // 0x9218
-    char pad_921c[0x9260 - 0x921c]; // 0x921c
+    char pad_921c[0x9238 - 0x921c]; // 0x921c
+    float body_rotation;            // 0x9238 upper body yaw relative to the movement direction
+    bool body_rotation_active;      // 0x923c still turning towards the target
+    char pad_923d[0x9260 - 0x923d]; // 0x923d
     int sprint_energy;              // 0x9260 sprinting needs > 0
     char pad_9264[0x92a8 - 0x9264]; // 0x9264
     float hit_points_f;             // 0x92a8
@@ -438,7 +446,14 @@ class Agent
     char pad_9350[0x93a0 - 0x9350]; // 0x9350
     int voice_channel_a;            // 0x93a0 FMOD channel index of voice sound A (-1 none)
     int voice_channel_b;            // 0x93a4 FMOD channel index of voice sound B (-1 none)
-    char pad_93a8[0x9490 - 0x93a8]; // 0x93a8
+    char pad_93a8[0x9454 - 0x93a8]; // 0x93a8
+    float body_rotation_min;        // 0x9454
+    float body_rotation_max;        // 0x9458
+    char pad_945c[0x9474 - 0x945c]; // 0x945c
+    float look_yaw_extra;           // 0x9474
+    char pad_9478[0x9480 - 0x9478]; // 0x9478
+    float look_pitch_extra;         // 0x9480
+    char pad_9484[0x9490 - 0x9484]; // 0x9484
     unsigned long long agent_flags; // 0x9490 bit 40: no sprinting
     char pad_9498[0x94c0 - 0x9498]; // 0x9498 (sizeof(Agent): rglStable_vector stride)
 };

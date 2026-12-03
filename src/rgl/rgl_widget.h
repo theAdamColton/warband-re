@@ -3,12 +3,12 @@
 #ifndef WBRE_RGL_WIDGET_H
 #define WBRE_RGL_WIDGET_H
 
+#include "rgl_entity.h"
+#include "rgl_font.h"
 #include "rgl_string.h"
 #include "rgl_timer.h"
 #include "rgl_vec.h"
 
-class rglFont;
-class rglMesh;
 class rglRender_context;
 
 extern unsigned long rgl_cur_msec[5]; // per timer type
@@ -19,6 +19,11 @@ extern float rgl_measure_text_width(float scale, const rglFont *font, const rglS
 enum rglWindow_event
 {
     RGL_WINDOW_EVENT_NONE = 0
+};
+
+enum rglWidget_mesh_kind
+{
+    RGL_WIDGET_MESH_0 = 0
 };
 
 class rglWidget_base
@@ -184,8 +189,18 @@ class rglWidget_base
     virtual void _vpad30() {}
     virtual void _vpad31() {}
     virtual void _vpad32() {}
-    virtual void _vpad33() {}
-    virtual void _vpad34() {}
+    virtual void set_raw_mesh(rglWidget_mesh_kind kind, rglMesh *mesh)
+    {
+        if (meshes[kind])
+            delete meshes[kind];
+        meshes[kind] = mesh;
+    }
+    virtual void set_mesh_repeat_x(rglWidget_mesh_kind kind, rglMesh *mesh, const rglVec2 &a,
+                                   const rglVec2 &b)
+    {
+        mesh->rescale_mesh_2d_repeat_x(a, b, 0.0f, 0);
+        set_raw_mesh(kind, mesh);
+    }
     virtual void _vpad35() {}
     virtual void _vpad36() {}
     virtual void _vpad37() {}
@@ -200,7 +215,7 @@ class rglWidget_base
     virtual void set_text(const rglString &text);
     virtual void _vpad45() {}
     virtual void _vpad46() {}
-    virtual void _vpad47() {}
+    virtual void add_extra_text(const rglString &text, const rglVec2 &pos);
     virtual float get_text_width() const;
     virtual void _vpad48() {}
     virtual void _vpad49() {}

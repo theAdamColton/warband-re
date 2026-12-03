@@ -7,11 +7,6 @@
 
 class rglMesh;
 
-enum rglWidget_mesh_kind
-{
-    RGL_WIDGET_MESH_0 = 0
-};
-
 class rglListbox : public rglWidget_base
 {
   public:

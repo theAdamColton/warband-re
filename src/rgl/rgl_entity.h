@@ -174,6 +174,7 @@ class rglMesh : public rglResource
     void set_mesh_render_state() const;
     int get_unique_allocated_size();
     int render(rglRender_context *ctx, rglMatrix_frame const &frame);
+    void rescale_mesh_2d(const rglVec2 &a, const rglVec2 &b);
     void rescale_mesh_2d_repeat_x(const rglVec2 &a, const rglVec2 &b, const float &scale, const int &flag);
     // Both defined inline in their own headers (rgl_mesh_ctor.h,
     // rgl_mesh_copy.h): the original calls the constructor everywhere,

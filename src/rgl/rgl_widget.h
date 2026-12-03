@@ -216,8 +216,16 @@ class rglWidget_base
     }
     virtual void _vpad29() {}
     virtual void _vpad30() {}
-    virtual void _vpad31() {}
-    virtual void _vpad32() {}
+    virtual void set_mesh(rglWidget_mesh_kind kind, rglMesh *mesh)
+    {
+        mesh->rescale_mesh_2d(size_min, layout_size);
+        set_raw_mesh(kind, mesh);
+    }
+    virtual void set_mesh(rglWidget_mesh_kind kind, rglMesh *mesh, const rglVec2 &a, const rglVec2 &b)
+    {
+        mesh->rescale_mesh_2d(a, b);
+        set_raw_mesh(kind, mesh);
+    }
     virtual void set_raw_mesh(rglWidget_mesh_kind kind, rglMesh *mesh)
     {
         if (meshes[kind])

@@ -9,6 +9,7 @@
 #include "../../include/mission.h"
 #include "../../include/mob_kind.h"
 #include "../../include/rgl_random.h"
+#include "../rgl/rgl_entity.h"
 #include "../rgl/rgl_scene.h"
 
 #include <math.h>
@@ -4279,6 +4280,70 @@ keep_path:
     formation_target.z = 0.0f;
     field_8b6c = 1;
     field_8b64 = 0;
+}
+
+extern int rgl_HLSL_mode;
+
+// WBRE_EQUIV _ZN5Agent27update_weapons_if_necessaryEPKi: the client-side flag switches are if-chains here (jump tables in the target) and agent_flags is or'd as a qword; loop registers differ
+// Switches the wielded slots to want[0] (right hand) and want[1] (left hand)
+// if they differ. A multiplayer client only flags the change for the server.
+void Agent::update_weapons_if_necessary(const int *want)
+{
+    if (basic_game.mode == 1)
+    {
+        if (want[0] != wielded[0])
+        {
+            int w = want[0];
+            if (w == 0)
+                agent_flags |= 0x20;
+            else if (w == 1)
+                agent_flags |= 0x40;
+            else if (w == 2)
+                agent_flags |= 0x80;
+            else if (w == 3)
+                agent_flags |= 0x100;
+            else if (w == -1)
+                agent_flags |= 0x200;
+        }
+        if (want[1] != wielded[1])
+        {
+            int w = want[1];
+            if (w == 0)
+                agent_flags |= 0x20;
+            else if (w == 1)
+                agent_flags |= 0x40;
+            else if (w == 2)
+                agent_flags |= 0x80;
+            else if (w == 3)
+                agent_flags |= 0x100;
+            else if (w == -1)
+                agent_flags |= 0x400;
+        }
+        return;
+    }
+    if (want[0] == wielded[0] && want[1] == wielded[1])
+        return;
+    if (rgl_HLSL_mode != 0 && wielded[0] >= 0)
+    {
+        rglMeta_mesh *meta = (rglMeta_mesh *)entity_ptrs[wielded[0] + 9];
+        if (meta)
+        {
+            int n = meta->num_lods;
+            for (int i = 0; i < n; i++)
+            {
+                rglMesh *mesh = meta->lods[i].meshes[0];
+                mesh->f_174 = 0;
+                mesh->color = 0xffffffff;
+                if ((mesh->material->flags & 0x700) == 0x700)
+                    mesh->sorting_key_valid = false;
+            }
+        }
+    }
+    int hand = 0;
+    set_wielded_item(hand, want[0]);
+    hand = 1;
+    set_wielded_item(hand, want[1]);
+    update_weapons();
 }
 
 // One physics step: gravity (unless a pending integrate is due), velocity

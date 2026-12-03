@@ -43,12 +43,33 @@ struct Module_ini_options
 };
 extern Module_ini_options module_ini_options;
 
+// Mission template trigger; 0x190 bytes. status: 0 armed, 1 waiting for
+// its delay, 2 waiting to re-arm.
+struct Mission_trigger
+{
+    float check_interval;         // 0x000 negative: an event trigger id
+    float delay;                  // 0x004 seconds
+    float rearm_interval;         // 0x008 seconds
+    int status;                   // 0x00c
+    Statement_block conditions;   // 0x010
+    Statement_block consequences; // 0x0b8
+    int check_timer_type;         // 0x160 rgl_cur_msec index
+    unsigned long check_msec;     // 0x168
+    int delay_timer_type;         // 0x170 rgl_cur_msec index
+    unsigned long delay_msec;     // 0x178
+    int rearm_timer_type;         // 0x180 rgl_cur_msec index
+    unsigned long rearm_msec;     // 0x188
+};
+
 // Mission template table entry; 0x208 bytes.
 struct Mission_template
 {
     char pad_0[0x130];
     unsigned int flags; // 0x130 bit 1: agents may cheer
-    char pad_134[0x208 - 0x134];
+    char pad_134[0x1f0 - 0x134];
+    int num_triggers;          // 0x1f0
+    Mission_trigger *triggers; // 0x1f8
+    char pad_200[0x208 - 0x200];
 };
 extern Mission_template *mission_templates;
 
@@ -3901,4 +3922,87 @@ void Agent::check_attack_defense_direction()
         }
     }
     prev_flags_hi = agent_flags >> 32;
+}
+
+// Seconds elapsed on an rgl_cur_msec timer since msec.
+static inline float trigger_elapsed(int timer_type, unsigned long msec)
+{
+    return (float)(long long)(rgl_cur_msec[timer_type] - msec) / 100000.0f;
+}
+
+// Knocks the agent down (or plays its struck animation when mounted),
+// fires the mission template's ti_on_agent_knocked_down triggers and
+// restores its hit points.
+// WBRE_EQUIV _ZN5Agent19become_knocked_downERKi: register allocation and block layout differ
+void Agent::become_knocked_down(const int &killer_agent_no)
+{
+    if (type == 0)
+    {
+        if (alt_crossbow_stance)
+            alt_crossbow_stance = false;
+        if (horse_agent_no == -1)
+        {
+            int channel = 0;
+            int action = 0x1b8;
+            set_action_channel(channel, action);
+            action = 0x1b9;
+            channel = 1;
+            set_action_channel(channel, action);
+            integrate_flag &= ~1;
+            field_150 = -1;
+            integrate_msec = rgl_cur_msec[integrate_timer_type] + 60000;
+            vel.z += facing.z * -0.6f;
+            vel.y += facing.y * -0.6f;
+            vel.x += facing.x * -0.6f;
+        }
+        else
+        {
+            int action = get_striked_action(0);
+            int channel = 1;
+            set_action_channel(channel, action);
+        }
+        basic_game.trigger_params[0] = no;
+        basic_game.trigger_params[1] = killer_agent_no;
+        basic_game.trigger_params[2] = 0;
+        Mission_template &mt = mission_templates[cur_mission->mission_template_no];
+        for (int i = 0; i < mt.num_triggers; i++)
+        {
+            Mission_trigger &t = mt.triggers[i];
+            if (t.status == 2)
+            {
+                if (trigger_elapsed(t.rearm_timer_type, t.rearm_msec) >= t.rearm_interval)
+                {
+                    t.status = 0;
+                    t.check_msec = rgl_cur_msec[t.check_timer_type];
+                }
+                else
+                    continue;
+            }
+            if (t.status == 0)
+            {
+                float v = t.check_interval;
+                if (!(-0.1f >= v))
+                    continue;
+                float f = floorf(v);
+                int id = v - f <= 0.5f ? (int)f : (int)f + 1;
+                if (id != -27)
+                    continue;
+                if (t.conditions.run(id))
+                {
+                    t.status = 2;
+                    t.rearm_msec = rgl_cur_msec[t.rearm_timer_type];
+                    t.consequences.run(id);
+                    continue;
+                }
+            }
+            if (t.status == 1 && trigger_elapsed(t.delay_timer_type, t.delay_msec) >= t.delay)
+            {
+                t.status = 2;
+                t.rearm_msec = rgl_cur_msec[t.rearm_timer_type];
+                t.consequences.run(-27);
+            }
+        }
+    }
+    hit_points_f = hit_points_base;
+    hit_points_i = (int)ceilf(hit_points_base);
 }

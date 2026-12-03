@@ -46,7 +46,8 @@ class Basic_game
 {
   public:
     rglString m_0;                // 0x0000 username (char_p used by fill_personal_screenshots_filename)
-    char pad_98[0x800 - 0x98];    // 0x0098
+    char pad_98[0x7c0 - 0x98];    // 0x0098
+    long long trigger_params[8];  // 0x07c0 trigger_param_1.. of the running trigger
     long scratch;                 // 0x0800 script result register (read back after run_game_script)
     int fixed_point_multiplier;   // 0x0808 scale of script fixed-point values
     char pad_80c[0x810 - 0x80c];  // 0x080c

@@ -192,6 +192,7 @@ class Agent
     void get_attack_action_melee(int hand, int dir, int &ready_action, int &release_action) const;
     bool check_attack_dir_validity(int hand, int dir) const;
     void check_attack_defense_direction();
+    void become_knocked_down(const int &killer_agent_no);
     void handle_combat_actions_melee_client(const float &dt);
     void set_human_ride_animation();
     void get_attack_action(const int &hand, const int &dir, int &ready_action, int &release_action) const;
@@ -527,7 +528,8 @@ class Agent
     int integrate_timer_type;         // 0x0140 rgl_cur_msec index
     char pad_144[0x148 - 0x144];      // 0x0144
     long long integrate_msec;         // 0x0148 rgl_cur_msec value at last update
-    char pad_150[0x188 - 0x150];      // 0x0150
+    int field_150;                    // 0x0150 reset to -1 when knocked down
+    char pad_154[0x188 - 0x154];      // 0x0154
     bool has_relation_overrides;      // 0x0188
     std::vector<int> relation_agents; // 0x0190 agents with an overridden relation
     std::vector<int> relations;       // 0x01a8 their relation (-1 enemy, 0 neutral, 1 friend)
@@ -678,7 +680,8 @@ class Agent
     char pad_9248[0x9260 - 0x9248]; // 0x9248
     int sprint_energy;              // 0x9260 forward movement input; sprinting needs > 0
     int move_side;                  // 0x9264 sideways movement input
-    char pad_9268[0x92a8 - 0x9268]; // 0x9268
+    char pad_9268[0x92a4 - 0x9268]; // 0x9268
+    float hit_points_base;          // 0x92a4 hit points restored on knock-down
     float hit_points_f;             // 0x92a8
     int hit_points_i;               // 0x92ac
     char pad_92b0[0x92e8 - 0x92b0]; // 0x92b0

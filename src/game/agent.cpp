@@ -4770,6 +4770,59 @@ void Agent::set_item_flags_aux(const int &slot, const int &flags)
 // WBRE_EQUIV _ZN5Agent20check_update_weaponsEv: written as a loop over the four slots; the target unrolls it with the motion-blur reset duplicated
 // Applies the pending weapon requests in agent_flags: bit 9 / 10 empty the
 // right / left hand, bits 5..8 wield weapon slot 0..3 in its hand.
+// WBRE_EQUIV _ZNK5Agent16get_body_capsuleER10rglCapsule: register allocation and block layout differ
+// Fills the body capsule in world space: humans span from between the spine
+// bones to the head bone of the posed skeleton (or a fixed upright capsule,
+// with a warning, when there is no entity), horses lie along their back.
+void Agent::get_body_capsule(rglCapsule &cap) const
+{
+    rglVec3 a, b;
+    float r;
+    if (type == 0)
+    {
+        if (input == 0)
+        {
+            rgl_window_manager.post_message_line(rglString("WARNING:CHECK INVALID ENTITY"), -1, false);
+            rglVec3 up, half;
+            up.x = 0.0f;
+            up.y = 0.0f;
+            up.z = horse_agent_no == -1 ? 0.8f : 1.5f;
+            half.x = 0.0f;
+            half.y = 0.0f;
+            half.z = 0.5f;
+            rglVec3 c = position + up;
+            a = c - half;
+            b = c + half;
+            r = 0.4f;
+        }
+        else
+        {
+            rglBone *bones = input->skeleton->bones;
+            a = (frame.transform_to_parent(bones[6].frame.o) + frame.transform_to_parent(bones[3].frame.o)) *
+                0.5f;
+            b = frame.transform_to_parent(bones[9].frame.o);
+            r = height_scale * 0.38f;
+        }
+    }
+    else
+    {
+        rglVec3 lo, hi;
+        lo.x = 0.0f;
+        lo.y = -0.3f;
+        lo.z = 0.8f;
+        hi.x = 0.0f;
+        hi.y = 0.8f;
+        hi.z = 0.85f;
+        a = position + lo;
+        b = position + hi;
+        r = 0.6f;
+    }
+    cap.radius = r;
+    cap.local_a = a;
+    cap.local_b = b;
+    cap.refresh_min_max();
+}
+
 // WBRE_EQUIV _ZN5Agent24get_quick_body_obj_spaceER10rglCapsule: register allocation and block layout differ
 // Fills the quick collision capsule in the agent's object space: the torso for
 // humans (between the spine and head bones when the skeleton is posed), the

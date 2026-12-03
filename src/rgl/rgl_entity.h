@@ -187,6 +187,7 @@ class rglMesh : public rglResource
 
     void clear();
     void clear_with_swap();
+    void add_mesh_aux(rglMesh const *mesh, rglMatrix_frame const &frame, int a, unsigned int b, bool c);
 
     char pad_ac[0xb0 - 0xac];
     rglMesh *base_mesh;                  // 0x0b0 shares its vertex/face data when the own flags are clear

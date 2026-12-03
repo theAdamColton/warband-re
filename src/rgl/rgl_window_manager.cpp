@@ -104,7 +104,7 @@ void rglWindow_manager::clear_all()
     m_4e94 = 0;
     m_4e99 = false;
     m_4d28 = 0;
-    m_4958 = 0;
+    m_tutorial_message_bg.render_flags = 0;
     m_4ea1 = false;
     m_4ea2 = false;
     m_4ea0 = rgl_config.m_0x150 != 0;

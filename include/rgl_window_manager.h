@@ -27,6 +27,21 @@ struct rglWindow_manager
     void set_mouse_visible(bool visible);
     void restore_mouse_visible();
     void build_debug_objects_mesh();
+    void set_tutorial_message_bg(rglMesh *mesh)
+    {
+        m_tutorial_message_bg.clear();
+        if (!mesh)
+            return;
+        rglMatrix_frame frame;
+        frame.identity();
+        m_tutorial_message_bg.add_mesh_aux(mesh, frame, -1, 0xffffffff, false);
+        m_tutorial_message_bg.material = mesh->material;
+        if (!m_tutorial_message_bg.has_own_faces)
+            m_tutorial_message_bg.ensure_local();
+        for (size_t i = 0; i < m_tutorial_message_bg.face_corners.size(); i++)
+            m_tutorial_message_bg.face_corners[i].u0 = 0xaa000000;
+        m_tutorial_message_bg.f_2cc = true;
+    }
     void clear_all();
     void display();
 
@@ -79,9 +94,9 @@ struct rglWindow_manager
     int m_overlay_42a0;   // 0x42a0
     int m_overlay_42a4;   // 0x42a4
     float m_overlay_42a8; // 0x42a8
-    char pad_42ac[0x4958 - 0x42ac];
-    int m_4958; // 0x4958
-    char pad_495c[0x4d28 - 0x495c];
+    char pad_42ac[0x46a0 - 0x42ac];
+    rglMesh m_tutorial_message_bg; // 0x46a0
+    char pad_4a70[0x4d28 - 0x4a70];
     int m_4d28; // 0x4d28
     char pad_4d2c[0x4e6c - 0x4d2c];
     unsigned int m_overlay_color;    // 0x4e6c

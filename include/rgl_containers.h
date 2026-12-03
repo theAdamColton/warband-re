@@ -11,6 +11,18 @@
 
 void rgl_error(const char *fmt, ...);
 
+class Agent;
+
+// Header size before the first element in a rglStable_vector chunk.
+template <class T> struct rgl_chunk_traits
+{
+    static const int header_size = 8;
+};
+template <> struct rgl_chunk_traits<Agent>
+{
+    static const int header_size = 16;
+};
+
 // Deletes every non-null element of a vector of owned pointers and nulls the
 // slot (the vector keeps its size). Always inlined into its users.
 template <class T> inline void rgl_delete_elements(std::vector<T *> &v)
@@ -73,13 +85,16 @@ template <class T> class rglStable_vector
             if (chunk)
             {
                 int64_t count = *(int64_t *)((char *)chunk - 8);
-                T *chunk_end = chunk + (size_t)count;
-                while (chunk != chunk_end)
+                char *end = (char *)chunk + (size_t)count * sizeof(T);
+                while ((char *)chunk != end)
                 {
-                    --chunk_end;
-                    chunk_end->~T();
+                    end -= sizeof(T);
+                    typedef void (*vfn)(void *);
+                    void **vtable = *(void ***)end;
+                    vfn fn = reinterpret_cast<vfn>(vtable[0]);
+                    fn(end);
                 }
-                operator delete[]((char *)chunk - 16);
+                operator delete[]((char *)chunk - rgl_chunk_traits<T>::header_size);
             }
             *it = 0;
         }

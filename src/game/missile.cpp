@@ -1,8 +1,11 @@
 // Missile out-of-line (global) methods. See include/missile.h for the layout.
 
 #include "../../include/missile.h"
+#include "../../include/rgl_containers.h"
 
 #include "../rgl/rgl_capsule.h"
+
+template rglStable_vector<Missile>::~rglStable_vector();
 
 float Missile::missile_length()
 {

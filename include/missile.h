@@ -57,7 +57,7 @@ class Missile
     int f_205c;                 // 0x205c
     char pad_2060[12];          // 0x2060-0x206b
     int f_206c;                 // 0x206c
-    char pad_tail[0x24];        // 0x2070-0x2093
+    char pad_tail[0xa0];        // 0x2070-0x210f (sizeof(Missile) = 0x2110)
 };
 
 #endif

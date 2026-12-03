@@ -127,6 +127,7 @@ int Mission::get_hold_fire_order_from_group_class(const int &team_no, const int 
 template void rglStable_vector<Agent>::next(int &id);
 template void rglStable_vector<Mission_object>::next(int &id);
 template rglStable_vector<Agent>::~rglStable_vector();
+template rglStable_vector<Mission_object>::~rglStable_vector();
 
 void Mission::set_player_horse_position_client(int agent_no)
 {

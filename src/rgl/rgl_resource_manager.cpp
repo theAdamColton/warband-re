@@ -93,6 +93,31 @@ int rglResource_manager::delete_resources()
 
 void rglResource_manager::delete_shaders() {}
 
+// WBRE_EQUIV _ZN19rglResource_manager21delete_special_chunksERSt6vectorIP11rglResourceSaIS2_EE16rglResource_type: register allocation differs (target keeps vector in r13 and list sentinel in rbx; ours swaps r12/r13 and has an extra rdi setup around erase)
+void rglResource_manager::delete_special_chunks(std::vector<rglResource *> &resources, rglResource_type type)
+{
+    for (size_t i = 0; i < resources.size(); ++i)
+    {
+        rglResource *res = resources[i];
+        if (!res)
+            continue;
+        std::list<rglResource *>::iterator it = m_special_chunks.begin();
+        while (it != m_special_chunks.end() && *it != res)
+            ++it;
+        if (it == m_special_chunks.end())
+            continue;
+        if (type != 0)
+        {
+            if ((*it)->resource_type() != type)
+                continue;
+        }
+        if (*it)
+            delete[] *it;
+        m_special_chunks.erase(it);
+        resources[i] = 0;
+    }
+}
+
 void rglResource_manager::restore_hlsl_techniques()
 {
     using_call_vectors_cs.enter(true);

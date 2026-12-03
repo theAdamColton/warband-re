@@ -5,11 +5,13 @@
 #ifndef WBRE_RGL_RESOURCE_MANAGER_H
 #define WBRE_RGL_RESOURCE_MANAGER_H
 
+#include <list>
 #include <vector>
 
 #include "rgl_gl_common.h"
 #include "rgl_string.h"
 
+class rglResource;
 class rglTexture;
 class rglMesh;
 class rglMaterial;
@@ -19,6 +21,16 @@ class rglOpenGL_effect;
 class rglSkeleton_model;
 class rglShader;
 
+enum rglResource_type
+{
+    RGL_RESOURCE_TYPE_NONE = 0,
+    RGL_RESOURCE_TYPE_1 = 1,
+    RGL_RESOURCE_TYPE_2 = 2,
+    RGL_RESOURCE_TYPE_3 = 3,
+    RGL_RESOURCE_TYPE_4 = 4,
+    RGL_RESOURCE_TYPE_9 = 9,
+};
+
 class rglResource_manager
 {
   public:
@@ -27,6 +39,7 @@ class rglResource_manager
     void return_depth_stencil_surface(rglTexture *texture);
     void return_render_target_material(rglMaterial *material);
     void delete_shaders();
+    void delete_special_chunks(std::vector<rglResource *> &resources, rglResource_type type);
     void restore_hlsl_techniques();
     void update_shader_quality();
     int restore_resources(rglOpenGL_effect *effect);
@@ -113,7 +126,8 @@ class rglResource_manager
     std::vector<rglSkeleton_model *> m_skeleton_models; // 0x508 (24 bytes, ends 0x520)
     std::vector<void *> m_skeleton_anims;               // 0x520 (24 bytes, ends 0x538)
     std::vector<rglTexture *> m_ondemand_textures;      // 0x538 (24 bytes, ends 0x550)
-    char pad_550[0x580 - 0x550];                        // 0x550
+    std::list<rglResource *> m_special_chunks;          // 0x550 (24 bytes, ends 0x568)
+    char pad_568[0x580 - 0x568];                        // 0x568
     void *m_at_0x580;                                   // 0x580
     void *m_at_0x588;                                   // 0x588
     rglMaterial *m_default_material;                    // 0x590

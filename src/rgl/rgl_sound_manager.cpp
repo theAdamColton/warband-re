@@ -1,5 +1,7 @@
 // rglSound_manager: FMOD-backed sound manager.
 
+#include <cstring>
+#include <new>
 #include <vector>
 
 #include "rgl_fmod.h"
@@ -11,6 +13,24 @@
 class rglIO_Stream;
 
 extern long long rgl_cur_msec[];
+
+class rglCritical_section
+{
+  public:
+    void enter(bool nested);
+    void leave(bool nested);
+    char pad_[0x38];
+};
+
+class rglMusic_track
+{
+  public:
+    void read(rglIO_Stream &stream, rglString const &name);
+
+    char pad_0[0x10];
+    rglString name; // 0x10
+    char pad_a8[8]; // 0xa8
+};
 
 class rglSound_manager
 {
@@ -43,21 +63,41 @@ class rglSound_manager
   private:
     void set_channel_properties_and_play(FMOD::Channel *channel, rglSound_properties const &props);
 
-    char pad_0[0x38];                     // 0x0000
-    std::vector<rglString *> sound_names; // 0x0038
-    std::vector<FMOD::Sound *> sounds;    // 0x0050
-    int mood_;                            // 0x0068
-    char pad_6c[0x1018 - 0x6c];           // 0x006c
-    FMOD::System *system;                 // 0x1018
-    std::vector<FMOD::Sound *> tracks;    // 0x1020
-    char pad_1038[0x1358 - 0x1038];       // 0x1038
-    FMOD::Sound *channels[2];             // 0x1358
-    FMOD::Channel *ptrs[2];               // 0x1368
-    rglMatrix_frame listener_frame;       // 0x1378
-    bool flags[2];                        // 0x13b8
-    char pad_13ba[0x13d0 - 0x13ba];       // 0x13ba
-    int sound_ids[2];                     // 0x13d0
-    bool track_flags2[2];                 // 0x13d8
+    struct track_defaults
+    {
+        void *m_0;      // 0x00
+        int m_8;        // 0x08
+        int m_c;        // 0x0c
+        int m_10;       // 0x10
+        int m_14;       // 0x14
+        int m_18;       // 0x18
+        char pad_1c[4]; // 0x1c
+        float m_20;     // 0x20
+        int m_24;       // 0x24
+    };
+
+    rglCritical_section cs;                     // 0x0000
+    std::vector<rglMusic_track *> music_tracks; // 0x0038
+    std::vector<FMOD::Sound *> sounds;          // 0x0050
+    int mood_;                                  // 0x0068
+    int m_6c;                                   // 0x006c
+    int m_70;                                   // 0x0070
+    int m_74;                                   // 0x0074
+    track_defaults track_elements[100];         // 0x0078, ends at 0x1018
+    FMOD::System *system;                       // 0x1018
+    std::vector<FMOD::Sound *> tracks;          // 0x1020
+    void *m_1038[100];                          // 0x1038, ends at 0x1358
+    FMOD::Sound *channels[2];                   // 0x1358
+    FMOD::Channel *ptrs[2];                     // 0x1368
+    rglMatrix_frame listener_frame;             // 0x1378
+    bool flags[2];                              // 0x13b8
+    char pad_13ba[0x13d0 - 0x13ba];
+    int sound_ids[2];     // 0x13d0
+    bool track_flags2[2]; // 0x13d8
+    char pad_13da[0x13dc - 0x13da];
+    int m_13dc; // 0x13dc
+    char pad_13e0[0x1400 - 0x13e0];
+    bool m_1400; // 0x1400
 };
 
 void rglSound_manager::set_mood(int mood)
@@ -171,4 +211,38 @@ void rglSound_manager::play_sound(int id, rglSound_properties const &props)
             *props.m_0 = index;
         set_channel_properties_and_play(channel, props);
     }
+}
+
+void rglSound_manager::reset()
+{
+    channels[0] = 0;
+    flags[0] = false;
+    ptrs[0] = 0;
+    sound_ids[0] = -1;
+    track_flags2[0] = false;
+    channels[1] = 0;
+    flags[1] = false;
+    ptrs[1] = 0;
+    sound_ids[1] = -1;
+    track_flags2[1] = false;
+    mood_ = 0;
+    m_13dc = 0;
+    m_1400 = false;
+    m_6c = -1;
+    m_70 = 0;
+    m_74 = -1;
+    cs.enter(true);
+    for (int i = 0; i < 100; i++)
+    {
+        track_elements[i].m_0 = 0;
+        track_elements[i].m_8 = -1;
+        track_elements[i].m_c = 0;
+        track_elements[i].m_10 = 0;
+        track_elements[i].m_14 = 0;
+        track_elements[i].m_18 = 0;
+        track_elements[i].m_20 = 1.0f;
+        track_elements[i].m_24 = 0;
+        m_1038[i] = 0;
+    }
+    cs.leave(true);
 }

@@ -88,7 +88,11 @@ class Mission
     bool battle_started;                              // 0xc864 set by setup_battle_scene
     char pad_c865[0xcc88 - 0xc865];                   // 0xc865
     Mission_team_count team_counts[8];                // 0xcc88
-    char pad_cd48[0xd7a0 - 0xcd48];                   // 0xcd48
+    char pad_cd48[0xd790 - 0xcd48];                   // 0xcd48
+    float bounds_min_x;                               // 0xd790 scene walkable area
+    float bounds_min_y;                               // 0xd794
+    float bounds_max_x;                               // 0xd798
+    float bounds_max_y;                               // 0xd79c
     float water_level;                                // 0xd7a0
     char pad_d7a4[0xd8cc - 0xd7a4];                   // 0xd7a4
     int weather_mode;                                 // 0xd8cc 1: agents move 10% slower

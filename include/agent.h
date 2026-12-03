@@ -149,6 +149,8 @@ class Agent
     int select_nearest_cached_enemy();
     bool test_agent(int agent_no, unsigned int flags, float max_dist, float &dist);
     bool enemies_sighted();
+    int select_agent(unsigned int flags, float max_dist);
+    void select_destination(rglVec3 &dest, rglQuad *&quad, const rglVec3 &center, const float &radius);
     void get_straight_velocity(rglVec2 &v) const;
     rglVec2 get_ideal_speed_human() const;
     void compute_body_rotation(float dt);

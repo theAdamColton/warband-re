@@ -4,6 +4,7 @@
 
 #include "../../include/agent.h"
 #include "../../include/mission.h"
+#include "../../include/rgl_random.h"
 #include "../../include/rgl_skeleton_frames.h"
 #include "../rgl/rgl_capsule.h"
 #include "../rgl/rgl_scene.h"
@@ -224,4 +225,71 @@ bool Agent::enemies_sighted()
             i++;
     }
     return false;
+}
+
+// Picks the agent passing test_agent with the best score: nearer is better,
+// agents already attacked by many are worse, and when mounted, agents within
+// 40 m ahead of us are preferred. -1 when there is none.
+// WBRE_EQUIV _ZN5Agent12select_agentEjf: loop layout of the inlined stable-vector walk and stack frame size differ, 797 vs 800 bytes
+int Agent::select_agent(unsigned int flags, float max_dist)
+{
+    int best = -1;
+    float best_score = 0.0f;
+    for (int i = cur_mission->agents.first(); i < cur_mission->agents.num;)
+    {
+        float dist;
+        if (test_agent(i, flags, max_dist, dist))
+        {
+            float nearness = 3.0f / (dist + 2.0f);
+            nearness = nearness < 1.0f ? nearness : 1.0f;
+            Agent &agent = cur_mission->agents[i];
+            float crowding = 1.0f / (agent.num_attackers + 7.0f);
+            float facing = 1.0f;
+            if (horse_agent_no >= 0 && dist < 40.0f)
+            {
+                rglVec3 to = agent.position - position;
+                to.normalize();
+                const rglVec3 &fwd = input->frame.rot_f;
+                float d = to.x * fwd.x + to.y * fwd.y + to.z * fwd.z;
+                if (d > 0.0f)
+                    facing = d * d * (40.0f - dist) + 1.0f;
+            }
+            float score = facing * (nearness * crowding);
+            if (score > best_score)
+            {
+                best_score = score;
+                best = i;
+            }
+        }
+        i++;
+        while (i < cur_mission->agents.num && !cur_mission->agents[i].valid)
+            i++;
+    }
+    return best;
+}
+
+// Picks a random point on the ground within radius of center (inside the
+// scene bounds), trying up to 32 times; quad is null when none was found.
+void Agent::select_destination(rglVec3 &dest, rglQuad *&quad, const rglVec3 &center, const float &radius)
+{
+    bool found;
+    int tries = 0;
+    do
+    {
+        dest = center;
+        dest.x += (radius + radius) * ((float)(vc_rand() % 15817) / 15817.0f - 0.5f);
+        dest.y += (radius + radius) * ((float)(vc_rand() % 15817) / 15817.0f - 0.5f);
+        quad = 0;
+        if (dest.x >= cur_mission->bounds_min_x && dest.x < cur_mission->bounds_max_x &&
+            dest.y >= cur_mission->bounds_min_y && dest.y < cur_mission->bounds_max_y)
+        {
+            float height;
+            cur_mission->scene->get_ground_height_at(dest, height, quad);
+            dest.z = height;
+            found = quad != 0;
+        }
+        else
+            found = false;
+        tries++;
+    } while (tries != 32 && !found);
 }

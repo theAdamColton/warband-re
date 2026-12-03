@@ -191,6 +191,7 @@ class Agent
     int get_hand_mode() const;
     void get_attack_action_melee(int hand, int dir, int &ready_action, int &release_action) const;
     bool check_attack_dir_validity(int hand, int dir) const;
+    void handle_combat_actions_melee_client(const float &dt);
     void get_attack_action(const int &hand, const int &dir, int &ready_action, int &release_action) const;
     void get_defend_action(const int &dir_flags, int &ready_action, int &release_action) const;
     int get_striked_action(int strength);
@@ -528,7 +529,9 @@ class Agent
     bool has_relation_overrides;      // 0x0188
     std::vector<int> relation_agents; // 0x0190 agents with an overridden relation
     std::vector<int> relations;       // 0x01a8 their relation (-1 enemy, 0 neutral, 1 friend)
-    char pad_1c0[0x1dc - 0x1c0];      // 0x01c0
+    char pad_1c0[0x1d0 - 0x1c0];      // 0x01c0
+    int attack_dir;                   // 0x01d0 direction of the attack being started
+    char pad_1d4[0x1dc - 0x1d4];      // 0x01d4
     int field_1dc;                    // 0x01dc nonzero: an attack release can't be cancelled into a parry
     char pad_1e0[0x2a8 - 0x1e0];      // 0x01e0
     int controller;                   // 0x02a8 1: AI
@@ -632,7 +635,8 @@ class Agent
     int num_ai_cache;                // 0x9000
     char pad_9004[0x9090 - 0x9004];  // 0x9004
     int num_attackers;               // 0x9090
-    char pad_9094[0x909c - 0x9094];  // 0x9094
+    int attack_action;               // 0x9094 attack ready action being played
+    int attack_release;              // 0x9098 its release action
   public:
     int agent_class;                // 0x909c
     int field_90a0;                 // 0x90a0
@@ -642,7 +646,10 @@ class Agent
     int parry_release;              // 0x90c0 its release action
     int next_parry_action;          // 0x90c4 defend action requested by the network
     int next_parry_release;         // 0x90c8
-    char pad_90cc[0x90e4 - 0x90cc]; // 0x90cc
+    int next_attack_action;         // 0x90cc attack action requested by the network
+    int next_attack_release;        // 0x90d0
+    int next_attack_dir;            // 0x90d4
+    char pad_90d8[0x90e4 - 0x90d8]; // 0x90d8
     int reload_action;              // 0x90e4
     char pad_90e8[0x9140 - 0x90e8]; // 0x90e8
     int last_blow_valid;            // 0x9140 nonzero: a blow has been stored

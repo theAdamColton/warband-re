@@ -31,7 +31,9 @@ struct Module_ini_options
     int field_18c; // 0x18c nonzero: weapon proficiency slows movement while aiming
     int field_190; // 0x190 nonzero: alternative athletics/agility speed formula
     int field_194; // 0x194
-    char pad_198[0x22c - 0x198];
+    char pad_198[0x1d4 - 0x198];
+    int field_1d4; // 0x1d4 nonzero: on foot, only agents with bit 0 of 0x134 attack
+    char pad_1d8[0x22c - 0x1d8];
     float extra_penetration_factor_soak;      // 0x22c
     float extra_penetration_factor_reduction; // 0x230
     char pad_234[0x28c - 0x234];
@@ -3739,4 +3741,29 @@ void Agent::get_straight_velocity(rglVec2 &v) const
     }
     v.y = y;
     v.x = x;
+}
+
+// Client side: starts the attack the server asked for once the agent is free
+// to act (no busy upper-body action, not stunned, attack input held).
+// WBRE_EQUIV _ZN5Agent34handle_combat_actions_melee_clientERKf: the module-option check is laid out inline instead of out of line
+void Agent::handle_combat_actions_melee_client(const float &dt)
+{
+    if (action_slot[1].state >= 0 && (action_slot[1].action_id & 0xfff) >= 10)
+        return;
+    if ((float)(long long)(rgl_cur_msec[stun_timer_type] - stun_msec) / 100000.0f < 0.0f)
+        return;
+    if (module_ini_options.field_1d4 && !(integrate_flag & 1) && horse_agent_no < 0)
+        return;
+    unsigned int high = agent_flags >> 32;
+    if (!(high & 0x1e00) || (high & 0x3e000))
+        return;
+    attack_dir = next_attack_dir;
+    if (!check_attack_dir_validity(0, next_attack_dir))
+        return;
+    if (next_attack_action == -1)
+        return;
+    attack_action = next_attack_action;
+    attack_release = next_attack_release;
+    int hand = 1;
+    set_action_channel(hand, attack_action);
 }

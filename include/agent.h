@@ -115,6 +115,19 @@ struct Blow
     char pad_80[0x88 - 0x80]; // 0x80
 };
 
+class rglBody_part;
+
+// One entry of an agent's nearby-agent cache, kept sorted by distance; 0x38 bytes.
+struct Agent_cache_record
+{
+    char pad_0[0x10];       // 0x00
+    unsigned char field_10; // 0x10
+    int agent_no;           // 0x14
+    float dist2;            // 0x18 squared distance to the cached agent
+    rglVec3 delta;          // 0x1c cached agent position minus own position
+    rglBody_part *blocker;  // 0x30 what blocked the last line-of-sight check
+};
+
 class Agent
 {
   public:
@@ -127,6 +140,7 @@ class Agent
     Item get_weapon_item(int hand) const;
     float get_shoot_speed() const;
     void get_ai_eye(rglVec3 &pos, rglVec3 &dir) const;
+    bool agent_is_visible(int agent_no, rglBody_part *obstacle);
     void get_straight_velocity(rglVec2 &v) const;
     rglVec2 get_ideal_speed_human() const;
     void compute_body_rotation(float dt);
@@ -513,10 +527,13 @@ class Agent
   public:
     int field_8bd0; // 0x8bd0
   private:
-    char pad_8bd4[0x8bf8 - 0x8bd4]; // 0x8bd4
-    int field_8bf8;                 // 0x8bf8
-    int field_8bfc;                 // 0x8bfc
-    char pad_8c00[0x909c - 0x8c00]; // 0x8c00
+    char pad_8bd4[0x8bf8 - 0x8bd4];  // 0x8bd4
+    int field_8bf8;                  // 0x8bf8
+    int field_8bfc;                  // 0x8bfc
+    char pad_8c00[0x8c80 - 0x8c00];  // 0x8c00
+    Agent_cache_record ai_cache[16]; // 0x8c80 nearby agents, nearest first
+    int num_ai_cache;                // 0x9000
+    char pad_9004[0x909c - 0x9004];  // 0x9004
   public:
     int agent_class;                // 0x909c
     int field_90a0;                 // 0x90a0

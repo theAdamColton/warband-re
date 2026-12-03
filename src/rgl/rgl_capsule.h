@@ -9,6 +9,15 @@ class rglIO_Stream;
 class rglCapsule : public rglBody_part
 {
   public:
+    // Capsule around the segment a-b; the world copy starts equal to the local one.
+    rglCapsule(const rglVec3 &a, const rglVec3 &b, float r)
+    {
+        radius = r;
+        world_a = a;
+        world_b = b;
+        local_a = a;
+        local_b = b;
+    }
     virtual ~rglCapsule() {}
     virtual int body_type() const
     {
@@ -21,11 +30,11 @@ class rglCapsule : public rglBody_part
     virtual void refresh_min_max() {}
     static void skip_reading(rglIO_Stream &stream);
 
-    unsigned long long f_50;  // 0x050
-    unsigned long long f_58;  // 0x058
-    rglVec3 pos;              // 0x060
-    char pad_70[0x90 - 0x70]; // 0x070-0x08f
-    float radius;             // 0x090
+    rglVec3 local_a; // 0x050 segment ends in the body's own frame
+    rglVec3 local_b; // 0x060
+    rglVec3 world_a; // 0x070 segment ends in world space
+    rglVec3 world_b; // 0x080
+    float radius;    // 0x090
 };
 
 #endif

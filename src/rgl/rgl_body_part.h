@@ -12,6 +12,18 @@ class rglRender_context;
 class rglBody_part
 {
   public:
+    rglBody_part()
+        : field_8(-1), flags(8), entity_id(-1), field_14(100000000), field_18(100000000),
+          field_1c(-100000000), field_20(-100000000)
+    {
+        m_box_min.x = 0.0f;
+        m_box_min.y = 0.0f;
+        m_box_min.z = 0.0f;
+        m_box_max.x = 0.0f;
+        m_box_max.y = 0.0f;
+        m_box_max.z = 0.0f;
+        field_28 = 0;
+    }
     virtual ~rglBody_part() {}
     virtual void vf0() {}
     virtual void vf1() {}
@@ -74,10 +86,15 @@ class rglBody_part
         rgl_physics_manager.set_entity_filter_with_body_flags(e, flags);
     }
 
-    char pad_8[4]; // 0x008
-    int flags;     // 0x00c
-    int entity_id; // 0x010
-    char pad_14[0x30 - 0x14];
+    int field_8;       // 0x008
+    int flags;         // 0x00c
+    int entity_id;     // 0x010
+    int field_14;      // 0x014
+    int field_18;      // 0x018
+    int field_1c;      // 0x01c
+    int field_20;      // 0x020
+    char pad_24[4];    // 0x024
+    void *field_28;    // 0x028
     rglVec3 m_box_min; // 0x030
     rglVec3 m_box_max; // 0x040
 };

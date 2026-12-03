@@ -10,6 +10,7 @@
 class rglEntity;
 struct rglVec3;
 struct rglQuad;
+class rglBody_part;
 
 class rglScene
 {
@@ -21,6 +22,8 @@ class rglScene
     // Entity with scene index index: the first static one, else the last dynamic one (null if none).
     inline rglEntity *get_entity_with_index(int index) const;
     void get_ground_height_at(const rglVec3 &pos, float &height, rglQuad *&quad) const;
+    // Nonzero when nothing blocks the segment from a to b within max_dist; the blocking body goes to *blocker.
+    int check_point_can_see_point(const rglVec3 &a, const rglVec3 &b, float max_dist, rglBody_part **blocker);
 
   private:
     char pad_a_[0xe0]; // 0x00

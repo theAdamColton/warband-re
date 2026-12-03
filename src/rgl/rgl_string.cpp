@@ -218,7 +218,7 @@ void rglString::append(const rglString &other)
     length = newlen;
 }
 
-rglString rglString::operator+(const rglString &other) const noexcept
+rglString rglString::operator+(const rglString &other) const
 {
     rglString r;
     r = *this;

@@ -18,7 +18,9 @@ class TurkceEkler
     void ilkHarf(const rglString &s);
     void sonHarf(const rglString &s);
     TurkceEkler *iyelikEkiSeslisi(const rglString &s);
-    void iyelikEkiSeslisiStr(const rglString &s);
+    static rglString iyelikEkiSeslisiStr(const rglString &s);
+    static bool harfSertlesmesiOlur(const rglString &s);
+    static rglString ekle_sahis3_tekil(const rglString &s);
     TurkceEkler *kaynastirma(const rglString &s1, const rglString &s2);
     int unlu_ile_baslar(const rglString &s);
 

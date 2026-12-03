@@ -33,7 +33,7 @@ class rglString
     bool operator<=(const rglString &other) const;
     bool operator<(const rglString &other) const;
     bool operator>=(const rglString &other) const;
-    rglString operator+(const rglString &other) const noexcept;
+    rglString operator+(const rglString &other) const;
     rglString operator+(const int &other) const noexcept;
     bool same_as(const rglString &other) const;
     int begins_with(const rglString &other) const;

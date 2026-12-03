@@ -3573,3 +3573,75 @@ void Agent::match_move_dir_with_look_dir(float dt)
     }
     face_angle = atan2f(-facing.x, facing.y);
 }
+
+// Quiver mesh layout as touched here: a meta mesh holds per-LOD mesh lists
+// whose ammo-count vertex keys bound how many projectiles are drawn.
+struct Quiver_mesh
+{
+    char pad_0[0xb0];
+    Quiver_mesh *original; // 0x0b0
+    char pad_b8[0x231 - 0xb8];
+    char is_original; // 0x231
+    char pad_232[0x25c - 0x232];
+    float shown_count; // 0x25c
+    char pad_260[0x268 - 0x260];
+    int *key_counts; // 0x268
+    int num_keys;    // 0x270
+};
+
+struct Quiver_mesh_list
+{
+    Quiver_mesh **begin;
+    Quiver_mesh **end;
+    Quiver_mesh **cap;
+};
+
+struct Quiver_meta_mesh
+{
+    char pad_0[0xc];
+    int field_c; // 0x0c
+    char pad_10[0x48 - 0x10];
+    Quiver_mesh_list lods[5]; // 0x48
+    int num_lods;             // 0xc0
+};
+
+// Shows as many projectiles in each quiver mesh as the slot has left.
+// WBRE_EQUIV _ZN5Agent20update_quiver_meshesEv: the inlined Item::max_ammo puts its bonus path out of line; register allocation differs
+void Agent::update_quiver_meshes()
+{
+    for (int i = 0; i < 4; i++)
+    {
+        Item &item = item_slot[i];
+        if (item.item_id < 0)
+            continue;
+        int type = item_kinds[item.item_id].properties & 0xff;
+        if (!(type == 5 || type == 6 || type == 10))
+            continue;
+        Quiver_meta_mesh *meta = (Quiver_meta_mesh *)entity_ptrs[17 + i];
+        if (!meta)
+            continue;
+        int left = item.max_ammo() - (item.cur_ammo & 0xff);
+        void *held = entity_ptrs[9 + i];
+        if (held && *(int *)((char *)held + 0x108))
+            left += (type == 6) - 1;
+        meta->field_c = 0;
+        float limit = (float)((left * 5 + 5) * 2);
+        int num_lods = meta->num_lods;
+        for (int j = 0; j < num_lods; j++)
+        {
+            Quiver_mesh **end = meta->lods[j].end;
+            for (Quiver_mesh **p = meta->lods[j].begin; p < end; p++)
+            {
+                Quiver_mesh *mesh = *p;
+                Quiver_mesh *orig = mesh;
+                while (!orig->is_original)
+                    orig = orig->original;
+                if (orig->num_keys > 0)
+                {
+                    float n = (float)orig->key_counts[orig->num_keys - 1];
+                    mesh->shown_count = n < limit ? n : limit;
+                }
+            }
+        }
+    }
+}

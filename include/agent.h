@@ -440,6 +440,7 @@ class Agent
     void show_head();
     void hide_head();
     void update_weapon_meshes();
+    void update_quiver_meshes();
     void register_blow(Blow &blow, const bool &flag);
     static FMOD_RESULT voice_callback(FMOD_CHANNEL *channel, FMOD_CHANNEL_CALLBACKTYPE type, void *ud1,
                                       void *ud2);

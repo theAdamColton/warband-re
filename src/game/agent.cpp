@@ -1784,7 +1784,7 @@ int Agent::get_attack_dir(int hand) const
 // 0.85x, and agents already busy with attackers are less attractive, with
 // up to 20% random variation. AI agents in state 15 are strongly penalised.
 // Without any cached candidate the nearest live human enemy is returned.
-// WBRE_EQUIV _ZN5Agent19select_melee_targetEv: register allocation and loop layout differ
+// WBRE_WIP _ZN5Agent19select_melee_targetEv: register allocation and loop layout differ [demoted seed=0x85f731933e001486: run #60 (mvec:0x40f5b40): stop mismatch: target=fault:0x8 vs ours=pages]
 int Agent::select_melee_target()
 {
     int selected = -1;

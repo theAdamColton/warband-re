@@ -414,6 +414,7 @@ class Agent
     void set_look_dirf_server(const float &angle);
     void set_look_dirf_client(const float &angle);
     void start_parry_action(int current);
+    void match_move_dir_with_look_dir(float dt);
     int get_weapon_wield_index(const int &slot, const bool &off_hand) const;
     void get_ground_height_at(const rglVec3 &pos, float &height, rglQuad *&quad);
     void stop_running_away();

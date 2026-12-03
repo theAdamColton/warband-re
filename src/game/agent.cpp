@@ -3529,3 +3529,47 @@ FMOD_RESULT Agent::voice_callback(FMOD_CHANNEL *channel, FMOD_CHANNEL_CALLBACKTY
     }
     return 0;
 }
+
+// Turns the movement direction towards the look direction, faster for the
+// player (and when the look is already ahead), keeping it horizontal.
+// WBRE_EQUIV _ZN5Agent28match_move_dir_with_look_dirEf: register allocation differs
+void Agent::match_move_dir_with_look_dir(float dt)
+{
+    float rate = (controller & ~2) ? 3.0f : 6.0f;
+    float dot = look_dir.x * facing.x + look_dir.y * facing.y + look_dir.z * facing.z;
+    float extra = dot > 0.0f ? dot * 5.0f : 0.0f;
+    float s = (extra + rate) * dt;
+    float x = look_dir.x * s + facing.x;
+    float y = facing.y + look_dir.y * s;
+    float z = s * look_dir.z + facing.z;
+    float len = sqrtf(z * z + (y * y + x * x));
+    if (len > 1e-10f)
+    {
+        float inv = 1.0f / len;
+        x *= inv;
+        y *= inv;
+    }
+    else
+    {
+        x = 0.0f;
+        y = 1.0f;
+    }
+    facing.x = x;
+    facing.y = y;
+    facing.z = 0.0f;
+    len = sqrtf(facing.x * facing.x + facing.y * facing.y + facing.z * facing.z);
+    if (len > 1e-10f)
+    {
+        float inv = 1.0f / len;
+        facing.x *= inv;
+        facing.y *= inv;
+        facing.z *= inv;
+    }
+    else
+    {
+        facing.x = 0.0f;
+        facing.y = 1.0f;
+        facing.z = 0.0f;
+    }
+    face_angle = atan2f(-facing.x, facing.y);
+}

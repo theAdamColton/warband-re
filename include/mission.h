@@ -78,50 +78,64 @@ struct Mission_team_count
     char pad_8[0x18 - 0x8];
 };
 
+// One entry of the player's animation record ring; 0x18 bytes.
+struct Player_animation_record
+{
+    Agent *agent; // 0x00
+    int field_8;  // 0x08
+    int field_c;  // 0x0c
+    int field_10; // 0x10
+};
+
 class Mission
 {
   public:
-    rglScene *scene;                                  // 0x0000
-    rglStable_vector<Agent> agents;                   // 0x0008
-    char pad_40[0xd0 - 0x40];                         // 0x0040
-    int player_agent_no;                              // 0x00d0
-    char pad_d4[0xa6e0 - 0xd4];                       // 0x00d4
-    Mission_team teams[8];                            // 0xa6e0
-    char pad_a7e0[0xc64c - 0xa7e0];                   // 0xa7e0
-    int team_relations[8][16];                        // 0xc64c -1 enemy, 0 neutral, 1 friend
-    char pad_c84c[0xc858 - 0xc84c];                   // 0xc84c
-    int mission_template_no;                          // 0xc858
-    int scene_no;                                     // 0xc85c index into cur_game->sites
-    char pad_c860[0xc864 - 0xc860];                   // 0xc860
-    bool battle_started;                              // 0xc864 set by setup_battle_scene
-    char pad_c865[0xcc88 - 0xc865];                   // 0xc865
-    Mission_team_count team_counts[8];                // 0xcc88
-    char pad_cd48[0xd77c - 0xcd48];                   // 0xcd48
-    unsigned int field_d77c;                          // 0xd77c bit 0: the player stands with a weapon
-    char pad_d780[0xd790 - 0xd780];                   // 0xd780
-    float bounds_min_x;                               // 0xd790 scene walkable area
-    float bounds_min_y;                               // 0xd794
-    float bounds_max_x;                               // 0xd798
-    float bounds_max_y;                               // 0xd79c
-    float water_level;                                // 0xd7a0
-    char pad_d7a4[0xd7a9 - 0xd7a4];                   // 0xd7a4
-    bool no_agent_sounds;                             // 0xd7a9 agents make no step sounds
-    char pad_d7aa[0xd8cc - 0xd7aa];                   // 0xd7aa
-    int weather_mode;                                 // 0xd8cc 1: agents move 10% slower
-    char pad_d8d0[0xd990 - 0xd8d0];                   // 0xd8d0
-    rglStable_vector<Mission_object> mission_objects; // 0xd990
-    char pad_d9c8[0x53bd0 - 0xd9c8];                  // 0xd9c8
-    int m_53bd0;                                      // 0x53bd0
-    int m_53bd4;                                      // 0x53bd4
-    char pad_53bd8[0x59cf8 - 0x53bd8];                // 0x53bd8
-    bool m_59cf8;                                     // 0x59cf8
-    char pad_59cf9[0x59d18 - 0x59cf9];                // 0x59cf9
-    float agent_grid_cell_size;                       // 0x59d18
-    char pad_59d1c[0x59d28 - 0x59d1c];                // 0x59d1c
-    struct Agent_grid_node ***agent_grid;             // 0x59d28 [x][y] lists of agents
-    unsigned int agent_grid_mask_x;                   // 0x59d30
-    unsigned int agent_grid_mask_y;                   // 0x59d34
-    char pad_59d38[0x59d60 - 0x59d38];                // 0x59d38
+    rglScene *scene;                                         // 0x0000
+    rglStable_vector<Agent> agents;                          // 0x0008
+    char pad_40[0xd0 - 0x40];                                // 0x0040
+    int player_agent_no;                                     // 0x00d0
+    char pad_d4[0xa6e0 - 0xd4];                              // 0x00d4
+    Mission_team teams[8];                                   // 0xa6e0
+    char pad_a7e0[0xc64c - 0xa7e0];                          // 0xa7e0
+    int team_relations[8][16];                               // 0xc64c -1 enemy, 0 neutral, 1 friend
+    char pad_c84c[0xc858 - 0xc84c];                          // 0xc84c
+    int mission_template_no;                                 // 0xc858
+    int scene_no;                                            // 0xc85c index into cur_game->sites
+    char pad_c860[0xc864 - 0xc860];                          // 0xc860
+    bool battle_started;                                     // 0xc864 set by setup_battle_scene
+    char pad_c865[0xcc88 - 0xc865];                          // 0xc865
+    Mission_team_count team_counts[8];                       // 0xcc88
+    char pad_cd48[0xd77c - 0xcd48];                          // 0xcd48
+    unsigned int field_d77c;                                 // 0xd77c bit 0: the player stands with a weapon
+    char pad_d780[0xd790 - 0xd780];                          // 0xd780
+    float bounds_min_x;                                      // 0xd790 scene walkable area
+    float bounds_min_y;                                      // 0xd794
+    float bounds_max_x;                                      // 0xd798
+    float bounds_max_y;                                      // 0xd79c
+    float water_level;                                       // 0xd7a0
+    char pad_d7a4[0xd7a9 - 0xd7a4];                          // 0xd7a4
+    bool no_agent_sounds;                                    // 0xd7a9 agents make no step sounds
+    char pad_d7aa[0xd8cc - 0xd7aa];                          // 0xd7aa
+    int weather_mode;                                        // 0xd8cc 1: agents move 10% slower
+    char pad_d8d0[0xd990 - 0xd8d0];                          // 0xd8d0
+    rglStable_vector<Mission_object> mission_objects;        // 0xd990
+    char pad_d9c8[0x53bd0 - 0xd9c8];                         // 0xd9c8
+    int m_53bd0;                                             // 0x53bd0
+    int m_53bd4;                                             // 0x53bd4
+    Player_animation_record player_animation_records[0x400]; // 0x53bd8
+    int anim_record_start;                                   // 0x59bd8
+    int anim_record_count;                                   // 0x59bdc
+    char pad_59be0[0x59cf8 - 0x59be0];                       // 0x59be0
+    bool m_59cf8;                                            // 0x59cf8
+    char pad_59cf9[0x59d00 - 0x59cf9];                       // 0x59cf9
+    Agent *anim_record_agent;                                // 0x59d00
+    char pad_59d08[0x59d18 - 0x59d08];                       // 0x59d08
+    float agent_grid_cell_size;                              // 0x59d18
+    char pad_59d1c[0x59d28 - 0x59d1c];                       // 0x59d1c
+    struct Agent_grid_node ***agent_grid;                    // 0x59d28 [x][y] lists of agents
+    unsigned int agent_grid_mask_x;                          // 0x59d30
+    unsigned int agent_grid_mask_y;                          // 0x59d34
+    char pad_59d38[0x59d60 - 0x59d38];                       // 0x59d38
     int last_key_press; // 0x59d60 0..3: the last of the four direction keys clicked
 
     int get_num_instances_of_scene_item(int kind_no)
@@ -159,6 +173,24 @@ class Mission
     bool check_scene_prop_instance_has_agent_on_it(const int &instance_no, const int &agent_no);
 
     void add_new_player_animation_record(int, const int &, const int &);
+
+    // Id of the agent playing the given troop (the last valid match, -1 none).
+    int get_agent_id_of_troop(int troop)
+    {
+        int result = -1;
+        int i = 0;
+        while (i < agents.num && !agents[i].valid)
+            i++;
+        for (; i < agents.num;)
+        {
+            if (agents[i].troop_no == troop)
+                result = i;
+            i++;
+            while (i < agents.num && !agents[i].valid)
+                i++;
+        }
+        return result;
+    }
 
     int get_base_action(int action_no) const;
 

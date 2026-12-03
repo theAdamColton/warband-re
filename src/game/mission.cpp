@@ -151,6 +151,40 @@ void Mission::update_last_control_record_dt(const float &dt)
 
 static const int order_map[8] = {2, 0, 1, 11, 14, 0, 0, 0};
 
+// WBRE_EQUIV _ZN7Mission31add_new_player_animation_recordEiRKiS1_: identical logic; the this+0x59d00 pointer load is scheduled into r10 before the % 0x400's cdq in the target but ours defers it to rdx after the cdq (179 vs 170 bytes)
+// Appends the player's animation state to the record ring, dropping the oldest
+// entries once it is full. The ring holds 0x400 slots; start/count track the
+// oldest live entry and how many are in use.
+void Mission::add_new_player_animation_record(int action, const int &a, const int &b)
+{
+    int count = anim_record_count;
+    if (count > 128)
+    {
+        int start = anim_record_start;
+        do
+        {
+            count--;
+            start = (start + 1) % 0x400;
+        } while (count != 128);
+        anim_record_start = start;
+        anim_record_count = 128;
+        count = 128;
+    }
+    if (player_agent_no >= 0)
+    {
+        int start = anim_record_start;
+        int va = a;
+        int vb = b;
+        Agent *p = anim_record_agent;
+        Player_animation_record &r = player_animation_records[(start + count) % 0x400];
+        r.agent = p;
+        r.field_8 = va;
+        r.field_c = action;
+        r.field_10 = vb;
+        anim_record_count = count + 1;
+    }
+}
+
 // WBRE_EQUIV _ZN7Mission26get_order_from_group_classERKiS1_: .rodata table address differs
 int Mission::get_order_from_group_class(const int &team_no, const int &group_class)
 {

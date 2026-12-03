@@ -48,6 +48,7 @@ from elftools.elf.sections import SymbolTableSection
 
 import build_wbre
 import compare
+import equiv
 import lint_src
 import wbre_config
 
@@ -58,7 +59,7 @@ GXX = str(ROOT / "tools" / "bin" / "wbre-g++")
 CPP = {".c", ".cc", ".cpp", ".cxx"}
 STANDALONE = build_wbre.HEADER_SUFFIXES  # .inl fragments are checked through their includer
 INCLUDE_RE = re.compile(rb'^\s*#\s*include\s*([<"])([^">]+)[">]', re.MULTILINE)
-GATE_VERSION = b"3"  # bump when the per-file check changes
+GATE_VERSION = b"4"  # bump when the per-file check changes
 HEADER_FLAGS = build_wbre.HEADER_FLAGS
 OUT_OF_SCOPE = build_wbre.OUT_OF_SCOPE
 SHAPE = {
@@ -121,14 +122,23 @@ def bindings(obj: Path) -> dict[str, str]:
         }
 
 
-def check_file(src: Path, flags: list[str], key: str, tgt: compare.Target, units: dict[int, dict]) -> dict:
-    """{"ok", "funcs": counted (matching) symbols, "wip": marked symbols, "lines": per-function
-    status, "error"}."""
+def check_file(
+    src: Path,
+    flags: list[str],
+    key: str,
+    tgt: compare.Target,
+    units: dict[int, dict],
+    syms: equiv.SymIndex | None = None,
+) -> dict:
+    """{"ok", "funcs": MATCH symbols, "equiv": verified EQUIV symbols, "wip": WIP symbols,
+    "lines": per-function status, "error"}."""
     header = src.suffix not in CPP
-    own_wip = lint_src.wip_markers(src.read_text(errors="replace"))
-    wip = own_wip | {
-        s for inc in includes(src, flags) for s in lint_src.wip_markers(inc.read_text(errors="replace"))
-    }
+    src_text = src.read_text(errors="replace")
+    inc_texts = [inc.read_text(errors="replace") for inc in includes(src, flags)]
+    own_wip = lint_src.wip_markers(src_text)
+    wip = own_wip | {s for t in inc_texts for s in lint_src.wip_markers(t)}
+    own_equiv = lint_src.equiv_markers(src_text)
+    equiv_set = own_equiv | {s for t in inc_texts for s in lint_src.equiv_markers(t)}
     obj = OBJ / f"{key}.o"
     obj.parent.mkdir(parents=True, exist_ok=True)
     cmd = [GXX, *flags, *(HEADER_FLAGS if header else []), "-c", str(src), "-o", str(obj)]
@@ -138,11 +148,13 @@ def check_file(src: Path, flags: list[str], key: str, tgt: compare.Target, units
         return {
             "ok": False,
             "funcs": [],
+            "equiv": [],
             "wip": [],
             "lines": [],
             "error": f"compile failed:\n{r.stderr.strip()}{hint}",
         }
     funcs: list[str] = []
+    equiv_funcs: list[str] = []
     marked: list[str] = []
     lines: list[str] = []
     bad: list[str] = []
@@ -151,6 +163,10 @@ def check_file(src: Path, flags: list[str], key: str, tgt: compare.Target, units
         defined = bindings(obj)
         for n in sorted(own_wip - set(defined)):
             bad.append(f"{n}: WBRE_WIP marker for a function this file doesn't define")
+        for n in sorted(own_equiv - set(defined)):
+            bad.append(f"{n}: WBRE_EQUIV marker for a function this file doesn't define")
+        for n in sorted(own_wip & own_equiv):
+            bad.append(f"{n}: marked both WBRE_WIP and WBRE_EQUIV")
         for n, bind in sorted(defined.items()):
             loc = tgt.locate(n)
             u = units.get(loc[0]) if loc else None
@@ -161,8 +177,22 @@ def check_file(src: Path, flags: list[str], key: str, tgt: compare.Target, units
             elif u["binding"] and bind != u["binding"]:
                 err = f"{n}: ours is {bind}, the original {u['binding']}: {SHAPE[u['binding']]}"
             else:
-                res = compare.compare(of.func(n), tgt, *loc)
-                if n in wip:
+                fn = of.func(n)
+                res = compare.compare(fn, tgt, *loc)
+                if n in equiv_set and n not in wip:
+                    if res.status == "MATCH":
+                        err = f"{n}: MATCHes now; remove its WBRE_EQUIV marker"
+                    else:
+                        if syms is None:
+                            syms = equiv.SymIndex(tgt, wbre_config.DATA)
+                        eq_res = equiv.check_equiv(fn, tgt, *loc, syms=syms)
+                        if eq_res.status == "EQUIV":
+                            equiv_funcs.append(n)
+                            tb_c, tb_n = eq_res.target_blocks
+                            lines.append(f"EQUIV {n} ({eq_res.elapsed_ms:.0f}ms, cov={tb_c}/{tb_n})")
+                            continue
+                        err = equiv.render(eq_res)
+                elif n in wip:
                     marked.append(n)
                     if res.status == "MATCH":
                         err = f"{n}: MATCHes now; remove its WBRE_WIP marker"
@@ -179,9 +209,16 @@ def check_file(src: Path, flags: list[str], key: str, tgt: compare.Target, units
             lines.append(f"FAIL  {n}")
     finally:
         obj.unlink(missing_ok=True)
-    if not funcs and not header and not bad:
-        bad.append("no counted function: a .cpp needs at least one function that MATCHes")
-    return {"ok": not bad, "funcs": funcs, "wip": marked, "lines": lines, "error": "\n\n".join(bad)}
+    if not funcs and not equiv_funcs and not header and not bad:
+        bad.append("no counted function: a .cpp needs at least one function that MATCHes or is WBRE_EQUIV")
+    return {
+        "ok": not bad,
+        "funcs": funcs,
+        "equiv": equiv_funcs,
+        "wip": marked,
+        "lines": lines,
+        "error": "\n\n".join(bad),
+    }
 
 
 def changed_files(base: str) -> list[Path]:
@@ -235,6 +272,7 @@ def main(argv: list[str] | None = None) -> int:
     cfg = build_wbre.load_build_config()
     units_path = wbre_config.DATA / "units.json"
     salt = GATE_VERSION + b"\0" + (ROOT / "tools" / "compare.py").read_bytes()
+    salt += b"\0" + (ROOT / "tools" / "equiv.py").read_bytes()
     salt += b"\0" + hashlib.sha256(units_path.read_bytes()).digest()
     if a.files:
         sources = [f.resolve() for f in a.files if f.suffix in CPP | STANDALONE]
@@ -249,15 +287,20 @@ def main(argv: list[str] | None = None) -> int:
     if todo:
         tgt = compare.Target(wbre_config.require_target(wbre_config.load()), units_path)
         units = load_units(units_path)
+        # Share one SymIndex across worker threads if any uncached file mentions WBRE_EQUIV
+        syms = None
+        if any("WBRE_EQUIV" in j[0].read_text(errors="replace") for j in todo):
+            syms = equiv.SymIndex(tgt, wbre_config.DATA)
         CACHE.mkdir(parents=True, exist_ok=True)
         with ThreadPoolExecutor(a.jobs) as ex:
             for (_src, _flags, key), res in zip(
-                todo, ex.map(lambda j: check_file(*j, tgt, units), todo), strict=True
+                todo, ex.map(lambda j: check_file(*j, tgt, units, syms), todo), strict=True
             ):
                 results[key] = res
                 if res["ok"]:
                     (CACHE / f"{key}.json").write_text(json.dumps(res))
     funcs: set[str] = set()  # an inline function is emitted by its header and by every user
+    equiv_all: set[str] = set()
     wip: set[str] = set()
     for src, _flags, key in jobs:
         res = results.get(key) or json.loads((CACHE / f"{key}.json").read_text())
@@ -268,19 +311,29 @@ def main(argv: list[str] | None = None) -> int:
         wip.update(res.get("wip", []))
         if res["ok"]:
             funcs.update(res["funcs"])
+            equiv_all.update(res.get("equiv", []))
         else:
             failures.append(f"{src.relative_to(ROOT)}: {res['error']}")
 
     ok = not failures
     for f in failures:
         print(f"FAIL {f}\n")
+    equiv_part = f", {len(equiv_all)} EQUIV" if equiv_all else ""
     print(
         f"gate: {'PASS' if ok else 'FAIL'}  {len(jobs)} files ({len(todo)} compiled, {len(jobs) - len(todo)} cached),"
-        f" {len(funcs)} functions MATCH, {len(wip)} WIP, {time.time() - t0:.1f}s"
+        f" {len(funcs)} functions MATCH{equiv_part}, {len(wip)} WIP, {time.time() - t0:.1f}s"
     )
     if a.json:
         a.json.write_text(
-            json.dumps({"ok": ok, "funcs": sorted(funcs), "wip": sorted(wip), "failures": failures})
+            json.dumps(
+                {
+                    "ok": ok,
+                    "funcs": sorted(funcs),
+                    "equiv": sorted(equiv_all),
+                    "wip": sorted(wip),
+                    "failures": failures,
+                }
+            )
         )
     return 0 if ok else 1
 

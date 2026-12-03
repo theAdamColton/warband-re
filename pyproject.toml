@@ -6,6 +6,7 @@ requires-python = ">=3.11"
 dependencies = [
     "capstone>=5.0",
     "pyelftools>=0.31",
+    "unicorn>=2.1.4",
 ]
 
 [dependency-groups]
@@ -45,4 +46,4 @@ include = ["tools/ghidra_stages.py"]  # Java classes via pyghidra/JPype: no stub
 rules = { import-not-found = "ignore" }
 
 [tool.ruff.lint.isort]
-known-first-party = ["wbre_config", "symbols", "elfimage", "compare", "lint_src", "build_wbre", "e2e", "tidy", "gate", "mergeq", "ghidra_stages", "ghidra_export"]
+known-first-party = ["wbre_config", "symbols", "elfimage", "compare", "equiv", "lint_src", "build_wbre", "e2e", "tidy", "gate", "mergeq", "ghidra_stages", "ghidra_export"]

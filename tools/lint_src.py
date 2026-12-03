@@ -18,9 +18,10 @@ use these legitimately):
 
 - any #pragma except `once` and `pack` (no diagnostic or other overrides)
 - lint/format suppressions in comments: NOLINT, clang-format off
-- a malformed work-in-progress marker. The form is
-  `// WBRE_WIP <mangled symbol>: <what differs>`; the gate compiles a marked
-  function (so its file keeps its real call sites) but doesn't count it
+- a malformed work-in-progress or equivalence marker. The forms are
+  `// WBRE_WIP <mangled symbol>: <what differs>` (compiled, not counted) and
+  `// WBRE_EQUIV <mangled symbol>: <what differs>` (verified behaviorally
+  equivalent by tools/equiv.py)
 
 Usage: uv run tools/lint_src.py [PATH ...]    (exit 1 on any finding)
 """
@@ -61,11 +62,18 @@ STRICT_RAW = [
 STRICT_DIRS = ("src", "include")
 WIP_RE = re.compile(r"^[ \t]*//[ \t]*WBRE_WIP[ \t]+(_Z\w+|[A-Za-z_]\w*)[ \t]*:[ \t]*\S", re.MULTILINE)
 WIP_ANY = re.compile(r"WBRE_WIP")
+EQUIV_RE = re.compile(r"^[ \t]*//[ \t]*WBRE_EQUIV[ \t]+(_Z\w+|[A-Za-z_]\w*)[ \t]*:[ \t]*\S", re.MULTILINE)
+EQUIV_ANY = re.compile(r"WBRE_EQUIV")
 
 
 def wip_markers(text: str) -> set[str]:
     """Symbols named by well-formed `// WBRE_WIP <symbol>: <reason>` lines."""
     return set(WIP_RE.findall(text))
+
+
+def equiv_markers(text: str) -> set[str]:
+    """Symbols named by well-formed `// WBRE_EQUIV <symbol>: <reason>` lines."""
+    return set(EQUIV_RE.findall(text))
 
 
 def strip(src: str) -> str:
@@ -108,13 +116,17 @@ def lint_text(text: str, strict: bool = False) -> list[tuple[int, str]]:
             for m in rx.finditer(body.replace("\\\n", "  ")):
                 found.append((body.count("\n", 0, m.start()) + 1, msg))
     if strict:
-        good = {text.count("\n", 0, m.start()) for m in WIP_RE.finditer(text)}
-        for m in WIP_ANY.finditer(text):
-            line = text.count("\n", 0, m.start())
-            if line not in good:
-                found.append(
-                    (line + 1, "malformed marker: use `// WBRE_WIP <mangled symbol>: <what differs>`")
-                )
+        for rx_good, rx_any, tag in (
+            (WIP_RE, WIP_ANY, "WBRE_WIP"),
+            (EQUIV_RE, EQUIV_ANY, "WBRE_EQUIV"),
+        ):
+            good = {text.count("\n", 0, m.start()) for m in rx_good.finditer(text)}
+            for m in rx_any.finditer(text):
+                line = text.count("\n", 0, m.start())
+                if line not in good:
+                    found.append(
+                        (line + 1, f"malformed marker: use `// {tag} <mangled symbol>: <what differs>`")
+                    )
     return sorted(found)
 
 

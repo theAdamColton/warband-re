@@ -1,0 +1,1822 @@
+"""Fast Unicorn-based behavioral equivalence checker (WBRE_EQUIV).
+
+Compares a compiled function in a match-build .o against the original bytes in
+mb_warband_linux by executing both side-by-side in isolated Unicorn x86_64
+sandboxes across harvested constants, boundary/aliased inputs, and deterministic
+fuzzed states.
+
+- Zero per-instruction Python hooks: external calls trap via unmapped-fetch /
+  int3, unmapped pointer dereferences lazily map deterministic shared pages,
+  and dirty non-stack pages are diffed at C speed (`bytes == bytes`).
+- Tolerates valid compiler differences: register allocation, spill slots,
+  instruction scheduling, branch polarity / basic-block order, cmov vs branch,
+  switch lowering, tail-call vs call+ret, and small inlined helpers.
+- Catches semantic bugs: wrong operators/constants, wrong struct offsets,
+  dropped/reordered writes, swapped/wrong call arguments, wrong vtable slots,
+  and stubbed/missing bodies.
+
+Usage:
+  uv run tools/equiv.py OBJ SYMBOL [--target EXE] [--runs 64] [--json]
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import re
+import sqlite3
+import struct
+import subprocess
+import sys
+import time
+from collections import deque
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, ClassVar
+
+from capstone import CS_ARCH_X86, CS_MODE_64, Cs
+from unicorn import (
+    UC_ARCH_X86,
+    UC_HOOK_BLOCK,
+    UC_HOOK_INTR,
+    UC_HOOK_MEM_FETCH_PROT,
+    UC_HOOK_MEM_FETCH_UNMAPPED,
+    UC_HOOK_MEM_READ,
+    UC_HOOK_MEM_READ_UNMAPPED,
+    UC_HOOK_MEM_WRITE,
+    UC_HOOK_MEM_WRITE_UNMAPPED,
+    UC_MEM_FETCH_UNMAPPED,
+    UC_MEM_WRITE_UNMAPPED,
+    UC_MODE_64,
+    UC_PROT_ALL,
+    UC_PROT_READ,
+    UC_PROT_WRITE,
+    Uc,
+    UcError,
+)
+from unicorn.x86_const import (
+    UC_X86_REG_FS_BASE,
+    UC_X86_REG_R8,
+    UC_X86_REG_R9,
+    UC_X86_REG_R12,
+    UC_X86_REG_R13,
+    UC_X86_REG_R14,
+    UC_X86_REG_R15,
+    UC_X86_REG_RAX,
+    UC_X86_REG_RBP,
+    UC_X86_REG_RBX,
+    UC_X86_REG_RCX,
+    UC_X86_REG_RDI,
+    UC_X86_REG_RDX,
+    UC_X86_REG_RIP,
+    UC_X86_REG_RSI,
+    UC_X86_REG_RSP,
+    UC_X86_REG_XMM0,
+    UC_X86_REG_XMM1,
+    UC_X86_REG_XMM2,
+    UC_X86_REG_XMM3,
+    UC_X86_REG_XMM4,
+    UC_X86_REG_XMM5,
+    UC_X86_REG_XMM6,
+    UC_X86_REG_XMM7,
+)
+
+_TOOLS_DIR = str(Path(__file__).resolve().parent)
+if _TOOLS_DIR not in sys.path:
+    sys.path.insert(0, _TOOLS_DIR)
+
+import compare
+import wbre_config
+
+CS = Cs(CS_ARCH_X86, CS_MODE_64)
+PAGE = 0x1000
+PAGE_MASK = ~(PAGE - 1)
+
+# Fixed virtual address regions (chosen so mb_warband_linux < 0x0500_0000 and
+# ours @ 0x1000_0000 stay within signed 32-bit PC-relative distance < 2GB).
+OURS_CODE_BASE = 0x1000_0000
+OURS_DATA_BASE = 0x1200_0000
+FS_BASE = 0x2000_0000
+ARG_HEAP_BASE = 0x3000_0000  # arg i at ARG_HEAP_BASE + i * 0x10_0000
+ARG_HEAP_STRIDE = 0x0010_0000
+SYNTH_PTR_BASE = 0x4000_0000
+VTABLE_BASE = 0x6000_0000  # synthetic vtables (64 slots each, stride 0x1000)
+VSLOT_BASE = 0x6800_0000  # synthetic vtable method targets (unmapped -> call trap)
+VSLOT_END = 0x7000_0000
+STACK_BASE = 0x7000_0000  # private stack (OUTSIDE [OBS_LO, OBS_HI]!)
+STACK_SIZE = 0x0004_0000  # 256 KB stack
+STACK_TOP = STACK_BASE + STACK_SIZE
+RET_ADDR = 0x7FFF_0000  # unmapped return sentinel
+STUB_CANARY = 0x5A5A_CAFE_BABE_0000
+
+GPR_ARGS = [UC_X86_REG_RDI, UC_X86_REG_RSI, UC_X86_REG_RDX, UC_X86_REG_RCX, UC_X86_REG_R8, UC_X86_REG_R9]
+XMM_ARGS = [
+    UC_X86_REG_XMM0,
+    UC_X86_REG_XMM1,
+    UC_X86_REG_XMM2,
+    UC_X86_REG_XMM3,
+    UC_X86_REG_XMM4,
+    UC_X86_REG_XMM5,
+    UC_X86_REG_XMM6,
+    UC_X86_REG_XMM7,
+]
+CALLEE_SAVED = [
+    UC_X86_REG_RBX,
+    UC_X86_REG_RBP,
+    UC_X86_REG_R12,
+    UC_X86_REG_R13,
+    UC_X86_REG_R14,
+    UC_X86_REG_R15,
+]
+
+# Memory range where writes are considered observable side effects (exe data/bss + heap)
+OBS_LO = 0x0140_0000
+OBS_HI = 0x6000_0000
+
+MAX_STEPS_PER_RUN = 15_000
+MAX_INLINE_HELPER_SIZE = 768
+MAX_CALLS_PER_RUN = 256
+MAX_PAGES_PER_RUN = 64
+DEFAULT_RUNS = 96
+DEFAULT_BUDGET_MS = 280.0  # hard wall-clock budget per function (keeps every check well under 500ms)
+
+NORETURN_FUNCS = frozenset(
+    {
+        "__assert_fail",
+        "__stack_chk_fail",
+        "abort",
+        "exit",
+        "_exit",
+        "_Exit",
+        "__cxa_throw",
+        "__cxa_rethrow",
+        "_Unwind_Resume",
+        "_ZSt20__throw_length_errorPKc",
+        "_ZSt17__throw_bad_allocv",
+        "_ZSt20__throw_out_of_rangePKc",
+        "_ZSt24__throw_out_of_range_fmtPKcz",
+    }
+)
+
+
+# ----------------------------------------------------------- signature parsing
+@dataclass(frozen=True)
+class ArgSpec:
+    kind: str  # "ptr" | "i8" | "i16" | "i32" | "i64" | "f32" | "f64"
+    reg: int
+    is_cstr: bool = False
+    is_ref_scalar: int = 0  # byte size if const T& / T& scalar
+
+
+def _split_top_level(s: str) -> list[str]:
+    parts: list[str] = []
+    depth = 0
+    cur: list[str] = []
+    for ch in s:
+        if ch in "(<[":
+            depth += 1
+        elif ch in ")>]":
+            depth = max(0, depth - 1)
+        elif ch == "," and depth == 0:
+            p = "".join(cur).strip()
+            if p:
+                parts.append(p)
+            cur = []
+            continue
+        cur.append(ch)
+    p = "".join(cur).strip()
+    if p:
+        parts.append(p)
+    return parts
+
+
+# Common C / libc PLT signatures (not C++-mangled in symbols.db)
+C_LIBC_SIGS: dict[str, list[tuple[str, bool]]] = {
+    "free": [("ptr", False)],
+    "malloc": [("i64", False)],
+    "calloc": [("i64", False), ("i64", False)],
+    "realloc": [("ptr", False), ("i64", False)],
+    "strlen": [("ptr", True)],
+    "strcmp": [("ptr", True), ("ptr", True)],
+    "strncmp": [("ptr", True), ("ptr", True), ("i64", False)],
+    "strcpy": [("ptr", False), ("ptr", True)],
+    "strncpy": [("ptr", False), ("ptr", True), ("i64", False)],
+    "memcpy": [("ptr", False), ("ptr", False), ("i64", False)],
+    "memmove": [("ptr", False), ("ptr", False), ("i64", False)],
+    "memset": [("ptr", False), ("i32", False), ("i64", False)],
+    "memcmp": [("ptr", False), ("ptr", False), ("i64", False)],
+    "fwrite": [("ptr", False), ("i64", False), ("i64", False), ("ptr", False)],
+    "fread": [("ptr", False), ("i64", False), ("i64", False), ("ptr", False)],
+    "fflush": [("ptr", False)],
+    "fclose": [("ptr", False)],
+    "fopen": [("ptr", True), ("ptr", True)],
+    "fputs": [("ptr", True), ("ptr", False)],
+    "puts": [("ptr", True)],
+    "printf": [("ptr", True)],
+    "__printf_chk": [("i32", False), ("ptr", True)],
+    "__sprintf_chk": [("ptr", False), ("i32", False), ("i64", False), ("ptr", True)],
+    "__snprintf_chk": [("ptr", False), ("i64", False), ("i32", False), ("i64", False), ("ptr", True)],
+    "exit": [("i32", False)],
+    "_exit": [("i32", False)],
+    "abort": [],
+}
+
+
+def parse_arg_specs(demangled: str | None, symbol: str = "") -> list[ArgSpec] | None:
+    """Parse SysV AMD64 argument register assignment from a demangled C++ signature."""
+    if not demangled or "(" not in demangled:
+        if symbol and symbol in C_LIBC_SIGS:
+            return [ArgSpec(k, GPR_ARGS[i], is_cstr=is_c) for i, (k, is_c) in enumerate(C_LIBC_SIGS[symbol])]
+        return None
+    # Strip trailing qualifiers like "const", "const volatile"
+    m = re.match(r"^(.*)\((.*)\)\s*(?:const)?\s*$", demangled.strip())
+    if not m:
+        return None
+    head, params_str = m.group(1).strip(), m.group(2).strip()
+    # Member functions have :: in the name (excluding std:: free funcs/namespaces we detect via heuristic)
+    # In Itanium mangling, nested names starting with _ZN... where class methods take `this` unless static.
+    # For our codebase, `_ZN<class>...` without `static` almost always takes `this`; we treat
+    # non-operator namespace functions cautiously.
+    is_member = "::" in head and not head.startswith(("std::", "__gnu_cxx::", "nv_dds::"))
+    # Handle C++ constructors/destructors and class methods in nv_dds::C* too
+    if head.startswith("nv_dds::") and head.count("::") >= 2:
+        is_member = True
+
+    specs: list[ArgSpec] = []
+    gi = 0
+    xi = 0
+    if is_member:
+        specs.append(ArgSpec("ptr", GPR_ARGS[gi]))
+        gi += 1
+
+    if params_str and params_str != "void":
+        for p in _split_top_level(params_str):
+            if p == "...":
+                break
+            norm = re.sub(r"\bconst\b|\bvolatile\b|\brestrict\b", "", p).strip()
+            norm = re.sub(r"\s+", " ", norm)
+            if norm.endswith(("*", "&")):
+                if gi < len(GPR_ARGS):
+                    is_cstr = norm in ("char *", "char*")
+                    ref_sz = 0
+                    if norm.endswith("&"):
+                        base = norm[:-1].strip()
+                        if base in ("bool", "char", "unsigned char", "signed char"):
+                            ref_sz = 1
+                        elif base in ("short", "unsigned short"):
+                            ref_sz = 2
+                        elif base in ("int", "unsigned int", "float"):
+                            ref_sz = 4
+                        elif base in ("long", "unsigned long", "long long", "unsigned long long", "double"):
+                            ref_sz = 8
+                    specs.append(ArgSpec("ptr", GPR_ARGS[gi], is_cstr=is_cstr, is_ref_scalar=ref_sz))
+                    gi += 1
+            elif norm == "float":
+                if xi < len(XMM_ARGS):
+                    specs.append(ArgSpec("f32", XMM_ARGS[xi]))
+                    xi += 1
+            elif norm == "double":
+                if xi < len(XMM_ARGS):
+                    specs.append(ArgSpec("f64", XMM_ARGS[xi]))
+                    xi += 1
+            elif norm in ("bool", "char", "unsigned char", "signed char"):
+                if gi < len(GPR_ARGS):
+                    specs.append(ArgSpec("i8", GPR_ARGS[gi]))
+                    gi += 1
+            elif norm in ("short", "unsigned short"):
+                if gi < len(GPR_ARGS):
+                    specs.append(ArgSpec("i16", GPR_ARGS[gi]))
+                    gi += 1
+            elif norm in ("long", "unsigned long", "long long", "unsigned long long"):
+                if gi < len(GPR_ARGS):
+                    specs.append(ArgSpec("i64", GPR_ARGS[gi]))
+                    gi += 1
+            elif norm in ("int", "unsigned int") or norm.startswith("_D3D") or "::" not in norm:
+                # Plain ints, enums, small 32-bit values
+                if gi < len(GPR_ARGS):
+                    specs.append(ArgSpec("i32", GPR_ARGS[gi]))
+                    gi += 1
+            else:
+                # Unknown by-value struct (e.g. rglVec2, rglVec3): could pass in XMM or GPR
+                # Conservatively include next GPR if available
+                if gi < len(GPR_ARGS):
+                    specs.append(ArgSpec("i64", GPR_ARGS[gi]))
+                    gi += 1
+    return specs
+
+
+def infer_return_kind(symbol: str, target_code: bytes, ours_code: bytes) -> tuple[str, bool]:
+    """Infer (return_kind, ours_writes_i8) from code + symbol.
+
+    In x86-64 SysV ABI, writing `eax` zero-extends into `rax` and is valid for
+    i8/i16/i32/i64 (e.g. `xor eax, eax` for `return false`), whereas writing
+    only `al` (`setcc al`) leaves bits 8..31 undefined and is ONLY emitted when
+    the ABI return type is 8-bit (`bool`/`char`).
+    """
+    # Constructors and destructors always return void on x86_64 System V ABI
+    if re.search(r"[CD][012]E", symbol):
+        return "void", False
+
+    rax_names = ("rax", "eax", "ax", "al", "ah")
+    r32_to_r8 = {
+        "eax": "al",
+        "ebx": "bl",
+        "ecx": "cl",
+        "edx": "dl",
+        "esi": "sil",
+        "edi": "dil",
+        "ebp": "bpl",
+        "r8d": "r8b",
+        "r9d": "r9b",
+        "r10d": "r10b",
+        "r11d": "r11b",
+        "r12d": "r12b",
+        "r13d": "r13b",
+        "r14d": "r14b",
+        "r15d": "r15b",
+    }
+
+    def _scan(code: bytes) -> set[str]:
+        kinds: set[str] = set()
+        insns = list(CS.disasm_lite(code, 0))
+        for i, (_a, _n, mnem, _ops) in enumerate(insns):
+            if mnem != "ret":
+                continue
+            # Walk back from ret; track whether rax/xmm0 was read after its last write (scratch!)
+            rax_read = False
+            xmm0_read = False
+            for j in range(i - 1, max(-1, i - 16), -1):
+                _, _, m, o = insns[j]
+                if m.startswith(("call", "j", "ret")):
+                    break
+                parts = [p.strip() for p in o.split(",")] if o else []
+                dst = parts[0] if parts else ""
+                srcs = parts[1:] if len(parts) > 1 else []
+                # Memory operand in dst (e.g. `mov [rax+8], edx`) READS the base register!
+                dst_is_mem = "[" in dst
+                read_text = " ".join(srcs) + (" " + dst if dst_is_mem else "")
+                if not dst_is_mem:
+                    if not xmm0_read and dst == "xmm0":
+                        if m.startswith(
+                            ("movsd", "addsd", "subsd", "mulsd", "divsd", "sqrtsd", "cvtsi2sd", "cvtss2sd")
+                        ):
+                            kinds.add("f64")
+                            break
+                        if m.startswith(
+                            (
+                                "movss",
+                                "addss",
+                                "subss",
+                                "mulss",
+                                "divss",
+                                "sqrtss",
+                                "cvtsi2ss",
+                                "cvtsd2ss",
+                                "xorps",
+                                "pxor",
+                                "movaps",
+                                "movups",
+                                "movd",
+                                "movq",
+                            )
+                        ):
+                            kinds.add("f32")
+                            break
+                    if not rax_read and m not in ("cmp", "test"):
+                        if dst == "al":
+                            kinds.add("i8")
+                            break
+                        if dst == "ax":
+                            kinds.add("i16")
+                            break
+                        if dst == "eax":
+                            # Detect GCC bool idiom: `setcc <r8>; ...; mov eax, <r32>; ret`
+                            if m == "mov" and srcs and srcs[0] in r32_to_r8:
+                                r8 = r32_to_r8[srcs[0]]
+                                is_bool = False
+                                for k in range(j - 1, max(-1, j - 10), -1):
+                                    _, _, km, ko = insns[k]
+                                    if km.startswith("set") and ko.strip() == r8:
+                                        is_bool = True
+                                        break
+                                    if km.startswith(("j", "ret")):
+                                        break
+                                if is_bool:
+                                    kinds.add("i8")
+                                    break
+                            kinds.add("i32")
+                            break
+                        if dst == "rax":
+                            kinds.add("i64")
+                            break
+                if any(re.search(rf"\b{r}\b", read_text) for r in rax_names):
+                    rax_read = True
+                if "xmm0" in read_text:
+                    xmm0_read = True
+        return kinds
+
+    tk = _scan(target_code)
+    ok = _scan(ours_code)
+    ours_i8 = "i8" in ok
+    # If target itself writes only `al`/`ax` on any return path, the ABI return width is strictly i8/i16.
+    if "i8" in tk:
+        return "i8", ours_i8
+    if "i16" in tk:
+        return "i16", ours_i8
+    # Target is ground truth: never downgrade a non-empty target return to void when `ours` disagrees
+    # (that would let a broken `bool`/`void` rewrite bypass return-value verification!).
+    pool = (tk & ok) or tk or ok
+    for k in ("f64", "f32", "i64", "i32", "i16", "i8"):
+        if k in pool:
+            return k, ours_i8
+    return "void", ours_i8
+
+
+# ----------------------------------------------------------- symbol database
+class SymIndex:
+    """Lightweight lookup of demangled signatures & sizes from symbols.db / units.json."""
+
+    def __init__(self, tgt: compare.Target, data_dir: Path | None = None):
+        self.tgt = tgt
+        self.demangled_by_addr: dict[int, str] = {}
+        self.demangled_by_sym: dict[str, str] = {}
+        self.plt_addrs: set[int] = set()
+        self._arg_cache: dict[int, list[ArgSpec] | None] = {}
+
+        plt = tgt.img.sections.get(".plt")
+        if plt is not None:
+            self._plt_lo = plt["sh_addr"]
+            self._plt_hi = plt["sh_addr"] + plt["sh_size"]
+        else:
+            self._plt_lo = self._plt_hi = 0
+
+        if data_dir is not None:
+            db = data_dir / "symbols.db"
+            if db.exists():
+                con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+                for addr, sym, dem in con.execute("SELECT addr, symbol, demangled FROM functions"):
+                    if dem:
+                        self.demangled_by_addr[addr] = dem
+                        if sym:
+                            self.demangled_by_sym[sym] = dem
+                con.close()
+
+    def is_plt(self, addr: int) -> bool:
+        return self._plt_lo <= addr < self._plt_hi
+
+    def arg_specs(self, addr: int) -> list[ArgSpec] | None:
+        if addr not in self._arg_cache:
+            dem = self.demangled_by_addr.get(addr)
+            sym = self.tgt.name_at(addr)
+            if dem is None and sym and sym.startswith("_Z"):
+                try:
+                    dem = subprocess.run(
+                        ["c++filt", sym], capture_output=True, text=True, check=False
+                    ).stdout.strip()
+                    if dem == sym:
+                        dem = None
+                except OSError:
+                    dem = None
+                if dem:
+                    self.demangled_by_addr[addr] = dem
+            self._arg_cache[addr] = parse_arg_specs(dem, sym)
+        return self._arg_cache[addr]
+
+
+# ----------------------------------------------------------- .o relocation loader
+@dataclass
+class LoadedObj:
+    entry: int
+    code_lo: int
+    code_hi: int
+    sections: dict[int, tuple[int, bytes, int]]  # shndx -> (vaddr, patched_bytes, perms)
+    rodata_ranges: list[tuple[int, int]]
+    ext_callees: set[int]
+    unresolved: list[str]
+    all_code: bytes  # fn's own relocated code bytes (for constant harvesting)
+
+
+def load_obj_function(fn: compare.ObjFunc, tgt: compare.Target) -> LoadedObj:
+    """Lay out fn + any local helpers/data sections it references in OURS_CODE_BASE/OURS_DATA_BASE."""
+    obj = fn.obj
+    # Track exact executable byte ranges needed (fn + any local functions it reaches)
+    # so unrelated functions in the same .text section don't pull in unresolved relocs!
+    exec_ranges: dict[int, list[tuple[int, int]]] = {fn.shndx: [(fn.offset, fn.offset + len(fn.code))]}
+    needed_data: set[int] = set()
+    visited_funcs: set[tuple[int, int]] = {(fn.shndx, fn.offset)}
+    func_queue: list[compare.ObjFunc] = [fn]
+    # Direct same-section calls to global/weak functions defined in the same TU: patch to target addr
+    # so both target and ours trap them identically as external calls instead of executing locally!
+    direct_ext_patches: dict[int, list[tuple[int, int, int]]] = {}  # shndx -> [(sec_off, width, target_addr)]
+
+    while func_queue:
+        cur = func_queue.pop()
+        # Direct same-section branches (e.g. local .part/.isra or static helper without reloc)
+        for off, w, _ins, sym_obj in compare._local_branches(cur):
+            sym: Any = sym_obj
+            s_sh = sym["st_shndx"]
+            s_bind = sym["st_info"]["bind"]
+            if (
+                s_bind in ("STB_GLOBAL", "STB_WEAK")
+                and sym.name != fn.name
+                and sym.name in tgt.by_name
+                and len(tgt.by_name[sym.name]) == 1
+            ):
+                t_addr = next(iter(tgt.by_name[sym.name]))
+                direct_ext_patches.setdefault(cur.shndx, []).append((cur.offset + off, w, t_addr))
+                continue
+            if isinstance(s_sh, int) and (s_sh, sym["st_value"]) not in visited_funcs:
+                sub = obj.func_at(s_sh, sym["st_value"])
+                if sub is not None:
+                    visited_funcs.add((s_sh, sym["st_value"]))
+                    exec_ranges.setdefault(s_sh, []).append((sub.offset, sub.offset + len(sub.code)))
+                    func_queue.append(sub)
+        # Relocations inside cur's byte range
+        lo, hi = cur.offset, cur.offset + len(cur.code)
+        for r in obj.relocs.get(cur.shndx, []):
+            if not (lo <= r["offset"] < hi):
+                continue
+            s = r["sym"]
+            shndx = s["st_shndx"]
+            if not (isinstance(shndx, int) and 0 < shndx < len(obj.secs)):
+                continue
+            sec = obj.secs[shndx]
+            if not (sec["sh_flags"] & 0x2):  # SHF_ALLOC
+                continue
+            if sec["sh_flags"] & 0x4:  # SHF_EXECINSTR
+                # Global/weak same-TU function present in target: will be relocated to target addr below
+                if (
+                    s["st_info"]["bind"] in ("STB_GLOBAL", "STB_WEAK")
+                    and s["st_info"]["type"] == "STT_FUNC"
+                    and s.name != fn.name
+                    and s.name in tgt.by_name
+                    and len(tgt.by_name[s.name]) == 1
+                ):
+                    continue
+                # Local code target (e.g. .text.unlikely clone or static helper)
+                s_off = s["st_value"] + (r["addend"] + 4 if r["type"] in compare.PC_RELATIVE else r["addend"])
+                if s["st_info"]["type"] == "STT_FUNC":
+                    s_off = s["st_value"]
+                if (shndx, s_off) not in visited_funcs:
+                    sub = obj.func_at(shndx, s_off)
+                    if sub is not None:
+                        visited_funcs.add((shndx, s_off))
+                        exec_ranges.setdefault(shndx, []).append((sub.offset, sub.offset + len(sub.code)))
+                        func_queue.append(sub)
+            else:
+                needed_data.add(shndx)
+
+    # Also transitively include data sections referenced by data sections (e.g. jump tables -> .text, vtables)
+    data_queue = list(needed_data)
+    while data_queue:
+        dsh = data_queue.pop()
+        for r in obj.relocs.get(dsh, []):
+            s = r["sym"]
+            shndx = s["st_shndx"]
+            if isinstance(shndx, int) and 0 < shndx < len(obj.secs) and shndx not in needed_data:
+                sec = obj.secs[shndx]
+                if (sec["sh_flags"] & 0x2) and not (sec["sh_flags"] & 0x4):
+                    needed_data.add(shndx)
+                    data_queue.append(shndx)
+
+    needed = set(exec_ranges.keys()) | needed_data
+
+    # Assign page-aligned base addresses: exec sections in OURS_CODE_BASE, data/rodata in OURS_DATA_BASE
+    sec_base: dict[int, int] = {}
+    code_cur = OURS_CODE_BASE
+    data_cur = OURS_DATA_BASE
+    rodata_ranges: list[tuple[int, int]] = []
+    for sh in sorted(needed):
+        sec = obj.secs[sh]
+        sz = max(PAGE, (sec["sh_size"] + PAGE - 1) & PAGE_MASK)
+        if sec["sh_flags"] & 0x4:  # SHF_EXECINSTR
+            sec_base[sh] = code_cur
+            code_cur += sz
+        else:
+            sec_base[sh] = data_cur
+            if not (sec["sh_flags"] & 0x1):  # not SHF_WRITE -> rodata
+                rodata_ranges.append((data_cur, data_cur + sec["sh_size"]))
+            data_cur += sz
+
+    entry = sec_base[fn.shndx] + fn.offset
+    code_lo = entry
+    code_hi = entry + len(fn.code)
+    ext_callees: set[int] = set()
+    unresolved: list[str] = []
+    sections: dict[int, tuple[int, bytes, int]] = {}
+
+    for sh in sorted(needed):
+        sec = obj.secs[sh]
+        is_exec = bool(sec["sh_flags"] & 0x4)
+        is_write = bool(sec["sh_flags"] & 0x1)
+        if is_exec:
+            # Only copy the needed function ranges; fill everything else with 0xCC (int3)
+            sec_bytes = sec.data()
+            raw = bytearray(b"\xcc" * sec["sh_size"])
+            ranges = exec_ranges[sh]
+            for rlo, rhi in ranges:
+                raw[rlo:rhi] = sec_bytes[rlo:rhi]
+        else:
+            raw = bytearray(b"\x00" * sec["sh_size"] if sec["sh_type"] == "SHT_NOBITS" else sec.data())
+            ranges = [(0, sec["sh_size"])]
+        base = sec_base[sh]
+
+        for r in obj.relocs.get(sh, []):
+            off = r["offset"]
+            if is_exec and not any(rlo <= off < rhi for rlo, rhi in ranges):
+                continue
+            typ, sym, add = r["type"], r["sym"], r["addend"]
+            s_sh = sym["st_shndx"]
+            s_type = sym["st_info"]["type"]
+            s_bind = sym["st_info"]["bind"]
+            name = sym.name
+
+            # Resolve target address
+            target_val: int | None = None
+            if name == fn.name and s_sh == fn.shndx:
+                target_val = entry
+            elif s_type == "STT_SECTION" or (
+                s_bind == "STB_LOCAL" and isinstance(s_sh, int) and s_sh in sec_base
+            ):
+                target_val = sec_base[s_sh] + sym["st_value"]
+            elif s_sh != "SHN_UNDEF" and isinstance(s_sh, int) and s_sh in sec_base and s_type == "STT_FUNC":
+                # Prefer target addr for other global funcs so calls trap identically on both sides
+                addrs = tgt.by_name.get(name)
+                if addrs and len(addrs) == 1:
+                    target_val = next(iter(addrs))
+                    ext_callees.add(target_val)
+                else:
+                    target_val = sec_base[s_sh] + sym["st_value"]
+            else:
+                addrs = tgt.by_name.get(name)
+                if addrs and len(addrs) == 1:
+                    target_val = next(iter(addrs))
+                    if s_type == "STT_FUNC" or typ == "R_X86_64_PLT32":
+                        ext_callees.add(target_val)
+                elif isinstance(s_sh, int) and s_sh in sec_base:
+                    target_val = sec_base[s_sh] + sym["st_value"]
+                elif not is_exec:
+                    # Unreferenced vtable/data slot in a shared .rodata/.data section: leave 0
+                    continue
+                else:
+                    unresolved.append(name or f"sec#{s_sh}")
+                    continue
+
+            loc = base + off
+            val = target_val + add
+            if typ in ("R_X86_64_PC32", "R_X86_64_PLT32"):
+                rel = val - loc
+                raw[off : off + 4] = struct.pack("<i", rel)
+            elif typ == "R_X86_64_32":
+                raw[off : off + 4] = struct.pack("<I", val & 0xFFFFFFFF)
+            elif typ == "R_X86_64_32S":
+                raw[off : off + 4] = struct.pack("<i", val)
+            elif typ == "R_X86_64_64":
+                raw[off : off + 8] = struct.pack("<Q", val & 0xFFFFFFFFFFFFFFFF)
+            else:
+                unresolved.append(f"reloc:{typ}")
+
+        # Apply direct same-section patches to global/weak callees in target
+        for p_off, p_w, t_addr in direct_ext_patches.get(sh, ()):
+            if p_w == 4:
+                rel = t_addr - (base + p_off + 4)
+                raw[p_off : p_off + 4] = struct.pack("<i", rel)
+                ext_callees.add(t_addr)
+
+        perms = UC_PROT_ALL if is_exec else (UC_PROT_READ | UC_PROT_WRITE if is_write else UC_PROT_READ)
+        pad_sz = max(PAGE, (len(raw) + PAGE - 1) & PAGE_MASK)
+        padded = bytes(raw) + (b"\xcc" if is_exec else b"\x00") * (pad_sz - len(raw))
+        sections[sh] = (base, padded, perms)
+
+    fn_sec_bytes = sections[fn.shndx][1]
+    all_code = fn_sec_bytes[fn.offset : fn.offset + len(fn.code)]
+    return LoadedObj(entry, code_lo, code_hi, sections, rodata_ranges, ext_callees, unresolved, all_code)
+
+
+# ----------------------------------------------------------- static harvesting
+def harvest_constants(
+    code: bytes, base: int, tgt: compare.Target
+) -> tuple[list[int], list[float], set[int], set[int]]:
+    """Scan disassembly for integer/float constants, direct external callees, and basic-block starts."""
+    int_consts: set[int] = set()
+    float_consts: set[float] = set()
+    direct_callees: set[int] = set()
+    bb_starts: set[int] = {base}
+    end = base + len(code)
+    next_is_bb = False
+
+    for a, n, mnem, ops in CS.disasm_lite(code, base):
+        if next_is_bb:
+            bb_starts.add(a)
+            next_is_bb = False
+        if mnem.startswith(("j", "ret")):
+            next_is_bb = True
+            if mnem.startswith("j") and ops[:1].isdigit():
+                t = int(ops, 0)
+                if base <= t < end:
+                    bb_starts.add(t)
+                else:
+                    direct_callees.add(t)
+        elif mnem == "call" and ops[:1].isdigit():
+            t = int(ops, 0)
+            if not (base <= t < end):
+                direct_callees.add(t)
+
+        # Harvest immediates from cmp/sub/test/add/and
+        if mnem in ("cmp", "sub", "test", "add", "and", "imul"):
+            for tok in re.findall(r"(?<![a-zA-Z0-9_])(-?0x[0-9a-fA-F]+|-?\d+)\b", ops):
+                v = int(tok, 0)
+                if -0x100000 <= v <= 0x100000:
+                    int_consts.add(v)
+        # Harvest float constants from rip-relative or absolute loads from .rodata
+        if mnem in ("movss", "ucomiss", "comiss", "addss", "subss", "mulss", "divss", "maxss", "minss"):
+            m = re.search(r"rip \+ (0x[0-9a-fA-F]+|\d+)", ops)
+            if m:
+                ea = a + n + int(m.group(1), 0)
+                b = tgt.img.read(ea, 4)
+                if len(b) == 4:
+                    f = struct.unpack("<f", b)[0]
+                    if not math.isnan(f) and abs(f) < 1e15:
+                        float_consts.add(f)
+
+    return sorted(int_consts), sorted(float_consts), direct_callees, bb_starts
+
+
+# ----------------------------------------------------------- deterministic memory
+def _page_bytes(seed: int, page_addr: int, mode: str, int_pool: list[int], float_pool: list[float]) -> bytes:
+    """Generate 4096 deterministic bytes for a synthetic page (fast, C-speed tiling)."""
+    if mode == "zero":
+        return b"\x00" * PAGE
+    if mode == "eq1":
+        # Uniform 32-bit 1s across all pages: satisfies both `a == b` cross-field guards and `x == 1`!
+        return b"\x01\x00\x00\x00" * (PAGE // 4)
+    h0 = hashlib.blake2b(struct.pack("<QQ", seed & 0xFFFFFFFFFFFFFFFF, page_addr), digest_size=64).digest()
+    if mode == "small":
+        vals = ([0, 1, 2, 3, -1, 4, 0, 1] + int_pool[:8])[:16]
+        n = len(vals)
+        # Build a 256-byte rotated block (64 ints) and tile 16x -> ~50x faster than 1024-iter Python loop
+        blk = struct.pack("<64i", *(vals[(h0[k] + k) % n] for k in range(64)))
+        return blk * 16
+    if mode == "float":
+        vals = ([0.0, 1.0, -1.0, 0.5, 2.0, 10.0, -0.5, 100.0] + float_pool[:8])[:16]
+        n = len(vals)
+        blk = struct.pack("<64f", *(vals[(h0[k] + k) % n] for k in range(64)))
+        return blk * 16
+    if mode == "ptr":
+        blk = struct.pack(
+            "<32Q",
+            *(
+                SYNTH_PTR_BASE + (((h0[k] + k * 7) & 0x3FF) * 0x2000) + ((k * 0x40) & 0x7F8)
+                for k in range(32)
+            ),
+        )
+        return blk * 16
+    # Default "rand": high-entropy unique bytes per offset via 64-byte blake2b blocks (still ~0.04ms!)
+    # Use 8 unique 64-byte digests (512 bytes, plenty for most structs) tiled 8x, with XOR-varied blocks
+    b512 = b"".join(hashlib.blake2b(h0 + bytes((k,)), digest_size=64).digest() for k in range(8))
+    return b512 * 8
+
+
+def _vtable_page(obj_idx: int) -> bytes:
+    """Synthetic vtable with 64 unique unmapped method target addresses."""
+    buf = bytearray(PAGE)
+    base = VSLOT_BASE + (obj_idx & 0xFF) * 0x1000
+    for slot in range(64):
+        struct.pack_into("<Q", buf, slot * 8, base + slot * 8)
+    return bytes(buf)
+
+
+# ----------------------------------------------------------- Unicorn runner
+@dataclass
+class RunTrace:
+    stop: str  # "ret" | "steps" | "fault:0x..." | "err:..."
+    ret_val: int  # masked return value (rax or xmm0 bits)
+    calls: list[tuple[int, tuple]]
+    dirty_pages: dict[int, bytes]
+    callee_saved: tuple[int, ...]
+    blocks: set[int]
+    reads: list[tuple[int, int]]  # (addr, size) non-stack reads recorded when trace_reads=True
+
+
+class Sandbox:
+    """Reusable Unicorn x86_64 sandbox for one function (target or ours)."""
+
+    def __init__(
+        self,
+        *,
+        entry: int,
+        code_lo: int,
+        code_hi: int,
+        tgt: compare.Target,
+        syms: SymIndex,
+        inline_helpers: set[int],
+        rodata_ranges: list[tuple[int, int]],
+        is_ours: bool,
+        loaded_obj: LoadedObj | None = None,
+    ):
+        self.entry = entry
+        self.code_lo = code_lo
+        self.code_hi = code_hi
+        self.tgt = tgt
+        self.syms = syms
+        self.inline_helpers = inline_helpers
+        self.rodata_ranges = rodata_ranges
+        self.is_ours = is_ours
+
+        mu = Uc(UC_ARCH_X86, UC_MODE_64)
+        self.mu = mu
+        self.mapped_pages: set[int] = set()
+        self.mapped_inline: set[int] = set()
+        self.fixed_pages: set[int] = set()  # code/rodata/fs/stack (never evicted)
+
+        # Map FS page (stack canary) and stack
+        mu.mem_map(FS_BASE, PAGE, UC_PROT_READ | UC_PROT_WRITE)
+        mu.mem_write(FS_BASE + 0x28, struct.pack("<Q", STUB_CANARY))
+        self.fixed_pages.add(FS_BASE)
+
+        mu.mem_map(STACK_BASE, STACK_SIZE, UC_PROT_READ | UC_PROT_WRITE)
+        for p in range(STACK_BASE, STACK_TOP, PAGE):
+            self.fixed_pages.add(p)
+
+        # Map function code (and .o local sections if ours)
+        if is_ours:
+            assert loaded_obj is not None
+            for base, data, perms in loaded_obj.sections.values():
+                mu.mem_map(base, len(data), perms)
+                mu.mem_write(base, data)
+                for p in range(base, base + len(data), PAGE):
+                    self.fixed_pages.add(p)
+        else:
+            p_lo = code_lo & PAGE_MASK
+            p_hi = (code_hi + PAGE - 1) & PAGE_MASK
+            raw = bytearray(b"\xcc" * (p_hi - p_lo))
+            # Preserve non-executable allocated sections (e.g. .rodata sharing a 4KB boundary page
+            # with .text) while keeping all executable bytes outside [code_lo, code_hi) as 0xCC traps.
+            for sec in tgt.img.sections.values():
+                if not (sec["sh_flags"] & 0x2) or (sec["sh_flags"] & 0x4):
+                    continue
+                s_lo = max(p_lo, sec["sh_addr"])
+                s_hi = min(p_hi, sec["sh_addr"] + sec["sh_size"])
+                if s_lo < s_hi:
+                    raw[s_lo - p_lo : s_hi - p_lo] = tgt.img.read(s_lo, s_hi - s_lo)
+            fn_bytes = tgt.img.read(code_lo, code_hi - code_lo)
+            raw[code_lo - p_lo : code_hi - p_lo] = fn_bytes
+            mu.mem_map(p_lo, p_hi - p_lo, UC_PROT_ALL)
+            mu.mem_write(p_lo, bytes(raw))
+            for p in range(p_lo, p_hi, PAGE):
+                self.fixed_pages.add(p)
+
+        # Pre-map any allowed inlined helper functions from mb_warband_linux .text
+        for h_addr in sorted(inline_helpers):
+            h_sz = tgt.size_at(h_addr)
+            if not h_sz or h_sz > MAX_INLINE_HELPER_SIZE:
+                continue
+            h_lo = h_addr & PAGE_MASK
+            h_hi = (h_addr + h_sz + PAGE - 1) & PAGE_MASK
+            for p in range(h_lo, h_hi, PAGE):
+                if p not in self.fixed_pages:
+                    mu.mem_map(p, PAGE, UC_PROT_ALL)
+                    mu.mem_write(p, b"\xcc" * PAGE)
+                    self.fixed_pages.add(p)
+            mu.mem_write(h_addr, tgt.img.read(h_addr, h_sz))
+            self.mapped_inline.add(h_addr)
+
+        # Per-run mutable state
+        self._seed = 0
+        self._mode = "rand"
+        self._int_pool: list[int] = []
+        self._float_pool: list[float] = []
+        self._stop: str = ""
+        self._calls: list[tuple[int, tuple]] = []
+        self._dirty: set[int] = set()
+        self._run_pages: set[int] = set()
+        self._this_run_faults = 0
+        self._blocks: set[int] = set()
+        self._reads: list[tuple[int, int]] = []
+        self._reads_seen: set[int] = set()
+        self._use_real_data = True
+        self._mem_ov: dict[int, bytes] = {}  # addr -> override bytes (applied lazily on page fill too!)
+        self._mem_ov_pages: dict[int, list[tuple[int, bytes]]] = {}
+        self._call_ret_ov: dict[int, int] = {}  # call_idx -> forced return value (rax & xmm0)
+        self._resume_rip: int | None = None
+        self._in_call_trap = False
+
+        # Observable write range: starts at lowest writable ELF section (handles both 64MB game
+        # binary at ~0x17c0000 and small test executables at ~0x601000) up to OBS_HI.
+        write_addrs = [
+            s["sh_addr"]
+            for s in tgt.img.sections.values()
+            if (s["sh_flags"] & 0x3) == 0x3 and s["sh_addr"] > 0
+        ]
+        self._obs_lo = min(write_addrs) if write_addrs else OBS_LO
+
+        # Install hooks (NO per-instruction UC_HOOK_CODE!)
+        mu.hook_add(UC_HOOK_MEM_FETCH_UNMAPPED | UC_HOOK_MEM_FETCH_PROT, self._on_fetch_unmapped)
+        mu.hook_add(UC_HOOK_INTR, self._on_intr)
+        mu.hook_add(UC_HOOK_MEM_READ_UNMAPPED | UC_HOOK_MEM_WRITE_UNMAPPED, self._on_mem_unmapped)
+        mu.hook_add(UC_HOOK_MEM_WRITE, self._on_mem_write, begin=self._obs_lo, end=OBS_HI)
+        self._block_hook = mu.hook_add(UC_HOOK_BLOCK, self._on_block, begin=code_lo, end=code_hi - 1)
+        self._read_hook = None
+        self._callsite_regs_cache: dict[int, frozenset[int]] = {}
+        # Pre-disassemble this function's own code once for fast call-site argument register lookup
+        self._own_insns: list[tuple[int, int, str, str]] = (
+            list(CS.disasm_lite(loaded_obj.all_code, code_lo))
+            if is_ours and loaded_obj is not None
+            else list(CS.disasm_lite(tgt.img.read(code_lo, code_hi - code_lo), code_lo))
+        )
+        self._own_insn_idx: dict[int, int] = {
+            a + n: idx for idx, (a, n, _m, _o) in enumerate(self._own_insns)
+        }
+
+    _ARG_REG_ALIASES: ClassVar[dict[str, int]] = {
+        "rdi": 0,
+        "edi": 0,
+        "di": 0,
+        "dil": 0,
+        "rsi": 1,
+        "esi": 1,
+        "si": 1,
+        "sil": 1,
+        "rdx": 2,
+        "edx": 2,
+        "dx": 2,
+        "dl": 2,
+        "dh": 2,
+        "rcx": 3,
+        "ecx": 3,
+        "cx": 3,
+        "cl": 3,
+        "ch": 3,
+        "xmm0": 4,
+    }
+
+    def _callsite_written_args(self, ret_pc: int) -> frozenset[int]:
+        """Return subset of arg slots {0:rdi, 1:rsi, 2:rdx, 3:rcx, 4:xmm0} written just before ret_pc."""
+        cached = self._callsite_regs_cache.get(ret_pc)
+        if cached is not None:
+            return cached
+        idx = self._own_insn_idx.get(ret_pc)
+        written: set[int] = {0}  # rdi (this / arg0) is always checked
+        if idx is not None:
+            # Walk back from the call instruction until the prior call/ret/branch (up to 16 insns)
+            for j in range(idx - 1, max(-1, idx - 17), -1):
+                _a, _n, m, o = self._own_insns[j]
+                if m.startswith(("call", "ret", "j")):
+                    break
+                if m in ("cmp", "test", "nop"):
+                    continue
+                dst = o.split(",", 1)[0].strip() if o else ""
+                if "[" not in dst and dst in self._ARG_REG_ALIASES:
+                    written.add(self._ARG_REG_ALIASES[dst])
+        res = frozenset(written)
+        self._callsite_regs_cache[ret_pc] = res
+        return res
+
+    def _on_block(self, _uc, addr: int, _size: int, _user) -> None:
+        self._blocks.add(addr)
+
+    def _on_mem_read(self, _uc, _access, addr: int, size: int, _val: int, _user) -> None:
+        if addr not in self._reads_seen and len(self._reads) < 64:
+            self._reads_seen.add(addr)
+            self._reads.append((addr, size))
+
+    def _on_mem_write(self, _uc, _access, addr: int, size: int, _val: int, _user) -> None:
+        p0 = addr & PAGE_MASK
+        self._dirty.add(p0)
+        p1 = (addr + size - 1) & PAGE_MASK
+        if p1 != p0:
+            self._dirty.add(p1)
+
+    def _is_rodata(self, addr: int) -> bool:
+        for lo, hi in self.rodata_ranges:
+            if lo <= addr < hi:
+                return True
+        s = self.tgt.img.section_of(addr)
+        return s is not None and not (s["sh_flags"] & 0x1) and s.name in (".rodata", ".data.rel.ro")
+
+    def _read_norm_ptr(self, ptr: int, spec: ArgSpec) -> object:
+        """Normalize pointer arguments for call-trace comparison (stack/rodata by content, heap by addr+val)."""
+        if ptr < 0x10000 or ptr >= 0x0000_8000_0000_0000:
+            return ptr
+        if STACK_BASE <= ptr < STACK_TOP:
+            n = spec.is_ref_scalar or (32 if spec.is_cstr else 8)
+            try:
+                b = bytes(self.mu.mem_read(ptr, n))
+                if spec.is_cstr:
+                    b = b.split(b"\x00", 1)[0]
+                return ("stack", b)
+            except UcError:
+                return ("stack", b"")
+        if self._is_rodata(ptr):
+            n = 64 if spec.is_cstr else (spec.is_ref_scalar or 16)
+            # Target .rodata may not be lazily mapped in Unicorn yet — read directly from ELF image!
+            sec = self.tgt.img.section_of(ptr)
+            if sec is not None and not (sec["sh_flags"] & 0x1):
+                b = self.tgt.img.read(ptr, n)
+            else:
+                try:
+                    b = bytes(self.mu.mem_read(ptr, n))
+                except UcError:
+                    b = b""
+            if spec.is_cstr:
+                b = b.split(b"\x00", 1)[0]
+            return ("rodata", b)
+        if spec.is_ref_scalar:
+            try:
+                return (ptr, bytes(self.mu.mem_read(ptr, spec.is_ref_scalar)))
+            except UcError:
+                return ptr
+        return ptr
+
+    def _handle_call_trap(self, callee: int) -> bool:
+        if callee == RET_ADDR:
+            self._stop = "ret"
+            self.mu.emu_stop()
+            return True
+        if len(self._calls) >= MAX_CALLS_PER_RUN:
+            self._stop = "calls"
+            self.mu.emu_stop()
+            return True
+
+        # Read return PC first so unknown/virtual calls can inspect which arg regs this call site set up
+        rsp = self.mu.reg_read(UC_X86_REG_RSP)
+        ret_pc = struct.unpack("<Q", self.mu.mem_read(rsp, 8))[0]
+
+        # Capture live arguments for this callee
+        cname = self.tgt.name_at(callee)
+        specs = self.syms.arg_specs(callee)
+        if cname == "__assert_fail":
+            # Compare only the assertion expression string (arg 0), ignoring __FILE__/__LINE__/__func__
+            expr_raw = self.mu.reg_read(UC_X86_REG_RDI)
+            args_t: tuple = (self._read_norm_ptr(expr_raw, ArgSpec("ptr", UC_X86_REG_RDI, is_cstr=True)),)
+        elif specs is None:
+            # Unknown / virtual call: capture normalized (rdi, rsi, rdx, rcx, xmm0) + call-site written mask
+            # so dead scratch registers (e.g. unused rdx/xmm0 on a 1-arg virtual method) aren't compared!
+            norm_vals: list[object] = []
+            for reg in (UC_X86_REG_RDI, UC_X86_REG_RSI, UC_X86_REG_RDX, UC_X86_REG_RCX):
+                raw = self.mu.reg_read(reg)
+                if self._is_rodata(raw) or (STACK_BASE <= raw < STACK_TOP):
+                    norm_vals.append(self._read_norm_ptr(raw, ArgSpec("ptr", reg, is_cstr=True)))
+                else:
+                    norm_vals.append(raw)
+            norm_vals.append(self.mu.reg_read(UC_X86_REG_XMM0) & 0xFFFFFFFFFFFFFFFF)
+            args_t = ("__unk__", self._callsite_written_args(ret_pc), tuple(norm_vals))
+        else:
+            vals = []
+            for sp in specs:
+                raw = self.mu.reg_read(sp.reg)
+                if sp.kind == "ptr":
+                    vals.append(self._read_norm_ptr(raw, sp))
+                elif sp.kind == "i8":
+                    vals.append(raw & 0xFF)
+                elif sp.kind == "i16":
+                    vals.append(raw & 0xFFFF)
+                elif sp.kind == "i32":
+                    vals.append(raw & 0xFFFFFFFF)
+                elif sp.kind == "i64":
+                    vals.append(raw & 0xFFFFFFFFFFFFFFFF)
+                elif sp.kind == "f32":
+                    vals.append(raw & 0xFFFFFFFF)
+                elif sp.kind == "f64":
+                    vals.append(raw & 0xFFFFFFFFFFFFFFFF)
+            args_t = tuple(vals)
+
+        call_idx = len(self._calls)
+        self._calls.append((callee, args_t))
+
+        # Noreturn callees (__assert_fail, abort, __stack_chk_fail, throw) never return!
+        if cname in NORETURN_FUNCS:
+            self._stop = f"noreturn:{cname}"
+            self._resume_rip = None
+            self.mu.emu_stop()
+            return True
+
+        # Deterministic return value from callee + call index + seed (or forced override)
+        if call_idx in self._call_ret_ov:
+            ret_i = self._call_ret_ov[call_idx]
+            ret_f_bits = ret_i
+        else:
+            h = hashlib.blake2b(
+                struct.pack("<QQQ", self._seed & 0xFFFFFFFFFFFFFFFF, callee, call_idx), digest_size=16
+            ).digest()
+            ret_i, ret_f_bits = struct.unpack("<QQ", h)
+            if self._mode == "zero":
+                ret_i = 0
+                ret_f_bits = 0
+            elif self._mode == "small":
+                ret_i = ret_i & 0x3
+                ret_f_bits = struct.unpack("<I", struct.pack("<f", float(ret_i)))[0]
+
+        self.mu.reg_write(UC_X86_REG_RAX, ret_i)
+        self.mu.reg_write(UC_X86_REG_XMM0, ret_f_bits)
+
+        self.mu.reg_write(UC_X86_REG_RSP, rsp + 8)
+        if ret_pc == RET_ADDR:
+            self._stop = "ret"
+            self._resume_rip = None
+            self.mu.emu_stop()
+            return True
+        # Stop cleanly and resume from ret_pc in the outer emu_start loop so Unicorn
+        # never throws UC_ERR_MAP for the unmapped callee target address!
+        self._resume_rip = ret_pc
+        self.mu.emu_stop()
+        return True
+
+    def _on_fetch_unmapped(self, _uc, access: int, addr: int, _size: int, _val: int, _user) -> bool:
+        if access == UC_MEM_FETCH_UNMAPPED and (
+            addr == RET_ADDR or (0x0040_0000 <= addr < 0x0150_0000) or (VSLOT_BASE <= addr < VSLOT_END)
+        ):
+            self._handle_call_trap(addr)
+            return False  # outer loop resumes at self._resume_rip cleanly without UC_ERR_MAP
+        self._stop = f"fault_fetch:{addr:#x}"
+        self._resume_rip = None
+        self.mu.emu_stop()
+        return False
+
+    def _on_intr(self, _uc, intno: int, _user) -> None:
+        if intno == 3:
+            rip = self.mu.reg_read(UC_X86_REG_RIP) - 1  # int3 advances RIP by 1
+            self._handle_call_trap(rip)
+            return
+        self._stop = f"intr:{intno}"
+        self._resume_rip = None
+        self.mu.emu_stop()
+
+    def _fill_page(self, page_addr: int) -> bytes:
+        # Synthetic vtable pages
+        if VTABLE_BASE <= page_addr < VSLOT_BASE:
+            return _vtable_page((page_addr - VTABLE_BASE) // PAGE)
+        # Target binary sections (.rodata / .data.rel.ro / .data / .bss)
+        sec = self.tgt.img.section_of(page_addr)
+        if sec is not None and (
+            not (sec["sh_flags"] & 0x1) or sec.name == ".data.rel.ro" or self._use_real_data
+        ):
+            data = bytearray(PAGE)
+            chunk = self.tgt.img.read(page_addr, PAGE)
+            data[: len(chunk)] = chunk
+        else:
+            data = bytearray(_page_bytes(self._seed, page_addr, self._mode, self._int_pool, self._float_pool))
+            # Place synthetic vtable pointer at offset 0 of arg/synth object bases (skip on "zero" mode
+            # for non-`this` args so plain structs like UserStatsReceived_t start cleanly zeroed!)
+            if (
+                ARG_HEAP_BASE <= page_addr < VTABLE_BASE
+                and (page_addr & 0xFFFF) == 0
+                and (self._mode != "zero" or page_addr == ARG_HEAP_BASE)
+            ):
+                obj_idx = ((page_addr - ARG_HEAP_BASE) >> 16) & 0xFF
+                struct.pack_into("<Q", data, 0, VTABLE_BASE + obj_idx * PAGE)
+        # Apply any targeted coverage-guided field overrides on this page
+        for off, ov_bytes in self._mem_ov_pages.get(page_addr, ()):
+            end = min(PAGE, off + len(ov_bytes))
+            data[off:end] = ov_bytes[: end - off]
+        return bytes(data)
+
+    def _on_mem_unmapped(self, _uc, access: int, addr: int, size: int, _val: int, _user) -> bool:
+        # Null / wild non-canonical pointer dereference -> stop cleanly as fault
+        if addr < 0x10000 or addr >= 0x0000_8000_0000_0000:
+            self._stop = f"fault:{addr:#x}"
+            self.mu.emu_stop()
+            return False
+        p0 = addr & PAGE_MASK
+        p1 = (addr + max(1, size) - 1) & PAGE_MASK
+        for p in (p0, p1) if p1 != p0 else (p0,):
+            if p in self.fixed_pages:
+                self._stop = f"fault_prot:{addr:#x}"
+                self.mu.emu_stop()
+                return False
+            if p not in self.mapped_pages:
+                if p >= ARG_HEAP_BASE:
+                    if self._this_run_faults >= MAX_PAGES_PER_RUN:
+                        self._stop = "pages"
+                        self.mu.emu_stop()
+                        return False
+                    self._this_run_faults += 1
+                self.mu.mem_map(p, PAGE, UC_PROT_READ | UC_PROT_WRITE)
+                self.mapped_pages.add(p)
+            self.mu.mem_write(p, self._fill_page(p))
+            self._run_pages.add(p)
+            if access == UC_MEM_WRITE_UNMAPPED:
+                self._dirty.add(p)
+        return True
+
+    def run(
+        self,
+        *,
+        seed: int,
+        mode: str,
+        use_real_data: bool,
+        regs: dict[int, int],
+        int_pool: list[int],
+        float_pool: list[float],
+        ret_kind: str,
+        mem_overrides: dict[int, bytes] | None = None,
+        call_ret_overrides: dict[int, int] | None = None,
+        trace_reads: bool = False,
+    ) -> RunTrace:
+        mu = self.mu
+        self._seed = seed
+        self._mode = mode
+        self._use_real_data = use_real_data
+        self._int_pool = int_pool
+        self._float_pool = float_pool
+        self._stop: str = ""
+        self._calls = []
+        self._dirty = set()
+        self._blocks = set()
+        self._reads = []
+        self._reads_seen = set()
+        self._call_ret_ov = call_ret_overrides or {}
+        self._mem_ov = mem_overrides or {}
+        ov_pages: dict[int, list[tuple[int, bytes]]] = {}
+        for a, b in self._mem_ov.items():
+            p0 = a & PAGE_MASK
+            ov_pages.setdefault(p0, []).append((a - p0, b))
+            if (a + len(b) - 1) & PAGE_MASK != p0:
+                p1 = p0 + PAGE
+                split = p1 - a
+                ov_pages.setdefault(p1, []).append((0, b[split:]))
+        self._mem_ov_pages = ov_pages
+
+        # Evict excess dynamic pages if a prior strided loop grew the working set too large
+        if len(self.mapped_pages) > MAX_PAGES_PER_RUN * 2:
+            for p in list(self.mapped_pages):
+                mu.mem_unmap(p, PAGE)
+            self.mapped_pages.clear()
+            self._run_pages.clear()
+        self._this_run_faults = 0
+
+        # Refresh previously mapped dynamic pages with this run's deterministic seed + overrides
+        for p in self._run_pages:
+            mu.mem_write(p, self._fill_page(p))
+
+        # Reset stack top (only top 2 pages need zeroing for cleanliness)
+        mu.mem_write(STACK_TOP - 2 * PAGE, b"\x00" * (2 * PAGE))
+        rsp = STACK_TOP - 8
+        mu.mem_write(rsp, struct.pack("<Q", RET_ADDR))
+        mu.reg_write(UC_X86_REG_RSP, rsp)
+        mu.reg_write(UC_X86_REG_FS_BASE, FS_BASE)
+
+        # Sentinel callee-saved regs so we verify ABI preservation
+        for idx, r in enumerate(CALLEE_SAVED):
+            mu.reg_write(r, 0xCAFE_0000_0000_0000 + idx)
+
+        # Clear/set argument registers
+        mu.reg_write(UC_X86_REG_RAX, 0)
+        for r in GPR_ARGS:
+            mu.reg_write(r, regs.get(r, 0))
+        for r in XMM_ARGS:
+            mu.reg_write(r, regs.get(r, 0))
+
+        if trace_reads:
+            self._read_hook = mu.hook_add(UC_HOOK_MEM_READ, self._on_mem_read, begin=self._obs_lo, end=OBS_HI)
+        cur_rip = self.entry
+        resumes = 0
+        try:
+            while resumes <= MAX_CALLS_PER_RUN + 4:
+                self._resume_rip = None
+                try:
+                    mu.emu_start(cur_rip, RET_ADDR, count=MAX_STEPS_PER_RUN)
+                except UcError as e:
+                    if self._resume_rip is None and not self._stop:  # ty: ignore[redundant-condition]
+                        self._stop = f"err:{e}"
+                if self._resume_rip is not None:
+                    cur_rip = self._resume_rip
+                    resumes += 1
+                    continue
+                break
+        finally:
+            if self._read_hook is not None:
+                mu.hook_del(self._read_hook)
+                self._read_hook = None
+
+        if not self._stop:
+            rip = mu.reg_read(UC_X86_REG_RIP)
+            self._stop = "ret" if rip == RET_ADDR else "steps"
+
+        # Extract return value according to ret_kind
+        if ret_kind == "void":
+            ret_val = 0
+        elif ret_kind == "i8":
+            ret_val = mu.reg_read(UC_X86_REG_RAX) & 0xFF
+        elif ret_kind == "i16":
+            ret_val = mu.reg_read(UC_X86_REG_RAX) & 0xFFFF
+        elif ret_kind == "i32":
+            ret_val = mu.reg_read(UC_X86_REG_RAX) & 0xFFFFFFFF
+        elif ret_kind == "i64":
+            ret_val = mu.reg_read(UC_X86_REG_RAX) & 0xFFFFFFFFFFFFFFFF
+        elif ret_kind == "f32":
+            ret_val = mu.reg_read(UC_X86_REG_XMM0) & 0xFFFFFFFF
+        elif ret_kind == "f64":
+            ret_val = mu.reg_read(UC_X86_REG_XMM0) & 0xFFFFFFFFFFFFFFFF
+        else:
+            ret_val = mu.reg_read(UC_X86_REG_RAX) & 0xFFFFFFFFFFFFFFFF
+
+        saved = tuple(mu.reg_read(r) for r in CALLEE_SAVED) + (mu.reg_read(UC_X86_REG_RSP),)
+        dirty_snap = {p: bytes(mu.mem_read(p, PAGE)) for p in sorted(self._dirty)}
+        return RunTrace(self._stop, ret_val, self._calls, dirty_snap, saved, self._blocks, self._reads)
+
+
+# ----------------------------------------------------------- input generator
+def _f32_bits(f: float) -> int:
+    return struct.unpack("<I", struct.pack("<f", f))[0]
+
+
+def _f64_bits(f: float) -> int:
+    return struct.unpack("<Q", struct.pack("<d", f))[0]
+
+
+def generate_inputs(
+    arg_specs: list[ArgSpec] | None,
+    int_consts: list[int],
+    float_consts: list[float],
+    runs: int,
+) -> list[tuple[int, str, bool, dict[int, int]]]:
+    """Build deterministic (seed, mem_mode, use_real_data, regs) schedule."""
+    # Expand harvested constants with c-1, c, c+1 + classic boundaries
+    int_pool = [0, 1, -1, 2, -2, 3, 4, 8, 16, 100, 0x7FFFFFFF, -0x80000000]
+    for c in int_consts:
+        for v in (c - 1, c, c + 1):
+            if v not in int_pool:
+                int_pool.append(v)
+    float_pool = [0.0, 1.0, -1.0, 0.5, -0.5, 2.0, 10.0, 100.0]
+    for f in float_consts:
+        for v in (f - 0.5, f, f + 0.5):
+            if v not in float_pool:
+                float_pool.append(v)
+
+    specs = arg_specs or [
+        ArgSpec("ptr", GPR_ARGS[0]),
+        ArgSpec("i32", GPR_ARGS[1]),
+        ArgSpec("i32", GPR_ARGS[2]),
+    ]
+    modes = ["eq1", "small", "rand", "float", "ptr", "zero"]
+    out: list[tuple[int, str, bool, dict[int, int]]] = []
+
+    # Pre-build diverse small-integer tuples so multi-arg linear combinations (e.g. a+b == c) hit exact boundaries
+    small_vals = [0, 1, -1, 2, 3, -2, 4]
+    int_specs_count = sum(1 for sp in specs if sp.kind in ("i8", "i16", "i32", "i64"))
+    pair_sched: list[tuple[int, ...]] = []
+    if int_specs_count >= 2:
+        for v in int_pool[:8]:
+            pair_sched.append((v, 0) + (0,) * (int_specs_count - 2))
+            pair_sched.append((0, v) + (0,) * (int_specs_count - 2))
+        for a in small_vals[:4]:
+            for b in small_vals[:4]:
+                pair_sched.append((a, b) + (0,) * (int_specs_count - 2))
+
+    for i in range(runs):
+        seed = 0x1000 + i * 0x9E37_79B9
+        mode = "zero" if i == 0 else modes[i % len(modes)]
+        use_real_data = (i % 2) == 0
+        regs: dict[int, int] = {}
+
+        ptr_idx = 0
+        int_idx = 0
+        for s_idx, sp in enumerate(specs):
+            h = hashlib.blake2b(struct.pack("<QQ", seed, s_idx), digest_size=8).digest()
+            r64 = struct.unpack("<Q", h)[0]
+            if sp.kind == "ptr":
+                # Test aliased pointer on run 5, nullptr on run 6 (for non-this args)
+                if i == 5 and ptr_idx > 0:
+                    regs[sp.reg] = ARG_HEAP_BASE
+                elif i == 6 and ptr_idx > 0:
+                    regs[sp.reg] = 0
+                else:
+                    regs[sp.reg] = ARG_HEAP_BASE + ptr_idx * ARG_HEAP_STRIDE
+                ptr_idx += 1
+            elif sp.kind in ("i8", "i16", "i32", "i64"):
+                if pair_sched and 1 <= i <= len(pair_sched):
+                    v = pair_sched[i - 1][int_idx]
+                elif i < len(int_pool):
+                    v = int_pool[(i + s_idx) % len(int_pool)]
+                elif i % 3 == 0:
+                    v = int_pool[r64 % len(int_pool)]
+                else:
+                    v = r64
+                int_idx += 1
+                if sp.kind == "i8":
+                    regs[sp.reg] = v & 0xFF
+                elif sp.kind == "i16":
+                    regs[sp.reg] = v & 0xFFFF
+                elif sp.kind == "i32":
+                    regs[sp.reg] = v & 0xFFFFFFFF
+                else:
+                    regs[sp.reg] = v & 0xFFFFFFFFFFFFFFFF
+            elif sp.kind == "f32":
+                f = (
+                    float_pool[(i + s_idx) % len(float_pool)]
+                    if i < len(float_pool) * 2
+                    else float((r64 % 2000) - 1000) / 10.0
+                )
+                regs[sp.reg] = _f32_bits(f)
+            elif sp.kind == "f64":
+                f = (
+                    float_pool[(i + s_idx) % len(float_pool)]
+                    if i < len(float_pool) * 2
+                    else float((r64 % 2000) - 1000) / 10.0
+                )
+                regs[sp.reg] = _f64_bits(f)
+
+        out.append((seed, mode, use_real_data, regs))
+    return out
+
+
+# ----------------------------------------------------------- top-level API
+@dataclass
+class EquivResult:
+    symbol: str
+    target_addr: int
+    status: str = "EQUIV"  # "EQUIV" | "DIFF" | "ERROR"
+    runs: int = 0
+    elapsed_ms: float = 0.0
+    ret_kind: str = ""
+    target_blocks: tuple[int, int] = (0, 0)  # (covered, total)
+    ours_blocks: tuple[int, int] = (0, 0)
+    problems: list[str] = field(default_factory=list)
+
+
+@dataclass
+class _Case:
+    seed: int
+    mode: str
+    use_real_data: bool
+    regs: dict[int, int]
+    mem_ov: dict[int, bytes]
+    call_ret_ov: dict[int, int]
+    label: str
+
+
+def _calls_equal(ct: tuple[int, tuple], co: tuple[int, tuple]) -> bool:
+    """Compare two call trace entries, handling unknown/virtual calls via written-arg intersection."""
+    if ct[0] != co[0]:
+        return False
+    at, ao = ct[1], co[1]
+    if at and ao and at[0] == "__unk__" and ao[0] == "__unk__":
+        common = (at[1] & ao[1]) | {0}
+        vt, vo = at[2], ao[2]
+        return all(vt[k] == vo[k] for k in common)
+    return at == ao
+
+
+def _compare_traces(
+    idx: int,
+    case: _Case,
+    tr_t: RunTrace,
+    tr_o: RunTrace,
+    tgt: compare.Target,
+    rk: str,
+    ours_writes_i8: bool = False,
+) -> str | None:
+    if tr_t.stop.startswith("err:") or tr_o.stop.startswith("err:"):
+        return f"run #{idx} ({case.label}): emulator error: target={tr_t.stop} vs ours={tr_o.stop}"
+    # Stop reason: both faulting on random garbage pointers in opposite eval order is UB,
+    # NOT a semantic diff; one faulting while the other succeeds IS always a diff!
+    if tr_t.stop != tr_o.stop:
+        both_wild_fault = (
+            tr_t.stop.startswith("fault:") and tr_o.stop.startswith("fault:") and 0 not in case.regs.values()
+        )
+        if not both_wild_fault:
+            return f"run #{idx} ({case.label}): stop mismatch: target={tr_t.stop} vs ours={tr_o.stop}"
+        return None
+    if tr_t.stop.startswith("fault:"):
+        # Both faulted at the exact same address: still check prior calls
+        if tr_t.calls != tr_o.calls:
+            return f"run #{idx} ({case.label}): calls before fault differ"
+        return None
+    if tr_t.stop in ("steps", "pages"):
+        # Both truncated by the execution budget mid-loop: verify common call prefix matches
+        n = min(len(tr_t.calls), len(tr_o.calls))
+        for ci in range(n):
+            if not _calls_equal(tr_t.calls[ci], tr_o.calls[ci]):
+                ct, co = tr_t.calls[ci], tr_o.calls[ci]
+                tn = f"{tgt.name_at(ct[0])}({ct[1]})"
+                on = f"{tgt.name_at(co[0])}({co[1]})"
+                return f"run #{idx} ({case.label}): call #{ci} before {tr_t.stop} differs: target={tn} vs ours={on}"
+        return None
+    # External call sequence + live arguments
+    if len(tr_t.calls) != len(tr_o.calls) or any(
+        not _calls_equal(ct, co) for ct, co in zip(tr_t.calls, tr_o.calls, strict=True)
+    ):
+        for ci in range(max(len(tr_t.calls), len(tr_o.calls))):
+            ct = tr_t.calls[ci] if ci < len(tr_t.calls) else None
+            co = tr_o.calls[ci] if ci < len(tr_o.calls) else None
+            if ct is None or co is None or not _calls_equal(ct, co):
+                tn = f"{tgt.name_at(ct[0])}({ct[1]})" if ct else "<none>"
+                on = f"{tgt.name_at(co[0])}({co[1]})" if co else "<none>"
+                return f"run #{idx} ({case.label}): call #{ci} differs: target={tn} vs ours={on}"
+    # Observable memory writes
+    if tr_t.dirty_pages.keys() != tr_o.dirty_pages.keys():
+        only_t = sorted(tr_t.dirty_pages.keys() - tr_o.dirty_pages.keys())
+        only_o = sorted(tr_o.dirty_pages.keys() - tr_t.dirty_pages.keys())
+        return (
+            f"run #{idx} ({case.label}): written pages differ: "
+            f"target_only={[hex(p) for p in only_t[:4]]} ours_only={[hex(p) for p in only_o[:4]]}"
+        )
+    for p, bt in tr_t.dirty_pages.items():
+        bo = tr_o.dirty_pages[p]
+        if bt != bo:
+            off = next(k for k in range(PAGE) if bt[k] != bo[k])
+            return (
+                f"run #{idx} ({case.label}): memory write differs at {p + off:#x}: "
+                f"target={bt[off : off + 8].hex()} vs ours={bo[off : off + 8].hex()}"
+            )
+    # Return value & ABI preservation on normal return
+    if tr_t.stop == "ret":
+        ret_match = tr_t.ret_val == tr_o.ret_val
+        # If target returned a bool/byte zero-extended into eax (0..255) while ours used `setcc al`
+        # (leaving upper 24 bits of eax dirty), compare the low byte ONLY when target fits in 0..255
+        # (cannot be cheated for an int return because any target value >255 or <0 immediately fails!).
+        if not ret_match and rk == "i32" and ours_writes_i8 and 0 <= tr_t.ret_val <= 0xFF:
+            ret_match = (tr_t.ret_val & 0xFF) == (tr_o.ret_val & 0xFF)
+        if not ret_match:
+            return (
+                f"run #{idx} ({case.label}): return ({rk}) differs: "
+                f"target={tr_t.ret_val:#x} vs ours={tr_o.ret_val:#x}"
+            )
+        if tr_t.callee_saved != tr_o.callee_saved:
+            return f"run #{idx} ({case.label}): callee-saved/rsp mismatch"
+    return None
+
+
+def check_equiv(
+    fn: compare.ObjFunc,
+    tgt: compare.Target,
+    addr: int,
+    size: int,
+    *,
+    syms: SymIndex | None = None,
+    runs: int = DEFAULT_RUNS,
+    budget_ms: float = DEFAULT_BUDGET_MS,
+    ret_kind: str | None = None,
+) -> EquivResult:
+    t0 = time.perf_counter()
+    res = EquivResult(fn.name, addr)
+    if syms is None:
+        syms = SymIndex(tgt, wbre_config.DATA)
+
+    loaded = load_obj_function(fn, tgt)
+    if loaded.unresolved:
+        res.status = "ERROR"
+        res.problems.append(f"unresolved relocations in .o: {', '.join(sorted(set(loaded.unresolved))[:8])}")
+        res.elapsed_ms = (time.perf_counter() - t0) * 1000
+        return res
+
+    target_code = tgt.img.read(addr, size)
+    if len(target_code) != size:
+        res.status = "ERROR"
+        res.problems.append(f"could not read {size} bytes at {addr:#x}")
+        res.elapsed_ms = (time.perf_counter() - t0) * 1000
+        return res
+
+    t_ints, t_floats, t_callees, t_bbs = harvest_constants(target_code, addr, tgt)
+    o_ints, o_floats, o_direct_callees, o_bbs = harvest_constants(loaded.all_code, loaded.entry, tgt)
+    o_callees = loaded.ext_callees | o_direct_callees
+
+    # Allow stepping into small internal .text helpers that only ONE side calls (inlining diff)
+    # Never inline PLT / external library calls!
+    text_sec = tgt.img.sections.get(".text")
+    text_lo = text_sec["sh_addr"] if text_sec else 0
+    text_hi = text_lo + text_sec["sh_size"] if text_sec else 0
+
+    def _inlineable(cands: set[int]) -> set[int]:
+        out: set[int] = set()
+        for c in cands:
+            if not syms.is_plt(c) and text_lo <= c < text_hi:
+                sz = tgt.size_at(c)
+                if sz and sz <= MAX_INLINE_HELPER_SIZE:
+                    out.add(c)
+        return out
+
+    t_inline = _inlineable(t_callees - o_callees)
+    o_inline = _inlineable(o_callees - t_callees)
+
+    inferred_rk, ours_writes_i8 = infer_return_kind(fn.name, target_code, loaded.all_code)
+    rk = ret_kind or inferred_rk
+    res.ret_kind = rk
+    arg_specs = syms.arg_specs(addr)
+    all_ints = sorted(set(t_ints) | set(o_ints))
+    all_floats = sorted(set(t_floats) | set(o_floats))
+
+    # Phase 1: diverse seed batch; Phase 2: coverage-guided field/call-return mutations!
+    seed_runs = min(runs, max(16, runs // 3))
+    seed_sched = generate_inputs(arg_specs, all_ints, all_floats, seed_runs)
+
+    sb_t = Sandbox(
+        entry=addr,
+        code_lo=addr,
+        code_hi=addr + size,
+        tgt=tgt,
+        syms=syms,
+        inline_helpers=t_inline,
+        rodata_ranges=[],
+        is_ours=False,
+    )
+    sb_o = Sandbox(
+        entry=loaded.entry,
+        code_lo=loaded.code_lo,
+        code_hi=loaded.code_hi,
+        tgt=tgt,
+        syms=syms,
+        inline_helpers=o_inline,
+        rodata_ranges=loaded.rodata_ranges,
+        is_ours=True,
+        loaded_obj=loaded,
+    )
+
+    cov_t: set[int] = set()
+    cov_o: set[int] = set()
+    seed_queue: deque[_Case] = deque(
+        _Case(seed, mode, use_real_data, regs, {}, {}, mode) for seed, mode, use_real_data, regs in seed_sched
+    )
+    mut_queue: deque[_Case] = deque()  # LIFO frontier mutations so deep new reads aren't starved!
+    mutated_keys: set[tuple] = set()
+    seen_read_addrs: set[int] = set()
+    next_ptr_slot = 0
+    idx = 0
+
+    def _enqueue_mutations(base_case: _Case, tr_t: RunTrace) -> None:
+        nonlocal next_ptr_slot
+        # Prioritize newly discovered read addresses first so deep guards get cracked immediately!
+        new_reads = [r for r in tr_t.reads if r[0] not in seen_read_addrs]
+        old_reads = [r for r in tr_t.reads if r[0] in seen_read_addrs]
+        for r_addr, _ in new_reads:
+            seen_read_addrs.add(r_addr)
+        ordered_reads = (new_reads + old_reads)[:20]
+
+        const_4b = [0, 1, -1, 2] + [c for c in all_ints[:6] if -0x7FFFFFFF <= c <= 0x7FFFFFFF]
+        added: list[_Case] = []
+        for r_addr, r_sz in ordered_reads:
+            if sb_t._is_rodata(r_addr):
+                continue
+            vals: list[tuple[dict[int, bytes], str]] = []
+            if r_sz == 1:
+                for v in (0, 1, 2):
+                    vals.append(({r_addr: bytes((v,))}, f"m1:{r_addr:#x}={v}"))
+            elif r_sz == 2:
+                for v in (0, 1, 0xFFFF):
+                    vals.append(({r_addr: struct.pack("<H", v)}, f"m2:{r_addr:#x}={v}"))
+            elif r_sz == 4:
+                for v in const_4b[:6]:
+                    vals.append(({r_addr: struct.pack("<i", v)}, f"m4:{r_addr:#x}={v}"))
+                if all_floats:
+                    vals.append(({r_addr: struct.pack("<f", all_floats[0])}, f"mf:{r_addr:#x}"))
+            elif r_sz == 8:
+                next_ptr_slot += 1
+                vp = SYNTH_PTR_BASE + 0x0800_0000 + (next_ptr_slot & 0x3FF) * 0x2000
+                vals.append(({r_addr: struct.pack("<Q", 0)}, f"m8:{r_addr:#x}=0"))
+                vals.append(({r_addr: struct.pack("<Q", vp)}, f"m8:{r_addr:#x}=ptr"))
+                # std::vector [begin, end] pair (2 elements of 8B or 4 elements of 4B -> unlocks vector loops!)
+                vals.append(
+                    (
+                        {r_addr: struct.pack("<QQ", vp, vp + 16)},
+                        f"mvec:{r_addr:#x}",
+                    )
+                )
+            for delta, tag in vals:
+                k = (len(base_case.mem_ov), tag)
+                if k in mutated_keys:
+                    continue
+                mutated_keys.add(k)
+                merged = dict(base_case.mem_ov)
+                merged.update(delta)
+                added.append(
+                    _Case(
+                        base_case.seed,
+                        base_case.mode,
+                        base_case.use_real_data,
+                        base_case.regs,
+                        merged,
+                        base_case.call_ret_ov,
+                        tag,
+                    )
+                )
+        # Mutate call return values from this frontier run (unlocks `if (callee() == 0)` guards!)
+        for ci in range(min(len(tr_t.calls), 8)):
+            if ci in base_case.call_ret_ov:
+                continue
+            next_ptr_slot += 1
+            vp = SYNTH_PTR_BASE + 0x0C00_0000 + (next_ptr_slot & 0x3FF) * 0x2000
+            for rv, rname in ((0, "0"), (1, "1"), (0xFFFFFFFFFFFFFFFF, "-1"), (vp, "ptr")):
+                k = ("call", ci, rname, len(base_case.call_ret_ov))
+                if k in mutated_keys:
+                    continue
+                mutated_keys.add(k)
+                new_cr = dict(base_case.call_ret_ov)
+                new_cr[ci] = rv
+                added.append(
+                    _Case(
+                        base_case.seed,
+                        base_case.mode,
+                        base_case.use_real_data,
+                        base_case.regs,
+                        base_case.mem_ov,
+                        new_cr,
+                        f"cret#{ci}={rname}",
+                    )
+                )
+        # Push newly discovered frontier mutations to the front (keeping their internal priority order)
+        for mc in reversed(added):
+            mut_queue.appendleft(mc)
+
+    while (seed_queue or mut_queue) and idx < runs:
+        if idx >= 16 and (time.perf_counter() - t0) * 1000 >= budget_ms:
+            break
+        # Run initial diverse seeds first, then LIFO frontier mutations
+        case = seed_queue.popleft() if seed_queue else mut_queue.popleft()
+        # Trace memory reads on initial seeds and while coverage is incomplete
+        need_cov = len(cov_t & t_bbs) < len(t_bbs)
+        tr_t = sb_t.run(
+            seed=case.seed,
+            mode=case.mode,
+            use_real_data=case.use_real_data,
+            regs=case.regs,
+            int_pool=all_ints,
+            float_pool=all_floats,
+            ret_kind=rk,
+            mem_overrides=case.mem_ov,
+            call_ret_overrides=case.call_ret_ov,
+            trace_reads=need_cov and idx < (runs * 3) // 4,
+        )
+        tr_o = sb_o.run(
+            seed=case.seed,
+            mode=case.mode,
+            use_real_data=case.use_real_data,
+            regs=case.regs,
+            int_pool=all_ints,
+            float_pool=all_floats,
+            ret_kind=rk,
+            mem_overrides=case.mem_ov,
+            call_ret_overrides=case.call_ret_ov,
+            trace_reads=False,
+        )
+        new_blocks = (tr_t.blocks & t_bbs) - cov_t
+        cov_t |= tr_t.blocks
+        cov_o |= tr_o.blocks
+        idx += 1
+        res.runs = idx
+
+        err = _compare_traces(idx - 1, case, tr_t, tr_o, tgt, rk, ours_writes_i8)
+        if err is not None:
+            res.status = "DIFF"
+            res.problems.append(err)
+            break
+
+        # Frontier expansion: whenever a run discovers new target blocks, schedule targeted mutations!
+        if new_blocks and need_cov:
+            _enqueue_mutations(case, tr_t)
+
+    res.target_blocks = (len(cov_t & t_bbs), len(t_bbs))
+    res.ours_blocks = (len(cov_o & o_bbs), len(o_bbs))
+    # Anti-cheat guard: refuse EQUIV if a multi-block function only ever executed a single basic block
+    if res.status == "EQUIV" and res.target_blocks[1] >= 4 and res.target_blocks[0] <= 1:
+        res.status = "ERROR"
+        res.problems.append(
+            f"insufficient coverage: only {res.target_blocks[0]}/{res.target_blocks[1]} target blocks executed"
+        )
+    res.elapsed_ms = (time.perf_counter() - t0) * 1000
+    return res
+
+
+def render(res: EquivResult) -> str:
+    tb_c, tb_n = res.target_blocks
+    ob_c, ob_n = res.ours_blocks
+    lines = [
+        (
+            f"{res.status} {res.symbol} @ {res.target_addr:#x}  "
+            f"({res.runs} runs, {res.elapsed_ms:.1f}ms, ret={res.ret_kind}, "
+            f"cov target={tb_c}/{tb_n} ours={ob_c}/{ob_n})"
+        )
+    ]
+    lines += [f"  problem: {p}" for p in res.problems]
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("obj", type=Path)
+    ap.add_argument("symbol", help="mangled function name in the object")
+    ap.add_argument("--target", type=Path, help="linked executable (default: pinned game binary)")
+    ap.add_argument("--units", type=Path, default=wbre_config.DATA / "units.json")
+    ap.add_argument("--runs", type=int, default=DEFAULT_RUNS)
+    ap.add_argument("--ret", help="override return kind (void|i8|i16|i32|i64|f32|f64)")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+
+    target = a.target or wbre_config.require_target(wbre_config.load())
+    tgt = compare.Target(target, a.units if a.target is None else None)
+    fn = compare.ObjFile(a.obj).func(a.symbol)
+    loc = tgt.locate(a.symbol)
+    if loc is None:
+        raise SystemExit(f"{a.symbol!r} not found in target")
+    res = check_equiv(fn, tgt, *loc, runs=a.runs, ret_kind=a.ret)
+    if a.json:
+        print(json.dumps(res.__dict__, indent=1))
+    else:
+        print(render(res))
+    return 0 if res.status == "EQUIV" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -95,3 +95,11 @@ def test_wip_markers():
     assert [line for line, _ in lint_src.lint_text(text, strict=True)] == [3]
     assert lint_src.lint_text("// WBRE_WIP _Z1fv\n", strict=True)  # no reason given
     assert not lint_src.lint_text("// WBRE_WIP _Z1fv\n", strict=False)
+
+
+def test_equiv_markers():
+    text = "// WBRE_EQUIV _ZN1A1fEv: reg alloc differs\n  //WBRE_EQUIV g : x\nint WBRE_EQUIVx;\n"
+    assert lint_src.equiv_markers(text) == {"_ZN1A1fEv", "g"}
+    assert [line for line, _ in lint_src.lint_text(text, strict=True)] == [3]
+    assert lint_src.lint_text("// WBRE_EQUIV _Z1fv\n", strict=True)  # no reason given
+    assert not lint_src.lint_text("// WBRE_EQUIV _Z1fv\n", strict=False)

@@ -120,3 +120,38 @@ def test_cpp_with_only_wip_functions_fails(env, scratch):
     text += OUT_OF_LINE.replace(BODY, WRONG)
     res = _check(scratch / "wip_only.cpp", text, env)
     assert not res["ok"]
+
+
+# Equivalent to BODY (reads 8 bytes, advances pos by 8) but different machine bytes (byte-by-byte copy).
+EQUIV_BODY = (
+    " { unsigned char *d = reinterpret_cast<unsigned char *>(&v); "
+    "for (int i = 0; i < 8; ++i) d[i] = static_cast<unsigned char>(buffer[pos + i]); "
+    "pos += 8; return *this; }"
+)
+
+
+def test_equiv_function_passes_and_is_counted(env, scratch):
+    text = f"// WBRE_EQUIV {Y}: byte-loop copy\n" + CLASS % (BODY, EQUIV_BODY)
+    res = _check(scratch / "equiv_ok.h", text, env)
+    assert res["ok"], res["error"]
+    assert res["funcs"] == [X]
+    assert res["equiv"] == [Y]
+
+
+def test_equiv_function_with_bug_fails(env, scratch):
+    text = f"// WBRE_EQUIV {Y}: reads only 4 bytes\n" + CLASS % (BODY, WRONG)
+    res = _check(scratch / "equiv_bad.h", text, env)
+    assert not res["ok"]
+    assert "DIFF" in res["error"]
+
+
+def test_matching_equiv_function_fails(env, scratch):
+    res = _check(scratch / "equiv_done.h", f"// WBRE_EQUIV {Y}: x\n" + CLASS % (BODY, BODY), env)
+    assert not res["ok"]
+    assert "remove its WBRE_EQUIV marker" in res["error"]
+
+
+def test_equiv_marker_for_undefined_function_fails(env, scratch):
+    res = _check(scratch / "equiv_stale.h", "// WBRE_EQUIV _Z5nowayv: x\n" + CLASS % (BODY, BODY), env)
+    assert not res["ok"]
+    assert "doesn't define" in res["error"]

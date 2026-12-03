@@ -2,6 +2,8 @@
 #ifndef WBRE_RGL_SPHERE_H
 #define WBRE_RGL_SPHERE_H
 
+#include <cmath>
+
 #include "rgl_body_part.h"
 #include "rgl_io.h"
 
@@ -27,7 +29,26 @@ class rglSphere : public rglBody_part
         refresh_min_max();
     }
 
+    virtual void write(rglIO_Stream &stream) const
+    {
+        stream << m_radius << m_local_center.x << m_local_center.y << m_local_center.z;
+        stream << flags;
+    }
+
     virtual void set_frame(const rglMatrix_frame &frame);
+
+    virtual rglBody_part *copy() const;
+
+    virtual void scale_body(const rglVec3 &s)
+    {
+        m_local_center.x *= s.x;
+        m_local_center.y *= s.y;
+        m_local_center.z *= s.z;
+        m_radius *= fabsf(s.x);
+        refresh_min_max();
+    }
+
+    virtual void operator=(const rglSphere &other);
 
     virtual rglVec3 box_min_()
     {

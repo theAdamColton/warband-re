@@ -403,7 +403,9 @@ class rglWidget_base
     float value_f; // 0x304
     float f_308;   // 0x308
     float f_30c;   // 0x30c
-    int f_310;     // 0x310
+
+  public:
+    float f_310; // 0x310
 };
 
 #endif

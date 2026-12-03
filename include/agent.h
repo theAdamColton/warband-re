@@ -13,6 +13,7 @@
 #include "item.h"
 #include "rgl_math.h"
 #include "rgl_quad.h"
+#include "../src/rgl/rgl_entity.h"
 #include "../src/rgl/rgl_fmod.h"
 
 // One entry of the shared `actions` table; 0x148 bytes. The fields the
@@ -259,6 +260,8 @@ class Agent
     bool camera_attachable();
     void check_for_sprinting();
     void throw_kick();
+    void reset_sword_motion_blur();
+    void check_update_weapons();
     // Classify an attack action id: which is 0 or 1 within its action pair (-1
     // for a non-attack action), type is the attack class 1..3 (0 if none).
     static void get_attack_action_info(const int &action, int &which, int &type)
@@ -784,5 +787,33 @@ class Agent
     bool face_look_dir;                 // 0x9498 snap the heading to look_yaw_extra when turning
     char pad_9499[0x94c0 - 0x9499];     // 0x9499 (sizeof(Agent): rglStable_vector stride)
 };
+
+extern int rgl_HLSL_mode;
+
+// WBRE_WIP _ZN5Agent23reset_sword_motion_blurEv: the slot + 9 add is sunk past the second get_wielded_item call (target computes it before, in ebx) and this/idx registers swap
+// Clears the motion-blur state of the right-hand weapon's meshes (first mesh
+// of each level of detail) so a fresh swing starts without a trail.
+inline void Agent::reset_sword_motion_blur()
+{
+    int hand = 0;
+    int idx = get_wielded_item(hand) + 9;
+    if (rgl_HLSL_mode == 0)
+        return;
+    hand = 0;
+    if (get_wielded_item(hand) < 0)
+        return;
+    rglMeta_mesh *mm = (rglMeta_mesh *)entity_ptrs[idx];
+    if (mm == 0)
+        return;
+    int n = mm->num_lods;
+    for (int i = 0; i < n; i++)
+    {
+        rglMesh *mesh = mm->lods[i].meshes[0];
+        mesh->f_174 = 0;
+        mesh->color = 0xffffffff;
+        if ((mesh->material->flags & 0x700) == 0x700)
+            mesh->sorting_key_valid = false;
+    }
+}
 
 #endif

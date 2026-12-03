@@ -4741,6 +4741,52 @@ void Agent::set_item_flags_aux(const int &slot, const int &flags)
     }
 }
 
+// WBRE_EQUIV _ZN5Agent20check_update_weaponsEv: written as a loop over the four slots; the target unrolls it with the motion-blur reset duplicated
+// Applies the pending weapon requests in agent_flags: bit 9 / 10 empty the
+// right / left hand, bits 5..8 wield weapon slot 0..3 in its hand.
+void Agent::check_update_weapons()
+{
+    bool changed = false;
+    unsigned int flags = (unsigned int)agent_flags;
+    if ((flags & 0x200) && wielded[0] >= 0)
+    {
+        reset_sword_motion_blur();
+        int hand = 0, slot = -1;
+        changed = true;
+        set_wielded_item(hand, slot);
+        flags = (unsigned int)agent_flags;
+    }
+    if ((flags & 0x400) && wielded[1] >= 0)
+    {
+        int hand = 1, slot = -1;
+        set_wielded_item(hand, slot);
+        flags = (unsigned int)agent_flags;
+        if (flags & 0x1e0)
+            changed = true;
+    }
+    if (flags & 0x1e0)
+    {
+        for (int s = 0; s < 4; s++)
+        {
+            if (!(flags & (0x20 << s)))
+                continue;
+            int slot = s;
+            bool off = wielded[0] >= 0;
+            int hand = get_weapon_wield_index(slot, off);
+            if (hand < 0)
+                continue;
+            if (s != 0)
+                reset_sword_motion_blur();
+            slot = s;
+            changed = true;
+            set_wielded_item(hand, slot);
+            flags = (unsigned int)agent_flags;
+        }
+    }
+    if (changed)
+        update_weapons();
+}
+
 // WBRE_EQUIV _ZN5Agent17equip_next_weaponEi: register allocation and block order differ
 // Cycles `hand` to the next weapon slot it can wield, skipping slots that
 // hold the same item in the same state as the current one. The off hand

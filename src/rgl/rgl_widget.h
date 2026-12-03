@@ -48,8 +48,8 @@ class rglWidget_base
         mesh_flags[4] = true;
         m_font = 0;
         f_2dc = 0x11;
-        f_2c8 = 0.005f;
-        f_2cc = 0;
+        text_position.x = 0.005f;
+        text_position.y = 0;
         m_font_size = 0.024f;
         f_2d4 = 0.024f;
         color = 0xff000000;
@@ -183,8 +183,13 @@ class rglWidget_base
     virtual void update_children() {}
     virtual void _vpad25() {}
     virtual void _vpad26() {}
-    virtual void _vpad27() {}
-    virtual void _vpad28() {}
+    virtual void set_text_size(const rglVec2 &s);
+    virtual void set_text_position(const rglVec2 &p)
+    {
+        if (f_2dc & 1)
+            f_2dc &= ~1;
+        text_position = p;
+    }
     virtual void _vpad29() {}
     virtual void _vpad30() {}
     virtual void _vpad31() {}
@@ -348,10 +353,11 @@ class rglWidget_base
     bool f_223;          // 0x223
     rglFont *m_font;     // 0x228
 
+  protected:
+    rglString text; // 0x230
+
   private:
-    rglString text;        // 0x230
-    float f_2c8;           // 0x2c8
-    float f_2cc;           // 0x2cc
+    rglVec2 text_position; // 0x2c8
     float m_font_size;     // 0x2d0
     float f_2d4;           // 0x2d4
     bool text_is_password; // 0x2d8

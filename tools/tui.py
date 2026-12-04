@@ -419,13 +419,21 @@ def discover_workers(explicit: list[str]) -> list[str]:
         text=True,
         check=False,
     )
-    if r.returncode != 0:
-        return []
-    names = [line.strip().removeprefix("wbre-sb-") for line in r.stdout.splitlines() if line.strip()]
+    names = (
+        [line.strip().removeprefix("wbre-sb-") for line in r.stdout.splitlines() if line.strip()]
+        if r.returncode == 0
+        else []
+    )
     pi_names = sorted(
         n for n in names if n.startswith("pi") or (SBHOME / n / "autopilot_state.json").exists()
     )
-    return pi_names or sorted(names)
+    workers = pi_names or sorted(names)
+    mq_up = (
+        subprocess.run(["pgrep", "-f", "python.*tools/mergeq\\.py"], capture_output=True, check=False).returncode == 0
+    )
+    if mq_up or (ROOT / "build" / "mergeq" / "state.json").exists():
+        workers.append("mergeq")
+    return workers
 
 
 def summarize_tool_result(tool_name: str, text: str, is_error: bool) -> str | None:
@@ -569,7 +577,90 @@ def colorize_autopilot_line(line: str) -> str:
     return f"{C_MUTED}{line}{RESET}"
 
 
+def _find_mergeq_tmux_pane() -> str | None:
+    """Locate the host tmux pane running tools/mergeq.py (by pane title or process tree)."""
+    r = subprocess.run(
+        ["tmux", "list-panes", "-a", "-F", "#{pane_id}\t#{pane_pid}\t#{pane_title}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if r.returncode != 0:
+        return None
+    panes = [ln.split("\t", 2) for ln in r.stdout.splitlines() if "\t" in ln]
+    # First try matching by mergeq.py ancestor PID (match the python process itself, not shell commands)
+    pg = subprocess.run(["pgrep", "-f", "python.*tools/mergeq\\.py"], capture_output=True, text=True, check=False)
+    mq_pids = {p.strip() for p in pg.stdout.splitlines() if p.strip()}
+    if mq_pids:
+        ppid_map: dict[str, str] = {}
+        ps = subprocess.run(["ps", "-eo", "pid=,ppid="], capture_output=True, text=True, check=False)
+        for ln in ps.stdout.splitlines():
+            parts = ln.split()
+            if len(parts) == 2:
+                ppid_map[parts[0]] = parts[1]
+        ancestors: set[str] = set()
+        for pid in mq_pids:
+            cur = pid
+            for _ in range(8):
+                if not cur or cur in ancestors:
+                    break
+                ancestors.add(cur)
+                cur = ppid_map.get(cur, "")
+        for pid_id, ppid, _title in panes:
+            if ppid in ancestors:
+                return pid_id
+    for pid_id, _ppid, title in panes:
+        if "mergeq" in title:
+            return pid_id
+    return None
+
+
+def fetch_mergeq_worker(raw_mode: bool) -> WorkerView:
+    wv = WorkerView(name="mergeq", areas="queue")
+    mq_dir = ROOT / "build" / "mergeq"
+    wv.running = (
+        subprocess.run(["pgrep", "-f", "python.*tools/mergeq\\.py"], capture_output=True, check=False).returncode == 0
+    )
+    state_file = mq_dir / "state.json"
+    if state_file.exists():
+        try:
+            st = json.loads(state_file.read_text())
+            wv.merged_prs = len(st.get("done") or {})
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    if wv.running:
+        pane = _find_mergeq_tmux_pane()
+        if pane:
+            cap_flags = ["-e", "-p", "-J"] if raw_mode else ["-p", "-J"]
+            cap = subprocess.run(
+                ["tmux", "capture-pane", *cap_flags, "-t", pane, "-S", "-60"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if cap.returncode == 0:
+                cleaned = [ln.rstrip() for ln in cap.stdout.splitlines()]
+                while cleaned and not ANSI_RE.sub("", cleaned[-1]).strip():
+                    cleaned.pop()
+                if raw_mode:
+                    wv.raw_lines = cleaned[-50:]
+                else:
+                    wv.pane_lines = [ln for ln in cleaned if ln.strip()][-20:]
+
+    ctx, elapsed_s, mtime, events = parse_pi_session(mq_dir)
+    if mtime > 0 and (time.time() - mtime < 180.0):
+        wv.areas = "integrator"
+        wv.ctx_tokens = ctx
+        wv.elapsed_s = elapsed_s
+        wv.events = events
+    wv.active = wv.running
+    return wv
+
+
 def fetch_worker(name: str, raw_mode: bool) -> WorkerView:
+    if name == "mergeq":
+        return fetch_mergeq_worker(raw_mode)
     wv = WorkerView(name=name)
     ctr = f"wbre-sb-{name}"
     insp = subprocess.run(
@@ -833,7 +924,8 @@ def render_worker_panel(
 
     body: list[str] = []
     if not wv.running:
-        body.append(f"{C_DIM}(container wbre-sb-{wv.name} is not running){RESET}")
+        msg = "(mergeq.py is not running)" if wv.name == "mergeq" else f"(container wbre-sb-{wv.name} is not running)"
+        body.append(f"{C_DIM}{msg}{RESET}")
     elif raw_mode:
         body = wv.raw_lines[-inner_h:]
     else:

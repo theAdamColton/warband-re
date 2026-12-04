@@ -256,10 +256,23 @@ def resolve_conflict(
         f"5. Verify with `uv run tools/gate.py --fix {files_str}` (must print `gate: PASS`), then `git add {files_str}` and STOP."
     )
     print(f"  integrator: resolving {len(conflicted)} conflicted file(s) for {name}...", flush=True)
+    sess_dir = Q / "pi-sessions"
+    sess_dir.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     try:
         r = subprocess.run(
-            ["pi", "-p", "--no-extensions", "--model", model, "--thinking", "low", prompt],
+            [
+                "pi",
+                "-p",
+                "--no-extensions",
+                "--model",
+                model,
+                "--thinking",
+                "low",
+                "--session-dir",
+                str(sess_dir),
+                prompt,
+            ],
             cwd=WT,
             capture_output=True,
             text=True,

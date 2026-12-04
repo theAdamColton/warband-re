@@ -11,6 +11,7 @@
 
 class rglEntity;
 class rglParticle_system;
+class rglRender_context;
 class rglLight;
 class rglMesh;
 struct rglQuad;
@@ -36,6 +37,17 @@ class rglScene
     int check_point_can_see_point(const rglVec3 &a, const rglVec3 &b, float max_dist, rglBody_part **blocker);
     int pre_process_for_textures(const rglVec3 &pos);
     void add_entity(int type);
+    void render(rglRender_context *ctx, bool flag);
+
+    std::vector<rglLight *> &lights()
+    {
+        return m_lights;
+    }
+
+    void *mesh_list()
+    {
+        return &m_at_0x170;
+    }
 
   private:
     rglEntity *create_entity(int type);
@@ -58,7 +70,8 @@ class rglScene
     int *m_ai_mesh_stamp;                        // 0x138
     std::vector<rglLight *> m_lights;            // 0x140
     std::vector<rglMesh *> m_meshes;             // 0x158
-    char pad_170[0x2d0 - 0x170];                 // 0x170
+    float m_at_0x170;                            // 0x170
+    char pad_174[0x2d0 - 0x174];                 // 0x174
 
   public:
     rglVec3 bb_min;               // 0x2d0

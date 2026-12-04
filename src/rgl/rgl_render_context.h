@@ -19,6 +19,7 @@
 class rglTexture;
 class rglMesh;
 class rglScene;
+class rglLight;
 
 // Interface whose second virtual (vtable offset 8) cleanup() invokes on each
 // element of the 0x278/0x280 array and on the 0x78 member. No virtual
@@ -103,7 +104,16 @@ class rglRender_context
     rglRender_context *m_at_0x68;  // 0x68
     char pad4_[0x08];              // 0x70
     rglRender_callback *m_at_0x78; // 0x78
-    char pad5_[0x38];              // 0x80
+
+  public:
+    int m_viewport_x;   // 0x80
+    int m_viewport_y;   // 0x84
+    int m_viewport_w;   // 0x88
+    int m_viewport_h;   // 0x8c
+    int m_at_0x90;      // 0x90
+    float m_at_0x94;    // 0x94
+    int m_at_0x98;      // 0x98
+    char pad5a2_[0x1c]; // 0x9c
 
   public:
     unsigned char m_perspective; // 0xb8
@@ -116,7 +126,9 @@ class rglRender_context
     float m_1d0;          // 0x1d0
     float m_1d4;          // 0x1d4
   private:
-    char pad5b_[0x50];        // 0x1d8
+    char pad5b_[0x08];        // 0x1d8
+    unsigned char m_at_0x1e0; // 0x1e0
+    char pad5c_[0x47];        // 0x1e1
     void **m_at_0x228;        // 0x228 (light array begin)
     void **m_at_0x230;        // 0x230 (light array end)
     char pad6a_[0x08];        // 0x238
@@ -127,7 +139,8 @@ class rglRender_context
     int m_at_0x244; // 0x244
 
   private:
-    char pad6b_[0x10];               // 0x248
+    char pad6b_[0x08];               // 0x248
+    void *m_at_0x250;                // 0x250
     void **m_at_0x258;               // 0x258 (scene array begin)
     void **m_at_0x260;               // 0x260 (scene array end)
     char pad7_[0x08];                // 0x268
@@ -178,6 +191,21 @@ class rglRender_context
         if (!m_at_0x298)
             for (size_t i = 0; i < (size_t)(m_at_0x280 - m_at_0x278); i++)
                 m_at_0x278[i]->clear_queues();
+    }
+
+    void assign_lights(const std::vector<rglLight *> &lights)
+    {
+        *reinterpret_cast<std::vector<rglLight *> *>(&m_at_0x228) = lights;
+    }
+
+    void set_mesh_list(void *p)
+    {
+        m_at_0x250 = p;
+    }
+
+    void mark_scene_render()
+    {
+        m_at_0x1e0 = 1;
     }
 };
 

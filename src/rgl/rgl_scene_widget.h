@@ -3,15 +3,60 @@
 #ifndef WBRE_RGL_SCENE_WIDGET_H
 #define WBRE_RGL_SCENE_WIDGET_H
 
+#include <cmath>
+
 #include "../../include/rgl_math.h"
+#include "../../include/rgl_window_manager.h"
 #include "rgl_render_context.h"
+#include "rgl_scene.h"
 #include "rgl_widget.h"
+
+static inline int rgl_round_half_down(float f)
+{
+    float floored = floorf(f);
+    int i = (int)floored;
+    if (!(f - floored <= 0.5f))
+        i++;
+    return i;
+}
 
 class rglScene_widget : public rglWidget_base
 {
   public:
     virtual ~rglScene_widget() {}
     virtual void tick(float dt) {}
+
+    // WBRE_EQUIV _ZN15rglScene_widget6renderEP17rglRender_contextRfRK7rglVec2S5_: same viewport rounding, light/mesh setup and scene render; only the height/layout_size xmm4/xmm5 allocation and a hoisted lea of &m_context differ
+    virtual void render(rglRender_context *ctx, float &time, const rglVec2 &a, const rglVec2 &b)
+    {
+        if (m_at_0x640)
+        {
+            m_at_0x640 = false;
+            return;
+        }
+        float width = (float)rgl_window_manager.m_c38;
+        m_context.m_viewport_x = rgl_round_half_down(width * position.x);
+        float height = (float)rgl_window_manager.m_client_height;
+        float inv = 1.0f / rgl_window_manager.m_c00;
+        m_context.m_viewport_y =
+            rgl_round_half_down((rgl_window_manager.m_c00 - (layout_size.y + position.y)) * height * inv);
+        m_context.m_viewport_w = rgl_round_half_down(width * layout_size.x);
+        float sh = layout_size.y * height * inv;
+        float fsh = floorf(sh);
+        m_context.m_at_0x98 = rgl_window_manager.m_client_height;
+        m_context.m_at_0x90 = 0;
+        m_context.m_at_0x94 = 1.0f;
+        m_context.mark_scene_render();
+        int ih = (int)fsh;
+        if (!(sh - fsh <= 0.5f))
+            ih++;
+        m_context.m_viewport_h = ih;
+        m_context.set_mesh_list(m_scene->mesh_list());
+        m_context.assign_lights(m_scene->lights());
+        m_scene->render(&m_context, true);
+        time += 1.0f;
+        rglWidget_base::render(ctx, time, a, b);
+    }
 
     // WBRE_EQUIV _ZN15rglScene_widget29get_screen_pos_from_world_posERK7rglVec3: same transform math; only register allocation / expression scheduling and branch layout differ (e.g. addss destination and ucomiss operand order)
     rglVec2 get_screen_pos_from_world_pos(const rglVec3 &world)
@@ -41,8 +86,10 @@ class rglScene_widget : public rglWidget_base
     }
 
   private:
-    char pad_314[0x320 - 0x314];
+    char pad_314[0x318 - 0x314];
+    rglScene *m_scene;           // 0x318
     rglRender_context m_context; // 0x320
+    bool m_at_0x640;             // 0x640
 };
 
 #endif

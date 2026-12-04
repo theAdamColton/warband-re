@@ -10,9 +10,12 @@
 #include "rgl_string.h"
 
 class rglIO_Stream;
+class rglScene_map;
 
 class rglComposite_body : public rglBody_part
 {
+    friend class rglScene_map;
+
   public:
     virtual ~rglComposite_body()
     {

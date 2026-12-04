@@ -8,6 +8,7 @@
 #include <list>
 #include <vector>
 
+#include "rgl_composite_body.h"
 #include "rgl_vec.h"
 
 class rglBody_part;
@@ -67,11 +68,102 @@ class rglScene_map
         }
     }
 
+    void insert_body_part(rglBody_part *part);
+
+    // WBRE_EQUIV _ZN12rglScene_map15insert_body_auxEP12rglBody_part: identical grid-insert logic; GCC needs noinline to keep the recursive call out of line, and uses a scaled loop index / different register allocation
+    __attribute__((noinline)) void insert_body_aux(rglBody_part *part)
+    {
+        if (part->body_type() == 3)
+        {
+            rglComposite_body *composite = static_cast<rglComposite_body *>(part);
+            for (int i = 0; i < composite->part_count_; ++i)
+            {
+                rglBody_part *child = composite->parts_[i];
+                if (child->body_type() == 3)
+                {
+                    insert_body_aux(child);
+                }
+                else
+                {
+                    int min_idx[2];
+                    int max_idx[2];
+
+                    for (int j = 0; j < 2; ++j)
+                    {
+                        float f = (child->box_min()->v[j] - m_min[j]) / m_cell_size[j];
+                        if (f <= 0.0f)
+                        {
+                            min_idx[j] = 0;
+                        }
+                        else
+                        {
+                            int last = m_grid[j] - 1;
+                            if (f < (float)last)
+                            {
+                                last = (int)f + 1;
+                            }
+                            min_idx[j] = last;
+                        }
+                    }
+
+                    for (int j = 0; j < 2; ++j)
+                    {
+                        float f = (child->box_max()->v[j] - m_min[j]) / m_cell_size[j];
+                        if (f <= 0.0f)
+                        {
+                            max_idx[j] = 0;
+                        }
+                        else
+                        {
+                            int last = m_grid[j] - 1;
+                            if (f < (float)last)
+                            {
+                                last = (int)f + 1;
+                            }
+                            max_idx[j] = last;
+                        }
+                    }
+
+                    for (int x = min_idx[0]; x <= max_idx[0]; ++x)
+                    {
+                        for (int y = min_idx[1]; y <= max_idx[1]; ++y)
+                        {
+                            Cell &cell = m_rows[x][y];
+                            std::vector<rglBody_part *>::iterator it = cell.m_body_parts.begin();
+                            while (it != cell.m_body_parts.end() && *it < child)
+                            {
+                                ++it;
+                            }
+                            cell.m_body_parts.insert(it, child);
+                            cell.m_bodies.push_back(child);
+                        }
+                    }
+
+                    *reinterpret_cast<long long *>(&child->field_14) =
+                        *reinterpret_cast<long long *>(min_idx);
+                    *reinterpret_cast<long long *>(&child->field_1c) =
+                        *reinterpret_cast<long long *>(max_idx);
+                }
+            }
+        }
+        else if (part->body_type() != 4)
+        {
+            insert_body_part(part);
+        }
+    }
+
   private:
-    int m_width;         // 0x00
-    int m_height;        // 0x04
-    int m_grid_width;    // 0x08
-    int m_grid_height;   // 0x0c
+    int m_width;  // 0x00
+    int m_height; // 0x04
+    union
+    {
+        struct
+        {
+            int m_grid_width;  // 0x08
+            int m_grid_height; // 0x0c
+        };
+        int m_grid[2];
+    };
     rglVec2 m_min;       // 0x10
     rglVec2 m_max;       // 0x18
     rglVec2 m_cell_size; // 0x20

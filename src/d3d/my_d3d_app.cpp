@@ -97,6 +97,24 @@ bool CMyD3DApplication::Render()
     return false;
 }
 
+void refresh_video_memory()
+{
+    using_call_vectors_cs.enter(true);
+    struct guard
+    {
+        ~guard()
+        {
+            using_call_vectors_cs.leave(true);
+        }
+    } g;
+    {
+        directx_thread_call call;
+        call.code = 0xc;
+        call.param = 0;
+        directx_calls.emplace_back(std::move(call));
+    }
+}
+
 void refresh_video_memory_Imp()
 {
     application.InvalidateDeviceObjects_Imp();

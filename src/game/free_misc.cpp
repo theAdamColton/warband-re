@@ -7,6 +7,7 @@
 #include "../../include/game_window.h"
 #include "../../include/rgl_math.h"
 #include "../rgl/rgl_gl_common.h"
+#include "../rgl/rgl_vec.h"
 #include "../rgl/rgl_postfx_params.h"
 #include "../rgl/rgl_render_context.h"
 #include "../rgl/rgl_renderer.h"
@@ -119,4 +120,28 @@ std::vector<SteamWorkshopItem> *get_workshop_items()
 {
     static std::vector<SteamWorkshopItem> v;
     return &v;
+}
+
+// --- get_move_look_angle_dif ---
+
+// WBRE_EQUIV _Z23get_move_look_angle_difRK7rglVec2S1_: only differs in the
+// scheduling order of the two independent constant loads (xmm0/xmm1) in the
+// zero-length branch; every other byte matches.
+float get_move_look_angle_dif(const rglVec2 &move_dir, const rglVec2 &look_dir)
+{
+    float dot = move_dir.x * look_dir.x + move_dir.y * look_dir.y;
+    float cross = look_dir.x * move_dir.y - look_dir.y * move_dir.x;
+    float len = sqrtf(cross * cross + dot * dot);
+    float y, x;
+    if (len > 0.0f)
+    {
+        y = -(cross / len);
+        x = dot / len;
+    }
+    else
+    {
+        y = -0.0f;
+        x = 1.0f;
+    }
+    return atan2f(y, x);
 }

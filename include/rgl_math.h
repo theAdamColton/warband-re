@@ -3,6 +3,9 @@
 #ifndef WBRE_RGL_MATH_H
 #define WBRE_RGL_MATH_H
 
+#include <cmath>
+#include <math.h>
+
 // Engine 3D vector, 16 bytes: x/y/z plus a fourth float. The size shows in
 // rglMatrix_frame (rows 0x10 apart, 0x40 per frame in Basic_game's position
 // registers) and in Agent (4 bytes after its facing vector before the next
@@ -90,6 +93,53 @@ struct rglMat3
         rot_u.x *= sf[2];
         rot_u.y *= sf[2];
         rot_u.z *= sf[2];
+    }
+
+    // Rebuilds an orthonormal basis from the forward axis: rot_f is
+    // normalised, rot_s becomes the cross of forward and up, and rot_u the
+    // cross of forward and side. A zero-length axis becomes the unit y axis.
+    // WBRE_EQUIV _ZN7rglMat312ortogonalizeEv: same normalisation (0 threshold,
+    // isnan sqrtf path) and cross products; the target reads the normalised
+    // components into temporaries and keeps them in xmm registers across the
+    // cross product, while GCC reloads them from this and allocates the
+    // scaling registers differently (register allocation only).
+    void ortogonalize()
+    {
+        float len2 = rot_f.x * rot_f.x + rot_f.y * rot_f.y + rot_f.z * rot_f.z;
+        float len = std::isnan(len2) ? sqrtf(len2) : sqrtf(len2);
+        if (len > 0.0f)
+        {
+            float inv = 1.0f / len;
+            rot_f.x *= inv;
+            rot_f.y *= inv;
+            rot_f.z *= inv;
+        }
+        else
+        {
+            rot_f.x = 0.0f;
+            rot_f.y = 1.0f;
+            rot_f.z = 0.0f;
+        }
+
+        rot_s = cross(rot_f, rot_u);
+
+        len2 = rot_s.x * rot_s.x + rot_s.y * rot_s.y + rot_s.z * rot_s.z;
+        len = std::isnan(len2) ? sqrtf(len2) : sqrtf(len2);
+        if (len > 0.0f)
+        {
+            float inv = 1.0f / len;
+            rot_s.x *= inv;
+            rot_s.y *= inv;
+            rot_s.z *= inv;
+        }
+        else
+        {
+            rot_s.x = 0.0f;
+            rot_s.y = 1.0f;
+            rot_s.z = 0.0f;
+        }
+
+        rot_u = cross(rot_s, rot_f);
     }
 
     // A direction given relative to these axes, in parent coordinates.

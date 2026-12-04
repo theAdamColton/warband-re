@@ -501,6 +501,45 @@ class Game
         game_sounds.play_sound_code(7, &props, 0);
     }
 
+    // Mark a quest as completed, show its name in the message log and play the
+    // completion sound.
+    // WBRE_EQUIV _ZN4Game12finish_questEi: the target shares one state-update tail that masks ah,0xfe; GCC 5.4 here merges it using ah,0xfc (bit 0x200 is known clear from the state test) and inverts the early 0x800 test branch polarity
+    void finish_quest(int quest_no)
+    {
+        Quest &quest = quests[quest_no];
+        if (!(quest.m_2f8 & 2))
+        {
+            if ((quest.m_398 & 0x300) != 0x100)
+                return;
+            if (quest.m_398 & 0x800)
+            {
+                quest.m_398 = (quest.m_398 & ~0x100) | 0x200;
+                return;
+            }
+        }
+        else if (quest.m_398 & 0x800)
+        {
+            quest.m_398 = 0;
+            return;
+        }
+        {
+            rglString name = quest.m_260;
+            char buf[512];
+            rgl_snprintf(buf, sizeof buf,
+                         language_manager.get_text(rglString("ui_quest_completed_value")).char_p(),
+                         name.char_p());
+            rgl_window_manager.post_qued_msg_line(rglString(buf), 0xffd0f0c8);
+            rglSound_properties props;
+            game_sounds.play_sound_code(3, &props, 0);
+        }
+        if (quest.m_2f8 & 2)
+        {
+            quest.m_398 = 0;
+            return;
+        }
+        quest.m_398 = (quest.m_398 & ~0x100) | 0x200;
+    }
+
     // Gold amount as display text.
     rglString get_money_string(int amount);
 

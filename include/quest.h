@@ -20,7 +20,8 @@ class Quest
     rglString m_130;
     rglString m_1c8;
     rglString m_260;
-    char pad_2f8[0x300 - 0x2f8];
+    unsigned char m_2f8; // 0x2f8 quest flags (bit 1: completed)
+    char pad_2f9[0x300 - 0x2f9];
     rglString m_300;
     int m_398; // 0x398 quest state flags
     char pad_39c[0x3e0 - 0x39c];

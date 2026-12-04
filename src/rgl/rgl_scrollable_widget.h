@@ -47,7 +47,7 @@ class rglScrollable_widget : public rglContainer_widget
     }
 
     void presentation_set_alpha(unsigned int alpha);
-    void update_sliders();
+    void update_sliders() __attribute__((noinline));
     void do_updates_for_size_change();
 
   public:
@@ -255,6 +255,8 @@ inline void rglScrollable_widget::presentation_set_alpha(unsigned int alpha)
 // speculative-devirtualization fallback of the final update_children() call: GCC makes it a
 // sibling call (add rsp/pops/jmp rdx) where the original keeps a plain call and a duplicated
 // epilogue (ours 435 bytes vs 436).
+// noinline: rglVertical_scrollable_widget::update_board_size_and_position_using_children
+// calls it out of line in the target (call 0xdddd50), so the body must not be inlined there.
 inline void rglScrollable_widget::update_sliders()
 {
     for (int i = 0; i < 2; i++)

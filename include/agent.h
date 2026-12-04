@@ -152,6 +152,8 @@ struct rglSkeleton
     void setup_frames();
     void setup_frames_dynamic();
     void reloc_meta_mesh_to_bone(int const &bone, rglMeta_mesh *mesh, rglMatrix_frame const &frame);
+    void remove_meta_mesh_without_delete(rglMeta_mesh *mesh);
+    void remove_meta_mesh(rglMeta_mesh *mesh);
     rglParticle_system *get_particle_system_by_tag(int const &bone, int const &tag);
     static void deform_mesh_Imp(rglSkeleton *skel, rglMesh *mesh);
     void deform_mesh(rglMesh *mesh, bool flag);

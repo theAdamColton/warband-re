@@ -136,3 +136,58 @@ inline void rglSkeleton::reloc_meta_mesh_to_bone(int const &bone, rglMeta_mesh *
     local->frame = frame;
     bones[bone].meta_meshes.push_back(local);
 }
+
+// Removes `mesh` from the skeleton's (or one of its bones') meta_mesh lists without deleting it.
+// WBRE_EQUIV _ZN11rglSkeleton31remove_meta_mesh_without_deleteEP12rglMeta_mesh: identical calls/removal logic, but GCC rotates the bone loop differently (pre-tested do-while with separate 32-bit counter ebp + 64-bit offset r12 vs our walked rbx pointer) and assigns this to rbx instead of rbp (register allocation only)
+inline void rglSkeleton::remove_meta_mesh_without_delete(rglMeta_mesh *mesh)
+{
+    if (mesh)
+    {
+        std::vector<rglMeta_mesh *>::iterator new_end =
+            std::remove(meta_meshes.begin(), meta_meshes.end(), mesh);
+        if (new_end != meta_meshes.end())
+            meta_meshes.erase(new_end, meta_meshes.end());
+        else
+        {
+            rglBone *b = bones;
+            for (int i = 0; i < num_bones; i++, b++)
+            {
+                std::vector<rglMeta_mesh *>::iterator bone_end =
+                    std::remove(b->meta_meshes.begin(), b->meta_meshes.end(), mesh);
+                if (bone_end != b->meta_meshes.end())
+                {
+                    b->meta_meshes.erase(bone_end, b->meta_meshes.end());
+                    break;
+                }
+            }
+        }
+    }
+}
+
+// Removes `mesh` from the skeleton's (or one of its bones') meta_mesh lists and deletes it.
+// WBRE_EQUIV _ZN11rglSkeleton16remove_meta_meshEP12rglMeta_mesh: same removal + delete sequence, but GCC rotates the bone loop differently (pre-tested do-while with separate 32-bit counter + 64-bit offset registers vs our walked pointer) and assigns this to rbx instead of rbp (register allocation only)
+inline void rglSkeleton::remove_meta_mesh(rglMeta_mesh *mesh)
+{
+    rglMeta_mesh *const local = mesh;
+    if (local)
+    {
+        std::vector<rglMeta_mesh *>::iterator new_end =
+            std::remove(meta_meshes.begin(), meta_meshes.end(), local);
+        if (new_end != meta_meshes.end())
+            meta_meshes.erase(new_end, meta_meshes.end());
+        else
+        {
+            for (int i = 0; i < num_bones; i++)
+            {
+                std::vector<rglMeta_mesh *> &v = bones[i].meta_meshes;
+                std::vector<rglMeta_mesh *>::iterator bone_end = std::remove(v.begin(), v.end(), local);
+                if (bone_end != v.end())
+                {
+                    v.erase(bone_end, v.end());
+                    break;
+                }
+            }
+        }
+        delete local;
+    }
+}

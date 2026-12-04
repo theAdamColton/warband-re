@@ -8,9 +8,56 @@
 #include <cstdio>
 #include <utility>
 
+static __attribute__((noinline)) bool is_bool_stat(int a)
+{
+    return a == 45 || a == 38;
+}
+
+static __attribute__((noinline)) bool is_bool_stat2(int a)
+{
+    return a == 45 || a == 38;
+}
+
 int Achievement_manager::get_achievement_stat(int a)
 {
     return get_achievement_stat(a, 0);
+}
+
+// WBRE_EQUIV _ZN19Achievement_manager20get_achievement_statEii: block layout / size-load hoisting differs; same helper calls, bounds checks and bit extraction
+int Achievement_manager::get_achievement_stat(int a, int b)
+{
+    int result = -1;
+    if (!m_flag)
+        return result;
+    if (a == 26 || a == 7)
+    {
+        if (b >= m_achievements[a].stats.size() * 30)
+            return result;
+        goto bool_tail;
+    }
+    if (is_bool_stat(a))
+    {
+        if (b >= m_achievements[a].stats.size() * 30)
+            return result;
+        if (is_bool_stat2(a))
+            goto bool_tail;
+        goto raw_tail;
+    }
+    if (b >= m_achievements[a].stats.size())
+        return result;
+
+raw_tail:
+    if ((unsigned)(a - 1) < 80 && b >= 0 && b < m_achievements[a].num_stats)
+        result = m_achievements[a].stats[b];
+    return result;
+
+bool_tail:
+    if ((unsigned)(a - 1) < 80 && b >= 0 && b < m_achievements[a].num_stats * 30)
+    {
+        int v = m_achievements[a].stats[b / 30] >> (b % 30);
+        return (v % 2) != 0;
+    }
+    return result;
 }
 
 void Achievement_manager::set_achievement_stat(int a, int b)

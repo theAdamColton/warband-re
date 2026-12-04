@@ -73,3 +73,14 @@ int Request::SendHTTP(const rglString &url, const unsigned char *data, int size,
     }
     return 0;
 }
+
+// WBRE_EQUIV _Z15output_callbackPcmmPv: codegen only - target keeps the loop
+// end in r12 and the new length in r13 (we swap them) and schedules the
+// end-pointer lea after the zero check instead of before
+long output_callback(char *data, unsigned long size, unsigned long count, void *user)
+{
+    unsigned long total = size * count;
+    for (unsigned long i = 0; i < total; i++)
+        curl_return_data.push_back(data[i]);
+    return total;
+}

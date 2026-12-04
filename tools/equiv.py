@@ -1485,7 +1485,12 @@ class Sandbox:
             ret_val = mu.reg_read(UC_X86_REG_RAX) & 0xFFFFFFFFFFFFFFFF
 
         saved = tuple(mu.reg_read(r) for r in CALLEE_SAVED) + (mu.reg_read(UC_X86_REG_RSP),)
-        dirty_snap = {p: bytes(mu.mem_read(p, PAGE)) for p in sorted(self._dirty)}
+        dirty_snap: dict[int, bytes] = {}
+        for p in sorted(self._dirty):
+            try:
+                dirty_snap[p] = bytes(mu.mem_read(p, PAGE))
+            except UcError:
+                pass
         return RunTrace(self._stop, ret_val, self._calls, dirty_snap, saved, self._blocks, self._reads)
 
 

@@ -127,7 +127,8 @@ struct Item_modifier
 {
     rglString untranslated_name; // 0x000
     rglString name;              // 0x098
-    char pad_130[0x138 - 0x130]; // 0x130
+    float price;                 // 0x130 value multiplier
+    char pad_134[0x138 - 0x134];
 };
 
 extern Item_kind *item_kinds;

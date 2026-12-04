@@ -40,6 +40,18 @@ struct Skill
 };
 extern Skill skills[42];
 
+// Value of an item instance: the kind's value scaled by the modifier's price
+// and rounded to the nearest integer (floor + 1 when the fraction exceeds 0.5).
+static inline int item_sort_value(const Item &item)
+{
+    if (item.item_id < 0)
+        return 0;
+    float x = (float)item_kinds[item.item_id].value * item_modifiers[item.kind].price;
+    float fl = floorf(x);
+    int i = (int)fl;
+    return (x - fl <= 0.5f) ? i : i + 1;
+}
+
 // One entry of the global troop/skill table (Game::troop_kinds); 0x1070 bytes.
 // Named fields at their absolute offsets; the rest is opaque padding.
 struct Troop_kind
@@ -631,6 +643,43 @@ class Game
             if ((int)basic_game.registers[0] == 0 && troop_kinds[troop_no].gold >= 100000)
                 achievement_manager.unlock_achievement(49);
         }
+    }
+
+    // Removes up to count items of the given kind from a troop's inventory
+    // (and, when equipment is set, its equipment slots) and returns their
+    // total value. Defined inline here because it is weak.
+    // WBRE_EQUIV _ZN4Game23remove_items_from_troopEiiib: only the operand
+    // order of the inventory item-id comparison differs (target cmp [rbx],r15d,
+    // here cmp r15d,[rbx]); identical code otherwise.
+    int remove_items_from_troop(int troop_no, int item_id, int count, bool equipment)
+    {
+        Troop_kind &troop = troop_kinds[troop_no];
+        int item = item_id;
+        int total = 0;
+        int left = count;
+        int n = troop.inv_count();
+        for (int i = 0; i < n && left > 0; i++)
+        {
+            if (troop.inv[i].item_id == item)
+            {
+                total += item_sort_value(troop.inv[i]);
+                troop.inv[i].item_id = -1;
+                left--;
+            }
+        }
+        if (equipment)
+        {
+            for (int i = 0; i < 10 && left > 0; i++)
+            {
+                if (troop.f_1008[i].item_id == item)
+                {
+                    total += item_sort_value(troop.f_1008[i]);
+                    troop.f_1008[i].item_id = -1;
+                    left--;
+                }
+            }
+        }
+        return total;
     }
 
     // Wage of a troop: the game script's answer if it sets one,

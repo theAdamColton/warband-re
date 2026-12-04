@@ -19,6 +19,27 @@ struct rglVec2_xy : rglVec2
 };
 } // namespace
 
+void rglTable_row::set_selected(bool const &selected)
+{
+    if (selected && meshes[3] == nullptr)
+    {
+        rglMesh *mesh = rgl_rm.get_mesh(rglString("white_plane"))->create_copy();
+        if (!mesh->has_own_faces)
+            mesh->ensure_local();
+        for (size_t k = 0; k < mesh->face_corners.size(); ++k)
+            mesh->face_corners[k].u0 = 0x55000000;
+        mesh->f_2cc = true;
+        mesh->rescale_mesh_2d(rglVec2_xy(0.0f, -text_size.y * 0.3f),
+                              rglVec2_xy(layout_size.x, layout_size.y - text_size.y * 0.3f));
+        set_raw_mesh((rglWidget_mesh_kind)3, mesh);
+    }
+    mesh_flags[3] = selected;
+    if (selected)
+        mesh_flags[5] = false;
+    else
+        mesh_flags[5] = f_3d0;
+}
+
 void rglTable_row::set_alternating_style(bool const &alternating)
 {
     f_3d0 = alternating;

@@ -37,11 +37,19 @@ class rglOpenGL_effect
   private:
     void load_techniques_xml(rglOpenGL_effect_type type);
 
-    int m_type;                                                    // 0x00
-    std::map<std::string, unsigned int> m_vs_shaders;              // 0x08
-    std::map<std::string, unsigned int> m_fs_shaders;              // 0x38
-    std::map<std::string, unsigned int> m_programs;                // 0x68
-    char pad_mid_[0x258];                                          // 0x98
+    int m_type;                                       // 0x00
+    std::map<std::string, unsigned int> m_vs_shaders; // 0x08
+    std::map<std::string, unsigned int> m_fs_shaders; // 0x38
+    std::map<std::string, unsigned int> m_programs;   // 0x68
+    char pad_mid_[0x128 - 0x98];                      // 0x98
+
+  public:
+    float m_at_0x128;            // 0x128
+    char pad_12c[0x150 - 0x12c]; // 0x12c
+    float m_at_0x150;            // 0x150
+
+  private:
+    char pad_154[0x2f0 - 0x154];                                   // 0x154
     std::map<std::string, std::vector<GLSLConstantMap> > m_vmap_1; // 0x2f0
     std::map<std::string, std::vector<GLSLConstantMap> > m_vmap_2; // 0x320
     std::map<std::string, std::vector<GLSLConstantMap> > m_vmap_3; // 0x350

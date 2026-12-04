@@ -4,6 +4,7 @@
 #include "rgl_entity.h"
 #include "rgl_gl_common.h"
 #include "rgl_graphics_context.h"
+#include "rgl_opengl_effect.h"
 #include "rgl_postfx_params.h"
 #include "rgl_texture.h"
 
@@ -288,5 +289,87 @@ void rglRenderer::restore_hardcoded_fxs()
         call.code = 9;
         call.param = 0;
         directx_calls.emplace_back(std::move(call));
+    }
+}
+
+rglString get_final_node_name(bool first, int n, bool last);
+
+struct rglMT_renderer_real_mesh_access_data
+{
+    char pad_0[0x30];
+    float m_at_0x30;
+};
+
+rglMT_renderer_real_mesh_access_data rgl_mt_renderer_real_mesh_access;
+
+struct rglConfig_field_12c
+{
+    char pad_0[0x12c];
+    int m_value;
+};
+
+// WBRE_EQUIV _ZN11rglRenderer19check_dof_blur_nodeEP17rglRender_contextRKf: identical code and control flow; GCC assigns the m_d6a4/m_d060/config temporaries to different caller-saved registers (eax/ecx/edx permutation).
+void rglRenderer::check_dof_blur_node(rglRender_context *ctx, float const &blur)
+{
+    if (!rgl_DOF_mode_selected)
+        return;
+
+    float focus = ctx->m_at_0x70;
+    if (focus > -0.0001f && focus < 0.0001f)
+    {
+        if (m_d060 != 0)
+            return;
+
+        rglString name =
+            get_final_node_name(false, rgl_HDR_mode_selected ? rgl_config.m_at_0x128 : 0,
+                                reinterpret_cast<rglConfig_field_12c *>(&rgl_config)->m_value > 0);
+        m_dof_blur_node.m_name = name;
+        m_dof_blur_node.m_at_0xa8 = 0;
+        if (m_dof_blur_node.m_texture)
+        {
+            rgl_rm.return_render_target_texture(m_dof_blur_node.m_texture);
+            m_dof_blur_node.m_texture = 0;
+        }
+        m_dof_blur_node.m_width = 0;
+        m_dof_blur_node.m_height = 0;
+        m_dof_blur_node.m_at_0xb8 = -2;
+        m_dof_blur_node.m_at_0xbc = -2;
+        m_dof_blur_node.m_at_0xc4 = 5;
+        update_postFX_nodes(ctx, false);
+        m_d060 = 2;
+    }
+    else
+    {
+        float value = ctx->m_at_0x74;
+        if (m_d6a4 == 0)
+            value = (value - rgl_mt_renderer_real_mesh_access.m_at_0x30) * blur +
+                    rgl_mt_renderer_real_mesh_access.m_at_0x30;
+
+        rglOpenGL_effect *effect = m_cac0;
+        int state = m_d060;
+        rgl_mt_renderer_real_mesh_access.m_at_0x30 = value;
+        effect->m_at_0x128 = value;
+        effect->m_at_0x150 = focus;
+        if (state <= 0)
+            return;
+
+        rglString name =
+            get_final_node_name(true, rgl_HDR_mode_selected ? rgl_config.m_at_0x128 : 0,
+                                reinterpret_cast<rglConfig_field_12c *>(&rgl_config)->m_value > 0);
+        m_dof_blur_node.m_name = name;
+        m_dof_blur_node.m_at_0xa8 = 0;
+        if (m_dof_blur_node.m_texture)
+        {
+            rgl_rm.return_render_target_texture(m_dof_blur_node.m_texture);
+            m_dof_blur_node.m_texture = 0;
+        }
+        int saved = m_d518;
+        m_dof_blur_node.m_width = 0;
+        m_dof_blur_node.m_height = 0;
+        m_dof_blur_node.m_at_0xbc = -3;
+        m_dof_blur_node.m_at_0xc4 = 5;
+        m_dof_blur_node.m_at_0xb8 = saved;
+        update_postFX_nodes(ctx, true);
+        m_d060 = 0;
     }
 }

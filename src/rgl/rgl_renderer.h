@@ -20,9 +20,13 @@ struct rglRender_postFX_Node
     int m_height;          // 0x0c
     rglString m_name;      // 0x10
     int m_at_0xa8;         // 0xa8
-    char pad_ac[0xc0 - 0xac];
-    int m_at_0xc0; // 0xc0 reference count / frame counter
-    int m_at_0xc4; // 0xc4
+    int m_at_0xac;         // 0xac
+    int m_at_0xb0;         // 0xb0
+    int m_at_0xb4;         // 0xb4
+    int m_at_0xb8;         // 0xb8
+    int m_at_0xbc;         // 0xbc
+    int m_at_0xc0;         // 0xc0 reference count / frame counter
+    int m_at_0xc4;         // 0xc4
 
     char create(rglString const &name, int w, int h, _D3DFORMAT fmt, bool b, rglTexture *texture)
     {
@@ -115,6 +119,8 @@ class rglRenderer
     void prepare_render_contexts(unsigned int const &count);
     void add_mesh_to_render(rglRender_context *ctx, rglMesh *mesh);
     void restore_PostFX_Pipeline(rglRender_context *ctx, _D3DMULTISAMPLE_TYPE &msaa);
+    void update_postFX_nodes(rglRender_context *ctx, bool b);
+    void check_dof_blur_node(rglRender_context *ctx, float const &blur);
 
     // Drop last frame's render contexts.
     void clear_active_contexts()
@@ -166,7 +172,9 @@ class rglRenderer
     rglTexture *m_ceb8;                                 // 0xceb8
     char pad_cec0[0xcfa0 - 0xcec0];                     // 0xcec0
     rglTexture *m_cfa0;                                 // 0xcfa0
-    char pad_cfa8[0xd068 - 0xcfa8];                     // 0xcfa8
+    char pad_cfa8[0xd060 - 0xcfa8];                     // 0xcfa8
+    int m_d060;                                         // 0xd060
+    char pad_d064[0xd068 - 0xd064];                     // 0xd064
     rglTexture *m_d068;                                 // 0xd068
     char pad_d070[0xd128 - 0xd070];                     // 0xd070
     int m_d128;                                         // 0xd128
@@ -177,7 +185,10 @@ class rglRenderer
     rglTexture *m_d2c0;                                 // 0xd2c0
     char pad_d2c8[0xd388 - 0xd2c8];                     // 0xd2c8
     rglTexture *m_d388;                                 // 0xd388
-    char pad_d390[0xd550 - 0xd390];                     // 0xd390
+    char pad_d390[0xd450 - 0xd390];                     // 0xd390
+    rglRender_postFX_Node m_dof_blur_node;              // 0xd450
+    int m_d518;                                         // 0xd518
+    char pad_d51c[0xd550 - 0xd51c];                     // 0xd51c
     float m_d550;                                       // 0xd550
     int m_d554;                                         // 0xd554
     int m_d558;                                         // 0xd558
@@ -210,7 +221,8 @@ class rglRenderer
     float m_d5c4;                                       // 0xd5c4
     float m_d5c8;                                       // 0xd5c8
     float m_d5cc;                                       // 0xd5cc
-    char pad_d5d0[0xd6a8 - 0xd5d0];                     // 0xd5d0
+    char pad_d5d0[0xd6a4 - 0xd5d0];                     // 0xd5d0
+    int m_d6a4;                                         // 0xd6a4
     _D3DMULTISAMPLE_TYPE m_d6a8;                        // 0xd6a8
     bool m_d6ac;                                        // 0xd6ac
     char pad_d6ad[0xd6b0 - 0xd6ad];                     // 0xd6ad

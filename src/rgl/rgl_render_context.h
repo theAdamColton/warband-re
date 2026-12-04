@@ -101,9 +101,14 @@ class rglRender_context
     unsigned char m_flag; // 0x61
 
   private:
-    char pad3_[0x06];              // 0x62
-    rglRender_context *m_at_0x68;  // 0x68
-    char pad4_[0x08];              // 0x70
+    char pad3_[0x06];             // 0x62
+    rglRender_context *m_at_0x68; // 0x68
+  public:
+    char pad4_[0x00]; // 0x70
+    float m_at_0x70;  // 0x70
+    float m_at_0x74;  // 0x74
+
+  private:
     rglRender_callback *m_at_0x78; // 0x78
 
   public:

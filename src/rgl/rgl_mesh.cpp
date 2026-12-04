@@ -5,6 +5,8 @@
 #include "rgl_graphics_context.h"
 #include "rgl_render_context.h"
 
+#include "../../include/rgl_window_manager.h"
+
 // WBRE_WIP _ZN7rglMeshD1Ev: 857B complex destructor (frees vectors, deletes lights/buffers, destroys rglString members)
 // WBRE_WIP _ZN7rglMeshD2Ev: same as D1
 
@@ -63,4 +65,50 @@ void rglMesh::clear_with_swap()
     e.swap(deform_weights);
     a.swap(face_corners);
     d.swap(vertex_groups);
+}
+
+// WBRE_EQUIV _ZN7rglMesh14add_pixel_lineERKiRK7rglVec2RKfS6_S6_RKj: same pixel-snapped line endpoints and scale; GCC hoists the shared p1.z zero-init above the axis test and schedules the vec3 field stores differently (346 vs 332 bytes)
+void rglMesh::add_pixel_line(const int &orientation, const rglVec2 &pos, const float &offset,
+                             const float &start, const float &end, const unsigned int &color)
+{
+    rglVec3 p0;
+    rglVec3 p1;
+    float scale;
+    if (orientation == 1)
+    {
+        p1.z = 0.0f;
+        float dim = (float)rgl_window_manager.m_c38;
+        scale = 1.0f / dim;
+        float fixed = (float)(int)((pos.x + offset) * dim) / dim - pos.x;
+        p1.x = fixed;
+        p0.x = fixed;
+        p1.y = end;
+        p0.y = start;
+        p0.z = 0.0f;
+    }
+    else if (orientation != 0)
+    {
+        p1.z = 0.0f;
+        float dim = (float)rgl_window_manager.m_c38;
+        scale = 1.0f / dim;
+        float fixed = (float)(int)((pos.y + offset) * dim) / dim - pos.y;
+        p1.x = end;
+        p0.x = start;
+        p1.y = fixed;
+        p0.y = fixed;
+        p0.z = 0.0f;
+    }
+    else
+    {
+        p1.z = 0.0f;
+        float dim = (float)rgl_window_manager.m_client_height;
+        scale = 1.0f / dim;
+        float fixed = (float)(int)((pos.y + offset) * dim) / dim - pos.y;
+        p1.x = end;
+        p0.x = start;
+        p1.y = fixed;
+        p0.y = fixed;
+        p0.z = 0.0f;
+    }
+    add_line(p0, p1, color, scale);
 }

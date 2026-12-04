@@ -187,6 +187,9 @@ class rglMesh : public rglResource
 
     void add_face_corner(int face_id, const rglVec2 &uv, const unsigned int &mat, const rglTrueVec3 &v,
                          const unsigned int &flag);
+    void add_line(const rglVec3 &a, const rglVec3 &b, const unsigned int &color, const float &scale);
+    void add_pixel_line(const int &orientation, const rglVec2 &pos, const float &offset, const float &start,
+                        const float &end, const unsigned int &color);
 
     void clear();
     void clear_with_swap();

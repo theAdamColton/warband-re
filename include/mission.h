@@ -26,6 +26,40 @@ class Mission_object
   public:
     void prune_after_secs(const float &secs);
     void make_sound(bool flag, int sound, int priority);
+    void tick(float dt);
+
+    void setup_animation(const rglMatrix_frame &frame, const float &duration, const int &timer_type,
+                         const float &speed)
+    {
+        tick(0.0f);
+        if (m_16c >= 0)
+        {
+            float elapsed = (float)(long)(rgl_cur_msec[m_178] - m_180) / 100000.0f;
+            if (m_170 > elapsed)
+            {
+                float f = (elapsed / m_170) * m_18c;
+                m_198 = m_19c + f;
+                m_190 = m_190 + f;
+            }
+        }
+        if (speed != 0.0f)
+        {
+            m_194 = true;
+            m_19c = m_198;
+        }
+        else
+        {
+            m_19c = 0.0f;
+            m_194 = false;
+        }
+        m_11c = m_1c;
+        m_dc = frame;
+        m_16c = timer_type;
+        m_170 = duration;
+        m_188 = 0;
+        m_180 = rgl_cur_msec[m_178];
+        m_18c = speed;
+    }
 
     virtual ~Mission_object()
     {
@@ -35,7 +69,26 @@ class Mission_object
 
     int valid;                   // 0x008 slot in use (rglStable_vector)
     int m_00c;                   // 0x00c id sent with the make-sound network event
-    char pad_10[0x1b4 - 0x10];   // 0x010
+    char pad_10[0x1c - 0x10];    // 0x010
+    rglMatrix_frame m_1c;        // 0x01c current animation frame
+    char pad_5c[0xdc - 0x5c];    // 0x05c
+    rglMatrix_frame m_dc;        // 0x0dc source animation frame
+    rglMatrix_frame m_11c;       // 0x11c animation start frame
+    char pad_15c[0x16c - 0x15c]; // 0x15c
+    int m_16c;                   // 0x16c animation timer (-1 none)
+    float m_170;                 // 0x170 animation duration
+    int m_174;                   // 0x174
+    int m_178;                   // 0x178 animation timer type
+    char pad_17c[0x180 - 0x17c]; // 0x17c
+    unsigned long m_180;         // 0x180 animation start msec
+    int m_188;                   // 0x188
+    float m_18c;                 // 0x18c animation speed
+    float m_190;                 // 0x190 animation accumulated distance
+    bool m_194;                  // 0x194 animation running
+    char pad_195[0x198 - 0x195]; // 0x195
+    float m_198;                 // 0x198 animation accumulated position
+    float m_19c;                 // 0x19c animation previous position
+    char pad_1a0[0x1b4 - 0x1a0]; // 0x1a0
     int meta_type;               // 0x1b4 mission object type (scene prop = 0)
     int sub_kind_no;             // 0x1b8 scene prop kind
     char pad_1bc[0x1c0 - 0x1bc]; // 0x1bc

@@ -25,8 +25,12 @@ extern "C"
 class rglConfig
 {
   public:
-    char pad_0[0xe8];
-    int m_at_0xe8;
+    char pad_0[0x14];
+    float m_at_0x14;
+    char pad_18[0xdc - 0x18];
+    int m_at_0xdc; // 0xdc
+    char pad_e0[0xe8 - 0xe0];
+    int m_at_0xe8; // 0xe8
 };
 extern rglConfig rgl_config;
 
@@ -53,6 +57,16 @@ class rglCritical_section
     pthread_mutex_t m_mutex;         // 0x08
     pthread_mutexattr_t m_mutexattr; // 0x30
 };
+
+class rglSound
+{
+  public:
+    float get_volume() const;
+    float get_frequency() const;
+    int get_num_sample_points() const;
+};
+
+extern unsigned int vc_rand_seed;
 
 class rglMusic_track
 {
@@ -339,6 +353,40 @@ void rglSound_manager::play_sound(int id, rglSound_properties const &props)
             *props.m_0 = index;
         set_channel_properties_and_play(channel, props);
     }
+}
+
+void rglSound_manager::set_channel_properties_and_play(FMOD::Channel *channel,
+                                                       rglSound_properties const &props)
+{
+    unsigned int mode = (props.m_c & 1) ? 8 : 16;
+    mode |= (props.m_c & 2) ? 2 : 1;
+    channel->setMode(mode);
+    if (!(props.m_c & 1))
+    {
+        FMOD_VECTOR pos = {*(float *)&props.m_10, *(float *)&props.m_14, *(float *)&props.m_18};
+        channel->set3DAttributes(&pos, 0);
+    }
+    float volume = rgl_config.m_at_0x14;
+    channel->setVolume(((rglSound *)sounds[props.m_8])->get_volume() * volume);
+    if (props.m_c & 4)
+    {
+        int num = ((rglSound *)sounds[props.m_8])->get_num_sample_points();
+        int position = 0;
+        if (num > 1)
+        {
+            vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+            int r = (vc_rand_seed >> 16) & 0x7fff;
+            position = r % num;
+        }
+        channel->setPosition(position, 2);
+    }
+    float freq = props.m_20;
+    if (freq != 1.0f && !rgl_config.m_at_0xdc && !(props.m_c & 8))
+        channel->setFrequency(((rglSound *)sounds[props.m_8])->get_frequency() * freq);
+    channel->setPriority(props.m_24);
+    channel->setUserData(props.m_0);
+    channel->setCallback(channel_callback);
+    channel->setPaused(false);
 }
 
 void rglSound_manager::reset()

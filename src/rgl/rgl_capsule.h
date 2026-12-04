@@ -53,10 +53,27 @@ class rglCapsule : public rglBody_part
 
     static void skip_reading(rglIO_Stream &stream);
 
+    // WBRE_WIP _ZN10rglCapsule4readER12rglIO_Stream: identical call sequence/stores/tail-jump; target's
+    // allocator spills the chained stream into r12 (3 pushes, no stack adjust) vs our 2 pushes + sub rsp,8
+    // (the rglSphere::read target shows our exact pattern); EQUIV unharnessable (virtual calls trap, cov 1/4)
+    virtual void read(rglIO_Stream &stream)
+    {
+        stream >> radius >> world_a.x >> world_a.y >> world_a.z >> world_b.x >> world_b.y >> world_b.z;
+        local_a = world_a;
+        local_b = world_b;
+        stream >> flags;
+        refresh_min_max();
+    }
+
     virtual void write(rglIO_Stream &stream) const
     {
         stream << radius << world_a << world_b;
         stream << flags;
+    }
+
+    virtual rglBody_part *copy() const
+    {
+        return new rglCapsule(*this);
     }
 
     virtual rglBody_part *create_object() const

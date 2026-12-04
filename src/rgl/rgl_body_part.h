@@ -24,6 +24,21 @@ class rglBody_part
         m_box_max.z = 0.0f;
         field_28 = 0;
     }
+    // The original copies 0x14-0x23 as two 64-bit words (the 0x24 padding is skipped);
+    // member-wise int assignment would emit 4-byte moves instead.
+    rglBody_part(const rglBody_part &o)
+    {
+        field_8 = o.field_8;
+        flags = o.flags;
+        entity_id = o.entity_id;
+        const long long *src14 = reinterpret_cast<const long long *>(&o.field_14);
+        const long long *src1c = reinterpret_cast<const long long *>(&o.field_1c);
+        *reinterpret_cast<long long *>(&field_14) = *src14;
+        *reinterpret_cast<long long *>(&field_1c) = *src1c;
+        field_28 = o.field_28;
+        m_box_min = o.m_box_min;
+        m_box_max = o.m_box_max;
+    }
     virtual ~rglBody_part() {}
     virtual void vf0() {}
     virtual void vf1() {}

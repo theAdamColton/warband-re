@@ -8,21 +8,23 @@
 
 #include "../src/rgl/rgl_io.h"
 #include "script.h"
+#include "../src/rgl/rgl_timer.h"
 
 class Simple_trigger
 {
   public:
     void read(rglIO_Stream &stream, char const *name, int trigger_no)
     {
-        stream >> f_0;
+        stream >> interval;
         block.read(stream);
         char buf[512];
         snprintf(buf, 512, "%s trigger no: %d", name, trigger_no);
         block.name = rglString(buf);
     }
 
-    float f_0;             // 0x00
+    float interval;        // 0x00
     Statement_block block; // 0x08
+    rglTimer timer;        // 0xb0 the clock and the reading it was last ticked at
 };
 
 #endif

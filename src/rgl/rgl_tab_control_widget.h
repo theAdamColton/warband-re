@@ -9,6 +9,9 @@ class rglTab_control_widget : public rglWidget_base
 {
   public:
     virtual ~rglTab_control_widget() {}
+
+    char pad_314[0x31c - 0x314]; // 0x314
+    int f_31c;                   // 0x31c
 };
 
 #endif

@@ -8,7 +8,9 @@
 
 #include "../src/rgl/rgl_body.h"
 #include "../src/rgl/rgl_body_part.h"
+#include "../src/rgl/rgl_entity.h"
 #include "../src/rgl/rgl_gl_common.h"
+#include "../src/rgl/rgl_mesh_lod.h"
 #include "../src/rgl/rgl_scene.h"
 #include "../src/rgl/rgl_string.h"
 
@@ -49,6 +51,33 @@ class Terrain_flora_slot
     char pad_98[0xc0 - 0x98];
 };
 
+// One slot of a Flora_kind's body array; 0xd0 bytes. Holds the spawned meta
+// mesh, the source body and (optionally) its collision shape.
+struct Flora_kind_slot
+{
+    rglString name;            // 0x000
+    rglMeta_mesh *m_meta_mesh; // 0x098
+    rglBody *m_body;           // 0x0a0
+    rglBody_part *m_body_part; // 0x0a8
+    char pad_b0[0xd0 - 0xb0];  // 0x0b0
+
+    inline ~Flora_kind_slot()
+    {
+        if (m_body_part)
+        {
+            delete m_body_part;
+            m_body_part = 0;
+        }
+        rglMeta_mesh *meta_mesh = m_meta_mesh;
+        m_body = 0;
+        if (meta_mesh)
+        {
+            delete meta_mesh;
+            m_meta_mesh = 0;
+        }
+    }
+};
+
 // One entry of the global flora-kind table; 0xb8 bytes.
 struct Flora_kind
 {
@@ -67,7 +96,15 @@ struct Flora_kind
     };
     int m_a0;                 // 0x0a0
     char pad_a4[0xb0 - 0xa4]; // 0x0a4
-    void *m_b0;               // 0x0b0
+    Flora_kind_slot *m_b0;    // 0x0b0
+
+    // WBRE_EQUIV _ZN10Flora_kindD1Ev: identical destruction sequence; the inlined
+    // vector cleanup loop hoists the index reset above the size test (scheduling only).
+    // WBRE_EQUIV _ZN10Flora_kindD2Ev: see D1.
+    inline ~Flora_kind()
+    {
+        delete[] m_b0;
+    }
 };
 
 // One flora instance in a Placed_flora_set; 0xb8 bytes.

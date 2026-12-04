@@ -243,7 +243,7 @@ class Terrain_generator
     }
     // Parse up to six big-endian 32-bit words out of a hex key string,
     // taking eight characters at a time from the end of the string.
-    // WBRE_EQUIV _ZN17Terrain_generator7set_keyERK9rglString: GCC assigns the key
+    // WBRE_WIP _ZN17Terrain_generator7set_keyERK9rglString: GCC assigns the key [demoted: flaky insufficient coverage 1/26]
     // reference to r15 instead of rbx and spills the running position at a
     // different stack slot (frame 0x158 vs 0x168); same logic and block layout.
     inline void set_key(const rglString &key)

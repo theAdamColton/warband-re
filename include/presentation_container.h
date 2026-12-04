@@ -35,7 +35,7 @@ class Presentation_container
     int add_mesh_object(int mesh_id);
     int add_image_button_object(int mesh_id, int highlight_mesh_id);
 
-    // WBRE_EQUIV _ZN22Presentation_container15add_object_itemEiRK9rglString: the target's inlined
+    // WBRE_WIP _ZN22Presentation_container15add_object_itemEiRK9rglString: the target's inlined [demoted: flaky insufficient coverage 1/27]
     // rglCombo_button::add_item uses the vector's const& emplace_back_aux while the standalone
     // add_item definition our TU sees uses its rvalue overload (rglString has no move ctor, so the
     // called copy constructor and resulting items are identical); only that relocation differs.
@@ -72,7 +72,7 @@ class Presentation_container
             ((rglScrollable_widget *)m_0[index])->f_830->m_children[0]->set_tooltip_text(text);
     }
 
-    // WBRE_EQUIV _ZN22Presentation_container15set_object_textEiR9rglString: same calls and values; our
+    // WBRE_WIP _ZN22Presentation_container15set_object_textEiR9rglString: same calls and values; our [demoted: flaky insufficient coverage 1/16]
     // GCC keeps the inner child pointer in rdi across the text_position store and reuses it for the
     // following update_text call, while the target writes through rax and reloads the child from
     // f_830->m_children for that call (register allocation / one extra reload only).
@@ -196,7 +196,7 @@ class Presentation_container
         }
     }
 
-    // WBRE_EQUIV _ZN22Presentation_container19set_object_positionEiRK7rglVec2: same operations and calls;
+    // WBRE_WIP _ZN22Presentation_container19set_object_positionEiRK7rglVec2: same operations and calls; [demoted: flaky insufficient coverage 1/28]
     // GCC lays the horizontal-offset 3-way branch out on the opposite arm than the target and its
     // PIC build compares the update_children vtable slot through the GOT where the target used a
     // direct absolute function address; only branch placement and that guard relocation differ.

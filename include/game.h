@@ -489,7 +489,7 @@ class Game
 
     // Give xp to the player's troop, then split xp / heroes among the main
     // party's hero stacks (one non-hero stack is skipped).
-    // WBRE_EQUIV _ZN4Game16add_xp_as_rewardEi: same basic-block structure; GCC 5.4 allocates registers differently (r13/r14 for the Party, pre-bumps the reward loop counter before idiv) - pure codegen diff
+    // WBRE_WIP _ZN4Game16add_xp_as_rewardEi: same basic-block structure; GCC 5.4 allocates registers differently (r13/r14 for the Party, pre-bumps the reward loop counter before idiv) - pure codegen diff [demoted: flaky insufficient coverage 1/17]
     void add_xp_as_reward(int xp)
     {
         add_xp_to_troop(player_troop, xp);

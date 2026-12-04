@@ -27,6 +27,11 @@ class rglScene
     void get_ground_height_at(const rglVec3 &pos, float &height, rglQuad *&quad) const;
     // Nonzero when nothing blocks the segment from a to b within max_dist; the blocking body goes to *blocker.
     int check_point_can_see_point(const rglVec3 &a, const rglVec3 &b, float max_dist, rglBody_part **blocker);
+    int pre_process_for_textures(const rglVec3 &pos);
+    void add_entity(int type);
+
+  private:
+    rglEntity *create_entity(int type);
 
   private:
     char pad_a_[0xc0]; // 0x00

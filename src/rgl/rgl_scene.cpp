@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "rgl_entity.h"
+#include "rgl_gl_common.h"
 #include "rgl_light.h"
 #include "rgl_particle_system.h"
 
@@ -82,4 +83,36 @@ void rglScene::clear_entities_lights_particles()
     m_at_0xc0 = 0;
     m_at_0xd0 = 0;
     m_entity_count = 1;
+}
+
+// WBRE_EQUIV _ZN8rglScene24pre_process_for_texturesERK7rglVec3: block layout (empty-vector path via xor+ jmp tail) and cmp operand order in second loop are compiler scheduling choices
+int rglScene::pre_process_for_textures(const rglVec3 &pos)
+{
+    int result = 0;
+    if (rgl_config.use_ondemand_textures())
+    {
+        for (rglEntity **p = &*m_static_entities.begin(); p < &*m_static_entities.end(); p++)
+        {
+            result += (*p)->pre_process_entity_for_textures(pos);
+        }
+        for (rglEntity **p = &*m_entities.begin(); p < &*m_entities.end(); p++)
+        {
+            result += (*p)->pre_process_entity_for_textures(pos);
+        }
+    }
+    return result;
+}
+
+// WBRE_EQUIV _ZN8rglScene10add_entityEi: canary check interleaved with m_scene store (instruction scheduling)
+void rglScene::add_entity(int type)
+{
+    rglEntity *e = create_entity(type);
+    if (!e)
+    {
+        rgl_error("Unable to create entity of type id %d.", type);
+    }
+    e->m_index = m_entity_count;
+    m_entity_count++;
+    m_entities.push_back(e);
+    e->m_scene = this;
 }

@@ -396,6 +396,7 @@ class rglEntity
 
     bool has_animated_texture() const;
     void remove_meta_mesh(rglMeta_mesh *mesh);
+    int pre_process_entity_for_textures(const rglVec3 &pos) const;
 
     rglScene *m_scene; // 0x008
     int m_index;       // 0x010 within the scene

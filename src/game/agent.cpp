@@ -14,6 +14,7 @@
 #include "../rgl/rgl_entity.h"
 #include "../rgl/rgl_physics_manager.h"
 #include "../rgl/rgl_scene.h"
+#include "../rgl/rgl_scene_ai_face.h"
 
 #include <algorithm>
 #include <math.h>
@@ -5515,4 +5516,58 @@ void Agent::update_cur_weapon_offset_for_lancer()
     }
     mm->frame = frame;
     skel->bones[bone].meta_meshes.push_back(mm);
+}
+
+// The AI-mesh face under the agent, looked up again once the agent has moved:
+// first the face itself, then its neighbours, then the whole mesh.
+// WBRE_EQUIV _ZN5Agent11get_ai_faceEv: the neighbour search block layout and register use differ from the original
+rglAI_mesh_face *Agent::get_ai_face()
+{
+    rglAI_mesh_face *face = ai_face;
+    if (face && !face->f_a4)
+        ai_face = face = 0;
+    float dy = ai_face_pos.y - position.y;
+    float dx = ai_face_pos.x - position.x;
+    float dz = ai_face_pos.z - position.z;
+    if (!(dz * dz + dy * dy + dx * dx > 1e-13f))
+        return face;
+    ai_face_pos = position;
+    if (!face)
+    {
+        ai_face = cur_mission->scene->get_nearest_ai_mesh_face_for_position(position);
+        return ai_face;
+    }
+    int n = face->vertex_count;
+    int i;
+    for (i = 0; i < n; i++)
+    {
+        rglAI_mesh_vertex *a = face->vertices[i];
+        rglAI_mesh_vertex *b = face->vertices[(i + 1) % n];
+        if ((b->f_8 - a->f_8) * (position.y - a->f_c) - (b->f_c - a->f_c) * (position.x - a->f_8) < 0.0f)
+            break;
+    }
+    if (i >= n)
+        return face;
+    rglAI_mesh_face *found = cur_mission->scene->get_neighbour_ai_mesh_face_for_position(position, face);
+    ai_face = found;
+    if (!found)
+        ai_face = found = cur_mission->scene->get_nearest_ai_mesh_face_for_position(position);
+    if (field_8b58 && found && face != found)
+    {
+        // Moving to a face that shares no vertex with the old one.
+        bool shared = false;
+        for (int j = 0; j < face->vertex_count && !shared; j++)
+            for (int k = 0; k < found->vertex_count; k++)
+                if (found->vertices[k] == face->vertices[j])
+                {
+                    shared = true;
+                    break;
+                }
+        if (!shared)
+        {
+            field_a78 = 1;
+            field_8b58 = 0;
+        }
+    }
+    return found;
 }

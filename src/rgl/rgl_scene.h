@@ -32,6 +32,10 @@ class rglScene
     void get_neighbour_ai_mesh_face_for_position_aux(const rglVec3 &pos, const rglAI_mesh_face *face,
                                                      const int &max_depth, int depth,
                                                      rglAI_mesh_face *&result, float &distance) const;
+    rglAI_mesh_face *get_nearest_ai_mesh_face_for_position(const rglVec3 &pos);
+    // The face near pos among the neighbours of face (two levels deep), or null.
+    inline rglAI_mesh_face *get_neighbour_ai_mesh_face_for_position(const rglVec3 &pos,
+                                                                    rglAI_mesh_face *face);
     void get_ground_height_at(const rglVec3 &pos, float &height, rglQuad *&quad) const;
     // Nonzero when nothing blocks the segment from a to b within max_dist; the blocking body goes to *blocker.
     int check_point_can_see_point(const rglVec3 &a, const rglVec3 &b, float max_dist, rglBody_part **blocker);

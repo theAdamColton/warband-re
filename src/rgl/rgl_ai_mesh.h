@@ -162,8 +162,22 @@ class rglAI_mesh
         }
     }
 
+    // Starts a new search: faces visited before now carry an older stamp
+    // (stamps are reset once they grow large).
+    void advance_stamp()
+    {
+        if (m_0 > 1000000000)
+        {
+            for (rglAI_mesh_face *f = m_faces.head; f; f = f->next)
+                f->f_28 = 0;
+            m_0 = 3;
+        }
+        else
+            m_0 += 3;
+    }
+
   private:
-    int m_0;       // 0x00 path scratch id
+    int m_0;       // 0x00 search stamp (rglScene::m_ai_mesh_stamp points here)
     void *m_at_8;  // 0x08 open-heap queue _M_start
     void *m_at_10; // 0x10 open-heap queue _M_finish
     void *m_at_18; // 0x18 open-heap queue _M_end_of_storage

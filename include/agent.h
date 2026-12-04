@@ -804,7 +804,8 @@ class Agent
   private:
     char pad_378[0x37c - 0x378]; // 0x0378
     float turn_rate_limit;       // 0x037c smoothed maximum turning speed (rad/s)
-    char pad_380[0x7f0 - 0x380]; // 0x0380
+    rglVec3 ai_face_pos;         // 0x0380 position ai_face was last looked up for
+    char pad_390[0x7f0 - 0x390]; // 0x0390
 
   public:
     void *physics_entity; // 0x07f0
@@ -938,7 +939,9 @@ class Agent
     char pad_9388[0x93a0 - 0x9388];     // 0x9388
     int voice_channel_a;                // 0x93a0 FMOD channel index of voice sound A (-1 none)
     int voice_channel_b;                // 0x93a4 FMOD channel index of voice sound B (-1 none)
-    char pad_93a8[0x9434 - 0x93a8];     // 0x93a8
+    char pad_93a8[0x93b8 - 0x93a8];     // 0x93a8
+    rglAI_mesh_face *ai_face;           // 0x93b8 AI-mesh face the agent stands on
+    char pad_93c0[0x9434 - 0x93c0];     // 0x93c0
     float walk_anim_speed;              // 0x9434
     char pad_9438[0x9454 - 0x9438];     // 0x9438
     float body_rotation_min;            // 0x9454

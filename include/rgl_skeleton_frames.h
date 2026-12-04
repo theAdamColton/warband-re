@@ -221,3 +221,106 @@ inline void rglSkeleton::remove_meta_mesh(rglMeta_mesh *mesh)
         delete local;
     }
 }
+
+// One animation channel of a skeleton (0xe0 bytes): an EnvRec-like record with
+// a per-bone array of reference rotations.
+struct rglSkeleton_anim_channel
+{
+    float weight; // 0x00
+    char pad_04[4];
+    unsigned long long active_mask; // 0x08
+    char pad_10[0xc];
+    char field_1c; // 0x1c
+    char field_1d; // 0x1d
+    char pad_1e[2];
+    int field_20;   // 0x20
+    int field_24;   // 0x24
+    int field_28;   // 0x28
+    float field_2c; // 0x2c
+    float field_30; // 0x30
+    int field_34;   // 0x34
+    float field_38; // 0x38
+    char pad_3c[8];
+    int field_44; // 0x44
+    int field_48; // 0x48
+    char pad_4c[4];
+    unsigned long long field_50; // 0x50
+    char pad_58[0x10];
+    rglVec3 *ref; // 0x68 per-bone reference rotations
+    char pad_70[0x30];
+    unsigned long long field_a0; // 0xa0
+    int type;                    // 0xa8
+    float period;                // 0xac
+    int field_b0;                // 0xb0
+    int field_b4;                // 0xb4
+    int field_b8;                // 0xb8
+    char field_bc;               // 0xbc
+    char pad_bd[7];
+    int field_c4;   // 0xc4
+    float field_c8; // 0xc8
+    float field_cc; // 0xcc
+    int field_d0;   // 0xd0
+    int field_d4;   // 0xd4
+    int field_d8;   // 0xd8
+    int field_dc;   // 0xdc
+
+    rglSkeleton_anim_channel()
+    {
+        field_dc = 0;
+        active_mask = ~0ull;
+        weight = 0.0f;
+        ref = 0;
+        field_28 = 0;
+        field_34 = -1;
+        field_38 = 1.0f;
+        field_b0 = 10;
+        type = 13;
+        field_b4 = 20;
+        field_c4 = 0;
+        field_c8 = 1.0f;
+        period = 1.0f;
+        field_2c = 4.3f;
+        field_30 = 4.3f;
+        field_a0 = 0;
+        field_44 = 0;
+        field_48 = 0;
+        field_20 = 0;
+        field_24 = 0;
+        field_b8 = 0;
+        field_bc = 0;
+        field_d4 = 0;
+        field_d0 = 0;
+        field_d8 = 0;
+        field_50 = 0;
+        field_cc = 1.0f;
+        field_1c = 0;
+        field_1d = 0;
+    }
+
+    ~rglSkeleton_anim_channel()
+    {
+        delete[] ref;
+    }
+};
+
+inline void rglSkeleton::attach_anim_channels(int const &channels)
+{
+    if (anim_channels != 0)
+    {
+        delete[] anim_channels;
+        if (anim_channel_indices != 0)
+            delete[] anim_channel_indices;
+    }
+    int count = channels;
+    num_anim_channels = count;
+    anim_channels = new rglSkeleton_anim_channel[count];
+    anim_channel_indices = new int[num_anim_channels];
+    for (int i = 0; i < num_anim_channels; i++)
+    {
+        rglSkeleton_anim_channel &channel = anim_channels[i];
+        if (num_bones != 0)
+            channel.ref = new rglVec3[num_bones];
+        else
+            channel.ref = 0;
+    }
+}

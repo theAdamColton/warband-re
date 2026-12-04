@@ -198,6 +198,7 @@ struct rglSkeleton_model_data
 
 // Minimal rglSkeleton: the bone array and the frames-valid flag.
 class rglMesh;
+struct rglSkeleton_anim_channel;
 struct rglSkeleton
 {
     int num_bones; // 0x00
@@ -207,8 +208,15 @@ struct rglSkeleton
     char pad_18[0x40 - 0x18];
     std::vector<rglMesh *> meshes;           // 0x40 meshes attached to the whole skeleton
     std::vector<rglMeta_mesh *> meta_meshes; // 0x58 meshes attached to the whole skeleton
-    rglSkeleton_pose *pose;                  // 0x70
-    char pad_78[0x8c - 0x78];
+    union
+    {
+        rglSkeleton_pose *pose;                  // 0x70
+        rglSkeleton_anim_channel *anim_channels; // 0x70
+    };
+    int num_anim_channels; // 0x78
+    char pad_7c[0x80 - 0x7c];
+    int *anim_channel_indices; // 0x80
+    char pad_88[0x8c - 0x88];
     bool frames_valid; // 0x8c setup_frames() has run
     char pad_8d[0x90 - 0x8d];
     int field_90; // 0x90 cleared by setup_frames
@@ -221,6 +229,7 @@ struct rglSkeleton
     void remove_meta_mesh_without_delete(rglMeta_mesh *mesh);
     void remove_meta_mesh(rglMeta_mesh *mesh);
     rglParticle_system *get_particle_system_by_tag(int const &bone, int const &tag);
+    void attach_anim_channels(int const &channels);
     static void deform_mesh_Imp(rglSkeleton *skel, rglMesh *mesh);
     void deform_mesh(rglMesh *mesh, bool flag);
 };

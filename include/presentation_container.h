@@ -8,12 +8,16 @@
 #include <vector>
 
 #include "basic_game.h"
+#include "../src/rgl/rgl_image_button_widget.h"
 #include "../src/rgl/rgl_image_widget.h"
 #include "../src/rgl/rgl_popup.h"
+#include "../src/rgl/rgl_resource_manager.h"
 #include "../src/rgl/rgl_scrollable_widget.h"
 #include "../src/rgl/rgl_combo_button.h"
 #include "../src/rgl/rgl_simple_button.h"
+#include "../src/rgl/rgl_slider_widget.h"
 #include "../src/rgl/rgl_string.h"
+#include "../src/rgl/rgl_text_box.h"
 #include "../src/rgl/rgl_widget.h"
 
 extern template void std::vector<rglWidget_base *>::emplace_back<rglWidget_base *>(rglWidget_base *&&);
@@ -45,6 +49,158 @@ class Presentation_container
     int add_text_box_simple_object();
     int add_mesh_object(int mesh_id);
     int add_image_button_object(int mesh_id, int highlight_mesh_id);
+
+    // WBRE_EQUIV _ZN22Presentation_container17add_slider_objectEii: identical calls, values and side
+    // effects; the target calls the virtual set_value_f slot through the usual devirtualisation guard
+    // (compare vtable[0x98] to rglWidget_base::set_value_f, then inline store or indirect call), while our
+    // header declares set_value_f non-virtual and GCC inlines the store directly, so only that guard and
+    // the resulting register/block layout differ.
+    int add_slider_object(int a, int b)
+    {
+        rglSlider_widget *widget = new rglSlider_widget();
+        widget->set_position(rglVec2{0.0f, 0.0f});
+        widget->set_raw_mesh(RGL_WIDGET_MESH_0, rgl_rm.get_mesh(rglString("slider_hor"))->create_copy());
+        widget->set_raw_mesh(RGL_WIDGET_MESH_4, rgl_rm.get_mesh(rglString("handle_hor"))->create_copy());
+        widget->calculate_size_from_meshes();
+        widget->set_size(rglVec2{0.25f, widget->layout_size.y});
+
+        float value = (float)a;
+        *(float *)((char *)widget + 0x308) = value;
+        *(float *)((char *)widget + 0x30c) = (float)b;
+        widget->set_value_f(value);
+
+        rglContainer_widget *container = m_40 < 0 ? m_38 : ((rglScrollable_widget *)m_0[m_40])->f_830;
+        typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+        add_child_fn add_child = ((add_child_fn *)(*(void ***)container))[0x1e8 / sizeof(void *)];
+        add_child(container, widget);
+
+        std::vector<rglWidget_base *> &objects = *reinterpret_cast<std::vector<rglWidget_base *> *>(this);
+        rglWidget_base *object = widget;
+        objects.emplace_back(std::move(object));
+        return (int)objects.size() - 1;
+    }
+
+    // WBRE_EQUIV _ZN22Presentation_container22add_fill_slider_objectEii: identical widget construction,
+    // mesh loads/copies, scale_vertices call and values; as with add_slider_object the target reaches the
+    // virtual set_value_f slot through a devirtualisation guard while our non-virtual header setter is
+    // inlined directly, so only that guard/register/block layout differs.
+    int add_fill_slider_object(int a, int b)
+    {
+        rglFill_slider_widget *widget = new rglFill_slider_widget();
+        widget->set_position(rglVec2{0.0f, 0.0f});
+
+        rglVec3 scale;
+        scale.x = 0x1.8ec0fep-2f;
+        scale.y = 1.0f;
+        scale.z = 1.0f;
+        widget->set_raw_mesh(RGL_WIDGET_MESH_0, rgl_rm.get_mesh(rglString("progressbar"))->create_copy());
+        widget->meshes[0]->scale_vertices(scale, false, 1.0f);
+        widget->set_raw_mesh(RGL_WIDGET_MESH_4, rgl_rm.get_mesh(rglString("handle_hor"))->create_copy());
+        *(rglMesh **)((char *)widget + 0x328) = rgl_rm.get_mesh(rglString("progressbar_handle"));
+        *(rglVec3 *)((char *)widget + 0x338) = scale;
+
+        widget->calculate_size_from_meshes();
+        widget->set_size(rglVec2{0.25f, widget->layout_size.y});
+
+        float value = (float)a;
+        *(float *)((char *)widget + 0x308) = value;
+        *(float *)((char *)widget + 0x30c) = (float)b;
+        widget->set_value_f(value);
+
+        rglContainer_widget *container = m_40 < 0 ? m_38 : ((rglScrollable_widget *)m_0[m_40])->f_830;
+        typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+        add_child_fn add_child = ((add_child_fn *)(*(void ***)container))[0x1e8 / sizeof(void *)];
+        add_child(container, widget);
+
+        std::vector<rglWidget_base *> &objects = *reinterpret_cast<std::vector<rglWidget_base *> *>(this);
+        rglWidget_base *object = widget;
+        objects.emplace_back(std::move(object));
+        return (int)objects.size() - 1;
+    }
+
+    // WBRE_EQUIV _ZN22Presentation_container45add_image_button_object_with_tableau_materialEiii: same
+    // calls, values, mesh/material order and side effects (get_mesh_via_copy/get_tableau_material/
+    // set_material twice for the mesh-id path, create_tableau_mesh twice for the negative path, plus the
+    // same set_text_flags devirtualisation); only the inlined constructor's vptr store placement, a few
+    // stack-slot assignments and the resulting register/cold-block layout differ.
+    int add_image_button_object_with_tableau_material(int mesh_id, int a, int b)
+    {
+        rglImage_button_widget *widget = new rglImage_button_widget();
+        widget->set_position(rglVec2{0.0f, 0.0f});
+
+        unsigned int text_flags = (m_1c & 0x8000) ? 0x200 : 0x300;
+        widget->set_text_flags(text_flags);
+
+        if (mesh_id < 0)
+        {
+            widget->set_raw_mesh(RGL_WIDGET_MESH_4, tableau_manager.create_tableau_mesh(a, b));
+            widget->set_raw_mesh((rglWidget_mesh_kind)3, tableau_manager.create_tableau_mesh(a, b));
+        }
+        else
+        {
+            rglMesh *mesh = game_mesh_manager.get_mesh_via_copy(mesh_id);
+            mesh->set_material(tableau_manager.get_tableau_material(a, b));
+            widget->set_raw_mesh(RGL_WIDGET_MESH_4, mesh);
+
+            mesh = game_mesh_manager.get_mesh_via_copy(mesh_id);
+            mesh->set_material(tableau_manager.get_tableau_material(a, b));
+            widget->set_raw_mesh((rglWidget_mesh_kind)3, mesh);
+        }
+        widget->calculate_size_from_meshes();
+
+        rglContainer_widget *container = m_40 < 0 ? m_38 : ((rglScrollable_widget *)m_0[m_40])->f_830;
+        typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+        add_child_fn add_child = ((add_child_fn *)(*(void ***)container))[0x1e8 / sizeof(void *)];
+        add_child(container, widget);
+
+        std::vector<rglWidget_base *> &objects = *reinterpret_cast<std::vector<rglWidget_base *> *>(this);
+        rglWidget_base *object = widget;
+        objects.emplace_back(std::move(object));
+        return (int)objects.size() - 1;
+    }
+
+    // WBRE_EQUIV _ZN22Presentation_container19add_text_box_objectEv: identical widget construction,
+    // position/text-size vectors, the two mesh create_copy + scale_vertices (0.5,0.5,1.0) sequences,
+    // calculate_size_from_meshes and set_text("") calls; only register allocation around the final
+    // add_child argument (target loads rsi earlier) and cold-block placement differ.
+    int add_text_box_object()
+    {
+        rglText_box *widget = new rglText_box();
+        widget->set_position(rglVec2{0.0f, 0.0f});
+        widget->set_text_position(rglVec2{0.0f, 0x1.26e978p-7f});
+        widget->set_text_size(rglVec2{0x1.47ae14p-6f, 0x1.47ae14p-6f});
+
+        widget->set_raw_mesh(RGL_WIDGET_MESH_4, rgl_rm.get_mesh(rglString("party_button"))->create_copy());
+        {
+            rglVec3 scale;
+            scale.x = 0.5f;
+            scale.y = 0.5f;
+            scale.z = 1.0f;
+            widget->meshes[4]->scale_vertices(scale, false, 1.0f);
+        }
+        widget->set_raw_mesh((rglWidget_mesh_kind)3,
+                             rgl_rm.get_mesh(rglString("party_button_down"))->create_copy());
+        {
+            rglVec3 scale;
+            scale.x = 0.5f;
+            scale.y = 0.5f;
+            scale.z = 1.0f;
+            widget->meshes[3]->scale_vertices(scale, false, 1.0f);
+        }
+
+        widget->calculate_size_from_meshes();
+        widget->set_text(rglString(""));
+
+        rglContainer_widget *container = m_40 < 0 ? m_38 : ((rglScrollable_widget *)m_0[m_40])->f_830;
+        typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+        add_child_fn add_child = ((add_child_fn *)(*(void ***)container))[0x1e8 / sizeof(void *)];
+        add_child(container, widget);
+
+        std::vector<rglWidget_base *> &objects = *reinterpret_cast<std::vector<rglWidget_base *> *>(this);
+        rglWidget_base *object = widget;
+        objects.emplace_back(std::move(object));
+        return (int)objects.size() - 1;
+    }
 
     // WBRE_WIP _ZN22Presentation_container37add_mesh_object_with_tableau_materialEiii: identical calls, [demoted seed=0x5e780126cb0d813a: insufficient coverage: only 1/24 target blocks executed]
     // values and side effects (same set_text_flags devirtualised store + update_text, get_mesh_via_copy /

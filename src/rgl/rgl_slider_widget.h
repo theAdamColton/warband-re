@@ -10,6 +10,15 @@
 class rglSlider_widget : public rglWidget_base
 {
   public:
+    rglSlider_widget()
+    {
+        f_314 = 0;
+        f_318 = 0.008f;
+        value_f = 1.0f;
+        f_31c = 0;
+        f_320 = 0;
+    }
+
     virtual int get_type()
     {
         return 2;
@@ -118,6 +127,17 @@ class rglSlider_widget : public rglWidget_base
 class rglFill_slider_widget : public rglSlider_widget
 {
   public:
+    rglFill_slider_widget()
+    {
+        f_330 = true;
+        m_scale.x = 1.0f;
+        m_scale.y = 1.0f;
+        m_scale.z = 1.0f;
+        f_348 = 0xff000000;
+        m_handle_mesh = 0;
+        f_334 = 1.0f;
+    }
+
     virtual int get_type()
     {
         return 3;
@@ -163,10 +183,11 @@ class rglFill_slider_widget : public rglSlider_widget
   private:
     char pad_324[0x328 - 0x324];
     rglMesh *m_handle_mesh; // 0x328
-    char pad_330[0x334 - 0x330];
-    float f_334;        // 0x334
-    rglVec3 m_scale;    // 0x338
-    unsigned int f_348; // 0x348
+    bool f_330;             // 0x330
+    char pad_331[3];        // 0x331
+    float f_334;            // 0x334
+    rglVec3 m_scale;        // 0x338
+    unsigned int f_348;     // 0x348
 };
 
 #endif

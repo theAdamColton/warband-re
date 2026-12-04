@@ -10,6 +10,15 @@
 class rglText_box : public rglButton_base
 {
   public:
+    rglText_box()
+    {
+        f_330 = false;
+        f_328 = false;
+        has_focus = false;
+        f_32a = false;
+        f_32c = 0x1c;
+    }
+
     ~rglText_box()
     {
         if (has_focus)
@@ -88,8 +97,11 @@ class rglText_box : public rglButton_base
     rglTimer focus_timer; // 0x318
     bool f_328;           // 0x328
     bool has_focus;       // 0x329
-    char pad_32a[6];      // 0x32a
+    bool f_32a;           // 0x32a
+    char pad_32b[1];      // 0x32b
+    int f_32c;            // 0x32c
     bool f_330;           // 0x330
+    char pad_331[7];      // 0x331
 };
 
 class rglText_box_simple : public rglText_box

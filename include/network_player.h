@@ -104,6 +104,9 @@ class Network_player
 
     int status; // 0x0000
 
+    // The network diagnostics dump reads the raw packet counters.
+    friend void dump_current_network_state();
+
   private:
     char pad_4[0x4]; // 0x0004
 
@@ -126,8 +129,8 @@ class Network_player
     Owned_ptr field_f318;                          // 0xf318
     char pad_f320[0xf330 - 0xf320];                // 0xf320
     std::vector<Packet_queue_entry> queue[2];      // 0xf330 queue_a, 0xf348 queue_b
-    int field_f360;                                // 0xf360
-    int field_f364;                                // 0xf364
+    unsigned int field_f360;                       // 0xf360 highest received packet id
+    unsigned int field_f364;                       // 0xf364 highest confirmed sent packet id
     Owned_ptr field_f368;                          // 0xf368
     void *field_f370;                              // 0xf370
     char pad_f378[0xf380 - 0xf378];                // 0xf378
@@ -152,9 +155,9 @@ class Network_player
     char pad_f478[0xf488 - 0xf478];                // 0xf478
     Owned_ptr field_f488;                          // 0xf488
     char pad_f490[0xf4a0 - 0xf490];                // 0xf490
-    std::vector<Network_player_record> field_f4a0; // 0xf4a0
-    Owned_ptr field_f4b8;                          // 0xf4b8
-    char pad_f4c0[0xf4e0 - 0xf4c0];                // 0xf4c0
+    std::vector<Network_player_record> field_f4a0; // 0xf4a0 received buffers
+    std::vector<unsigned int> stalled_packet_ids;  // 0xf4b8
+    char pad_f4d0[0xf4e0 - 0xf4d0];                // 0xf4d0
     unsigned long long field_f4e0;                 // 0xf4e0
     char pad_f4e8[0xf508 - 0xf4e8];                // 0xf4e8
     void *field_f508;                              // 0xf508

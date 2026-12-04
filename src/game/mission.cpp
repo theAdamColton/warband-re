@@ -19,6 +19,8 @@ class Network_buffer
   public:
     void append_vec3(rglVec3 const &v, int const &bits, float const &scale, float const &offset);
     void append_int(int const &value, int const &bits, int const &offset);
+    rglVec3 read_vec3(int const &bits, float const &scale, float const &offset);
+    int read_int(int const &bits, int const &offset);
 
     int f0_;
     int capacity_bits_;
@@ -32,6 +34,8 @@ class Network_buffer
 
 extern void append_bits_from_uint32_to_buffer(unsigned int *buffer, int &pos, unsigned int const &value,
                                               unsigned int const &bits);
+extern void read_bits_from_buffer_to_uint32(unsigned int const *buffer, int &pos, unsigned int &value,
+                                            int const &bits, int const &sign_bits);
 
 static __attribute__((noinline)) void network_buffer_ensure_capacity(Network_buffer &buffer,
                                                                      int const &needed)
@@ -66,6 +70,8 @@ static int const missile_direction_bits = 9;
 static float const missile_direction_scale = -1.01f;
 static float const missile_direction_offset = 0.005f;
 static int const missile_ten_bits = 10;
+static int const missile_twelve_bits = 12;
+static float const missile_speed_scale = 0.05f;
 static int const missile_minus_one = -1;
 static int const missile_thirty_two_bits = 32;
 static int const missile_zero_offset = 0;
@@ -102,6 +108,40 @@ void Mission::multiplayer_callback_write_missile_to_buffer(int missile_no, Netwo
     buffer.append_int(missile.f_204c, missile_thirty_two_bits, missile_zero_offset);
     buffer.append_int(missile.item_id, network_manager.item_bits, missile_minus_one);
     buffer.append_int(missile.f_2054, missile_thirty_two_bits, missile_zero_offset);
+}
+
+// WBRE_EQUIV _ZN7Mission47multiplayer_callback_create_missile_from_bufferEiR14Network_bufferRKbS3_: the bound check folds write_bit + 12 <= num_bits into write_bit + 11 < num_bits (constant and branch polarity) and GCC lays the speed block out cold; identical logic
+void Mission::multiplayer_callback_create_missile_from_buffer(int param_1, Network_buffer &buffer,
+                                                              bool const &param_3, bool const &param_4)
+{
+    rglVec3 position =
+        buffer.read_vec3(missile_position_bits, missile_position_scale, missile_position_offset);
+    rglVec3 direction =
+        buffer.read_vec3(missile_direction_bits, missile_direction_scale, missile_direction_offset);
+    unsigned int value = 0;
+    float speed = 0.0f;
+    int next_bit = buffer.write_bit_ + 12;
+    if (next_bit <= buffer.num_bits_)
+    {
+        int sign_bits = 0;
+        read_bits_from_buffer_to_uint32((unsigned int const *)buffer.ptr_, buffer.write_bit_, value,
+                                        missile_twelve_bits, sign_bits);
+        speed += (float)value * missile_speed_scale;
+    }
+    rglVec3 scaled = direction * speed;
+    float length = scaled.normalize();
+    int field = buffer.read_int(missile_ten_bits, missile_minus_one);
+    Item item1;
+    item1.item_id = buffer.read_int(network_manager.item_bits, missile_minus_one);
+    item1.cur_ammo = buffer.read_int(missile_thirty_two_bits, missile_zero_offset);
+    Item item2;
+    item2.item_id = buffer.read_int(network_manager.item_bits, missile_minus_one);
+    item2.cur_ammo = buffer.read_int(missile_thirty_two_bits, missile_zero_offset);
+    if (param_3)
+    {
+        bool flag = false;
+        add_missile_aux(flag, position, scaled, direction, item1, item2, field, length, param_1);
+    }
 }
 
 // An agent counts as an enemy of a missing one.

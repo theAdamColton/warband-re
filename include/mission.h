@@ -402,6 +402,9 @@ class Mission
     bool check_attack_crush_trough_block(const int &victim_no, const int &attacker_no, const Item &item,
                                          Missile *missile, Blow &blow, Attack_rec &attack);
     void multiplayer_callback_write_missile_to_buffer(int missile_no, Network_buffer &buffer);
+    void multiplayer_callback_create_missile_from_buffer(int, Network_buffer &, bool const &, bool const &);
+    void add_missile_aux(bool const &, rglVec3 const &, rglVec3 const &, rglVec3 const &, Item const &,
+                         Item const &, int, float, int);
 
     bool is_enemy(const int &a, const int &b) const;
     int get_hold_fire_order_from_group_class(const int &team_no, const int &group_class);

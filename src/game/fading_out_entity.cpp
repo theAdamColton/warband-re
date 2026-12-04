@@ -21,3 +21,5 @@ void Fading_out_entity::set_entity(rglStrategic_entity *e, bool clear_owner)
         e->owner_type = 0;
     e->set_shadow(0);
 }
+// WBRE_EQUIV _ZN16rglStable_vectorI17Fading_out_entityE7add_newEv: identical state changes; our GCC keeps std::vector<Fading_out_entity*>::_M_emplace_back_aux out of line (the target inlines that block) and guards the chunk element stores with null checks once the chunk pointer is spilled
+template int rglStable_vector<Fading_out_entity>::add_new();

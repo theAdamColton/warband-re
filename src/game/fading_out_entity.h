@@ -7,6 +7,8 @@
 
 #include <cstddef>
 
+template <class T> class rglStable_vector;
+
 extern unsigned long rgl_cur_msec[5];
 
 class rglStrategic_entity;
@@ -21,12 +23,27 @@ class Fading_out_entity
         f_35 = 1;
         f_28 = rgl_cur_msec[timer_type];
     }
+
+    Fading_out_entity()
+    {
+        timer_type = 2;
+        f_28 = rgl_cur_msec[2];
+        f_30 = 3.0f;
+        f_34 = 1;
+        f_35 = 1;
+    }
     void remove_from_scene();
     void set_entity(rglStrategic_entity *e, bool clear_owner);
 
+  public:
+    friend class rglStable_vector<Fading_out_entity>;
+
+  public:
+    int valid; // 0x0008 slot in use (rglStable_vector)
+    int no;    // 0x000c id in the fading out vector
+
   private:
-    char pad_08[8];              // 0x08
-    char pad_10[8];              // 0x10
+    int f_10;                    // 0x0010 counter handed out by rglStable_vector::add_new
     rglStrategic_entity *entity; // 0x18
     int timer_type;              // 0x20
     char pad_24[4];              // 0x24

@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <new>
 #include <vector>
 
 void rgl_error(const char *fmt, ...);
@@ -22,6 +23,9 @@ template <> struct rgl_chunk_traits<Agent>
 {
     static const int header_size = 16;
 };
+
+// Elements per chunk of a rglStable_vector.
+static const int rgl_chunk_size = 16;
 
 // Deletes every non-null element of a vector of owned pointers and nulls the
 // slot (the vector keeps its size). Always inlined into its users.
@@ -62,6 +66,40 @@ template <class T> class rglStable_vector
 
     // Advance id to the next slot in use (or to num when there is none).
     void next(int &id);
+
+    // Id of a slot to fill: reuses a freed id when the vector has one, else
+    // allocates a fresh chunk and takes the ids it just freed for recycling.
+    // The slot is marked in use and its own constructor runs on it.
+    int add_new()
+    {
+        if (free_ids.size() == 0)
+        {
+            char *mem = new char[rgl_chunk_traits<T>::header_size + rgl_chunk_size * sizeof(T)];
+            *(int64_t *)mem = rgl_chunk_size;
+            T *chunk = (T *)(mem + rgl_chunk_traits<T>::header_size);
+            new ((void *)chunk) T[rgl_chunk_size];
+            chunks.push_back(chunk);
+            T *e = chunk;
+            for (int i = 0; i < rgl_chunk_size; i++, e++)
+            {
+                e->valid = 0;
+                e->no = num_allocated + i;
+                free_ids.push_back(num_allocated + i);
+            }
+            num_allocated += rgl_chunk_size;
+        }
+        int id = free_ids.back();
+        free_ids.pop_back();
+        T &slot = (*this)[id];
+        int &counter = *(int *)((char *)this + 0x3c);
+        slot.f_10 = counter;
+        counter++;
+        slot.valid = 1;
+        if (num <= id)
+            num = id + 1;
+        slot._rgl_construct_obj();
+        return id;
+    }
 
     // Id of the first slot in use (num when there is none).
     int first()

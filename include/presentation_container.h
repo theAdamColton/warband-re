@@ -94,6 +94,50 @@ class Presentation_container
         }
     }
 
+    // WBRE_EQUIV _ZN22Presentation_container19set_object_positionEiRK7rglVec2: same operations and calls;
+    // GCC lays the horizontal-offset 3-way branch out on the opposite arm than the target and its
+    // PIC build compares the update_children vtable slot through the GOT where the target used a
+    // direct absolute function address; only branch placement and that guard relocation differ.
+    void set_object_position(int index, rglVec2 const &p)
+    {
+        if (m_0[index]->get_type() == 8)
+        {
+            rglContainer_widget *widget = (rglContainer_widget *)m_0[index];
+            widget->local_position = p;
+            if (widget->parent != 0)
+                widget->parent->update_child(widget);
+            else
+                widget->position = widget->local_position;
+            widget->update_children();
+            ((rglScrollable_widget *)widget)->do_updates_for_size_change();
+            return;
+        }
+
+        int flags = *(int *)((char *)m_0[index] + 0x2dc);
+        float offset_x;
+        if (flags & 0x10)
+            offset_x = 0.5f * m_0[index]->layout_size.x;
+        else
+        {
+            offset_x = 0.0f;
+            if (flags & 8)
+                offset_x = m_0[index]->layout_size.x;
+        }
+
+        float offset_y = 0.0f;
+        if (flags & 0x1000)
+            offset_y = 0.5f * m_0[index]->layout_size.y;
+
+        rglVec2 pos;
+        pos.y = p.y - offset_y;
+        pos.x = p.x - offset_x;
+        m_0[index]->set_position(pos);
+        m_0[index]->update_text();
+
+        if (m_0[index]->parent->parent->get_type() == 8)
+            ((rglScrollable_widget *)m_0[index]->parent->parent)->do_updates_for_size_change();
+    }
+
     void set_object_value(int index, int value)
     {
         if (m_0[index]->get_type() == 2 || m_0[index]->get_type() == 3)

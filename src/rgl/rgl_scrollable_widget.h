@@ -44,6 +44,7 @@ class rglScrollable_widget : public rglContainer_widget
 
     void presentation_set_alpha(unsigned int alpha);
     void update_sliders();
+    void do_updates_for_size_change();
 
   public:
     char pad_3cc[0x818 - 0x3cc];

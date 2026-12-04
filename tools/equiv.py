@@ -2242,7 +2242,7 @@ def audit_repo(
                                 "problem": prob,
                             }
                         )
-                        if demote and res.status == "DIFF" and demote_equiv_marker(p, sym, res.seed_base, prob):
+                        if demote and res.status in ("DIFF", "ERROR") and demote_equiv_marker(p, sym, res.seed_base, prob):
                             record_regression_seed(sym, res.seed_base, seeds_path)
                             demoted.append(sym)
     finally:

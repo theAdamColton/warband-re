@@ -32,6 +32,7 @@ import sys
 import time
 from pathlib import Path
 
+import equiv as equiv_mod
 import wbre_config
 
 ROOT = wbre_config.ROOT
@@ -108,7 +109,19 @@ def gate(log: list[str], base: str | None) -> tuple[bool, set[str], set[str]]:
     out = Q / "gate.json"
     out.unlink(missing_ok=True)
     jobs = os.environ.get("WBRE_JOBS", "6")
-    cmd = ["uv", "run", "-q", "tools/gate.py", "-j", jobs, "--json", str(out), *(["--base", base] if base else [])]
+    cmd = [
+        "uv",
+        "run",
+        "-q",
+        "tools/gate.py",
+        "-j",
+        jobs,
+        "--equiv-trials",
+        "3",
+        "--json",
+        str(out),
+        *(["--base", base] if base else []),
+    ]
     r = subprocess.run(cmd, cwd=WT, capture_output=True, text=True, check=False, env=_wt_env())
     log += [f"$ {' '.join(cmd[3:5])}{' --base ' + base[:12] if base else ''}  (exit {r.returncode})"]
     log += [r.stdout.rstrip(), r.stderr.rstrip()]
@@ -230,6 +243,72 @@ def audit_equiv(st: dict, max_seconds: float = 10.0) -> None:
     else:
         print("equiv audit: fast-forward blocked by host checkout edits; will retry next merge", flush=True)
         checkout(master)
+
+
+_GATE_EQUIV_FAIL = re.compile(
+    r"^FAIL ([^:\s]+): (DIFF|ERROR) (\S+) @ 0x[0-9a-f]+ .*?seed=(0x[0-9a-f]+)",
+    re.MULTILINE,
+)
+
+
+def demote_master_flakes(st: dict, gate_log: list[str], touched: set[str]) -> bool:
+    """If gate failed on pre-existing master WBRE_EQUIV symbol(s) in untouched files, demote them on master."""
+    master = st["master"]
+    master_equiv = set(st.get("master_equiv", []))
+    text = "\n".join(gate_log)
+    flakes: dict[str, tuple[str, int, str]] = {}
+    lines = text.splitlines()
+    for idx, line in enumerate(lines):
+        m = _GATE_EQUIV_FAIL.match(line)
+        if not m:
+            continue
+        rel_path, status, sym, seed_hex = m.groups()
+        if sym not in master_equiv or rel_path in touched:
+            continue
+        detail = status
+        if idx + 1 < len(lines) and lines[idx + 1].lstrip().startswith("problem:"):
+            detail = lines[idx + 1].split("problem:", 1)[1].strip()
+        flakes[sym] = (rel_path, int(seed_hex, 16), detail)
+    if not flakes:
+        return False
+
+    checkout(master)
+    seeds_path = WT / "config" / "equiv_seeds.json"
+    demoted: list[str] = []
+    for sym, (rel_path, seed_val, detail) in sorted(flakes.items()):
+        p = WT / rel_path
+        if p.exists() and equiv_mod.demote_equiv_marker(p, sym, seed_val, detail):
+            equiv_mod.record_regression_seed(sym, seed_val, seeds_path)
+            demoted.append(sym)
+    if not demoted:
+        return False
+
+    print(f"master flake: demoting {len(demoted)} flaky WBRE_EQUIV: {', '.join(demoted)}", flush=True)
+    log: list[str] = []
+    ok, funcs, equiv = gate(log, master)
+    lost = sorted(set(st["master_funcs"]) - funcs)
+    if not ok or lost:
+        print(f"master flake: demotion aborted (ok={ok}, lost={lost})", flush=True)
+        checkout(master)
+        return False
+    git("add", "--", "src", "include", "config/equiv_seeds.json", cwd=WT)
+    summary = ", ".join(demoted[:3]) + (f" (+{len(demoted) - 3})" if len(demoted) > 3 else "")
+    subprocess.run(
+        ["git", "commit", "-q", "-m", f"equiv: demote flaky master WBRE_EQUIV ({summary})"],
+        cwd=WT,
+        check=True,
+        env={**os.environ, **IDENT},
+    )
+    demote_sha = git("rev-parse", "HEAD", cwd=WT)
+    if fast_forward(demote_sha, master):
+        st["master"] = demote_sha
+        st["master_funcs"] = sorted(funcs)
+        st["master_equiv"] = sorted(equiv)
+        print(f"master flake: committed demotion as {demote_sha[:12]}; will retry PR(s)", flush=True)
+        return True
+    print("master flake: fast-forward blocked by host checkout edits", flush=True)
+    checkout(master)
+    return False
 
 
 def resolve_conflict(
@@ -431,7 +510,12 @@ def process_batch(
         audit_equiv(st)
         return
 
-    # Failure path: if single PR, reject it; if batch > 1, bisect cleanly.
+    # Failure path: first check if an untouched master WBRE_EQUIV symbol flaked; if so, demote it and retry.
+    touched = set(git("diff", "--name-only", f"{master}..{cand}", cwd=WT).splitlines())
+    if not ok and demote_master_flakes(st, gate_log, touched):
+        return
+
+    # Otherwise: if single PR, reject it; if batch > 1, bisect cleanly.
     if len(applied) == 1:
         name, head, log = applied[0]
         reason = (

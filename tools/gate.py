@@ -143,6 +143,7 @@ def check_file(
     tgt: compare.Target,
     units: dict[int, dict],
     syms: equiv.SymIndex | None = None,
+    equiv_trials: int = 5,
 ) -> dict:
     """{"ok", "funcs": MATCH symbols, "equiv": verified EQUIV symbols, "wip": WIP symbols,
     "lines": per-function status, "error"}."""
@@ -205,7 +206,7 @@ def check_file(
                     else:
                         if syms is None:
                             syms = equiv.SymIndex(tgt, wbre_config.DATA)
-                        eq_res = equiv.check_equiv(fn, tgt, *loc, syms=syms, trials=3)
+                        eq_res = equiv.check_equiv(fn, tgt, *loc, syms=syms, trials=equiv_trials)
                         if eq_res.status == "EQUIV":
                             equiv_funcs.append(n)
                             tb_c, tb_n = eq_res.target_blocks
@@ -262,6 +263,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--base", help="only clang-format files changed since this rev")
     ap.add_argument("--fix", action="store_true", help="clang-format -i the checked files first")
     ap.add_argument("--json", type=Path)
+    ap.add_argument(
+        "--equiv-trials",
+        type=int,
+        default=5,
+        help="random-seed trials per WBRE_EQUIV function (default: 5)",
+    )
     default_jobs = int(os.environ.get("WBRE_JOBS", "0") or 0) or (
         min(4, os.cpu_count() or 4) if os.environ.get("SANDBOX") else (os.cpu_count() or 4)
     )
@@ -318,7 +325,7 @@ def main(argv: list[str] | None = None) -> int:
         CACHE.mkdir(parents=True, exist_ok=True)
         with ThreadPoolExecutor(a.jobs) as ex:
             for (_src, _flags, key), res in zip(
-                todo, ex.map(lambda j: check_file(*j, tgt, units, syms), todo), strict=True
+                todo, ex.map(lambda j: check_file(*j, tgt, units, syms, a.equiv_trials), todo), strict=True
             ):
                 results[key] = res
                 if res["ok"]:

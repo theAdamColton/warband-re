@@ -249,12 +249,20 @@ def changed_cxx_files(merge_base: str) -> list[str]:
 
 def run_changed_gate(
     merge_base: str, fix: bool = True
-) -> tuple[bool, set[str], set[str], set[str], str]:
-    """Fast worker-side gate on only the files modified/added since merge_base."""
+) -> tuple[bool, set[str], set[str], set[str], str, bool]:
+    """Hybrid worker-side gate: touched-files only for .cpp edits, full gate if any header changed.
+
+    Returns (ok, funcs, equiv, wip, output, is_full).
+    """
     files = changed_cxx_files(merge_base)
     if not files:
-        return True, set(), set(), set(), ""
-    return run_full_gate(fix=fix, files=files)
+        return True, set(), set(), set(), "", False
+    touched_header = any(Path(f).suffix not in {".c", ".cc", ".cpp", ".cxx"} for f in files)
+    if touched_header:
+        ok, funcs, eq, wip, out = run_full_gate(fix=fix)
+        return ok, funcs, eq, wip, out, True
+    ok, funcs, eq, wip, out = run_full_gate(fix=fix, files=files)
+    return ok, funcs, eq, wip, out, False
 
 
 def load_master_snapshot() -> tuple[bool, set[str], set[str], set[str], str]:
@@ -603,9 +611,10 @@ def recover_last_clean_checkpoint(
         if step > 0:
             sh(["git", "reset", "--hard", "HEAD~1"])
             sh(["git", "clean", "-fd", "--", "src", "include"])
-        ok, new_f, new_eq, _, err = run_changed_gate(merge_base, fix=True)
+        ok, new_f, new_eq, _, err, is_full = run_changed_gate(merge_base, fix=True)
         has_progress = bool(new_f - base_funcs) or (allow_equiv and bool(new_eq - base_equiv))
-        if ok and has_progress:
+        regs = gate_regressions(base_funcs, base_equiv, new_f, new_eq) if is_full else set()
+        if ok and has_progress and not regs:
             n_m = len(new_f - base_funcs)
             n_e = len(new_eq - base_equiv)
             log(
@@ -896,19 +905,22 @@ def main(argv: list[str] | None = None) -> int:
             added = int(m_plus.group(1)) if m_plus else 0
             log(f"  MERGED (by pi): {pre_msg}")
         else:
-            # Verify only changed files locally (with --fix); mergeq handles full transitive gate.
+            # Hybrid gate: .cpp-only checks touched files (~2s); header edits run full gate once
+            # so cross-file regressions trigger auto-salvage before submitting.
             merge_base = sh(["git", "merge-base", "origin/master", "HEAD"]).stdout.strip()
-            g_ok, new_funcs, new_equiv, _, g_err = run_changed_gate(merge_base, fix=True)
+            g_ok, new_funcs, new_equiv, _, g_err, is_full = run_changed_gate(merge_base, fix=True)
             new_matches = new_funcs - base_funcs
             new_equivs = new_equiv - base_equiv
             has_progress = bool(new_matches) or (a.allow_equiv and bool(new_equivs))
-            regressions: set[str] = set()
+            regressions = (
+                gate_regressions(base_funcs, base_equiv, new_funcs, new_equiv) if is_full else set()
+            )
             ckpt_count = int(sh(["git", "rev-list", "--count", f"{merge_base}..HEAD"]).stdout.strip() or "0")
 
             # Fast path on timeout: if pi already checkpointed clean commits and dirty work
             # has no visible new progress (e.g. broke compile on next function), immediately
             # roll back dirty edits to the last clean checkpoint instead of discarding everything.
-            if not g_ok and timed_out and ckpt_count > 0 and not has_progress:
+            if (not g_ok or regressions) and timed_out and ckpt_count > 0 and not has_progress:
                 rec = recover_last_clean_checkpoint(
                     merge_base, base_funcs, base_equiv, allow_equiv=a.allow_equiv
                 )
@@ -917,6 +929,7 @@ def main(argv: list[str] | None = None) -> int:
                     new_matches = new_funcs - base_funcs
                     new_equivs = new_equiv - base_equiv
                     has_progress = bool(new_matches) or (a.allow_equiv and bool(new_equivs))
+                    regressions = set()
 
             # 1-shot auto-salvage: if gate failed (or regressed), resume once to drop ONLY the
             # broken/incomplete edits when we have evidence of completed work:
@@ -998,14 +1011,17 @@ def main(argv: list[str] | None = None) -> int:
                     )
                 except subprocess.TimeoutExpired:
                     log(f"  salvage timed out after {min(120, a.timeout)}s")
-                g_ok, new_funcs, new_equiv, _, g_err = run_changed_gate(merge_base, fix=True)
+                g_ok, new_funcs, new_equiv, _, g_err, is_full = run_changed_gate(merge_base, fix=True)
                 new_matches = new_funcs - base_funcs
                 new_equivs = new_equiv - base_equiv
                 has_progress = bool(new_matches) or (a.allow_equiv and bool(new_equivs))
+                regressions = (
+                    gate_regressions(base_funcs, base_equiv, new_funcs, new_equiv) if is_full else set()
+                )
 
             # Final safety net: if gate still fails after salvage (or salvage didn't run),
             # fall back to the last clean checkpoint commit if pi made any.
-            if not g_ok and ckpt_count > 0:
+            if (not g_ok or regressions) and ckpt_count > 0:
                 rec = recover_last_clean_checkpoint(
                     merge_base, base_funcs, base_equiv, allow_equiv=a.allow_equiv
                 )
@@ -1014,6 +1030,7 @@ def main(argv: list[str] | None = None) -> int:
                     new_matches = new_funcs - base_funcs
                     new_equivs = new_equiv - base_equiv
                     has_progress = bool(new_matches) or (a.allow_equiv and bool(new_equivs))
+                    regressions = set()
 
             if g_ok and has_progress and not regressions:
                 if new_matches and a.allow_equiv and new_equivs:

@@ -29,4 +29,18 @@ inline rglWidget_base *create_simple_text(rglContainer_widget *parent, const rgl
     return widget;
 }
 
+extern rglWidget_base *create_new_button(rglContainer_widget *, const rglString &, float, float, float,
+                                         const rglString &, const rglString &, float, float, float);
+
+// WBRE_EQUIV _Z20create_longer_buttonP19rglContainer_widgetRK9rglStringfff: GCC 5.4 picks a different
+// register allocation (r12/r13 + cached leas vs rbp/rbx + rematerialised leas), swaps the two string
+// stack slots, and reschedules the argument setup; the logic is identical to the original.
+inline rglWidget_base *create_longer_button(rglContainer_widget *parent, const rglString &text, float a,
+                                            float b, float c)
+{
+    rglString down("longer_button_down");
+    rglString up("longer_button");
+    return create_new_button(parent, text, a, b, c, up, down, 9.7f, 0.072f, 0.085f);
+}
+
 #endif

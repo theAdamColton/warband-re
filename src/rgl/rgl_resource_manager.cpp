@@ -440,6 +440,79 @@ rglMesh *rglResource_manager::search_mesh(rglString const &name)
     return found;
 }
 
+// WBRE_EQUIV _ZN19rglResource_manager27get_mesh_and_lods_with_nameERK9rglString: pointer-based loop with recomputed begin/end, different register assignment and inlined vector grow path; semantics identical
+std::vector<rglMesh *> rglResource_manager::get_mesh_and_lods_with_name(rglString const &name)
+{
+    rglString key(name);
+    if (module_ini_options.m_at_0x240)
+        key.convert_to_lowercase();
+    std::vector<rglMesh *> result;
+    int length = key.length;
+    if (length < 2)
+    {
+        rgl_warning("Incorrect base name: %s", key.char_p());
+        return result;
+    }
+    char c0 = key[0];
+    char c1 = key[1];
+    int index = get_first_mesh_index_in_order(c0);
+    if ((size_t)index >= m_at_0x58.size())
+        return result;
+    bool found = false;
+    for (; (size_t)index < m_at_0x58.size(); ++index)
+    {
+        rglMesh *mesh = static_cast<rglMesh *>(m_at_0x58[index]);
+        if (mesh->m_name[0] != c0)
+            return result;
+        if (mesh->m_name[1] != c1)
+        {
+            if (found)
+                return result;
+            continue;
+        }
+        if (!mesh->m_name.begins_with(key))
+        {
+            if (found)
+                return result;
+            continue;
+        }
+        if (mesh->m_name.length == length)
+        {
+            result.push_back(mesh);
+            found = true;
+            continue;
+        }
+        if (mesh->m_name[length] != '.')
+        {
+            found = true;
+            continue;
+        }
+        if (length + 4 >= mesh->m_name.length)
+        {
+            found = true;
+            continue;
+        }
+        if (mesh->m_name[length + 1] != 'l' && mesh->m_name[length + 1] != 'L')
+        {
+            found = true;
+            continue;
+        }
+        if (mesh->m_name[length + 2] != 'o' && mesh->m_name[length + 2] != 'O')
+        {
+            found = true;
+            continue;
+        }
+        if (mesh->m_name[length + 3] != 'd' && mesh->m_name[length + 3] != 'D')
+        {
+            found = true;
+            continue;
+        }
+        result.push_back(mesh);
+        found = true;
+    }
+    return result;
+}
+
 rglMesh *rglResource_manager::get_mesh(rglString const &name)
 {
     rglMesh *mesh = search_mesh(name);

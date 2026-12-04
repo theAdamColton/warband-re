@@ -87,6 +87,7 @@ class rglResource_manager
     rglMaterial *get_material_for_mesh(rglString const &material_name, rglString const &mesh_name);
     rglMesh *search_mesh(rglString const &name);
     rglMesh *get_mesh(rglString const &name);
+    std::vector<rglMesh *> get_mesh_and_lods_with_name(rglString const &name);
 
     rglMaterial *get_default_material()
     {

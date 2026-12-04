@@ -5,6 +5,7 @@
 #define WBRE_RGL_GRAPHICS_CONTEXT_H
 
 #include "rgl_gl_common.h"
+#include "rgl_io.h"
 
 // Current depth/stencil state (the global cache the renderer compares against).
 struct rglDepth_stencil_state
@@ -21,6 +22,7 @@ class rglGraphics_context
     ~rglGraphics_context();
 
     void initialize();
+    void initialize_Imp();
     void terminate();
 
     // Deferred resource-deletion queue entry points (bodies in
@@ -54,15 +56,17 @@ class rglGraphics_context
     int m_e0; // 0xe0
 
   private:
-    char pad_e4[0x100 - 0xe4]; // 0xe4
+    char pad_e4[0xf8 - 0xe4]; // 0xe4
+
+  public:
+    int m_at_0xf8; // 0xf8
+
+  private:
+    char pad_fc[0x100 - 0xfc]; // 0xfc
 
   public:
     unsigned int m_at_0x100; // 0x100 default framebuffer handle
-
-  private:
-    char pad_104[0x108 - 0x104]; // 0x104
-
-  public:
+    unsigned int m_at_0x104; // 0x104 depth/stencil renderbuffer handle
     unsigned int m_at_0x108; // 0x108 quad VBO handle
 
   private:
@@ -89,6 +93,78 @@ class rglGraphics_context
     char pad_d_[0x260];                   // 0x2b0
     float m_alpha_ref;                    // 0x510
 };
+
+inline void rglGraphics_context::initialize_Imp()
+{
+    int flags = (rgl_config.m_at_0xbc == 0 ? 0x1001 : 0) + 6;
+
+    if (SDL_Init(0x7231) < 0)
+        rgl_log << "SDL initialization failed: " << SDL_GetError() << " \n";
+
+    if (rgl_config.m_at_0xf4 < 1)
+    {
+        if (rgl_config.m_at_0xbc != 0)
+        {
+            rgl_config.m_at_0xf4 = 0x500;
+            rgl_config.m_at_0xf8 = 0x2d0;
+        }
+        else
+        {
+            SDL_Rect rect;
+            SDL_GetDisplayBounds(0, &rect);
+            rgl_config.m_at_0xf4 = rect.w;
+            rgl_config.m_at_0xf8 = rect.h;
+        }
+    }
+    if (rgl_config.m_at_0xbc == 0)
+    {
+        SDL_Rect rect;
+        SDL_GetDisplayBounds(0, &rect);
+        rgl_config.m_at_0xf4 = rect.w;
+        rgl_config.m_at_0xf8 = rect.h;
+    }
+
+    int width = rgl_config.m_at_0xf4;
+    int height = rgl_config.m_at_0xf8;
+    main_window = SDL_CreateWindow("Mount&Blade Warband", 0x2fff0000, 0x2fff0000, width, height, flags);
+
+    SDL_GL_SetAttribute(0x15, 2); // core profile
+    SDL_GL_SetAttribute(0x11, 2); // major version
+    SDL_GL_SetAttribute(0x12, 1); // minor version
+    SDL_GL_SetAttribute(5, 1);    // double buffer
+    SDL_GL_SetAttribute(6, 0x18); // depth size
+    if (rgl_config.m_at_0x100 > 0)
+    {
+        SDL_GL_SetAttribute(0xd, 1); // multisample buffers
+        SDL_GL_SetAttribute(0xe, rgl_config.m_at_0x100);
+    }
+    if (rgl_config.m_at_0x10c)
+        SDL_GL_SetSwapInterval(1);
+    else
+        SDL_GL_SetSwapInterval(0);
+
+    main_context = SDL_GL_CreateContext(main_window);
+    SDL_GL_MakeCurrent(main_window, main_context);
+
+    glewExperimental = 1;
+    int err = glewInit();
+    if (err != 0)
+        rgl_log << "GLEW initialization failed: " << (glewGetErrorString(err) != 0) << "\n";
+
+    // Unit quad in clip space, uploaded as a static vertex buffer.
+    float quad[12] = {-1.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f, -1.0f, 0.0f, -1.0f, -1.0f, 0.0f};
+    __glewGenBuffers(1, &m_at_0x108);
+    __glewBindBuffer(0x8892, m_at_0x108);
+    __glewBufferData(0x8892, 0x30, quad, 0x88e4);
+
+    __glewGenFramebuffers(1, &m_at_0x100);
+    __glewGenRenderbuffers(1, &m_at_0x104);
+    __glewBindRenderbuffer(0x8d41, m_at_0x104);
+    __glewRenderbufferStorage(0x8d41, 0x81a6, rgl_config.m_at_0xf4, rgl_config.m_at_0xf8);
+    __glewBindRenderbuffer(0x8d41, 0);
+
+    m_at_0xf8 = 0;
+}
 
 inline rglGraphics_context::~rglGraphics_context()
 {

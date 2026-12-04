@@ -23,6 +23,12 @@ extern void (*__glewGetProgramiv)(unsigned int, unsigned int, int *);
 extern void (*__glewGetShaderInfoLog)(unsigned int, int, int *, char *);
 extern void (*__glewGetProgramInfoLog)(unsigned int, int, int *, char *);
 extern void (*__glewBindBuffer)(unsigned int, unsigned int);
+extern void (*__glewBufferData)(unsigned int, int, const void *, unsigned int);
+extern void (*__glewGenBuffers)(int, unsigned int *);
+extern void (*__glewGenFramebuffers)(int, unsigned int *);
+extern void (*__glewGenRenderbuffers)(int, unsigned int *);
+extern void (*__glewBindRenderbuffer)(unsigned int, unsigned int);
+extern void (*__glewRenderbufferStorage)(unsigned int, unsigned int, int, int);
 extern void (*__glewBlendEquation)(unsigned int);
 extern void (*__glewBlendFunc)(unsigned int, unsigned int);
 extern void (*__glewBindFramebuffer)(unsigned int, unsigned int);
@@ -47,6 +53,37 @@ extern "C"
     void glDeleteRenderbuffers(unsigned int n, const unsigned int *);
     void glDeleteShader(unsigned int shader);
     void glDeleteProgram(unsigned int program);
+}
+
+// SDL types and entry points used by the GL context bring-up.
+struct SDL_Window;
+typedef void *SDL_GLContext;
+struct SDL_Rect
+{
+    int x;
+    int y;
+    int w;
+    int h;
+};
+
+// GLEW entry points used by the GL context bring-up.
+extern int glewInit();
+extern const char *glewGetErrorString(int);
+extern "C" unsigned char glewExperimental;
+
+extern SDL_Window *main_window;
+extern SDL_GLContext main_context;
+
+extern "C"
+{
+    int SDL_Init(unsigned int flags);
+    const char *SDL_GetError();
+    int SDL_GetDisplayBounds(int display_index, SDL_Rect *rect);
+    SDL_Window *SDL_CreateWindow(const char *title, int x, int y, int w, int h, unsigned int flags);
+    SDL_GLContext SDL_GL_CreateContext(SDL_Window *window);
+    int SDL_GL_MakeCurrent(SDL_Window *window, SDL_GLContext context);
+    int SDL_GL_SetAttribute(int attr, int value);
+    int SDL_GL_SetSwapInterval(int interval);
 }
 
 // Case-insensitive fopen (engine wrapper).

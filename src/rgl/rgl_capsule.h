@@ -30,6 +30,25 @@ class rglCapsule : public rglBody_part
         return "capsule";
     }
     virtual void refresh_min_max() {}
+    // Recomputes the local segment ends from the body's world frame.
+    // WBRE_EQUIV _ZN10rglCapsule9set_frameERK15rglMatrix_frame: the inlined frame transform is
+    // re-scheduled (coefficient loads hoisted, packed 16-byte stores) but computes the same values.
+    virtual void set_frame(const rglMatrix_frame &frame)
+    {
+        rglVec3 a, b;
+        a.x = frame.rot_s.x * world_a.x + frame.rot_f.x * world_a.y + frame.rot_u.x * world_a.z + frame.o.x;
+        a.y = frame.rot_s.y * world_a.x + frame.rot_f.y * world_a.y + frame.rot_u.y * world_a.z + frame.o.y;
+        a.z = frame.rot_s.z * world_a.x + frame.rot_f.z * world_a.y + frame.rot_u.z * world_a.z + frame.o.z;
+        b.x = frame.rot_s.x * world_b.x + frame.rot_f.x * world_b.y + frame.rot_u.x * world_b.z + frame.o.x;
+        b.y = frame.rot_s.y * world_b.x + frame.rot_f.y * world_b.y + frame.rot_u.y * world_b.z + frame.o.y;
+        b.z = frame.rot_s.z * world_b.x + frame.rot_f.z * world_b.y + frame.rot_u.z * world_b.z + frame.o.z;
+        a.w = 0.0f;
+        b.w = 0.0f;
+        local_a = a;
+        local_b = b;
+        refresh_min_max();
+    }
+
     static void skip_reading(rglIO_Stream &stream);
 
     virtual void write(rglIO_Stream &stream) const

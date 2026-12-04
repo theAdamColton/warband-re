@@ -3,6 +3,7 @@
 #ifndef WBRE_PRESENTATION_CONTAINER_H
 #define WBRE_PRESENTATION_CONTAINER_H
 
+#include <cmath>
 #include <utility>
 #include <vector>
 
@@ -68,6 +69,41 @@ class Presentation_container
         }
         if (m_0[index]->get_type() == 8)
             ((rglScrollable_widget *)m_0[index])->f_830->m_children[0]->set_tooltip_text(text);
+    }
+
+    // WBRE_EQUIV _ZN22Presentation_container15set_object_textEiR9rglString: same calls and values; our
+    // GCC keeps the inner child pointer in rdi across the text_position store and reuses it for the
+    // following update_text call, while the target writes through rax and reloads the child from
+    // f_830->m_children for that call (register allocation / one extra reload only).
+    void set_object_text(int index, rglString &text)
+    {
+        if (m_0[index]->get_type() == 0 || m_0[index]->get_type() == 1 || m_0[index]->get_type() == 10 ||
+            m_0[index]->get_type() == 6 || m_0[index]->get_type() == 7)
+        {
+            m_0[index]->set_text(text);
+            return;
+        }
+        if (m_0[index]->get_type() == 8)
+        {
+            rglScrollable_widget *widget = (rglScrollable_widget *)m_0[index];
+            widget->f_830->m_children[0]->set_text(text);
+            float x = *(float *)((char *)widget + 0x840);
+            float y = *(float *)((char *)widget + 0x844);
+            float length = sqrtf(x * x + y * y);
+            if (length > 0.0f)
+            {
+                widget->f_830->m_children[0]->set_size(*(rglVec2 *)((char *)widget + 0x840));
+                rglVec2 result = widget->f_830->m_children[0]->update_text();
+                widget->f_830->m_children[0]->set_size(result);
+                float text_size_y = *(float *)((char *)widget + 0x2d4);
+                {
+                    rglWidget_base *child = widget->f_830->m_children[0];
+                    *(float *)((char *)child + 0x2cc) = result.y - 0.63f * text_size_y - 0.001f;
+                }
+                widget->f_830->m_children[0]->update_text();
+            }
+            widget->do_updates_for_size_change();
+        }
     }
 
     // WBRE_EQUIV _ZN22Presentation_container28set_object_container_overlayERKiS1_: original inlined a

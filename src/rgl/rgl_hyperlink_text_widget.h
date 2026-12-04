@@ -3,6 +3,8 @@
 #ifndef WBRE_RGL_HYPERLINK_TEXT_WIDGET_H
 #define WBRE_RGL_HYPERLINK_TEXT_WIDGET_H
 
+#include "../../include/rgl_math.h"
+#include "../../include/rgl_window_manager.h"
 #include "rgl_widget.h"
 
 class rglHyperlink_text_widget : public rglWidget_base
@@ -22,19 +24,85 @@ class rglHyperlink_text_widget : public rglWidget_base
             delete m_318;
     }
 
+    // WBRE_EQUIV _ZN24rglHyperlink_text_widget12handle_eventE15rglWindow_event: same hit-test/click logic; the singleton fields are reached through the GOT (extern default-visibility object) instead of the target's direct rip-relative accesses, which also changes register allocation (r12 holds the GOT base rather than the result)
+    virtual bool handle_event(rglWindow_event e)
+    {
+        bool result = false;
+        if ((e & 7) != 0)
+        {
+            float mouse_x = rgl_window_manager.m_mouse_pos.x;
+            float mouse_y = rgl_window_manager.m_mouse_pos.y;
+            if (rgl_window_manager.m_4ea0 && (rgl_window_manager.m_4ea1 || rgl_window_manager.m_feb8 <= 0.5f))
+            {
+                float ratio = (float)rgl_window_manager.m_c38 /
+                              ((float)rgl_window_manager.m_client_height / rgl_window_manager.m_c00);
+                if (ratio < 1.0f)
+                    ratio = 1.0f;
+                mouse_x = (mouse_x - 0.5f) * ratio + 0.5f;
+            }
+
+            int old = m_390;
+            m_390 = -1;
+            long count = (long)(m_380 - m_378);
+            for (long i = 0; i != count; i++)
+            {
+                if (m_318[i].x + position.x <= mouse_x && mouse_x < m_330[i].x + position.x &&
+                    m_318[i].y + position.y <= mouse_y && mouse_y < m_330[i].y + position.y)
+                {
+                    m_390 = m_378[i];
+                    break;
+                }
+            }
+            if (old != m_390)
+                update_text();
+        }
+        else if ((e & 8) != 0)
+        {
+            float mouse_x = rgl_window_manager.m_mouse_pos.x;
+            float mouse_y = rgl_window_manager.m_mouse_pos.y;
+            if (rgl_window_manager.m_4ea0 && (rgl_window_manager.m_4ea1 || rgl_window_manager.m_feb8 <= 0.5f))
+            {
+                float ratio = (float)rgl_window_manager.m_c38 /
+                              ((float)rgl_window_manager.m_client_height / rgl_window_manager.m_c00);
+                if (ratio < 1.0f)
+                    ratio = 1.0f;
+                mouse_x = (mouse_x - 0.5f) * ratio + 0.5f;
+            }
+
+            long count = (long)(m_380 - m_378);
+            for (long i = 0; i != count; i++)
+            {
+                if (m_318[i].x + position.x <= mouse_x && mouse_x < m_330[i].x + position.x &&
+                    m_318[i].y + position.y <= mouse_y && mouse_y < m_330[i].y + position.y)
+                {
+                    add_event((rglWindow_event)0x10000);
+                    rgl_window_manager.play_click_sound();
+                    m_394 = i;
+                    break;
+                }
+            }
+            result = true;
+        }
+        if (rglWidget_base::handle_event(e))
+            result = true;
+        return result;
+    }
+
   private:
     char pad_314[0x318 - 0x314];
-    void *m_318;
+    rglVec3 *m_318;
     char pad_320[0x330 - 0x320];
-    void *m_330;
+    rglVec3 *m_330;
     char pad_338[0x348 - 0x338];
     void *m_348;
     char pad_350[0x360 - 0x350];
     void *m_360;
     char pad_368[0x378 - 0x368];
-    void *m_378;
-    char pad_380[0x390 - 0x380];
+    int *m_378;
+    int *m_380;
+    char pad_388[0x390 - 0x388];
     int m_390;
+    int m_394;
 };
 
 #endif

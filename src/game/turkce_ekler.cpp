@@ -17,6 +17,21 @@ bool TurkceEkler::harfUnluInce(const rglString &s)
     return true;
 }
 
+// WBRE_EQUIV _ZN11TurkceEkler11harfUnluDuzERK9rglString: GCC emits the loop-termination pointer compare with reversed operand order (`cmp end, p` vs `cmp p, end`); control flow and result are identical.
+bool TurkceEkler::harfUnluDuz(const rglString &s)
+{
+    rglString duz[3] = {"a", "e", "i"};
+    int len = s.length;
+    rglString last = s.get_substring(len - 1, len);
+    for (rglString *p = duz; p != duz + 3; ++p)
+    {
+        if (last.same_as(*p))
+            return true;
+    }
+    rglString last2 = s.get_substring(len - 2, len);
+    return last2.same_as(i_);
+}
+
 rglString TurkceEkler::ekle_sahis3_tekil(const rglString &s)
 {
     rglString sesli = iyelikEkiSeslisiStr(s);

@@ -13,6 +13,7 @@ class TurkceEkler
     rglString m_0; // 0x00
 
     static bool harfUnlu(const rglString &s);
+    static bool harfUnluDuz(const rglString &s);
     static bool harfUnluInce(const rglString &s);
     static bool harfUnluYuvarlak(const rglString &s);
     int harfUnluKalin(const rglString &s);

@@ -73,6 +73,36 @@ rglString TurkceEkler::sonUnlu(const rglString &s)
     return sonUnlu(rest);
 }
 
+rglString TurkceEkler::sonUnsuz(const rglString &s)
+{
+    if (s == "")
+        return "";
+    rglString last = sonHarf(s);
+    if (!harfUnlu(last))
+        return last;
+    rglString rest = s.get_substring(0, s.length - last.length);
+    return sonUnsuz(rest);
+}
+
+// WBRE_EQUIV _ZN11TurkceEkler11kaynastirmaERK9rglStringS2_: GCC lays blocks out differently (branch polarity, bool kept in registers vs ebp, push order/frame size) though the control flow is identical.
+rglString TurkceEkler::kaynastirma(const rglString &s1, const rglString &s2)
+{
+    bool ok = s2 != "";
+    if (ok)
+    {
+        rglString last = sonHarf(s1);
+        ok = harfUnlu(last);
+        if (ok)
+        {
+            rglString first = ilkHarf(s2);
+            ok = harfUnlu(first);
+        }
+    }
+    if (ok)
+        return "y";
+    return "";
+}
+
 static void ekle_hal_ince(rglString &out, const rglString &s)
 {
     rglString ek = TurkceEkler::harfSertlesmesiOlur(s) ? "te" : "de";

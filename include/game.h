@@ -150,13 +150,48 @@ struct Site : public rglSimple_game_object
     char pad_15c[0x160 - 0x15c];
     rglString f_160; // 0x160
     rglString f_1f8; // 0x1f8
-    char pad_290[0x2a8 - 0x290];
+    float f_290;     // 0x290
+    float f_294;     // 0x294
+    float f_298;     // 0x298
+    float f_29c;     // 0x29c
+    float f_2a0;     // 0x2a0
     rglString f_2a8; // 0x2a8
-    char pad_340[0x3d0 - 0x340];
+    char pad_340[0x344 - 0x340];
+    int f_344[16]; // 0x344
+    int f_384;     // 0x384 number of entries in f_344
+    int f_388[16]; // 0x388
+    int f_3c8;     // 0x3c8 number of entries in f_388
+    char pad_3cc[0x3d0 - 0x3cc];
     Site_entry **scene_entries;     // 0x3d0 begin/end/capacity of the entry vector
     Site_entry **scene_entries_end; // 0x3d8
     Site_entry **scene_entries_cap; // 0x3e0
-    char pad_3e8[0x8328 - 0x3e8];   // 0x3e8 the scene map and the scene streams
+    char pad_3e8[0x8290 - 0x3e8];   // 0x3e8 the scene map and scene streams
+    rglString f_8290;               // 0x8290
+
+    // Serialises the site into the text form the scene files use.
+    rglString get_file_string()
+    {
+        char buf[0x400];
+        rgl_snprintf(buf, sizeof buf, "%s %s %d %s %s %f %f %f %f %f %s\n%d", f_28.char_p(), f_c0.char_p(),
+                     static_cast<int>(flags), f_160.char_p(), f_1f8.char_p(), f_290, f_294, f_298, f_29c,
+                     f_2a0, f_2a8.char_p(), f_384);
+        rglString result(buf);
+        for (int i = 0; i < f_384; i++)
+        {
+            result.append(' ');
+            result.append(f_344[i]);
+        }
+        result.append('\n');
+        result.append(f_3c8);
+        for (int i = 0; i < f_3c8; i++)
+        {
+            result.append(' ');
+            result.append(f_388[i]);
+        }
+        result.append('\n');
+        result.append(f_8290);
+        return result;
+    }
 
     // WBRE_WIP _ZN4SiteD1Ev: base-subobject destructor, same body as ~Site
     // WBRE_WIP _ZN4SiteD2Ev: complete-object destructor, same body as ~Site

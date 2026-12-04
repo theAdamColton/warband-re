@@ -37,6 +37,8 @@ struct rglWindow_manager
         }
     }
     void play_click_sound();
+    void add_overlay_mesh_line(const rglString &text, float line_height, unsigned int color, bool flag);
+    void set_overlay_mesh_position(const rglVec2 &pos, int flag);
     void dispatch_message(int event);
     void set_mouse_visible(bool visible);
     void restore_mouse_visible();
@@ -116,7 +118,8 @@ struct rglWindow_manager
     char pad_4d2c[0x4e6c - 0x4d2c];
     unsigned int m_overlay_color;    // 0x4e6c
     unsigned int m_overlay_bg_color; // 0x4e70
-    char pad_4e74[0x4e90 - 0x4e74];
+    bool m_4e74;                     // 0x4e74
+    char pad_4e75[0x4e90 - 0x4e75];
     int m_overlay_4e90; // 0x4e90
     int m_4e94;         // 0x4e94
     char pad_4e98[0x4e99 - 0x4e98];

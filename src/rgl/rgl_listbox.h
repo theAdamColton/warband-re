@@ -14,6 +14,7 @@ class rglMesh;
 class rglListbox : public rglContainer_widget
 {
   public:
+    virtual ~rglListbox() {}
     virtual int get_type()
     {
         return 0xc;

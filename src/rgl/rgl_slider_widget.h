@@ -26,6 +26,88 @@ class rglSlider_widget : public rglWidget_base
         }
     }
 
+    // WBRE_EQUIV _ZN16rglSlider_widget14focus_releasedEv: instruction scheduling only (vptr load hoisted before the global store); semantics identical
+    void focus_released() override
+    {
+        rgl_window_manager.m_18 = nullptr;
+        f_31c = 0;
+        add_event((rglWindow_event)0x10000);
+    }
+
+    // WBRE_EQUIV _ZN16rglSlider_widget12handle_eventE15rglWindow_event: same hit-test/drag/clamp logic; singleton fields are reached through GOT/relocated RIP accesses instead of the target's direct absolute disp32, which also changes register allocation and clamp branch layout
+    virtual bool handle_event(rglWindow_event e)
+    {
+        bool result = false;
+        if (f_31c == 0)
+        {
+            if (e == 0x10)
+            {
+                rgl_window_manager.play_click_sound();
+                unsigned int axis = f_314;
+                float mouse = rgl_window_manager.m_mouse_pos.v[axis];
+                if (axis == 0 && rgl_window_manager.m_4ea0 &&
+                    (rgl_window_manager.m_4ea1 || rgl_window_manager.m_feb8 <= 0.5f))
+                {
+                    float ratio = (float)rgl_window_manager.m_c38 /
+                                  ((float)rgl_window_manager.m_client_height / rgl_window_manager.m_c00);
+                    if (ratio < 1.0f)
+                        ratio = 1.0f;
+                    mouse = (mouse - 0.5f) * ratio + 0.5f;
+                }
+                float handle = (value_f - f_308) / (f_30c - f_308) * (layout_size.v[axis] - 2.0f * f_318) +
+                               f_318 + position.v[axis];
+                float threshold = 0.01f + f_318;
+                if (handle - threshold < mouse && mouse < handle + threshold)
+                {
+                    focus_obtained();
+                    result = true;
+                }
+                else
+                {
+                    f_320 = 0;
+                    float t = (mouse - position.v[axis] - f_318) / (layout_size.v[axis] - 2.0f * f_318);
+                    float value = f_308 + t * (f_30c - f_308);
+                    if (f_308 > value)
+                        value_f = f_308;
+                    else
+                        value_f = f_30c < value ? f_30c : value;
+                    add_event((rglWindow_event)0x10000);
+                    result = true;
+                }
+            }
+        }
+        else if (e == 8)
+        {
+            focus_released();
+            result = true;
+        }
+        else
+        {
+            unsigned int axis = f_314;
+            float mouse = rgl_window_manager.m_mouse_pos.v[axis];
+            if (axis == 0 && rgl_window_manager.m_4ea0 &&
+                (rgl_window_manager.m_4ea1 || rgl_window_manager.m_feb8 <= 0.5f))
+            {
+                float ratio = (float)rgl_window_manager.m_c38 /
+                              ((float)rgl_window_manager.m_client_height / rgl_window_manager.m_c00);
+                if (ratio < 1.0f)
+                    ratio = 1.0f;
+                mouse = (mouse - 0.5f) * ratio + 0.5f;
+            }
+            mouse -= f_320;
+            float t = (mouse - position.v[axis] - f_318) / (layout_size.v[axis] - 2.0f * f_318);
+            float value = f_308 + t * (f_30c - f_308);
+            if (f_308 > value)
+                value_f = f_308;
+            else
+                value_f = f_30c < value ? f_30c : value;
+            add_event((rglWindow_event)0x10000);
+        }
+        if (rglWidget_base::handle_event(e))
+            result = true;
+        return result;
+    }
+
   protected:
     int f_314;   // 0x314
     float f_318; // 0x318

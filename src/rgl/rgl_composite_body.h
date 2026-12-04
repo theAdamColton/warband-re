@@ -66,6 +66,32 @@ class rglComposite_body : public rglBody_part
         }
         refresh_min_max();
     }
+    virtual void set_flags(int const &f, bool const &update)
+    {
+        flags = f;
+        for (int i = 0; i < part_count_; ++i)
+        {
+            parts_[i]->set_flags(f, false);
+        }
+        if (!update || rgl_physics_manager.f_30 == 0 || !(f & 0x1b78112))
+            return;
+        void *e = rgl_physics_manager.find_entity_with_data(this);
+        if (e == 0)
+            return;
+        rgl_physics_manager.set_entity_filter_with_body_flags(e, flags);
+    }
+    virtual void operator=(const rglComposite_body &other)
+    {
+        part_count_ = other.part_count_;
+        parts_ = new rglBody_part *[part_count_];
+        for (int i = 0; i < part_count_; ++i)
+        {
+            parts_[i] = other.parts_[i]->copy();
+        }
+        field_8 = other.field_8;
+        flags = other.flags;
+        refresh_min_max();
+    }
     virtual void add_flags(int const &f, bool const &update)
     {
         flags |= f;

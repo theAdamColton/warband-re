@@ -61,7 +61,8 @@ struct rglWindow_manager
     void clear_all();
     void display();
 
-    // Replace the overlay (tooltip) mesh; clear_lines also blanks its text lines.
+// Replace the overlay (tooltip) mesh; clear_lines also blanks its text lines.
+#ifndef WBRE_NO_INLINE_SET_OVERLAY_MESH
     void set_overlay_mesh(rglMesh *mesh, bool clear_lines)
     {
         m_overlay_start_msec = rgl_cur_msec[m_overlay_timer_type];
@@ -83,6 +84,9 @@ struct rglWindow_manager
         m_overlay_mesh = mesh;
         m_overlay_4e90 = 0;
     }
+#else
+    void set_overlay_mesh(rglMesh *mesh, bool clear_lines);
+#endif
 
     std::vector<rglPopup *> m_popups; // 0x00
     rglWidget_base *m_18;             // 0x18 focused widget

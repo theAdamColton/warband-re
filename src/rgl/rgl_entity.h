@@ -41,7 +41,8 @@ struct rglCorner_skin_data
 
 struct rglMesh_vertex
 {
-    char d[24]; // 24 bytes
+    rglTrueVec3 a; // 0x00 position
+    rglTrueVec3 b; // 0x0c position, duplicated by add_vertex
 }; // 24
 
 struct rglVertex_group
@@ -194,6 +195,8 @@ class rglMesh : public rglResource
     // create_copy included, so the copy's header never sees its body.
     rglMesh();
     rglMesh *create_copy();
+    rglMesh *create_reference_copy();
+    void add_vertex(const rglTrueVec3 &v);
     void scale_vertices(const rglVec3 &scale, bool axis, float factor);
 
     void add_face_corner(int face_id, const rglVec2 &uv, const unsigned int &mat, const rglTrueVec3 &v,
@@ -267,6 +270,12 @@ class rglMesh : public rglResource
         return false;
     }
 };
+
+// add_vertex(rglTrueVec3 const&) is declared but not yet reconstructed: its
+// body's first action on shared meshes is a call into the 945B static
+// deform-copy helper (ensure_local's real body), which is not part of this
+// batch; the equiv runner cannot resolve the unresolved call and a stub
+// would diverge on memory writes. Left declaration-only for now.
 
 static inline int rgl_face_data_id(unsigned int flags)
 {

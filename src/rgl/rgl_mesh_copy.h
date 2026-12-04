@@ -33,4 +33,27 @@ inline rglMesh *rglMesh::create_copy()
     return m;
 }
 
+// A new mesh sharing this one's base data and material but resetting the
+// render-state fields; unlike create_copy it keeps no copy of the bounding
+// volume or render flags.
+inline rglMesh *rglMesh::create_reference_copy()
+{
+    rglMesh *m = new rglMesh;
+    if (base_mesh)
+        m->set_base_mesh(base_mesh);
+    else
+        m->set_base_mesh(this);
+    m->material = material;
+    if (material)
+        material->f_1a0++;
+    m->has_own_vertices = false;
+    m->has_own_faces = false;
+    m->f_158 = f_158;
+    m->color = color;
+    m->f_168 = f_168;
+    m->m_name = m_name;
+    m->f_390 = f_390;
+    return m;
+}
+
 #endif

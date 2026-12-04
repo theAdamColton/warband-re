@@ -12,7 +12,7 @@ struct Conversation_sentence
     rglString m_0;         // 0x000
     rglString m_98;        // 0x098
     int flags;             // 0x130
-    char pad_134[4];       // 0x134
+    int f134;              // 0x134
     char *m_138;           // 0x138
     char pad_140[8];       // 0x140
     rglString m_148;       // 0x148
@@ -34,6 +34,7 @@ struct Sentence_option
 class Conversation_manager
 {
   public:
+    bool get_sentence_match(int index, bool flag);
     void start_new(int p1, int p2, int p3, int p4, bool p5);
     void play_voiceover_if_available();
     int get_sentence_option_flags(int param);

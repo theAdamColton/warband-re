@@ -5,6 +5,26 @@
 #include "../../include/basic_game.h"
 #include "../../include/game.h"
 
+// WBRE_EQUIV _ZN20Conversation_manager18get_sentence_matchEib: target inlines rglHash_vector::operator[] with a direct-first hash layout and edx for flags; our inline duplicates the probe but assigns ecx and outlines the direct slot. Semantics identical.
+bool Conversation_manager::get_sentence_match(int index, bool flag)
+{
+    Conversation_sentence *sentence = &sentences[index];
+    if (sentence->f134 != window_type)
+        return false;
+    unsigned int flags = sentence->flags;
+    if (flag && !(flags & 0x10000))
+        return false;
+    unsigned int value = flags & 0xfff;
+    if (value == 0xfff)
+        return true;
+    if (!(flags & 0x20000))
+        return value == (unsigned)non_utterer_id;
+    int key = field_18;
+    if (key < 0)
+        return false;
+    return value == (unsigned)cur_game->parties[key].f234;
+}
+
 void Conversation_manager::start_new(int p1, int p2, int p3, int p4, bool p5)
 {
     non_utterer_id = p1;

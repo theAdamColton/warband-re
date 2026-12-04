@@ -391,7 +391,48 @@ class rglEntity
         initial_frame = frame;
         f_171 = true;
     }
-    virtual void set_initial_frame_and_scale(rglMatrix_frame const &frame, const rglVec3 &scale);
+    // WBRE_EQUIV _ZN9rglEntity27set_initial_frame_and_scaleERK15rglMatrix_frameRK7rglVec3: register allocation only (target keeps this in rbx/scale in rdx before the call and structures the lod loop from its begin field; ours uses rdi/rbp, with the same guards, order and stores; 16 bytes shorter)
+    virtual void set_initial_frame_and_scale(rglMatrix_frame const &frame, const rglVec3 &scale)
+    {
+        initial_frame = frame;
+        m_scale = scale;
+        initial_frame.apply_scale_local(scale);
+        compute_radius();
+        bool negative = scale.x * scale.y * scale.z < 0.0f;
+        if (meshes.size())
+        {
+            rglMesh **mesh = &*meshes.begin();
+            do
+            {
+                if (*mesh && (*mesh)->f_170 != 2)
+                    (*mesh)->f_170 = negative;
+                mesh++;
+            } while (mesh != &*meshes.end());
+        }
+        if (meta_meshes.size())
+        {
+            rglMeta_mesh **meta = &*meta_meshes.begin();
+            do
+            {
+                int n = (*meta)->num_lods;
+                for (int j = 0; j < n; j++)
+                {
+                    rglMesh_lod &lod = (*meta)->lods[j];
+                    if (lod.meshes.size())
+                    {
+                        rglMesh **mesh = &*lod.meshes.begin();
+                        do
+                        {
+                            if ((*mesh)->f_170 != 2)
+                                (*mesh)->f_170 = negative;
+                            mesh++;
+                        } while (mesh != &*lod.meshes.end());
+                    }
+                }
+                meta++;
+            } while (meta != &*meta_meshes.end());
+        }
+    }
     virtual void change_frame_and_scale(rglMatrix_frame const &frame, const rglVec3 &scale);
 
     bool has_animated_texture() const;
@@ -420,16 +461,17 @@ class rglEntity
     void *physics_entity; // 0x150
     bool f_158;           // 0x158
     char pad_159[0x160 - 0x159];
-    void *f_160;        // 0x160 polymorphic
-    void *f_168;        // 0x168 polymorphic
-    bool f_170;         // 0x170
-    bool f_171;         // 0x171
-    bool f_172;         // 0x172
-    char pad_173;       // 0x173
-    float lod_quality;  // 0x174
-    int flags;          // 0x178 bits 4..7: fixed level of detail + 1 (0: by distance)
-    char pad_17c[0x14]; // 0x17c
-    void *m_at_0x190;   // 0x190
+    void *f_160;       // 0x160 polymorphic
+    void *f_168;       // 0x168 polymorphic
+    bool f_170;        // 0x170
+    bool f_171;        // 0x171
+    bool f_172;        // 0x172
+    char pad_173;      // 0x173
+    float lod_quality; // 0x174
+    int flags;         // 0x178 bits 4..7: fixed level of detail + 1 (0: by distance)
+    rglVec3 m_scale;   // 0x17c
+    char pad_18c[4];   // 0x18c
+    void *m_at_0x190;  // 0x190
     char pad_198[0x318 - 0x198];
     std::vector<rglParticle_system *> m_particle_systems; // 0x318
     char pad_330[0x338 - 0x330];

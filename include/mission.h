@@ -473,6 +473,7 @@ struct MPL_event
 struct Network_manager
 {
     void get_delete_mission_object_event(MPL_event &e, int const &param);
+    void disconnect();
 };
 
 extern Network_manager network_manager;

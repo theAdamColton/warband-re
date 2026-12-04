@@ -24,8 +24,12 @@ class Network_player
 class Multiplayer_data
 {
   public:
-    char pad_0[0x158];           // 0x000
-    Network_player players[250]; // 0x158
+    char pad_0[0x54];                     // 0x000
+    char field_54;                        // 0x054
+    char pad_55[0x158 - 0x55];            // 0x055
+    Network_player players[250];          // 0x158
+    char pad_fdb2a8[0xfdb5c0 - 0xfdb2a8]; // 0xfdb2a8
+    int field_fdb5c0;                     // 0xfdb5c0
 };
 
 extern Multiplayer_data multiplayer_data;

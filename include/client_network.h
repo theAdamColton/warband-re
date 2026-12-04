@@ -4,11 +4,37 @@
 #define WBRE_CLIENT_NETWORK_H
 
 #include "basic_game.h"
+#include "rgl_math.h"
 
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_snprintf.h"
 
 class Network_player;
+
+// Control inputs an agent sends to the server; mirrors the agent's look/flag
+// block verbatim (copied as a 0x25-byte block by client_produce_outputs...).
+struct __attribute__((packed)) Control_rec
+{
+    float look_yaw_extra;        // 0x00
+    rglVec3 look_dir;            // 0x04
+    float look_turn_rate;        // 0x14
+    float look_turn_time;        // 0x18
+    unsigned int agent_flags_lo; // 0x1c
+    unsigned int agent_flags_hi; // 0x20
+    bool face_look_dir;          // 0x24
+
+    void set_default()
+    {
+        look_turn_rate = 0.0f;
+        look_turn_time = 0.0f;
+        agent_flags_lo = 0;
+        agent_flags_hi = 0;
+        look_dir.x = 0.0f;
+        look_dir.y = 1.0f;
+        look_dir.z = 0.0f;
+        look_yaw_extra = 0.0f;
+    }
+};
 
 struct Client_float2
 {
@@ -19,6 +45,8 @@ struct Client_float2
 class Client_network
 {
   public:
+    void client_produce_outputs_to_multiplayer_all();
+    bool send_actions_to_server(int const &player, bool alive, Control_rec const &control);
     void apply_player_movement_data();
     void disconnect_player_immediate(int const &player_no);
 

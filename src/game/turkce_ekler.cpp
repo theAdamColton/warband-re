@@ -190,3 +190,25 @@ bool TurkceEkler::harfUnluYuvarlak(const rglString &s)
     }
     return result;
 }
+
+rglString TurkceEkler::ilkHarf(const rglString &s)
+{
+    int len = s.length;
+    if (len > 1)
+    {
+        rglString ilk = s.get_substring(0, 2);
+        if (ilk.same_as(c_))
+            return c_;
+        if (ilk.same_as(g_))
+            return g_;
+        if (ilk.same_as(i_))
+            return i_;
+        if (ilk.same_as(o_))
+            return o_;
+        if (ilk.same_as(s_))
+            return s_;
+        if (ilk.same_as(u_))
+            return u_;
+    }
+    return s.get_substring(0, 1);
+}

@@ -27,11 +27,13 @@ extern "C"
 class rglConfig
 {
   public:
-    char pad_0[0x14];
+    char pad_0[0x10];
+    float m_at_0x10;
     float m_at_0x14;
     char pad_18[0xdc - 0x18];
     int m_at_0xdc; // 0xdc
-    char pad_e0[0xe8 - 0xe0];
+    char pad_e0[4];
+    int m_at_0xe4; // 0xe4
     int m_at_0xe8; // 0xe8
 };
 extern rglConfig rgl_config;
@@ -86,6 +88,8 @@ class rglSound_manager
     ~rglSound_manager();
     bool init_audio_device(unsigned int);
     void set_mood(int mood);
+    void tick();
+    void check_music();
     void close();
     void reset();
     void initialize();
@@ -198,6 +202,84 @@ void rglSound_manager::initialize()
 void rglSound_manager::set_mood(int mood)
 {
     mood_ = mood;
+}
+
+// WBRE_EQUIV _ZN16rglSound_manager4tickEv: same logic; GCC places the mood_=0 branch and the shared setVolume tail differently (block reordering / branch polarity)
+void rglSound_manager::tick()
+{
+    if (rgl_config.m_at_0xe8)
+        return;
+
+    if ((float)(long long)(rgl_cur_msec[m_13c0] - m_13c8) / 100000.0f > 0.5f)
+    {
+        if (!rgl_config.m_at_0xe4)
+            check_music();
+        check_streams();
+        m_13c8 = rgl_cur_msec[m_13c0];
+    }
+
+    if (!rgl_config.m_at_0xe4)
+    {
+        float volume = rgl_config.m_at_0x10;
+        if (track_flags2[0])
+        {
+            float t = (float)(long long)(rgl_cur_msec[m_13e0] - m_13e8) / 100000.0f;
+            if (t > 5.0f)
+            {
+                channels[0]->release();
+                channels[0] = 0;
+                flags[0] = false;
+                ptrs[0] = 0;
+                track_flags2[0] = false;
+                volume = 0.0f;
+            }
+            else
+            {
+                t /= 5.0f;
+                float fade;
+                if (t < 0.0f)
+                    fade = 1.0f;
+                else if (t < 1.0f)
+                    fade = 1.0f - t;
+                else
+                    fade = 0.0f;
+                volume = fade * rgl_config.m_at_0x10;
+            }
+        }
+
+        if (flags[1])
+            ptrs[1]->setVolume(rgl_config.m_at_0x10);
+
+        if (ptrs[0])
+        {
+            float current;
+            ptrs[0]->getVolume(&current);
+            if (volume != current || flags[1])
+            {
+                if (flags[1])
+                {
+                    float t = (float)(long long)(rgl_cur_msec[m_13f0] - m_13f8) / 100000.0f;
+                    if (t > 5.0f)
+                        mood_ = 0;
+                    else
+                    {
+                        t /= 5.0f;
+                        float fade;
+                        if (t < 0.0f)
+                            fade = 1.0f;
+                        else if (t >= 1.0f)
+                            fade = 0.0f;
+                        else
+                            fade = 1.0f - t;
+                        volume *= fade;
+                    }
+                }
+                ptrs[0]->setVolume(volume);
+            }
+        }
+    }
+
+    system->update();
 }
 
 void rglSound_manager::close()

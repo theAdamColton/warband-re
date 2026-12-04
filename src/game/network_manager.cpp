@@ -9,6 +9,7 @@
 // append_* methods are what the out-of-line getters emit around the calls.
 
 #include <pthread.h>
+#include <cstring>
 #include <vector>
 
 #include "../../include/rgl_math.h"
@@ -42,9 +43,19 @@ class rglCritical_section
 
 class MPL_event;
 
+class Network_buffer;
+extern void append_bits_from_uint32_to_buffer(unsigned int *inline_, int &bit_state,
+                                              unsigned int const &value, unsigned int const &num_bits);
+static __attribute__((noinline, cold)) void network_buffer_grow(Network_buffer &buffer, int const &needed);
+
 class Network_buffer
 {
   public:
+    void ensure_capacity(int const &needed)
+    {
+        if (needed > f1_)
+            network_buffer_grow(*this, needed);
+    }
     Network_buffer()
     {
         ptr_ = inline_;
@@ -64,6 +75,15 @@ class Network_buffer
         bit_state_ = 0;
         num_bits_ = 0;
         f6_ = 0;
+    }
+    Network_buffer(int, int)
+    {
+        f0_ = 0;
+        f1_ = 0x2ee0;
+        data_ = 0;
+        ptr_ = inline_;
+        bit_state_ = 0;
+        num_bits_ = 0;
     }
     ~Network_buffer()
     {
@@ -327,6 +347,7 @@ class Network_manager
     void get_set_horse_speed_event(MPL_event &e, rglVec2 const &param);
     void get_add_kick_event(MPL_event &e, int const &param);
     void get_request_server_info_event(MPL_event &e, int const &param);
+    void get_request_scene_event(MPL_event &e, int const &a, int const &b);
     void get_request_to_join_denied_event(MPL_event &e, int const &param);
     void get_add_jump_event(MPL_event &e, int const &param);
     void get_module_server_int(MPL_event &e, unsigned int const &a, int const &b);
@@ -995,5 +1016,41 @@ void Network_manager::get_viewing_presentation_event(MPL_event &e, unsigned int 
     Network_buffer buffer;
     append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, param, 1);
     buffer.num_bits_ += 1;
+    e.append_buffer(buffer);
+}
+
+static __attribute__((noinline, cold)) void network_buffer_grow(Network_buffer &buffer, int const &needed)
+{
+    if (needed > buffer.f1_)
+    {
+        while (needed > buffer.f1_)
+            buffer.f1_ += buffer.f1_;
+        unsigned char *p = new unsigned char[buffer.f1_ >> 3];
+        int bytes = buffer.num_bits_ >> 3;
+        if (buffer.num_bits_ & 7)
+            bytes++;
+        memcpy(p, buffer.ptr_, bytes);
+        if (buffer.data_)
+            operator delete(buffer.data_);
+        buffer.data_ = p;
+        buffer.ptr_ = p;
+    }
+}
+
+// WBRE_EQUIV _ZN15Network_manager23get_request_scene_eventER9MPL_eventRKiS3_: compiler codegen only (cold ensure-capacity block alignment and lea/movsx scheduling differ; serialized bits identical)
+void Network_manager::get_request_scene_event(MPL_event &e, int const &a, int const &b)
+{
+    e.type = 0x15;
+    Network_buffer buffer(0, 0);
+    unsigned int value = (unsigned short)a;
+    buffer.f6_ = 0;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, 16);
+    buffer.num_bits_ += 16;
+
+    int bv = b;
+    buffer.ensure_capacity(buffer.num_bits_ + 16);
+    value = (unsigned int)(short)bv + 1;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.ptr_, buffer.bit_state_, value, 16);
+    buffer.num_bits_ += 16;
     e.append_buffer(buffer);
 }

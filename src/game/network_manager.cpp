@@ -336,6 +336,7 @@ class Network_manager
     void ensure_server_table_size(int const &a, int const &b);
     void get_module_server_2_int(MPL_event &e, unsigned int const &a, int const &b, int const &c);
     void get_player_data_event(MPL_event &e, int const &player);
+    void get_module_server_message(MPL_event &e, unsigned int const &param);
     void get_module_server_string(MPL_event &e, unsigned int const &a, rglString const &s);
     void get_module_client_string(MPL_event &e, unsigned int const &a, rglString const &s);
     void get_start_stop_using_item_event(MPL_event &e, int const &a, int const &b);
@@ -940,5 +941,23 @@ void Network_manager::get_change_agent_modifier_event(MPL_event &e, int a, int b
     buffer.append_int(b, g_d64, g_d60);
     buffer.append_int(a, 2, 0);
     buffer.append_float(c, 10, 0.0f, 0.01f);
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_change_gold_event(MPL_event &e, unsigned int const &param)
+{
+    e.type = 0x1f;
+    Network_buffer buffer;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, param, 17);
+    buffer.num_bits_ += 17;
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_module_server_message(MPL_event &e, unsigned int const &param)
+{
+    e.type = 0x22;
+    Network_buffer buffer;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, param, 7);
+    buffer.num_bits_ += 7;
     e.append_buffer(buffer);
 }

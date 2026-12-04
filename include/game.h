@@ -82,6 +82,9 @@ class Map_event : public rglSimple_game_object
 
     // Resets the event to its default state (RGL object construction hook).
     void _rgl_construct_obj();
+    // Places the event on the campaign map: find its start and landing quads,
+    // set the spawn timer, and warn when a ship event is not on water/land.
+    void start_up();
 
   private:
     char pad_8[0x14 - 0x8]; // 0x08
@@ -93,14 +96,21 @@ class Map_event : public rglSimple_game_object
     rglVec2 pos; // 0xb8 map position
     float f_c0;  // 0xc0
     float f_c4;  // 0xc4
-    char pad_c8[0xcc - 0xc8];
-    float f_cc; // 0xcc
-    float f_d0; // 0xd0
-    char pad_d4[0xe0 - 0xd4];
-    rglQuad *quad; // 0xe0 map quad
+    float f_c8;  // 0xc8 ground height under the start position
+    float f_cc;  // 0xcc
+    float f_d0;  // 0xd0
+    char pad_d4[0xd8 - 0xd4];
+    rglQuad *start_quad; // 0xd8 the quad under the start position
+    rglQuad *quad;       // 0xe0 map quad
   private:
     unsigned long long f_e8; // 0xe8
-    char pad_f0[0x128 - 0xf0];
+    char pad_f0[0xf8 - 0xf0];
+    int f_f8; // 0xf8 rgl_cur_msec timer type
+    char pad_fc[0x100 - 0xfc];
+    unsigned long f_100; // 0x100 start time in rgl_cur_msec units
+    float f_108;         // 0x108 spawn delay (seconds)
+    int f_10c;           // 0x10c
+    char pad_110[0x128 - 0x110];
     int f_128; // 0x128
     char pad_12c[0x130 - 0x12c];
 };
@@ -114,6 +124,9 @@ class Game
     bool run_game_script(int command, int a, int b);
     // Removes a party from the campaign (by its id); defined out of line.
     void detach_party(int id);
+    // The map quad under a position, or the containing one when the stored
+    // quad is stale; defined out of line.
+    rglQuad *get_quad_at_point(const rglVec2 &pos, rglQuad *quad);
     // Attaches party_a to party_b; defined out of line.
     void attach_party_to_party(int party_a, int party_b);
 

@@ -3,31 +3,13 @@
 
 #include "../../include/game.h" // Party, rglQuad, Party_stack, Troop_kind, Map_event, cur_game
 #include "../../include/basic_game.h"
+#include "../../include/map_scene.h"
 #include "../rgl/rgl_entity.h"
 #include "../rgl/rgl_scene.h"
 
 // External state and helpers that live in other translation units.
 extern const int troop_level_xp[];
 extern unsigned long rgl_cur_msec[5]; // per timer type
-
-// Campaign map terrain: one 0x90-byte face per map quad, carrying its terrain
-// type (10..13 are the forest types).
-struct Map_face
-{
-    char pad_0[0x24];
-    int terrain_type; // 0x24
-    char pad_28[0x90 - 0x28];
-};
-struct Map_mesh
-{
-    char pad_0[0x18];
-    Map_face *faces; // 0x18
-};
-struct Map_scene
-{
-    char pad_0[0x130];
-    Map_mesh *mesh; // 0x130
-};
 
 struct Module_ini_options
 {

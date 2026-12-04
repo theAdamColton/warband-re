@@ -359,6 +359,8 @@ class Network_manager
     void get_change_graphics_options_event(MPL_event &e, unsigned int const &a, unsigned int const &b);
     void ensure_server_table_size(int const &a, int const &b);
     void get_module_server_2_int(MPL_event &e, unsigned int const &a, int const &b, int const &c);
+    void get_module_server_3_int(MPL_event &e, unsigned int const &a, int const &b, int const &c,
+                                 int const &d);
     void get_player_data_event(MPL_event &e, int const &player);
     void get_module_server_message(MPL_event &e, unsigned int const &param);
     void get_module_server_string(MPL_event &e, unsigned int const &a, rglString const &s);
@@ -725,6 +727,18 @@ void Network_manager::get_module_server_2_int(MPL_event &e, unsigned int const &
     buffer.num_bits_ += 7;
     buffer.append_int(b, 32, 0);
     buffer.append_int(c, 32, 0);
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_module_server_3_int(MPL_event &e, unsigned int const &a, int const &b, int const &c,
+                                              int const &d)
+{
+    e.type = 0x25;
+    Network_buffer buffer(0);
+    buffer.append_uint(a, 7, 0);
+    buffer.append_int(b, 32, 0);
+    buffer.append_int(c, 32, 0);
+    buffer.append_int(d, 32, 0);
     e.append_buffer(buffer);
 }
 

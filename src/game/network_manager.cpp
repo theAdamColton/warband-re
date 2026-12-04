@@ -257,6 +257,8 @@ extern float g_c28;
 extern float g_c24;
 extern int g_c9c;
 extern int g_c98;
+extern int g_c94;
+extern int g_c90;
 extern int g_d74;
 extern int g_cec;
 extern int g_ce8;
@@ -366,6 +368,8 @@ class Network_manager
     void get_delete_mission_object_event(MPL_event &e, int const &param);
     void get_missile_make_invisible_event(MPL_event &e, int const &param);
     void get_missile_stick_on_static_event(MPL_event &e, int const &param, rglMatrix_frame const &m);
+    void get_missile_stick_on_agent_event(MPL_event &e, int const &a, int const &b, int const &c,
+                                          rglMatrix_frame const &m);
     void get_missile_stick_on_shield_event(MPL_event &e, int const &a, int const &b,
                                            rglMatrix_frame const &m);
     void get_missile_stick_on_mission_object_event(MPL_event &e, int const &a, int const &b,
@@ -886,6 +890,26 @@ void Network_manager::get_prop_instance_set_position_event(MPL_event &e, int con
     buffer.append_int(a, g_cec, g_ce8);
     buffer.append_matrix_frame(m, g_c64, g_c60, g_c5c, g_c58, g_c54, g_c50);
     e.append_buffer(buffer);
+}
+
+void Network_manager::get_missile_stick_on_agent_event(MPL_event &e, int const &a, int const &b, int const &c,
+                                                       rglMatrix_frame const &m)
+{
+    bool in_range = fabsf(m.o.x) < 10.0f && fabsf(m.o.y) < 10.0f && fabsf(m.o.z) < 10.0f;
+    if (in_range)
+    {
+        e.type = 9;
+        Network_buffer buffer(0);
+        buffer.append_int(a, g_c9c, g_c98);
+        buffer.append_int(b, g_d64, g_d60);
+        buffer.append_int(c, g_c94, g_c90);
+        buffer.append_matrix_frame(m, g_c7c, g_c78, g_c74, g_c58, g_c54, g_c50);
+        e.append_buffer(buffer);
+    }
+    else
+    {
+        get_missile_make_invisible_event(e, a);
+    }
 }
 
 void Network_manager::get_missile_stick_on_static_event(MPL_event &e, int const &param,

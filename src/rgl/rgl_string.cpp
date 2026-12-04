@@ -553,6 +553,28 @@ struct Url_table
 const Url_table url_table((Make_index_seq<256>::type()));
 } // namespace
 
+rglString rglString::get_extension_tail(const rglString &s, int start)
+{
+    int len = s.length;
+    rglString out;
+    for (int i = start; i < len && i < s.length; i++)
+        out.append(s.data[i]);
+    return out;
+}
+
+// WBRE_EQUIV _ZN9rglString13get_extensionERKS_c: compiler codegen only - register allocation (target copies s to r14 in the prologue, ours late), cmp operand order in the scan and len==p check, jne vs jg loop backedge (VRP range proof), and the len<=0 exit block layout (201B vs 209B)
+rglString rglString::get_extension(const rglString &s, char c)
+{
+    int len = s.length;
+    int p = len;
+    for (int i = 0; i < len; i++)
+        if (c == s.data[i])
+            p = i;
+    if (len != p)
+        return get_extension_tail(s, p + 1);
+    return rglString("");
+}
+
 rglString rglString::get_no_extension(const rglString &s, char c)
 {
     int p = s.rgl_find_last_of(c);

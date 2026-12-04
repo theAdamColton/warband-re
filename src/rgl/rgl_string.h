@@ -73,6 +73,7 @@ class rglString
     static rglString get_extension(const rglString &s, char c);
     static rglString get_no_extension(const rglString &s, char c);
     static rglString get_no_path(const rglString &s, const rglString &sep);
+    static rglString get_extension_tail(const rglString &s, int start);
     rglString get_url_decoded() const;
     rglString get_url_encoded(const bool &keep_query) const noexcept;
     bool has_more_tokens();

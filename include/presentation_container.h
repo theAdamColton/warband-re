@@ -121,6 +121,48 @@ class Presentation_container
             ((rglScrollable_widget *)m_0[overlay])->f_830->add_child(m_0[index]);
     }
 
+    // WBRE_EQUIV _ZN22Presentation_container16set_object_colorEij: same calls, values and side effects;
+    // the target lays the type-8 (scroll child) block before the type-9 (image-button meshes) block and
+    // branches forward to the latter, while our GCC lays type 9 inline after its test (branch polarity /
+    // basic-block ordering only).
+    void set_object_color(int index, unsigned int color)
+    {
+        if (m_0[index]->get_type() == 0 || m_0[index]->get_type() == 1 || m_0[index]->get_type() == 10 ||
+            m_0[index]->get_type() == 5 || m_0[index]->get_type() == 6 || m_0[index]->get_type() == 7)
+        {
+            m_0[index]->set_text_color(color | (m_0[index]->color & 0xff000000));
+            m_0[index]->update_text();
+            return;
+        }
+        if (m_0[index]->get_type() == 4)
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                rglMesh *mesh = m_0[index]->meshes[i];
+                if (mesh != 0)
+                    mesh->color = color | (mesh->color & 0xff000000);
+            }
+        }
+        else if (m_0[index]->get_type() == 9)
+        {
+            rglMesh *mesh = m_0[index]->meshes[4];
+            mesh->color = color | (mesh->color & 0xff000000);
+            mesh = m_0[index]->meshes[3];
+            mesh->color = color | (mesh->color & 0xff000000);
+        }
+        else if (m_0[index]->get_type() == 8)
+        {
+            rglScrollable_widget *widget = (rglScrollable_widget *)m_0[index];
+            widget->f_830->m_children[0]->set_text_color(color |
+                                                         (widget->f_830->m_children[0]->color & 0xff000000));
+            widget->f_830->m_children[0]->update_text();
+            return;
+        }
+        else
+            return;
+        m_0[index]->set_text_color(color | (m_0[index]->color & 0xff000000));
+    }
+
     void set_object_hilight_color(int index, unsigned int color)
     {
         if (m_0[index]->get_type() == 0 || m_0[index]->get_type() == 1 || m_0[index]->get_type() == 10 ||

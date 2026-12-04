@@ -43,6 +43,7 @@ struct rglWindow_manager
     void set_mouse_visible(bool visible);
     void restore_mouse_visible();
     void build_debug_objects_mesh();
+    void build_matte_mesh(); // body in rgl_window_manager_matte.h (needs rglResource_manager)
     void set_tutorial_message_bg(rglMesh *mesh)
     {
         m_tutorial_message_bg.clear();
@@ -116,7 +117,9 @@ struct rglWindow_manager
     int m_overlay_42a0;   // 0x42a0
     int m_overlay_42a4;   // 0x42a4
     float m_overlay_42a8; // 0x42a8
-    char pad_42ac[0x46a0 - 0x42ac];
+    char pad_42ac[0x42b0 - 0x42ac];
+    rglMesh m_matte_mesh;          // 0x42b0
+    rglMesh *m_matte_corners[4];   // 0x4680 frame corner meshes
     rglMesh m_tutorial_message_bg; // 0x46a0
     char pad_4a70[0x4d28 - 0x4a70];
     int m_4d28; // 0x4d28

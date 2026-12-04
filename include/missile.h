@@ -34,32 +34,39 @@ class Missile
     void update_entity_frame();
 
   private:
-    char pad_08[0x0c];         // 0x08-0x13
-    int f_14;                  // 0x14
-    int f_18;                  // 0x18
-    char f_1c;                 // 0x1c
-    char pad_1d[3];            // 0x1d-0x1f
-    int f_20;                  // 0x20
-    char pad_24[0x90 - 0x24];  // 0x24-0x8f
-    float f_90;                // 0x90
-    float f_94;                // 0x94
-    float f_98;                // 0x98
-    char pad_9c[4];            // 0x9c-0x9f
-    unsigned long long f_a0;   // 0xa0
-    unsigned long long f_a8;   // 0xa8
-    char pad_b0[0x30];         // 0xb0-0xdf
-    rglVec3 positions[500];    // 0xe0-0x201f
-    unsigned long long f_2020; // 0x2020
-    char pad_2028[0x20];       // 0x2028-0x2047
-    int f_2048;                // 0x2048
-    char pad_204c[4];          // 0x204c-0x204f
-    int item_id;               // 0x2050
-    int f_2054;                // 0x2054
-    int f_2058;                // 0x2058
-    int f_205c;                // 0x205c
-    char pad_2060[12];         // 0x2060-0x206b
-    int f_206c;                // 0x206c
-    char pad_tail[0xa0];       // 0x2070-0x210f (sizeof(Missile) = 0x2110)
+    friend class Mission;
+
+    char pad_08[0x0c];              // 0x08-0x13
+    int f_14;                       // 0x14
+    int f_18;                       // 0x18
+    char f_1c;                      // 0x1c
+    char pad_1d[3];                 // 0x1d-0x1f
+    int f_20;                       // 0x20
+    char pad_24[0x80 - 0x24];       // 0x24-0x7f
+    rglVec3 f_80;                   // 0x80
+    float f_90;                     // 0x90
+    float f_94;                     // 0x94
+    float f_98;                     // 0x98
+    char pad_9c[4];                 // 0x9c-0x9f
+    unsigned long long f_a0;        // 0xa0
+    unsigned long long f_a8;        // 0xa8
+    rglVec3 f_b0;                   // 0xb0
+    char pad_c0[0x20];              // 0xc0-0xdf
+    rglVec3 positions[500];         // 0xe0-0x201f
+    unsigned long long f_2020;      // 0x2020
+    char pad_2028[4];               // 0x2028-0x202b
+    int f_202c;                     // 0x202c
+    float f_2030;                   // 0x2030
+    char pad_2034[0x2048 - 0x2034]; // 0x2034-0x2047
+    int f_2048;                     // 0x2048
+    int f_204c;                     // 0x204c
+    int item_id;                    // 0x2050
+    int f_2054;                     // 0x2054
+    int f_2058;                     // 0x2058
+    int f_205c;                     // 0x205c
+    char pad_2060[12];              // 0x2060-0x206b
+    int f_206c;                     // 0x206c
+    char pad_tail[0xa0];            // 0x2070-0x210f (sizeof(Missile) = 0x2110)
 };
 
 #endif

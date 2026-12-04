@@ -9,6 +9,66 @@
 #include "../rgl/rgl_entity.h"
 #include "../rgl/rgl_scene.h"
 
+#include <cmath>
+
+// Same bit-stream layout as include/network_buffer.h, declared with out-of-line
+// append methods so the calls keep their original target.
+class Network_buffer
+{
+  public:
+    void append_vec3(rglVec3 const &v, int const &bits, float const &scale, float const &offset);
+    void append_int(int const &value, int const &bits, int const &offset);
+
+    int f0_;
+    int capacity_bits_;
+    unsigned char inline_[0x5e0];
+    unsigned char *heap_;
+    unsigned char *ptr_;
+    int num_bits_;
+    int write_bit_;
+    void *f6_;
+};
+
+extern void append_bits_from_uint32_to_buffer(unsigned int *buffer, int &pos, unsigned int const &value,
+                                              unsigned int const &bits);
+
+static __attribute__((noinline)) void network_buffer_ensure_capacity(Network_buffer &buffer,
+                                                                     int const &needed)
+{
+    if (needed > buffer.capacity_bits_)
+    {
+        while (needed > buffer.capacity_bits_)
+            buffer.capacity_bits_ += buffer.capacity_bits_;
+        unsigned char *p = new unsigned char[buffer.capacity_bits_ >> 3];
+        int bytes = buffer.num_bits_ >> 3;
+        if (buffer.num_bits_ & 7)
+            bytes++;
+        memcpy(p, buffer.ptr_, bytes);
+        if (buffer.heap_)
+            operator delete(buffer.heap_);
+        buffer.heap_ = p;
+        buffer.ptr_ = p;
+    }
+}
+
+struct Network_manager
+{
+    char pad_0[0x48];
+    int item_bits; // 0x48
+};
+extern Network_manager network_manager;
+
+static int const missile_position_bits = 17;
+static float const missile_position_scale = -50.0f;
+static float const missile_position_offset = 0.01f;
+static int const missile_direction_bits = 9;
+static float const missile_direction_scale = -1.01f;
+static float const missile_direction_offset = 0.005f;
+static int const missile_ten_bits = 10;
+static int const missile_minus_one = -1;
+static int const missile_thirty_two_bits = 32;
+static int const missile_zero_offset = 0;
+
 // Defined here, where the mission loops inline it; other files call the
 // out-of-line copy.
 template <class T> inline void rglStable_vector<T>::next(int &id)
@@ -16,6 +76,31 @@ template <class T> inline void rglStable_vector<T>::next(int &id)
     id++;
     while (id < num && !(*this)[id].valid)
         id++;
+}
+
+// WBRE_EQUIV _ZN7Mission44multiplayer_callback_write_missile_to_bufferEiR14Network_buffer: quantisation value and bit-count stack slots are swapped and the 0.5 rounding test is a branch instead of cmov; identical serialisation
+void Mission::multiplayer_callback_write_missile_to_buffer(int missile_no, Network_buffer &buffer)
+{
+    Missile &missile = missiles[(unsigned)missile_no];
+    buffer.append_vec3(missile.f_80, missile_position_bits, missile_position_scale, missile_position_offset);
+    buffer.append_vec3(missile.f_b0, missile_direction_bits, missile_direction_scale,
+                       missile_direction_offset);
+    unsigned int needed = buffer.num_bits_ + 12;
+    if ((int)needed > buffer.capacity_bits_)
+        network_buffer_ensure_capacity(buffer, needed);
+    float scaled = missile.f_2030 / 0.05f;
+    float whole = floorf(scaled);
+    unsigned int value = (int)whole;
+    if (0.5f < scaled - whole)
+        value = (int)whole + 1;
+    needed = 12;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.ptr_, buffer.write_bit_, value, needed);
+    buffer.num_bits_ += 12;
+    buffer.append_int(missile.f_202c, missile_ten_bits, missile_minus_one);
+    buffer.append_int(missile.f_2048, network_manager.item_bits, missile_minus_one);
+    buffer.append_int(missile.f_204c, missile_thirty_two_bits, missile_zero_offset);
+    buffer.append_int(missile.item_id, network_manager.item_bits, missile_minus_one);
+    buffer.append_int(missile.f_2054, missile_thirty_two_bits, missile_zero_offset);
 }
 
 // An agent counts as an enemy of a missing one.

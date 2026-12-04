@@ -13,10 +13,11 @@
 #include "../src/rgl/rgl_gl_common.h"
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_timer.h"
+#include "missile.h"
 
 class rglScene;
 class rglAI_mesh_face;
-class Missile;
+class Network_buffer;
 
 // A scene-prop instance placed in the mission; 0x2b8 bytes.
 class Mission_object
@@ -105,7 +106,9 @@ class Mission
   public:
     rglScene *scene;                                         // 0x0000
     rglStable_vector<Agent> agents;                          // 0x0008
-    char pad_40[0xd0 - 0x40];                                // 0x0040
+    char pad_40[0x60 - 0x40];                                // 0x0040
+    rglStable_vector<Missile> missiles;                      // 0x0060
+    char pad_98[0xd0 - 0x98];                                // 0x0098
     int player_agent_no;                                     // 0x00d0
     char pad_d4[0xa6e0 - 0xd4];                              // 0x00d4
     Mission_team teams[8];                                   // 0xa6e0
@@ -344,6 +347,7 @@ class Mission
     bool check_defend_dir_blocks_attack_dir(const int &defend_dir, const int &attack_dir) const;
     bool check_attack_crush_trough_block(const int &victim_no, const int &attacker_no, const Item &item,
                                          Missile *missile, Blow &blow, Attack_rec &attack);
+    void multiplayer_callback_write_missile_to_buffer(int missile_no, Network_buffer &buffer);
 
     bool is_enemy(const int &a, const int &b) const;
     int get_hold_fire_order_from_group_class(const int &team_no, const int &group_class);

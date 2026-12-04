@@ -4,9 +4,11 @@
 #ifndef WBRE_TRIGGER_H
 #define WBRE_TRIGGER_H
 
+#include <cmath>
 #include <cstdio>
 
 #include "../src/rgl/rgl_io.h"
+#include "../src/rgl/rgl_timer.h"
 #include "script.h"
 
 // Trigger; 0x190 bytes. status: 0 armed, 1 waiting for its delay, 2 waiting
@@ -25,6 +27,84 @@ struct Trigger
         conditions.name = rglString(buf);
         snprintf(buf, 512, "%s trigger no: %d consequences", name, trigger_no);
         consequences.name = rglString(buf);
+    }
+
+    // WBRE_EQUIV _ZN7Trigger4tickEi: same CFG, but GCC 5.4 hoists &conditions
+    // into r12 and lays blocks out differently (numeric path first, tail-call
+    // epilogue split); only register allocation/scheduling differ.
+    void tick(int param)
+    {
+        // Event triggers (check_interval <= -0.1) re-check their delay right
+        // after their conditions matched, hence the goto. A failed conditions.run
+        // only re-dispatches into the status==1 delay check (the binary jumps
+        // straight past the status 2/0 arms of the dispatch), hence the two
+        // `if (status == 1) goto delay` tails.
+        if (status == 2)
+        {
+            float elapsed = (float)(long)(rgl_cur_msec[rearm_timer_type] - rearm_msec) / 100000.0f;
+            if (elapsed >= rearm_interval)
+            {
+                status = 0;
+                check_msec = rgl_cur_msec[check_timer_type];
+            }
+            else
+            {
+                return;
+            }
+        }
+        else if (status == 0)
+        {
+        }
+        else if (status == 1)
+        {
+        delay:
+            float elapsed = (float)(long)(rgl_cur_msec[delay_timer_type] - delay_msec) / 100000.0f;
+            if (elapsed >= delay)
+            {
+                status = 2;
+                rearm_msec = rgl_cur_msec[rearm_timer_type];
+                consequences.run(param);
+            }
+            return;
+        }
+        else
+        {
+            return;
+        }
+        if (check_interval <= -0.1f)
+        {
+            float floored = floorf(check_interval);
+            int rounded = (int)floored;
+            if (!(check_interval - floored <= 0.5f))
+                ++rounded;
+            if (param != rounded)
+                return;
+            if (conditions.run(param))
+            {
+                status = 2;
+                rearm_msec = rgl_cur_msec[rearm_timer_type];
+                consequences.run(param);
+                return;
+            }
+            if (status == 1)
+                goto delay;
+            return;
+        }
+        if (param < 0)
+            return;
+        float elapsed = (float)(long)(rgl_cur_msec[check_timer_type] - check_msec) / 100000.0f;
+        if (check_interval > elapsed)
+            return;
+        check_msec = rgl_cur_msec[check_timer_type];
+        if (conditions.run(param))
+        {
+            status = 1;
+            delay_msec = rgl_cur_msec[delay_timer_type];
+            goto delay;
+        }
+        if (status == 1)
+            goto delay;
+        return;
     }
 
     float check_interval;         // 0x000 negative: an event trigger id

@@ -66,6 +66,8 @@ class Basic_game
     bool m_81d0; // 0x81d0
     bool m_81d1; // 0x81d1
 
+    rglString process_text(const rglString &text, const bool &url_encode);
+    rglString process_token(rglString &accum, rglString &out);
     void subprocess_text_for_ru(rglString &s);
     void subprocess_text_for_ru(char *s);
     void _fill_local_application_filename(char *buf, int const &size);

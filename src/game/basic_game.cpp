@@ -14,6 +14,62 @@
 extern "C" char *__strcpy_chk(char *dest, const char *src, unsigned long long size);
 extern "C" char *__strcat_chk(char *dest, const char *src, unsigned long long size);
 
+// WBRE_EQUIV _ZN10Basic_game12process_textERK9rglStringRKb: cold exception-cleanup blocks are laid out in a different order and the get_url_encoded argument registers are set up in a different order; hot path, control flow and results are identical.
+rglString Basic_game::process_text(const rglString &text, const bool &url_encode)
+{
+    rglString out;
+    rglString accum;
+    int i = 0;
+    while (i < text.length)
+    {
+        if (text[i] == '{')
+        {
+            accum = "";
+            i++;
+            if (i < text.length)
+            {
+                int depth = 0;
+                bool valid = true;
+                for (;;)
+                {
+                    if (text[i] == '}' && depth <= 0)
+                        break;
+                    if (text[i] == '{')
+                        depth++;
+                    else if (text[i] == '}')
+                        depth--;
+                    else
+                        valid = false;
+                    accum.append(text[i]);
+                    i++;
+                    if (i >= text.length)
+                        break;
+                }
+                if (!valid)
+                {
+                    rglString token = process_token(accum, out);
+                    if (url_encode)
+                        out.append(token.get_url_encoded(false));
+                    else
+                        out.append(token);
+                }
+            }
+            i++;
+        }
+        else if (text[i] == '^')
+        {
+            out.append('\n');
+            i++;
+        }
+        else
+        {
+            out.append(text[i]);
+            i++;
+        }
+    }
+    return out;
+}
+
 void Basic_game::subprocess_text_for_ru(rglString &s) {}
 
 void Basic_game::subprocess_text_for_ru(char *s) {}

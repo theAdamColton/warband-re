@@ -93,7 +93,8 @@ class rglRender_context
     rglTexture *m_rt_0x38;   // 0x38
     rglTexture *m_rt_0x40;   // 0x40
     rglTexture *m_rt_0x48;   // 0x48
-    char pad2_[0x10];        // 0x50
+    int m_at_0x50;           // 0x50
+    char pad2_[0x0c];        // 0x54
     unsigned char m_at_0x60; // 0x60
 
   public:
@@ -184,6 +185,18 @@ class rglRender_context
     char pad9_[0x80]; // 0x2a0 (0x2a0 to 0x320)
 
   public:
+    // WBRE_EQUIV _ZN17rglRender_context8reset_rcEv: identical field clears and per-callback clear_queues loop; only register allocation (target keeps this in r13 and batch cursor in r14, ours swaps them and adds one mov rax,rsi before the count) and swapped cmp operands differ
+    void reset_rc()
+    {
+        m_rt_0x38 = 0;
+        m_rt_0x48 = 0;
+        m_at_0x240 = 0;
+        m_at_0x298 = 0;
+        m_at_0x50 = -1;
+        for (size_t i = 0; i < (size_t)(m_at_0x280 - m_at_0x278); i++)
+            m_at_0x278[i]->clear_queues();
+    }
+
     void end_frame()
     {
         m_at_0x240 = 0;

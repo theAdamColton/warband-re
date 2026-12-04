@@ -20,7 +20,7 @@ class Game_window
 
     virtual ~Game_window() {}
 
-    virtual void deactivate() {}
+    virtual void deactivate();
     virtual void activate() {}
     virtual void activate(rglTab_widget *tab) {}
     virtual void reactivate() {}
@@ -28,10 +28,7 @@ class Game_window
     virtual void reset() {}
     virtual void save_state(rglIO_Stream &stream) const {}
     virtual void load_state(rglIO_Stream &stream) {}
-    virtual bool full_screen()
-    {
-        return false;
-    }
+    virtual bool full_screen() = 0;
     virtual bool mouse_visible()
     {
         return true;

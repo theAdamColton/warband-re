@@ -351,6 +351,7 @@ class rglMeta_mesh
     int cur_lod;           // 0xc4
 
     void set_vertex_color(int color);
+    void set_material(rglMaterial *m);
 
     rglMatrix_frame frame; // 0xc8 placement on the bone it is attached to
     int visibility_mask;   // 0x108 0: hidden
@@ -377,6 +378,21 @@ inline void rglMeta_mesh::set_vertex_color(int color)
             for (size_t k = 0; k < corners.size(); k++)
                 corners[k].u0 = color;
             mesh->f_2cc = true;
+            ++it;
+        }
+    }
+}
+
+// WBRE_EQUIV _ZN12rglMeta_mesh12set_materialEP11rglMaterial: same per-mesh material/refcount/face-data update, but GCC reloads num_lods and each LOD's vector end in the original (they are hoisted here after the inline set_material body is visible), so the loop is 30B shorter (409 vs 439)
+inline void rglMeta_mesh::set_material(rglMaterial *m)
+{
+    for (int i = 0; i < num_lods; i++)
+    {
+        std::vector<rglMesh *> &meshes = lods[i].meshes;
+        std::vector<rglMesh *>::iterator it = meshes.begin();
+        while (it < meshes.end())
+        {
+            (*it)->set_material(m);
             ++it;
         }
     }

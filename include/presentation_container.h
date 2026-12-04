@@ -10,6 +10,7 @@
 #include "../src/rgl/rgl_image_widget.h"
 #include "../src/rgl/rgl_popup.h"
 #include "../src/rgl/rgl_scrollable_widget.h"
+#include "../src/rgl/rgl_combo_button.h"
 #include "../src/rgl/rgl_simple_button.h"
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_widget.h"
@@ -31,6 +32,28 @@ class Presentation_container
     int add_combo_label_object();
     int add_text_box_simple_object();
     int add_mesh_object(int mesh_id);
+
+    // WBRE_EQUIV _ZN22Presentation_container15add_object_itemEiRK9rglString: the target's inlined
+    // rglCombo_button::add_item uses the vector's const& emplace_back_aux while the standalone
+    // add_item definition our TU sees uses its rvalue overload (rglString has no move ctor, so the
+    // called copy constructor and resulting items are identical); only that relocation differs.
+    void add_object_item(int index, rglString const &text)
+    {
+        if (m_0[index]->get_type() == 5)
+            ((rglCombo_button *)m_0[index])->add_item(text);
+        else if (m_0[index]->get_type() == 0xc)
+        {
+            typedef void (*add_item_fn)(rglWidget_base *, rglString const &);
+            add_item_fn fn = ((add_item_fn *)(*(void ***)m_0[index]))[0x228 / sizeof(void *)];
+            fn(m_0[index], text);
+        }
+        else if (m_0[index]->get_type() == 0xe)
+        {
+            typedef void (*add_item_fn)(rglWidget_base *, rglString const &);
+            add_item_fn fn = ((add_item_fn *)(*(void ***)m_0[index]))[0x208 / sizeof(void *)];
+            fn(m_0[index], text);
+        }
+    }
 
     int add_button_object(rglString const &text, int flags);
 

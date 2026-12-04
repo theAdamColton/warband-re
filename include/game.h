@@ -243,8 +243,9 @@ class Game
     // Data members (public: script.cpp and the party methods reach them).
     // Offsets are absolute from the object start; access specifiers do not
     // change layout or codegen.
-    char pad_0[0x738];
-    int main_party; // 0x0738 the player's party id
+    char pad_0[0x1e0];
+    rglString party_groups[9]; // 0x01e0 names of the nine party groups
+    int main_party;            // 0x0738 the player's party id
     char pad_73c[0x74c - 0x73c];
     int player_troop; // 0x074c
     char pad_750[0x774 - 0x750];

@@ -2,8 +2,12 @@
 #define WBRE_GROUP_WINDOW_H
 
 #include "game_window.h"
+#include "game.h"
+#include "language_manager.h"
 #include "rgl_window_manager.h"
+#include "../src/rgl/rgl_snprintf.h"
 #include "../src/rgl/rgl_string.h"
+#include "../src/rgl/rgl_widget.h"
 
 class Group_window : public Game_window
 {
@@ -20,8 +24,39 @@ class Group_window : public Game_window
         rgl_window_manager.m_4e99 = true;
     }
 
+    // WBRE_EQUIV _ZN12Group_window36update_party_group_information_labelEv: target picks the fallback/name pointer with cmovne before char_p and keeps this in rbp; GCC 5.4 emits the equivalent cmove on rdi after the get_data_text null test
+    void update_party_group_information_label()
+    {
+        char text[512];
+        char group_info[512];
+        char troop_info[512];
+        int group = *(int *)((char *)m_198 + 0x2f8);
+        rgl_snprintf(group_info, sizeof group_info, cur_game->party_groups[8 - group].char_p());
+
+        Troop_kind *troop = &cur_game->troop_kinds[m_1bc];
+        const rglString *troop_name = (const rglString *)((char *)troop + 8);
+        if (*(char *)troop == '\0')
+        {
+            const rglString *data_name =
+                language_manager.get_data_text(*(const rglString *)((char *)troop + 0x1d0));
+            if (data_name)
+                troop_name = data_name;
+        }
+        rgl_snprintf(troop_info, sizeof troop_info, troop_name->char_p());
+
+        rgl_snprintf(text, sizeof text,
+                     language_manager.get_text(rglString("ui_party_b_group_information")).char_p(),
+                     troop_info, group_info);
+        m_1a0->set_text(rglString(text));
+    }
+
   protected:
-    char pad_150[0x1d0 - 0x150];
+    char pad_150[0x198 - 0x150];
+    rglWidget_base *m_198; // 0x198 list box
+    rglWidget_base *m_1a0; // 0x1a0 party group information label
+    char pad_1a8[0x1bc - 0x1a8];
+    int m_1bc; // 0x1bc selected party
+    char pad_1c0[0x1d0 - 0x1c0];
     rglString m_1d0;
     char pad_268[0x270 - 0x268];
     rglString m_270;

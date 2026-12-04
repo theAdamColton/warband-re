@@ -321,6 +321,25 @@ class rglEntity_body
     std::vector<rglMeta_mesh *> meta_meshes; // 0x58
 };
 
+// The entity's collision shape, reached through the subset of rglBody_part's
+// vtable that start() uses (set_frame at +0x48, box_min +0x58, box_max +0x60).
+class rglEntity_shape
+{
+  public:
+    virtual ~rglEntity_shape() {}
+    virtual void vf0() = 0;
+    virtual void vf1() = 0;
+    virtual void vf2() = 0;
+    virtual void vf3() = 0;
+    virtual void vf4() = 0;
+    virtual void vf5() = 0;
+    virtual void vf6() = 0;
+    virtual void set_frame(const rglMatrix_frame &frame) = 0;
+    virtual void vf9() = 0;
+    virtual rglVec3 *box_min() = 0;
+    virtual rglVec3 *box_max() = 0;
+};
+
 class rglEntity
 {
   public:
@@ -333,7 +352,38 @@ class rglEntity
     {
         return rglString("entity");
     }
-    virtual void start();
+    // WBRE_EQUIV _ZN9rglEntity5startEv: identical stores and virtual calls; GCC 5.4 assigns the inverse-scale reciprocals to different SSE registers and schedules the frame copy among the divisions (8-byte size difference)
+    virtual void start()
+    {
+        current_frame = initial_frame;
+        if (f_a8)
+        {
+            if (m_scale.x == 1.0f && m_scale.y == 1.0f && m_scale.z == 1.0f)
+                f_a8->set_frame(initial_frame);
+            else
+            {
+                rglVec3 inv = {1.0f / m_scale.x, 1.0f / m_scale.y, 1.0f / m_scale.z};
+                rglMatrix_frame frame = initial_frame;
+                frame.rot_s.x *= inv.x;
+                frame.rot_s.y *= inv.x;
+                frame.rot_s.z *= inv.x;
+                frame.rot_f.z *= inv.y;
+                frame.rot_u.z *= inv.z;
+                frame.rot_f.x *= inv.y;
+                frame.rot_f.y *= inv.y;
+                frame.rot_u.x *= inv.z;
+                frame.rot_u.y *= inv.z;
+                f_a8->set_frame(frame);
+            }
+            m_box_min = *f_a8->box_min();
+            m_box_max = *f_a8->box_max();
+        }
+        else
+        {
+            m_box_min = initial_frame.o;
+            m_box_max = initial_frame.o;
+        }
+    }
     virtual void compute_radius();
     virtual const float *radius() const
     {
@@ -448,7 +498,7 @@ class rglEntity
     char pad_1c[0x28 - 0x1c];
     rglMatrix_frame current_frame; // 0x028
     rglMatrix_frame initial_frame; // 0x068
-    void *f_a8;                    // 0x0a8 polymorphic (virtual destructor in dtor)
+    rglEntity_shape *f_a8;         // 0x0a8 collision shape (virtual destructor in dtor)
     rglVec3 m_box_min;             // 0x0b0
     rglVec3 m_box_max;             // 0x0c0
     char pad_d0[0xd4 - 0xd0];

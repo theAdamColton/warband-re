@@ -32,3 +32,18 @@ __attribute__((used, noinline)) inline void Game_screen::push_active_window(int 
     m_windows[window_id]->activate();
     rgl_window_manager.set_mouse_visible(m_windows[m_100.back()]->mouse_visible());
 }
+
+// WBRE_EQUIV _ZN11Game_screen17pop_active_windowEv: gate's -fdevirtualize-speculatively
+// devirtualizes the inline Game_window::reactivate/mouse_visible slots; the target
+// calls both through the vtable out of line.
+__attribute__((used)) inline void Game_screen::pop_active_window()
+{
+    rgl_window_manager.set_overlay_mesh(0, true);
+    m_windows[m_100.back()]->deactivate();
+    m_100.pop_back();
+    if (!m_100.empty())
+    {
+        m_windows[m_100.back()]->reactivate();
+        rgl_window_manager.set_mouse_visible(m_windows[m_100.back()]->mouse_visible());
+    }
+}

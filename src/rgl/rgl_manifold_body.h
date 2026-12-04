@@ -58,7 +58,7 @@ class rglManifold_body : public rglBody_part
 
     void operator=(rglManifold_body const &);
 
-    // WBRE_EQUIV _ZN16rglManifold_body8box_min_Ev: GCC 5.4 emits minss via temp reg (movss+minss+movaps) instead of minss with memory operand; differs in SSE register allocation for const load (xmm2 vs xmm0) and empty-check pattern (cmp vs sub/sar/test)
+    // WBRE_WIP _ZN16rglManifold_body8box_min_Ev: GCC 5.4 emits minss via temp reg (movss+minss+movaps) instead of minss with memory operand; differs in SSE register allocation for const load (xmm2 vs xmm0) and empty-check pattern (cmp vs sub/sar/test) [demoted seed=0xbe8ca5592afe4383: run #31 (small): stop mismatch: target=ret vs ours=steps]
     virtual rglVec3 box_min_()
     {
         float mx = 1000000.0f;

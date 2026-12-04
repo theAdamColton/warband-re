@@ -5,6 +5,9 @@
   "_ZN16Inventory_window11update_goldEi": [
     "0x9e42bd446a91e98"
   ],
+  "_ZN16rglManifold_body8box_min_Ev": [
+    "0xbe8ca5592afe4383"
+  ],
   "_ZN19Achievement_manager20set_achievement_statEiii": [
     "0x40834def9a3ad168"
   ],

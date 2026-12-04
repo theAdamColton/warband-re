@@ -3,6 +3,7 @@
 #include "../../include/basic_game.h"
 #include "../../include/mission.h"
 #include "../../include/rgl_math.h"
+#include <cstring>
 
 class MPL_event
 {
@@ -11,25 +12,36 @@ class MPL_event
     long long pad[0x228 / 8];
 };
 
+struct Packet_contents_rec
+{
+    char pad[8];
+    double timestamp; // 0x8
+};
+
 class Network_player
 {
   public:
     void add_event_to_send(const MPL_event &e);
 
-    int status;                      // 0x00000 (2 = active)
-    char pad_4[0x14 - 0x4];          // 0x00004
-    int troop_no;                    // 0x00014
-    char pad_18[0x20 - 0x18];        // 0x00018
-    bool disconnecting;              // 0x00020
-    char pad_21[0xf384 - 0x21];      // 0x00021
-    int agent_no;                    // 0x0f384
-    char pad_f388[0xf38c - 0xf388];  // 0x0f388
-    int team_no;                     // 0x0f38c
-    char pad_f390[0xf398 - 0xf390];  // 0x0f390
-    int team_chat_state;             // 0x0f398
-    char pad_f39c[0xf408 - 0xf39c];  // 0x0f39c
-    std::vector<MPL_event> events;   // 0x0f408 queued for sending
-    char pad_f420[0x103c8 - 0xf420]; // 0x0f420
+    int status;                                         // 0x00000 (2 = active)
+    char pad_4[0x14 - 0x4];                             // 0x00004
+    int troop_no;                                       // 0x00014
+    char pad_18[0x20 - 0x18];                           // 0x00018
+    bool disconnecting;                                 // 0x00020
+    char pad_21[0xf384 - 0x21];                         // 0x00021
+    int agent_no;                                       // 0x0f384
+    char pad_f388[0xf38c - 0xf388];                     // 0x0f388
+    int team_no;                                        // 0x0f38c
+    char pad_f390[0xf398 - 0xf390];                     // 0x0f390
+    int team_chat_state;                                // 0x0f398
+    char pad_f39c[0xf408 - 0xf39c];                     // 0x0f39c
+    std::vector<MPL_event> events;                      // 0x0f408 queued for sending
+    char pad_f420[0xf440 - 0xf420];                     // 0x0f420
+    std::vector<Packet_contents_rec *> resent_packets;  // 0x0f440
+    std::vector<Packet_contents_rec *> unacked_packets; // 0x0f458
+    char pad_f470[0xf56c - 0xf470];                     // 0x0f470
+    int resent_packet_count;                            // 0x0f56c
+    char pad_f570[0x103c8 - 0xf570];                    // 0x0f570
 };
 
 class Network_manager
@@ -91,6 +103,7 @@ class Server_network
     void process_troop_change_event(const int &a, const int &b);
     void process_team_change_event(const int &a, const int &b);
     void force_kill_player_agent(Network_player &p);
+    void handle_packet_losses();
 
   private:
     int table_data;
@@ -293,6 +306,51 @@ void Server_network::process_troop_change_event(const int &a, const int &b)
                 network_manager.get_notify_change_troop_event(event, a, b);
                 for (Network_player *p = network_players; p != network_players + 249; p++)
                     p->add_event_to_send(event);
+            }
+        }
+    }
+}
+
+enum TIMER_COMMAND
+{
+    TIMER_RESET,
+    TIMER_START,
+    TIMER_STOP,
+    TIMER_ADVANCE,
+    TIMER_GETABSOLUTETIME,
+    TIMER_GETAPPTIME,
+    TIMER_GETELAPSEDTIME
+};
+extern double DXUtil_Timer(TIMER_COMMAND);
+
+// WBRE_EQUIV _ZN14Server_network20handle_packet_lossesEv: vector erase expanded to raw memmove/finish-pointer form to preserve the target finish update via the memmove return; register allocation still differs (begin/new-last held in rcx/rsi vs rsi/r12)
+void Server_network::handle_packet_losses()
+{
+    double now = DXUtil_Timer(TIMER_GETAPPTIME);
+    Network_player *player = multiplayer_data.players + 1;
+    for (; player != multiplayer_data.players + 250; player++)
+    {
+        if (player->status == 0)
+            continue;
+        std::vector<Packet_contents_rec *> &unacked = player->unacked_packets;
+        for (int i = 0; i < (unsigned int)unacked.size(); i++)
+        {
+            double cutoff = now - 3.0;
+            Packet_contents_rec **begin = *(Packet_contents_rec ***)&unacked;
+            Packet_contents_rec **finish = *((Packet_contents_rec ***)&unacked + 1);
+            Packet_contents_rec **pos = begin + i;
+            if (cutoff > (*pos)->timestamp)
+            {
+                Packet_contents_rec *rec = *pos;
+                Packet_contents_rec **next = pos + 1;
+                Packet_contents_rec **end = finish;
+                if (next != end)
+                    end = (Packet_contents_rec **)memmove(pos, next, (char *)end - (char *)next);
+                else
+                    end = pos;
+                *((Packet_contents_rec ***)&unacked + 1) = end + (finish - next);
+                player->resent_packets.push_back(rec);
+                player->resent_packet_count++;
             }
         }
     }

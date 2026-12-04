@@ -106,6 +106,17 @@ class rglTable_widget : public rglContainer_widget
 class rglScrollbar_widget : public rglWidget_base
 {
   public:
+    rglScrollbar_widget()
+    {
+        f_314 = 0;
+        f_6a8 = 0;
+        f_6ac = 0.1f;
+        f_6b0 = -1.0f;
+        value_f = 1.0f;
+        f_6b4 = 0;
+        f_6b8 = 0;
+    }
+
     virtual int get_type()
     {
         return 0xf;

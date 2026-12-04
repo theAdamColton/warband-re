@@ -668,8 +668,60 @@ class rglIO_text_stream : public rglIO_Stream
         return *this;
     }
     rglIO_text_stream &operator>>(int &);
-    rglIO_text_stream &operator>>(long long &);
-    rglIO_text_stream &operator>>(unsigned int &);
+    rglIO_text_stream &operator>>(long long &v)
+    {
+        check_has_tokens();
+        char buffer[0x2000];
+        int count;
+        m_b.next_token(buffer, count);
+        bool neg = false;
+        int start = 0;
+        if (buffer[0] == '-')
+        {
+            neg = true;
+            start = 1;
+        }
+        v = 0;
+        long long mult = 1;
+        long long result = 0;
+        for (int i = count - 1; i >= start; i--)
+        {
+            result += (long long)(buffer[i] - '0') * mult;
+            mult *= 10;
+        }
+        v = result;
+        if (neg)
+            v = -result;
+        return *this;
+    }
+    // WBRE_EQUIV _ZN17rglIO_text_streamrsERj: same parse loop; GCC 5.4 reorders/moves the i==0 && c=='-' tests and goes branchless (setcc/or) while the target keeps two duplicated branch paths with a per-path i==15 check
+    rglIO_text_stream &operator>>(unsigned int &v)
+    {
+        check_has_tokens();
+        char buffer[0x2000];
+        int count;
+        m_b.next_token(buffer, count);
+        bool neg = false;
+        unsigned int r = 0;
+        int i = 0;
+        if (buffer[0] > 0)
+        {
+            do
+            {
+                if (i >= 15)
+                    break;
+                if (i == 0 && buffer[i] == '-')
+                    neg = true;
+                else
+                    r = r * 10 + (unsigned)(buffer[i] - '0');
+                i++;
+            } while (buffer[i] > 0);
+            if (neg)
+                r = -r;
+        }
+        v = r;
+        return *this;
+    }
     rglIO_text_stream &operator>>(unsigned long long &v)
     {
         check_has_tokens();

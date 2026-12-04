@@ -36,6 +36,25 @@ inline rglMeta_mesh::~rglMeta_mesh()
         clear_meshes(lods[i]);
 }
 
+// Deletes every mesh the entity owns and empties both lists.
+// WBRE_EQUIV _ZN9rglEntity12clear_meshesEv: same loops and deletes; the inlined ~rglMeta_mesh (already EQUIV) allocates the lod cursor and the spilled outer index differently (533 vs 541 bytes)
+inline void rglEntity::clear_meshes()
+{
+    if (meshes.size())
+    {
+        for (size_t i = 0; i < meshes.size(); i++)
+            delete meshes[i];
+        meshes.clear();
+    }
+    if (meta_meshes.size())
+    {
+        for (size_t i = 0; i < meta_meshes.size(); i++)
+            if (meta_meshes[i])
+                delete meta_meshes[i];
+        meta_meshes.clear();
+    }
+}
+
 // Removes mesh from the entity's meta mesh list (swap with the last entry) and
 // deletes it.
 // WBRE_EQUIV _ZN9rglEntity16remove_meta_meshEP12rglMeta_mesh: the original search loop peels the first element and then counts down remaining elements (ours is a plain indexed loop); same swap-with-last removal and delete

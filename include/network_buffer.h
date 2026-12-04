@@ -63,7 +63,50 @@ inline void read_bits_from_buffer_to_uint32(unsigned int const *buffer, int &pos
 class Network_buffer;
 static __attribute__((noinline)) void network_buffer_ensure_capacity(Network_buffer &buffer,
                                                                      int const &needed);
-void append_bits_to_buffer(unsigned char *buffer, int &pos, void const *data, int bits);
+// Appends `bits` bits taken from the low end of the `data` byte block at bit
+// position pos. Byte-aligned payloads are copied whole; otherwise the bits are
+// shifted into place one sub-byte run at a time.
+// WBRE_EQUIV _Z21append_bits_to_bufferPhRiPKvi: identical bit-copy algorithm, but GCC keeps the run count
+// in a different register (r9 vs r13/edx copies), folds the mask load into the shift operands differently
+// and makes the memcpy length branchless (cmp/sbb) where the target branches; state updates are the same
+inline void append_bits_to_buffer(unsigned char *buffer, int &pos, void const *data, int bits)
+{
+    if (pos & 7)
+    {
+        if (bits > 0)
+        {
+            int read = 0;
+            int remaining = bits;
+            do
+            {
+                unsigned int dst_bit = pos & 7;
+                unsigned int src_bit = read & 7;
+                unsigned int count = 8 - dst_bit;
+                if ((int)count > remaining)
+                    count = remaining;
+                unsigned int src_avail = 8 - src_bit;
+                if (count > src_avail)
+                    count = src_avail;
+                unsigned char *dst = buffer + (pos >> 3);
+                unsigned char src = ((unsigned char const *)data)[read >> 3];
+                *dst =
+                    (~(unsigned char)(basic_game.bit_masks[count] << dst_bit) & *dst) |
+                    (unsigned char)(((src & (basic_game.bit_masks[count] << src_bit)) >> src_bit) << dst_bit);
+                read += count;
+                pos += count;
+                remaining -= count;
+            } while (remaining > 0);
+        }
+    }
+    else
+    {
+        int n = bits >> 3;
+        if (bits & 7)
+            n++;
+        memcpy(buffer + (pos >> 3), data, n);
+        pos += bits;
+    }
+}
 
 class Network_buffer
 {

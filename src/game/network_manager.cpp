@@ -11,6 +11,7 @@
 #include <pthread.h>
 #include <cmath>
 #include <cstring>
+#include <ctime>
 #include <vector>
 
 #include "../../include/rgl_math.h"
@@ -236,6 +237,8 @@ extern void *mbnet_host_create(int flag);
 extern void *rgl_begin_thread(void *(*fn)(void *arg), unsigned int stack_size, void *arg);
 extern void *communicate_as_server_search(void *arg);
 extern int get_num_bits_required_for_unsigned_amount(unsigned int value);
+extern int mbnet_protocol_receive_incoming_commands(void *host, bool *flag);
+extern void mbnet_protocol_send_keep_alives_and_ping(void *host);
 // Serialisation bit-width constants (DAT_01434xxx), passed by reference.
 extern int g_cf0;
 extern int g_cf4;
@@ -335,6 +338,7 @@ class Network_manager
     void send_http_request(rglString const &url);
     void send_https_request(rglString const &url);
     void ensure_server_table_size(unsigned int size);
+    void reset_network();
     void ensure_server_player_agent_data_size(int const &player, int const &size);
     void ensure_client_table_size(int const &table, int const &size);
 
@@ -1389,4 +1393,46 @@ void Network_manager::get_delete_agent_event(MPL_event &e, int const &param)
     append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, 10);
     buffer.num_bits_ += 10;
     e.append_buffer(buffer);
+}
+
+// Runs the dedicated server's network loop: pumps incoming commands, keeps the
+// connection alive and sleeps a millisecond between rounds while connected.
+void *communicate_as_server(void *)
+{
+    char *self = reinterpret_cast<char *>(&network_manager);
+    while (*reinterpret_cast<bool *>(self + 0x59))
+    {
+        int count = 0;
+        {
+            struct Lock
+            {
+                rglCritical_section &cs_;
+                Lock(rglCritical_section &c) : cs_(c)
+                {
+                    c.enter(true);
+                }
+                ~Lock()
+                {
+                    cs_.leave(true);
+                }
+            } lock(*reinterpret_cast<rglCritical_section *>(self + 0x60));
+            bool flag = false;
+            void *host = *reinterpret_cast<void **>(self + 0xd0);
+            while (true)
+            {
+                int received = mbnet_protocol_receive_incoming_commands(host, &flag);
+                if (count >= 1000 || received <= 0)
+                    break;
+                count++;
+            }
+            mbnet_protocol_send_keep_alives_and_ping(*reinterpret_cast<void **>(self + 0xd0));
+        }
+        struct timespec ts;
+        ts.tv_sec = 0;
+        ts.tv_nsec = 1000000;
+        nanosleep(&ts, nullptr);
+    }
+    network_manager.reset_network();
+    *reinterpret_cast<void **>(self + 0xe8) = 0;
+    return nullptr;
 }

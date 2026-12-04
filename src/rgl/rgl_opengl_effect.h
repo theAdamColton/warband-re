@@ -35,6 +35,7 @@ class rglOpenGL_effect
     void dump_glsl_to_file(const char *name, const char *data);
     char *load_glsl_from_file(const char *filename);
     void Release();
+    int get_attrib_location(int index);
     ~rglOpenGL_effect();
 
     // Script shader parameters (defined elsewhere; only called from here).
@@ -63,8 +64,9 @@ class rglOpenGL_effect
     std::map<std::string, std::vector<GLSLConstantMap> > m_vmap_2; // 0x320
     std::map<std::string, std::vector<GLSLConstantMap> > m_vmap_3; // 0x350
     std::map<std::string, std::vector<GLSLConstantMap> > m_vmap_4; // 0x380
-    char pad_end_[4];                                              // 0x3b0
-    int m_3bc;                                                     // 0x3bc
+    char *m_attrib_cache;     // 0x3b0 per-material attribute cache records (stride 0x24)
+    int m_attrib_cache_index; // 0x3b8
+    int m_3bc;                // 0x3bc GL program
 };
 
 #endif

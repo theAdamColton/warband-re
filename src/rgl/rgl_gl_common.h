@@ -22,6 +22,7 @@ extern void (*__glewGetShaderiv)(unsigned int, unsigned int, int *);
 extern void (*__glewGetProgramiv)(unsigned int, unsigned int, int *);
 extern void (*__glewGetShaderInfoLog)(unsigned int, int, int *, char *);
 extern void (*__glewGetProgramInfoLog)(unsigned int, int, int *, char *);
+extern int (*__glewGetAttribLocation)(unsigned int, const char *);
 extern void (*__glewBindBuffer)(unsigned int, unsigned int);
 extern void (*__glewBufferData)(unsigned int, int, const void *, unsigned int);
 extern void (*__glewGenBuffers)(int, unsigned int *);

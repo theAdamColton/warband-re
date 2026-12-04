@@ -169,8 +169,8 @@ class Mission
     char pad_98[0xd0 - 0x98];                                // 0x0098
     int player_agent_no;                                     // 0x00d0
     char pad_d4[0xa6e0 - 0xd4];                              // 0x00d4
-    Mission_team teams[8];                                   // 0xa6e0
-    char pad_a7e0[0xc64c - 0xa7e0];                          // 0xa7e0
+    Mission_team teams[251];                                 // 0xa6e0, 0xc640
+    char pad_a7e0[0xc64c - 0xc640];                          // 0xc640
     int team_relations[8][16];                               // 0xc64c -1 enemy, 0 neutral, 1 friend
     char pad_c84c[0xc858 - 0xc84c];                          // 0xc84c
     int mission_template_no;                                 // 0xc858

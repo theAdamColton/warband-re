@@ -99,3 +99,86 @@ void rglOpenGL_effect::Release()
         rgl_gc.delete_shader(it->second);
     m_fs_shaders.clear();
 }
+
+// WBRE_EQUIV _ZN16rglOpenGL_effect19get_attrib_locationEi: same cached/direct attribute-name lookups; GCC lays the two duplicate switch bodies out in a different case order and reassociates the cache entry address (register allocation/scheduling differ)
+int rglOpenGL_effect::get_attrib_location(int index)
+{
+    if (m_type == 0)
+    {
+        if ((unsigned int)index > 8)
+            return -1;
+        switch (index)
+        {
+        case 7:
+            if (*(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xe8) == -2)
+                *(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xe8) =
+                    (*__glewGetAttribLocation)(m_3bc, "inBlendWeight");
+            return *(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xe8);
+        case 6:
+            if (*(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xe4) == -2)
+                *(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xe4) =
+                    (*__glewGetAttribLocation)(m_3bc, "inBinormal");
+            return *(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xe4);
+        case 5:
+            if (*(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xe0) == -2)
+                *(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xe0) =
+                    (*__glewGetAttribLocation)(m_3bc, "inTangent");
+            return *(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xe0);
+        case 4:
+            if (*(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xdc) == -2)
+                *(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xdc) =
+                    (*__glewGetAttribLocation)(m_3bc, "inTexCoord");
+            return *(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xdc);
+        case 3:
+            if (*(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xd8) == -2)
+                *(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xd8) =
+                    (*__glewGetAttribLocation)(m_3bc, "inColor1");
+            return *(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xd8);
+        case 2:
+            if (*(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xd4) == -2)
+                *(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xd4) =
+                    (*__glewGetAttribLocation)(m_3bc, "inColor0");
+            return *(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xd4);
+        case 1:
+            if (*(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xd0) == -2)
+                *(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xd0) =
+                    (*__glewGetAttribLocation)(m_3bc, "inNormal");
+            return *(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xd0);
+        case 0:
+            if (*(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xcc) == -2)
+                *(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xcc) =
+                    (*__glewGetAttribLocation)(m_3bc, "inPosition");
+            return *(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xcc);
+        case 8:
+            if (*(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xec) == -2)
+                *(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xec) =
+                    (*__glewGetAttribLocation)(m_3bc, "inBlendIndices");
+            return *(int *)(m_attrib_cache + (long)m_attrib_cache_index * 0x24 + 0xec);
+        }
+        return -1;
+    }
+    if ((unsigned int)index > 8)
+        return -1;
+    switch (index)
+    {
+    case 7:
+        return (*__glewGetAttribLocation)(m_3bc, "inBlendWeight");
+    case 6:
+        return (*__glewGetAttribLocation)(m_3bc, "inBinormal");
+    case 5:
+        return (*__glewGetAttribLocation)(m_3bc, "inTangent");
+    case 4:
+        return (*__glewGetAttribLocation)(m_3bc, "inTexCoord");
+    case 3:
+        return (*__glewGetAttribLocation)(m_3bc, "inColor1");
+    case 2:
+        return (*__glewGetAttribLocation)(m_3bc, "inColor0");
+    case 1:
+        return (*__glewGetAttribLocation)(m_3bc, "inNormal");
+    case 0:
+        return (*__glewGetAttribLocation)(m_3bc, "inPosition");
+    case 8:
+        return (*__glewGetAttribLocation)(m_3bc, "inBlendIndices");
+    }
+    return -1;
+}

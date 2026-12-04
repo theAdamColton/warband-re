@@ -770,6 +770,7 @@ class Agent
 
   private:
     friend class Agent_group_class;
+    friend class rglAI_mesh;
     friend class Mission;
     friend class Client_network;
     friend class Network_player;
@@ -929,7 +930,7 @@ class Agent
     rglVec3 formation_target;           // 0x0a54 group formation position (zeroed for a plain move target)
     char pad_a64[0xa68 - 0xa64];        // 0x0a64
     rglAI_mesh_face *move_target_face;  // 0x0a68 AI mesh face of move_target
-    char pad_a70[0xa78 - 0xa70];        // 0x0a70
+    rglAI_mesh_face *field_a70;         // 0x0a70 another AI mesh face (cleared with move_target_face)
     int field_a78;                      // 0x0a78
     char pad_a7c[0xac0 - 0xa7c];        // 0x0a7c
     float ai_state_timer;               // 0x0ac0 time left in the AI state (cleared when the alarm is raised)
@@ -938,7 +939,8 @@ class Agent
     int ai_state;                       // 0x0acc AI behavior state
     char pad_ad0[0xb48 - 0xad0];        // 0x0ad0
     int follow_agent_no;                // 0x0b48 agent this one is going after
-    char pad_b4c[0x2b50 - 0xb4c];       // 0x0b4c
+    char pad_b4c[0xb58 - 0xb4c];        // 0x0b4c
+    rglAI_mesh_face *path_faces[1023];  // 0x0b58 AI faces parallel to the path points
     Agent_path_point path_points[1024]; // 0x2b50 AI path, last point = destination
     char pad_8b50[0x8b58 - 0x8b50];     // 0x8b50
     int field_8b58;                     // 0x8b58

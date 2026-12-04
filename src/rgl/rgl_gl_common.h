@@ -87,7 +87,8 @@ class rglConfig
     char pad_a0[0xa8 - 0xa0];
     int m_at_0xa8; // 0xa8 texture detail level
     int m_0xac;    // 0xac on-demand textures override (non-zero forces true)
-    char pad_b0[0xc4 - 0xb0];
+    int m_at_0xb0; // 0xb0 non-zero: guard resource loads with texture_load_critical_section
+    char pad_b4[0xc4 - 0xb4];
     int edit_mode; // 0xc4
     char pad_c8[0x08];
     int m_0xd0; // 0xd0

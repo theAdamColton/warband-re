@@ -36,6 +36,7 @@ enum rglResource_type
 class rglResource_manager
 {
     friend struct rglRender_postFX_Node;
+    friend int on_demand_texture_loader(void *);
 
   public:
     ~rglResource_manager();
@@ -58,6 +59,7 @@ class rglResource_manager
     void update_full_loaded_textures();
     int delete_resources();
     void load_module();
+    void texture_loader_step();
     rglMesh *new_mesh(rglString const &name);
     unsigned long long get_total_rt_memory_usage(rglIO_text_stream &stream);
     void update_shader_quality_Imp();

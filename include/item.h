@@ -391,4 +391,18 @@ inline int Item::leg_armor() const
     return v;
 }
 
+// Index of the item kind named `name`, or 0 when no kind matches. A valid
+// `hint` index is checked first.
+inline int get_item_kind_by_name(const rglString &name, const int &hint)
+{
+    if (hint >= 0 && hint < num_item_kinds && item_kinds[hint].name.same_as(name))
+        return hint;
+    for (int i = 0; num_item_kinds > i; i++)
+    {
+        if (item_kinds[i].name.same_as(name))
+            return i;
+    }
+    return 0;
+}
+
 #endif

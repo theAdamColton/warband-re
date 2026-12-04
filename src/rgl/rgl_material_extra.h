@@ -7,6 +7,24 @@
 
 #include "rgl_entity.h"
 #include "rgl_io.h"
+#include "rgl_resource_manager.h"
+
+inline void rglMaterial::read(rglIO_Stream &stream)
+{
+    rglString tmp;
+    stream >> m_name;
+    stream >> flags;
+    stream >> m_at_0xb8;
+    for (int i = 0; i < 5; i++)
+    {
+        stream >> tmp;
+        if (tmp == "none")
+            textures[i] = 0;
+        else
+            textures[i] = rgl_rm.get_texture(tmp, true);
+    }
+    stream >> f_160 >> f_150 >> f_154 >> f_158;
+}
 
 // WBRE_EQUIV _ZN11rglMaterial5writeER12rglIO_Stream: same writes, chain and texture-name loop; GCC inserts a 16-byte loop-alignment pad before the texture loop (10 bytes, 394 vs 390 bytes)
 inline void rglMaterial::write(rglIO_Stream &stream)

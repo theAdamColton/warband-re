@@ -28,6 +28,32 @@ class rglSkeleton_model : public rglResource
     }
 };
 
+#include <vector>
+
+// 0x38 bytes: one skeleton's keyframe arrays inside rglSkeleton_anim (the four
+// pointers are the arrays the destructor delete[]s, the rest is float data).
+struct rglSkeleton_anim_bones
+{
+    char *m_key0; // 0x00
+    char *m_key1; // 0x08
+    char pad_10[0x8];
+    char *m_key2; // 0x18
+    char *m_key3; // 0x20
+    char pad_28[0x10];
+
+    inline ~rglSkeleton_anim_bones()
+    {
+        if (m_key2)
+            delete[] m_key2;
+        if (m_key3)
+            delete[] m_key3;
+        if (m_key0)
+            delete[] m_key0;
+        if (m_key1)
+            delete[] m_key1;
+    }
+};
+
 class rglSkeleton_anim : public rglResource
 {
   public:
@@ -35,6 +61,20 @@ class rglSkeleton_anim : public rglResource
     {
         return 8;
     }
+    inline ~rglSkeleton_anim()
+    {
+        if (m_at_d0)
+            delete[] m_at_d0;
+        if (m_at_d8)
+            delete[] m_at_d8;
+    }
+
+  private:
+    char pad_ac[4];                              // 0xac
+    std::vector<rglSkeleton_anim_bones> m_bones; // 0xb0
+    char pad_c8[8];                              // 0xc8
+    char *m_at_d0;                               // 0xd0
+    char *m_at_d8;                               // 0xd8
 };
 
 class rglHLSLTechnique : public rglResource

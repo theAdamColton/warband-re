@@ -63,6 +63,21 @@ class rglFill_slider_widget : public rglSlider_widget
         f_334 = value_f;
     }
 
+    virtual void render(rglRender_context *ctx, float &time, const rglVec2 &a, const rglVec2 &b)
+    {
+        mesh_flags[4] = true;
+        mesh_flags[3] = true;
+        mesh_flags[0] = true;
+        update_handle();
+        if (meshes[4])
+        {
+            float t = (value_f - f_308) / (f_30c - f_308);
+            unsigned int axis = (unsigned int)f_314;
+            meshes[4]->f_278.o.v[axis] = f_318 + t * (layout_size.v[axis] - 2.0f * f_318);
+        }
+        rglWidget_base::render(ctx, time, a, b);
+    }
+
   private:
     char pad_324[0x328 - 0x324];
     rglMesh *m_handle_mesh; // 0x328

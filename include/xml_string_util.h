@@ -18,4 +18,8 @@ template <class T> void append_to_string_with_xml_tag(rglString &out, const rglS
     out.append(rglString("\n"));
 }
 
+// Explicit specialization for bool: appends "Yes"/"No" instead of the raw value.
+template <>
+void append_to_string_with_xml_tag<bool>(rglString &out, const rglString &name, const bool &value);
+
 #endif

@@ -482,6 +482,24 @@ void rglString::replace_new_line_codes_with_new_lines()
     data[j + 1] = 0;
 }
 
+// WBRE_EQUIV _ZN9rglString4trimEv: compiler codegen only - target uses rsi for the tail-scan index and hoists b before the data check; matching loops still schedule the cold paths differently (462-464B vs 395B), same leading/trailing-space trimming
+// Strips leading and trailing spaces.
+void rglString::trim()
+{
+    int a = 0, b = length;
+    for (int i = 0; i < length && data[i] == ' '; i++)
+        a++;
+    for (int i = length - 1; i >= 0; i--)
+    {
+        if (data[i] != ' ')
+            break;
+        b--;
+    }
+    rglString t = get_substring(a, b);
+    length = 0;
+    append(t);
+}
+
 // Index of the last c, or length if absent.
 int rglString::rgl_find_last_of(char c) const
 {

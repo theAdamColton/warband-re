@@ -291,6 +291,58 @@ rglMaterial *rglResource_manager::get_material_for_mesh(rglString const &materia
     return m_materials[0];
 }
 
+// WBRE_EQUIV _ZN19rglResource_manager11search_meshERK9rglString: loop rotation (target tests the end iterator at the top, ours at the bottom) and the binary-search upper bound sits in a register rather than a stack slot; semantics identical
+rglMesh *rglResource_manager::search_mesh(rglString const &name)
+{
+    rglString key(name);
+    if (module_ini_options.m_at_0x240)
+        key.convert_to_lowercase();
+    if (!m_at_0x470)
+    {
+        std::vector<void *>::iterator it = m_at_0x40.begin();
+        while (it != m_at_0x40.end())
+        {
+            if (static_cast<rglMesh *>(*it)->m_name.same_as(key))
+                return static_cast<rglMesh *>(*it);
+            ++it;
+        }
+        return 0;
+    }
+    char *key_str = key.char_p();
+    char first = key[0];
+    if (module_ini_options.m_at_0x240)
+        first = tolower(first);
+    int lo = m_mesh_index_in_order[first] - 1;
+    char next = key[0] + 1;
+    if (module_ini_options.m_at_0x240)
+        next = tolower(next);
+    int hi = m_mesh_index_in_order[next] + 1;
+    if (lo > hi)
+        hi = (int)m_at_0x58.size() - 1;
+    rglMesh *found = 0;
+    int hi_minus = hi - 1;
+    while (lo < hi_minus)
+    {
+        int mid = (lo + hi) >> 1;
+        int cmp = strcmp(key_str, static_cast<rglMesh *>(m_at_0x58[mid])->m_name.char_p());
+        if (cmp < 0)
+        {
+            hi = mid;
+            hi_minus = mid - 1;
+        }
+        else
+        {
+            lo = mid;
+            if (cmp == 0)
+            {
+                found = static_cast<rglMesh *>(m_at_0x58[mid]);
+                lo = hi;
+            }
+        }
+    }
+    return found;
+}
+
 rglMesh *rglResource_manager::get_mesh(rglString const &name)
 {
     rglMesh *mesh = search_mesh(name);

@@ -124,7 +124,8 @@ class rglResource_manager
     std::vector<void *> m_at_0x40;                      // 0x40 (24 bytes, ends 0x58)
     std::vector<void *> m_at_0x58;                      // 0x58 (24 bytes, ends 0x70)
     int m_mesh_index_in_order[256];                     // 0x70
-    char pad_470[0x478 - 0x470];                        // 0x470
+    unsigned char m_at_0x470;                           // 0x470 mesh list sorted flag
+    char pad_471[0x478 - 0x471];                        // 0x471
     std::vector<rglTexture *> m_rt_textures;            // 0x478 (24 bytes, ends 0x490)
     std::vector<rglTexture *> m_render_target_textures; // 0x490 (24 bytes, ends 0x4a8)
     std::vector<void *> m_shader_objects;               // 0x4a8 (24 bytes, ends 0x4c0)

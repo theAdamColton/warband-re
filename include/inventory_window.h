@@ -67,9 +67,40 @@ class Inventory_window : public Game_window
         m_180[which]->set_text(rglString(buf));
     }
 
+    // WBRE_EQUIV _ZN16Inventory_window13exchange_goldEi: identical logic; GCC
+    // assigns the two stack temporaries to r12/r13 the other way round, which
+    // also reorders the exception-landing-pad jumps.
+    void exchange_gold(int amount)
+    {
+        m_f78 += amount;
+        char buf[512];
+        if (m_f78 < 0)
+        {
+            rgl_snprintf(buf, sizeof buf,
+                         language_manager.get_text(rglString("ui_notification_payment_value")).char_p(),
+                         cur_game->get_money_string(-m_f78).char_p());
+        }
+        else if (m_f78 == 0)
+        {
+            rgl_snprintf(buf, sizeof buf, language_manager.get_text(rglString("ui_no_cost")).char_p());
+        }
+        else
+        {
+            rgl_snprintf(
+                buf, sizeof buf,
+                language_manager.get_text(rglString("ui_notification_payment_receive_value")).char_p(),
+                cur_game->get_money_string(m_f78).char_p());
+        }
+        m_f10->set_text(rglString(buf));
+    }
+
   private:
     char pad_150[0x180 - 0x150];
     rglWidget_base *m_180[2]; // 0x180 money labels
+    char pad_190[0xf10 - 0x190];
+    rglWidget_base *m_f10; // 0xf10
+    char pad_f18[0xf78 - 0xf18];
+    int m_f78; // 0xf78
 };
 
 #endif

@@ -15,8 +15,10 @@ struct GSClientApprove_t
 
 struct GSClientDeny_t
 {
-    uint8_t m_data[140];
-};
+    uint64_t m_unUniqueGameServer; // 0
+    uint32_t m_eDenyReason;        // 8
+    char pad_0c[140 - 0x0c];       // 12
+} __attribute__((packed));
 
 struct GSClientKick_t
 {

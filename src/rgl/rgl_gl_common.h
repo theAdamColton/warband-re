@@ -72,7 +72,8 @@ class rglConfig
     int control_attack_direction; // 0x78 0 auto, 1 mouse, 2 mouse (reversed), 3 keys
     char pad_7c[0x80 - 0x7c];
     int lance_difficulty; // 0x80 options-window difficulty setting (0: easiest)
-    char pad_84[0x9c - 0x84];
+    float m_at_0x84;      // 0x84
+    char pad_88[0x9c - 0x88];
     float mouse_sensitivity; // 0x9c
     char pad_a0[0xa8 - 0xa0];
     int m_at_0xa8; // 0xa8 texture detail level

@@ -37,6 +37,38 @@ std::vector<int> steam_kicked_clients;
 
 void Steam_manager::OnGSClientApprove(GSClientApprove_t *p) {}
 
+// WBRE_EQUIV _ZN13Steam_manager14OnGSClientDenyEP14GSClientDeny_t: register allocation, frame layout (push rbx vs sub rsp), loop counter base (1-based vs 0-based), dead-code begin-pointer advance in target, and exception handling codegen differ; semantics identical
+void Steam_manager::OnGSClientDeny(GSClientDeny_t *p)
+{
+    int matched = 0;
+    char past = 0;
+    char *base = (char *)&multiplayer_data;
+    int i = 0;
+    for (;;)
+    {
+        if (*(int *)(base + 0x158) == 2 && *(uint64_t *)(base + 0xfd10) == p->m_unUniqueGameServer)
+        {
+            if (past)
+                matched = i;
+            if (p->m_eDenyReason != 0xe)
+            {
+                network_manager.crit_.enter(true);
+                if (steam_kicked_clients.empty())
+                    steam_kicked_clients.push_back(matched);
+                else
+                    steam_kicked_clients[0] = matched;
+                network_manager.crit_.leave(true);
+            }
+            return;
+        }
+        past = 1;
+        i++;
+        base += 0x103c8;
+        if (i == 250)
+            return;
+    }
+}
+
 void Steam_manager::OnPolicyResponse(GSPolicyResponse_t *p)
 {
     if (SteamGameServer()->BIsSecure())

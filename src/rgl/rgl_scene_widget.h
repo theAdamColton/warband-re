@@ -85,6 +85,31 @@ class rglScene_widget : public rglWidget_base
         return r;
     }
 
+    // WBRE_EQUIV _ZN15rglScene_widget15translate_mouseER7rglVec3S1_: same projection/unprojection math
+    void translate_mouse(rglVec3 &near_out, rglVec3 &far_out)
+    {
+        const rglRender_context &c = m_context;
+        float sy = ((rgl_window_manager.m_mouse_pos.y - position.y) / layout_size.y) *
+                       (c.m_viewport[2] - c.m_viewport[3]) +
+                   c.m_viewport[3];
+        float sx = ((rgl_window_manager.m_mouse_pos.x - position.x) / layout_size.x) *
+                       (c.m_viewport[1] - c.m_viewport[0]) +
+                   c.m_viewport[0];
+        float nd = -c.m_1d0;
+        float fx;
+        float fy;
+        if (c.m_perspective)
+        {
+            fx = (sx * c.m_1d4) / c.m_1d0;
+            fy = (sy * c.m_1d4) / c.m_1d0;
+        }
+        rglVec3 near = c.m_proj.rot_s * sx + c.m_proj.rot_f * sy + c.m_proj.rot_u * nd + c.m_camera_pos;
+        near_out = near;
+        float fd = -c.m_1d4;
+        rglVec3 far = c.m_proj.rot_s * fx + c.m_proj.rot_f * fy + c.m_proj.rot_u * fd + c.m_camera_pos;
+        far_out = far;
+    }
+
   private:
     char pad_314[0x318 - 0x314];
     rglScene *m_scene;           // 0x318

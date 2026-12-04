@@ -1,6 +1,7 @@
 // rglRenderer member functions.
 
 #include "rgl_renderer.h"
+#include "rgl_entity.h"
 #include "rgl_gl_common.h"
 #include "rgl_graphics_context.h"
 #include "rgl_postfx_params.h"
@@ -10,6 +11,8 @@
 #include <utility>
 
 extern int rgl_HLSL_mode;
+extern bool rgl_DOF_mode_selected;
+extern bool rgl_HDR_mode_selected;
 
 // WBRE_EQUIV _ZN11rglRenderer17set_render_targetEP10rglTextureS1_i: identical code, GCC lays out the two cold blocks (early-return vs failedAssert) in the opposite order.
 bool rglRenderer::set_render_target(rglTexture *rt, rglTexture *depth, int mode)
@@ -200,6 +203,72 @@ void rglRenderer::reset_postfx_editor_vector(bool from_selected)
     m_d5c4 = 10.0f;
     m_d5c8 = 10.0f;
     m_d5cc = 1.0f;
+}
+
+// WBRE_EQUIV _ZN11rglRenderer23prepare_render_contextsERKj: identical semantics; GCC hoists the zero
+// initialisation of face_data_id out of the flag test and lays out the inner face-id cold blocks
+// differently (mov/shr/and vs and/cmp/sbb), plus swaps the m_cacc test branch polarity.
+void rglRenderer::prepare_render_contexts(unsigned int const &count)
+{
+    if (count != 0)
+    {
+        rglRender_context *ctx = reinterpret_cast<rglRender_context *>(m_contexts);
+        for (unsigned int i = 0; i < count; i++)
+        {
+            if (ctx->num_lights() != 0 && ctx->scene() != 0 && ctx->scene()->m_at_0x3f4 != 0)
+            {
+                ctx->shadow_context()->update_sun_visibility();
+                ctx->m_sun_visibility = ctx->shadow_context()->m_sun_visibility;
+            }
+
+            rglRender_context *shadow = ctx->shadow_context();
+            for (size_t j = 0; j < (size_t)(shadow->mesh_end() - shadow->mesh_begin()); j++)
+            {
+                rglMesh *mesh = shadow->mesh_begin()[j];
+                rglMesh *base = mesh;
+                while (!base->has_own_vertices)
+                    base = base->base_mesh;
+
+                if (base->deform_weights.size() == 0)
+                    continue;
+
+                unsigned int flags = mesh->material->shader->f_ac;
+                int face_data_id;
+                if (flags & 0x20000000)
+                {
+                    face_data_id = (flags >> 30) & 1;
+                    if ((int)flags < 0)
+                        face_data_id = (flags & 0x40000000) ? 3 : 2;
+                }
+                else
+                {
+                    face_data_id = 0;
+                }
+
+                mesh->face_data_id = face_data_id;
+                mesh->f_2c4 = 1;
+                mesh->vertex_data_id = 1;
+                add_mesh_to_render(ctx, mesh);
+            }
+
+            if (ctx->has_postfx())
+            {
+                if (rgl_DOF_mode_selected || rgl_HDR_mode_selected)
+                {
+                    if (ctx->shadow_context()->m_rt_0x00 == 0)
+                        m_cacc = 2;
+                }
+
+                if (m_cacc > 0)
+                {
+                    restore_PostFX_Pipeline(ctx->shadow_context(), m_d6a8);
+                    m_d128 = 0;
+                }
+            }
+
+            ctx = reinterpret_cast<rglRender_context *>(reinterpret_cast<char *>(ctx) + 0x320);
+        }
+    }
 }
 
 void rglRenderer::restore_hardcoded_fxs()

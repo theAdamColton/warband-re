@@ -10,6 +10,7 @@
 #include <vector>
 
 class rglTexture;
+class rglMesh;
 
 struct rglRender_postFX_Node
 {
@@ -39,6 +40,9 @@ class rglRenderer
     void restore_hardcoded_fxs();
     void return_postFX_nodes_rt();
     void reset_postfx_editor_vector(bool from_selected);
+    void prepare_render_contexts(unsigned int const &count);
+    void add_mesh_to_render(rglRender_context *ctx, rglMesh *mesh);
+    void restore_PostFX_Pipeline(rglRender_context *ctx, _D3DMULTISAMPLE_TYPE &msaa);
 
     // Drop last frame's render contexts.
     void clear_active_contexts()
@@ -84,7 +88,8 @@ class rglRenderer
     rglTexture *m_cfa0;                                 // 0xcfa0
     char pad_cfa8[0xd068 - 0xcfa8];                     // 0xcfa8
     rglTexture *m_d068;                                 // 0xd068
-    char pad_d070[0xd130 - 0xd070];                     // 0xd070
+    char pad_d070[0xd128 - 0xd070];                     // 0xd070
+    int m_d128;                                         // 0xd128
     rglTexture *m_d130;                                 // 0xd130
     char pad_d138[0xd1f8 - 0xd138];                     // 0xd138
     rglTexture *m_d1f8;                                 // 0xd1f8
@@ -125,7 +130,8 @@ class rglRenderer
     float m_d5c4;                                       // 0xd5c4
     float m_d5c8;                                       // 0xd5c8
     float m_d5cc;                                       // 0xd5cc
-    char pad_d5d0[0xd6ac - 0xd5d0];                     // 0xd5d0
+    char pad_d5d0[0xd6a8 - 0xd5d0];                     // 0xd5d0
+    _D3DMULTISAMPLE_TYPE m_d6a8;                        // 0xd6a8
     bool m_d6ac;                                        // 0xd6ac
     char pad_d6ad[0xd6b8 - 0xd6ad];                     // 0xd6ad
     rglTexture *m_d6b8;                                 // 0xd6b8 current color target

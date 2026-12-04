@@ -17,6 +17,8 @@
 #include "../../include/rgl_math.h"
 
 class rglTexture;
+class rglMesh;
+class rglScene;
 
 // Interface whose second virtual (vtable offset 8) cleanup() invokes on each
 // element of the 0x278/0x280 array and on the 0x78 member. No virtual
@@ -77,6 +79,7 @@ class rglRender_context
     ~rglRender_context();
     void cleanup();
     void pre_process_for_textures(bool const &b);
+    void update_sun_visibility();
 
     rglTexture *m_rt_0x00; // 0x00
     rglTexture *m_rt_0x08; // 0x08
@@ -84,12 +87,13 @@ class rglRender_context
     rglTexture *m_rt_0x18; // 0x18
 
   private:
-    void *m_at_0x20;       // 0x20
-    char pad1_[0x10];      // 0x28
-    rglTexture *m_rt_0x38; // 0x38
-    rglTexture *m_rt_0x40; // 0x40
-    rglTexture *m_rt_0x48; // 0x48
-    char pad2_[0x11];      // 0x50
+    void *m_at_0x20;         // 0x20
+    char pad1_[0x10];        // 0x28
+    rglTexture *m_rt_0x38;   // 0x38
+    rglTexture *m_rt_0x40;   // 0x40
+    rglTexture *m_rt_0x48;   // 0x48
+    char pad2_[0x10];        // 0x50
+    unsigned char m_at_0x60; // 0x60
 
   public:
     unsigned char m_flag; // 0x61
@@ -113,8 +117,9 @@ class rglRender_context
     float m_1d4;          // 0x1d4
   private:
     char pad5b_[0x50];        // 0x1d8
-    void *m_at_0x228;         // 0x228
-    char pad6a_[0x10];        // 0x230
+    void **m_at_0x228;        // 0x228 (light array begin)
+    void **m_at_0x230;        // 0x230 (light array end)
+    char pad6a_[0x08];        // 0x238
     unsigned char m_at_0x240; // 0x240
     char pad6c_[3];           // 0x241
 
@@ -125,12 +130,45 @@ class rglRender_context
     char pad6b_[0x10];               // 0x248
     void **m_at_0x258;               // 0x258 (scene array begin)
     void **m_at_0x260;               // 0x260 (scene array end)
-    char pad7_[0x10];                // 0x268
+    char pad7_[0x08];                // 0x268
+    rglScene *m_at_0x270;            // 0x270
     rglRender_callback **m_at_0x278; // 0x278 (callback array begin)
     rglRender_callback **m_at_0x280; // 0x280 (callback array end)
-    char pad8_[0x10];                // 0x288
-    long m_at_0x298;                 // 0x298
-    char pad9_[0x80];                // 0x2a0 (0x2a0 to 0x320)
+    char pad8_[0x08];                // 0x288
+
+  public:
+    float m_sun_visibility; // 0x290
+
+  private:
+    long m_at_0x298; // 0x298 shadow render context (also mesh list owner)
+
+  public:
+    // The 0x278 array holds the meshes of a shadow context.
+    rglMesh **mesh_begin() const
+    {
+        return reinterpret_cast<rglMesh **>(m_at_0x278);
+    }
+    rglMesh **mesh_end() const
+    {
+        return reinterpret_cast<rglMesh **>(m_at_0x280);
+    }
+    size_t num_lights() const
+    {
+        return (size_t)(((char *)m_at_0x230 - (char *)m_at_0x228) >> 3);
+    }
+    bool has_postfx() const
+    {
+        return m_at_0x60 != 0;
+    }
+    rglScene *scene() const
+    {
+        return m_at_0x270;
+    }
+    rglRender_context *shadow_context() const
+    {
+        return reinterpret_cast<rglRender_context *>(m_at_0x298);
+    }
+    char pad9_[0x80]; // 0x2a0 (0x2a0 to 0x320)
 
   public:
     void end_frame()

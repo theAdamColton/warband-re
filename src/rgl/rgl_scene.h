@@ -85,6 +85,7 @@ class rglScene
 
     float
         lod_quality_scale; // 0x3f0 entity LOD quality at distance 1 (quality falls off with distance squared)
+    unsigned char m_at_0x3f4; // 0x3f4
 };
 
 #endif

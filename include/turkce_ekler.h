@@ -16,7 +16,7 @@ class TurkceEkler
     static bool harfUnluDuz(const rglString &s);
     static bool harfUnluInce(const rglString &s);
     static bool harfUnluYuvarlak(const rglString &s);
-    int harfUnluKalin(const rglString &s);
+    static bool harfUnluKalin(const rglString &s);
     static rglString ilkHarf(const rglString &s);
     static rglString sonHarf(const rglString &s);
     static rglString sonUnlu(const rglString &s);

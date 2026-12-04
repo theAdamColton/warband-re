@@ -45,7 +45,13 @@ class rglGraphics_context
     int m_e0; // 0xe0
 
   private:
-    char pad_e4[0x108 - 0xe4]; // 0xe4
+    char pad_e4[0x100 - 0xe4]; // 0xe4
+
+  public:
+    unsigned int m_at_0x100; // 0x100 default framebuffer handle
+
+  private:
+    char pad_104[0x108 - 0x104]; // 0x104
 
   public:
     unsigned int m_at_0x108; // 0x108 quad VBO handle

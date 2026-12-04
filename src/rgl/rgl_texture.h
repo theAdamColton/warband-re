@@ -11,6 +11,7 @@
 class rglTexture : public rglResource
 {
     friend class rglResource_manager;
+    friend class rglRenderer;
 
   public:
     virtual ~rglTexture()
@@ -65,7 +66,7 @@ class rglTexture : public rglResource
     unsigned int m_cur_handle;    // 0xf8
     char pad5_[0x04];             // 0xfc
     unsigned long m_0x100;        // 0x100
-    char pad6_[0x04];             // 0x108
+    unsigned int m_at_0x108;      // 0x108 depth/stencil renderbuffer
     int m_0x10c;                  // 0x10c
 };
 

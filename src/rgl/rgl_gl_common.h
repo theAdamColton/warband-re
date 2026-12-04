@@ -25,6 +25,9 @@ extern void (*__glewGetProgramInfoLog)(unsigned int, int, int *, char *);
 extern void (*__glewBindBuffer)(unsigned int, unsigned int);
 extern void (*__glewBlendEquation)(unsigned int);
 extern void (*__glewBlendFunc)(unsigned int, unsigned int);
+extern void (*__glewBindFramebuffer)(unsigned int, unsigned int);
+extern void (*__glewFramebufferTexture2D)(unsigned int, unsigned int, unsigned int, unsigned int, int);
+extern void (*__glewFramebufferRenderbuffer)(unsigned int, unsigned int, unsigned int, unsigned int);
 
 // Direct OpenGL entry points (linked from libGL through the target's PLT).
 extern "C"
@@ -33,6 +36,7 @@ extern "C"
     void glEnable(unsigned int cap);
     void glDisable(unsigned int cap);
     void glDrawArrays(unsigned int mode, int first, int count);
+    void glViewport(int x, int y, int w, int h);
     void glBlendFunc(unsigned int sfactor, unsigned int dfactor);
     void glTexEnvi(unsigned int target, unsigned int pname, int params);
     void glDeleteTextures(unsigned int n, const unsigned int *);
@@ -49,7 +53,7 @@ extern "C" _IO_FILE *fcaseopen(const char *name, const char *mode);
 void rgl_warning(const char *fmt, ...);
 void rgl_post_warning_line(const char *fmt, ...);
 void rgl_error(const char *fmt, ...);
-void failedAssert(const char *file, int line, const char *msg);
+void failedAssert(const char *file, unsigned int line, const char *msg);
 
 // Threading: rgl_get_thread_id is defined in rgl_thread.cpp; main_thread_id is
 // the id captured at startup and wait_directx_operations drains the queued

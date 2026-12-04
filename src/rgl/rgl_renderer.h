@@ -32,6 +32,7 @@ struct rglRender_postFX_Node
 class rglRenderer
 {
   public:
+    bool set_render_target(rglTexture *rt, rglTexture *depth, int mode);
     void draw_fullscreen_quad();
     void draw_postFX_node(const rglRender_context *ctx, rglRender_postFX_Node *node);
     void restore_resources();
@@ -65,7 +66,8 @@ class rglRenderer
     char pad_c8f8[0xcab8 - 0xc8f8];                     // 0xc8f8
     rglOpenGL_effect *m_cab8;                           // 0xcab8
     rglOpenGL_effect *m_cac0;                           // 0xcac0
-    char pad_cac8[0xcad0 - 0xcac8];                     // 0xcac8
+    char pad_cac8[0xcacc - 0xcac8];                     // 0xcac8
+    int m_cacc;                                         // 0xcacc
     rglTexture *m_cad0;                                 // 0xcad0
     char pad_cad8[0xcb98 - 0xcad8];                     // 0xcad8
     rglTexture *m_cb98;                                 // 0xcb98
@@ -91,6 +93,10 @@ class rglRenderer
     rglTexture *m_d388;                                 // 0xd388
     char pad_d390[0xd6ac - 0xd390];                     // 0xd390
     bool m_d6ac;                                        // 0xd6ac
+    char pad_d6ad[0xd6b8 - 0xd6ad];                     // 0xd6ad
+    rglTexture *m_d6b8;                                 // 0xd6b8 current color target
+    rglTexture *m_d6c0;                                 // 0xd6c0 current depth target
+    int m_d6c8;                                         // 0xd6c8 current target mode
 };
 
 extern rglRenderer rgl_renderer;

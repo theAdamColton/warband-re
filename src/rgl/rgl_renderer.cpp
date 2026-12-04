@@ -3,10 +3,61 @@
 #include "rgl_renderer.h"
 #include "rgl_gl_common.h"
 #include "rgl_graphics_context.h"
+#include "rgl_texture.h"
 
+#include <ctime>
 #include <utility>
 
 extern int rgl_HLSL_mode;
+
+// WBRE_EQUIV _ZN11rglRenderer17set_render_targetEP10rglTextureS1_i: identical code, GCC lays out the two cold blocks (early-return vs failedAssert) in the opposite order.
+bool rglRenderer::set_render_target(rglTexture *rt, rglTexture *depth, int mode)
+{
+    if (m_d6b8 == rt)
+    {
+        if (m_d6c8 == mode)
+            return m_d6c0 != depth;
+    }
+
+    if (rt && !rt->m_loaded)
+    {
+        if (!(rt->m_flags & 0x20000000))
+        {
+            struct timespec ts;
+            ts.tv_sec = 0;
+            ts.tv_nsec = 10000000;
+            nanosleep(&ts, NULL);
+        }
+        rt->restore_Imp();
+        if (!rt->m_loaded)
+        {
+            rgl_post_warning_line("set_render_target fails: Could not restore render target texture");
+            m_cacc = 1;
+            rt = NULL;
+        }
+    }
+
+    if (rt == NULL)
+    {
+        __glewBindFramebuffer(0x8d40, 0);
+        glViewport(0, 0, rgl_window_manager.m_c38, rgl_window_manager.m_client_height);
+    }
+    else if (rt->m_level == 3)
+    {
+        failedAssert("/home/taleworlds/Develop/MBExp/rgl/rglRenderer.cpp", 0x135c, "Not implemented yet!");
+    }
+    else
+    {
+        __glewBindFramebuffer(0x8d40, rgl_gc.m_at_0x100);
+        __glewFramebufferTexture2D(0x8d40, 0x8ce0, 0xde1, rt->get_cur_handle0(), 0);
+        __glewFramebufferRenderbuffer(0x8d40, 0x8d00, 0x8d41, rt->m_at_0x108);
+        glViewport(0, 0, rt->m_at_0xc0, rt->m_at_0xc4);
+    }
+
+    m_d6b8 = rt;
+    m_d6c8 = mode;
+    return true;
+}
 
 void rglRenderer::draw_fullscreen_quad()
 {

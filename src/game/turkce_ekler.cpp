@@ -1,5 +1,22 @@
 #include "../../include/turkce_ekler.h"
 
+// WBRE_EQUIV _ZN11TurkceEkler12harfUnluInceERK9rglString: GCC block ordering differs (the shared `return true` cleanup block is laid out inline before the two-character check instead of out-of-line after it), though the control flow and result are identical.
+bool TurkceEkler::harfUnluInce(const rglString &s)
+{
+    rglString ince[2] = {"e", "i"};
+    int len = s.length;
+    rglString last = s.get_substring(len - 1, len);
+    if (!last.same_as(ince[0]))
+    {
+        if (!last.same_as(ince[1]))
+        {
+            rglString last2 = s.get_substring(len - 2, len);
+            return last2.same_as(o_) || last2.same_as(u_);
+        }
+    }
+    return true;
+}
+
 rglString TurkceEkler::ekle_sahis3_tekil(const rglString &s)
 {
     rglString sesli = iyelikEkiSeslisiStr(s);

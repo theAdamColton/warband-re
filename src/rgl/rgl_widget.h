@@ -409,7 +409,7 @@ class rglWidget_base
   public:
     rglWidget_base *parent; // 0x2e8
 
-  private:
+  public:
     void *f_2f0; // 0x2f0
 
   protected:

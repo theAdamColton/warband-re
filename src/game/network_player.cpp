@@ -73,11 +73,11 @@ void Network_player::reset_packet_data()
     field_f428 = field_f420;
     field_f438 = 0;
     field_f370 = field_f368;
-    for (unsigned long i = 0; unacked_packets.size() > i; i++)
-        resent_packets.push_back(unacked_packets[i]);
-    unacked_packets.clear();
-    queue_a.clear();
-    queue_b.clear();
+    for (unsigned long i = 0; packets.unacked.size() > i; i++)
+        packets.resent.push_back(packets.unacked[i]);
+    packets.unacked.clear();
+    queue[0].clear();
+    queue[1].clear();
     field_f548 = 0;
     field_f4e0 = 0x8000000000000001ULL;
     field_f508 = 0;

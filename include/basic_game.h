@@ -73,6 +73,7 @@ class Basic_game
     void fill_personal_characters_filename(char *buf, const int &i);
     void fill_personal_scenes_filename(char *buf, int const &size);
     void fill_personal_common_filename(char *buf, int const &size);
+    void fill_personal_savegames_filename(char *buf, int const &size);
     void fill_personal_screenshots_filename(char *buf, int const &size);
     bool is_mission_object_meta_type_spawned_item(const int &i);
     bool is_valid_username(const rglString &name);

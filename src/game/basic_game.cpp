@@ -72,6 +72,33 @@ void Basic_game::fill_personal_common_filename(char *buf, int const &size)
     rgl_snprintf(buf, 260, "%s/%s/%s", home, ".mbwarband", base);
 }
 
+void Basic_game::fill_personal_savegames_filename(char *buf, int const &size)
+{
+    char home[260];
+    __strcpy_chk(home, getenv("HOME"), 260);
+
+    char base[260];
+    rgl_snprintf(base, sizeof(base), "%s/%s", home, ".mbwarband/Savegames");
+
+    char path[260];
+    __strcpy_chk(path, home, 260);
+
+    char mkdir_buf[260] = "";
+    const char *sep = "/";
+    char *token = strtok(path, sep);
+    while (token)
+    {
+        __strcat_chk(mkdir_buf, sep, 260);
+        __strcat_chk(mkdir_buf, token, 260);
+        mkdir(mkdir_buf, 0777);
+        (void)strerror(errno);
+        token = strtok(NULL, sep);
+    }
+
+    rgl_snprintf(base, sizeof(base), "%s", buf);
+    rgl_snprintf(buf, 260, "%s/%s/%s", home, ".mbwarband/Savegames", base);
+}
+
 void Basic_game::fill_personal_scenes_filename(char *buf, int const &size)
 {
     char home[260];

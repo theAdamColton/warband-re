@@ -61,7 +61,7 @@ class rglListbox : public rglContainer_widget
         float width = (float)count * 0.02f * 0.39f;
         if (width > 0.21f)
             size = (0.21f / width) * 0.02f;
-        if (m_font_size > size)
+        if (text_size.x > size)
             set_text_size(rglVec2{size, size});
         items.emplace_back(std::move(const_cast<rglString &>(text)));
         f_300++;

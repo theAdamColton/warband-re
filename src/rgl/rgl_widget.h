@@ -50,8 +50,8 @@ class rglWidget_base
         f_2dc = 0x11;
         text_position.x = 0.005f;
         text_position.y = 0;
-        m_font_size = 0.024f;
-        f_2d4 = 0.024f;
+        text_size.x = 0.024f;
+        text_size.y = 0.024f;
         color = 0xff000000;
         highlight_color = 0xff000000;
         text_is_password = false;
@@ -126,8 +126,6 @@ class rglWidget_base
     }
 
     void set_position(const rglVec2 &p);
-    void set_size(const rglVec2 &s);
-    void set_size_min(const rglVec2 &s);
     void move_position(const rglVec2 &delta);
 
     // Virtual functions in vtable order (placeholders fill unknown slots).
@@ -207,22 +205,20 @@ class rglWidget_base
         (void)child;
     }
     virtual void update_children() {}
-    virtual void _vpad25() {}
-    virtual void _vpad26() {}
-    virtual void set_text_size(const rglVec2 &s);
+    virtual void set_size(const rglVec2 &s);
+    virtual void set_size_min(const rglVec2 &s);
+    virtual void set_text_size(const rglVec2 &s) __attribute__((noinline));
     virtual void set_text_position(const rglVec2 &p)
     {
         if (f_2dc & 1)
             f_2dc &= ~1;
         text_position = p;
     }
-    // WBRE_EQUIV _ZN14rglWidget_base14set_text_flagsERKj: target carries a -fstack-protector canary (frame) that suppresses the tail call; ours tail-calls update_text without a canary; behavior identical
     virtual void set_text_flags(const unsigned int &flags)
     {
         f_2dc = flags;
         update_text();
     }
-    // WBRE_EQUIV _ZN14rglWidget_base14add_text_flagsERKj: target carries a -fstack-protector canary (frame) that suppresses the tail call; ours tail-calls update_text without a canary; behavior identical
     virtual void add_text_flags(const unsigned int &flags)
     {
         f_2dc |= flags;
@@ -257,10 +253,9 @@ class rglWidget_base
     virtual void handle_tasks();
     virtual void focus_released();
     virtual void focus_obtained();
-    virtual void update_text();
+    virtual rglVec2 update_text();
     virtual void set_text_color(const unsigned int &c);
     virtual void _vpad42();
-    // WBRE_EQUIV _ZN14rglWidget_base13set_text_fontEP7rglFont: target carries a -fstack-protector canary (frame) that suppresses the tail call; ours tail-calls update_text without a canary; behavior identical
     virtual void set_text_font(rglFont *font)
     {
         m_font = font;
@@ -397,8 +392,7 @@ class rglWidget_base
 
   protected:
     rglVec2 text_position; // 0x2c8
-    float m_font_size;     // 0x2d0
-    float f_2d4;           // 0x2d4
+    rglVec2 text_size;     // 0x2d0
     bool text_is_password; // 0x2d8
     int f_2dc;             // 0x2dc
 
@@ -423,5 +417,22 @@ class rglWidget_base
   public:
     float f_310; // 0x310
 };
+
+// WBRE_EQUIV _ZN14rglWidget_base13set_text_sizeERK7rglVec2: register allocation and spill ordering of the update_text result differ; same calls and values
+inline void rglWidget_base::set_text_size(const rglVec2 &s)
+{
+    if (f_2dc & 2)
+        f_2dc &= ~2;
+    text_size = s;
+    if ((f_2dc & 0x300) == 0x200)
+        set_size(rglVec2{1.0f, 0.75f});
+    if (f_2dc & 0x200)
+    {
+        rglVec2 result = update_text();
+        set_size((f_2dc & 0x100) ? rglVec2{layout_size.x, result.y} : result);
+        text_position.y = result.y - 0.63f * text_size.y;
+        update_text();
+    }
+}
 
 #endif

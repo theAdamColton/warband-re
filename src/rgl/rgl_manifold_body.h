@@ -58,6 +58,58 @@ class rglManifold_body : public rglBody_part
 
     void operator=(rglManifold_body const &);
 
+    // WBRE_EQUIV _ZN16rglManifold_body8box_min_Ev: GCC 5.4 emits minss via temp reg (movss+minss+movaps) instead of minss with memory operand; differs in SSE register allocation for const load (xmm2 vs xmm0) and empty-check pattern (cmp vs sub/sar/test)
+    virtual rglVec3 box_min_()
+    {
+        float mx = 1000000.0f;
+        float my = 1000000.0f;
+        float mz = 1000000.0f;
+        const rglVec3 *p = faces.data();
+        const rglVec3 *end = p + faces.size();
+        while (p != end)
+        {
+            if (p->x < mx)
+                mx = p->x;
+            if (p->y < my)
+                my = p->y;
+            if (p->z < mz)
+                mz = p->z;
+            ++p;
+        }
+        rglVec3 r;
+        r.x = mx;
+        r.y = my;
+        r.z = mz;
+        r.w = 0;
+        return r;
+    }
+
+    // WBRE_EQUIV _ZN16rglManifold_body8box_max_Ev: GCC 5.4 emits maxss via temp reg (movss+maxss+movaps) instead of maxss with memory operand; differs in SSE register allocation for const load (xmm2 vs xmm0) and empty-check pattern (cmp vs sub/sar/test)
+    virtual rglVec3 box_max_()
+    {
+        float mx = -1000000.0f;
+        float my = -1000000.0f;
+        float mz = -1000000.0f;
+        const rglVec3 *p = faces.data();
+        const rglVec3 *end = p + faces.size();
+        while (p != end)
+        {
+            if (p->x > mx)
+                mx = p->x;
+            if (p->y > my)
+                my = p->y;
+            if (p->z > mz)
+                mz = p->z;
+            ++p;
+        }
+        rglVec3 r;
+        r.x = mx;
+        r.y = my;
+        r.z = mz;
+        r.w = 0;
+        return r;
+    }
+
     virtual void scale_body(const rglVec3 &s)
     {
         for (size_t i = 0; i < faces.size(); i++)

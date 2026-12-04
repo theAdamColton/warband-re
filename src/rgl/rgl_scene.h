@@ -9,6 +9,8 @@
 
 class rglEntity;
 class rglParticle_system;
+class rglLight;
+class rglMesh;
 struct rglVec3;
 struct rglQuad;
 class rglBody_part;
@@ -27,16 +29,23 @@ class rglScene
     int check_point_can_see_point(const rglVec3 &a, const rglVec3 &b, float max_dist, rglBody_part **blocker);
 
   private:
-    char pad_a_[0xe0]; // 0x00
+    char pad_a_[0xc0]; // 0x00
+    void *m_at_0xc0;   // 0xc0
+    char pad_c8[8];    // 0xc8
+    void *m_at_0xd0;   // 0xd0
+    char pad_d8[8];    // 0xd8
 
   public:
     std::vector<rglEntity *> m_static_entities; // 0xe0
 
   private:
-    std::vector<rglEntity *> m_entities; // 0xf8
-    char pad_b_[0x18];                   // 0x110
-    int m_entity_count;                  // 0x128
-    char pad_12c[0x3d0 - 0x12c];         // 0x12c
+    std::vector<rglEntity *> m_entities;         // 0xf8
+    std::vector<rglEntity *> m_visible_entities; // 0x110
+    int m_entity_count;                          // 0x128
+    char pad_12c[0x140 - 0x12c];                 // 0x12c
+    std::vector<rglLight *> m_lights;            // 0x140
+    std::vector<rglMesh *> m_meshes;             // 0x158
+    char pad_170[0x3d0 - 0x170];                 // 0x170
 
   public:
     std::vector<rglParticle_system *> m_particle_systems; // 0x3d0
@@ -48,6 +57,7 @@ class rglScene
   public:
     void remove_finished_particle_systems();
     void clear_particles();
+    void clear_entities_lights_particles();
 
     float
         lod_quality_scale; // 0x3f0 entity LOD quality at distance 1 (quality falls off with distance squared)

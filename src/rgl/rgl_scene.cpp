@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "rgl_entity.h"
+#include "rgl_light.h"
 #include "rgl_particle_system.h"
 
 void rglScene::add_existing_entity(rglEntity *entity)
@@ -44,4 +45,41 @@ void rglScene::clear_particles()
             m_particle_systems.clear();
     }
     m_particle_system_count = 0;
+}
+
+void rglScene::clear_entities_lights_particles()
+{
+    m_visible_entities.clear();
+    for (rglEntity **p = &*m_static_entities.begin(); p < &*m_static_entities.end(); p++)
+    {
+        (*p)->m_at_0x190 = 0;
+        if (*p)
+            delete *p;
+    }
+    m_static_entities.resize(0, 0);
+    for (rglEntity **p = &*m_entities.begin(); p < &*m_entities.end(); p++)
+    {
+        (*p)->m_at_0x190 = 0;
+        if (*p)
+            delete *p;
+    }
+    m_entities.resize(0, 0);
+    for (int i = 0; i < m_lights.size(); i++)
+    {
+        rglLight *light = m_lights[i];
+        if (light)
+            delete light;
+    }
+    m_lights.resize(0, 0);
+    for (int i = 0; i < m_meshes.size(); i++)
+    {
+        rglMesh *mesh = m_meshes[i];
+        if (mesh)
+            delete mesh;
+    }
+    m_meshes.resize(0, 0);
+    clear_particles();
+    m_at_0xc0 = 0;
+    m_at_0xd0 = 0;
+    m_entity_count = 1;
 }

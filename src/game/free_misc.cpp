@@ -4,6 +4,8 @@
 #include <string.h>
 #include <vector>
 
+#include <ctime>
+
 #include "../../include/game_window.h"
 #include "../../include/rgl_math.h"
 #include "../rgl/rgl_gl_common.h"
@@ -15,6 +17,14 @@
 
 extern rglString mod_dir;
 extern void directx_thread_step(void *param);
+
+namespace neosmart
+{
+struct neosmart_event_t_;
+int SetEvent(neosmart_event_t_ *);
+} // namespace neosmart
+
+extern neosmart::neosmart_event_t_ *hEvent_directx;
 
 // --- get_hk_vec ---
 
@@ -183,4 +193,44 @@ float get_move_look_angle_dif(const rglVec2 &move_dir, const rglVec2 &look_dir)
         x = 1.0f;
     }
     return atan2f(y, x);
+}
+
+// --- wait_directx_operations ---
+
+void wait_directx_operations()
+{
+    using_call_vectors_cs.enter(true);
+    {
+        // The target's landing pad is a bare cleanup region (rglString dtor +
+        // leave + _Unwind_Resume), so the cs is released by a scope guard.
+        struct guard
+        {
+            ~guard()
+            {
+                using_call_vectors_cs.leave(true);
+            }
+        } g;
+        directx_thread_call call;
+        call.code = 0x1a;
+        call.param = 0;
+        directx_calls.emplace_back(std::move(call));
+    }
+    neosmart::SetEvent(hEvent_directx);
+    bool hold = directx_buffer_cs.is_hold();
+    if (hold)
+        directx_buffer_cs.leave(true);
+    for (;;)
+    {
+        using_call_vectors_cs.enter(true);
+        if ((int)directx_calls.size() == 0)
+            break;
+        using_call_vectors_cs.leave(true);
+        struct timespec ts;
+        ts.tv_sec = 0;
+        ts.tv_nsec = 10000000;
+        nanosleep(&ts, 0);
+    }
+    using_call_vectors_cs.leave(true);
+    if (hold)
+        directx_buffer_cs.enter(true);
 }

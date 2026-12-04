@@ -806,6 +806,25 @@ def load_obj_function(fn: compare.ObjFunc, tgt: compare.Target) -> LoadedObj:
     return LoadedObj(entry, code_lo, code_hi, sections, rodata_ranges, ext_callees, unresolved, all_code)
 
 
+def obj_fingerprint(fn: compare.ObjFunc, tgt: compare.Target, addr: int, size: int) -> str:
+    """Content hash of everything Unicorn executes for `fn` (code, relocs, local helpers, data sections)."""
+    loaded = load_obj_function(fn, tgt)
+    h = hashlib.sha256()
+    h.update(fn.name.encode())
+    h.update(struct.pack("<QQQQQ", addr, size, loaded.entry, loaded.code_lo, loaded.code_hi))
+    h.update(loaded.all_code)
+    for base, patched, perms in sorted(loaded.sections.values(), key=lambda x: x[0]):
+        h.update(struct.pack("<QIQ", base, perms, len(patched)))
+        h.update(patched)
+    for lo, hi in sorted(loaded.rodata_ranges):
+        h.update(struct.pack("<QQ", lo, hi))
+    for ext in sorted(loaded.ext_callees):
+        h.update(struct.pack("<Q", ext))
+    for u in sorted(loaded.unresolved):
+        h.update(b"\0" + u.encode())
+    return h.hexdigest()[:32]
+
+
 # ----------------------------------------------------------- static harvesting
 def harvest_constants(
     code: bytes, base: int, tgt: compare.Target

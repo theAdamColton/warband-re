@@ -54,6 +54,7 @@ import wbre_config
 
 ROOT = wbre_config.ROOT
 CACHE = ROOT / "build" / "gate" / "cache"
+EQUIV_CACHE = ROOT / "build" / "gate" / "equiv"
 OBJ = ROOT / "build" / "gate" / "obj"  # inside the repo: the docker toolchain only mounts the repo
 GXX = str(ROOT / "tools" / "bin" / "wbre-g++")
 CPP = {".c", ".cc", ".cpp", ".cxx"}
@@ -144,6 +145,8 @@ def check_file(
     units: dict[int, dict],
     syms: equiv.SymIndex | None = None,
     equiv_trials: int = 5,
+    equiv_salt: bytes = b"",
+    seeds_by_sym: dict[str, list[int]] | None = None,
 ) -> dict:
     """{"ok", "funcs": MATCH symbols, "equiv": verified EQUIV symbols, "wip": WIP symbols,
     "lines": per-function status, "error"}."""
@@ -204,12 +207,33 @@ def check_file(
                         lines.append(f"EQUIV {n} (inherited)")
                         continue
                     else:
+                        fp = equiv.obj_fingerprint(fn, tgt, *loc)
+                        eh = hashlib.sha256(equiv_salt)
+                        eh.update(fp.encode())
+                        for s in (seeds_by_sym or {}).get(n, ()):
+                            eh.update(f"\0{s:#x}".encode())
+                        ec_path = EQUIV_CACHE / f"{eh.hexdigest()[:32]}.json"
+                        cached_eq = None
+                        if ec_path.exists():
+                            try:
+                                cached_eq = json.loads(ec_path.read_text())
+                            except (OSError, ValueError):
+                                cached_eq = None
+                        if cached_eq and cached_eq.get("trials", 0) >= equiv_trials:
+                            equiv_funcs.append(n)
+                            tb_c, tb_n = cached_eq.get("cov", (0, 0))
+                            lines.append(f"EQUIV {n} (cached, cov={tb_c}/{tb_n})")
+                            continue
                         if syms is None:
                             syms = equiv.SymIndex(tgt, wbre_config.DATA)
                         eq_res = equiv.check_equiv(fn, tgt, *loc, syms=syms, trials=equiv_trials)
                         if eq_res.status == "EQUIV":
                             equiv_funcs.append(n)
                             tb_c, tb_n = eq_res.target_blocks
+                            EQUIV_CACHE.mkdir(parents=True, exist_ok=True)
+                            tmp_ec = ec_path.with_suffix(f".{os.getpid()}.tmp")
+                            tmp_ec.write_text(json.dumps({"trials": equiv_trials, "cov": [tb_c, tb_n]}))
+                            tmp_ec.replace(ec_path)
                             lines.append(f"EQUIV {n} ({eq_res.elapsed_ms:.0f}ms, cov={tb_c}/{tb_n})")
                             continue
                         err = equiv.render(eq_res)
@@ -301,9 +325,12 @@ def main(argv: list[str] | None = None) -> int:
 
     cfg = build_wbre.load_build_config()
     units_path = wbre_config.DATA / "units.json"
+    units_hash = hashlib.sha256(units_path.read_bytes()).digest()
+    equiv_bytes = (ROOT / "tools" / "equiv.py").read_bytes()
+    equiv_salt = hashlib.sha256(equiv_bytes + b"\0" + units_hash).digest()
     salt = GATE_VERSION + b"\0" + (ROOT / "tools" / "compare.py").read_bytes()
-    salt += b"\0" + (ROOT / "tools" / "equiv.py").read_bytes()
-    salt += b"\0" + hashlib.sha256(units_path.read_bytes()).digest()
+    salt += b"\0" + equiv_bytes
+    salt += b"\0" + units_hash
     seeds_by_sym = equiv.load_regression_seeds()
     if a.files:
         sources = [f.resolve() for f in a.files if f.suffix in CPP | STANDALONE]
@@ -325,7 +352,12 @@ def main(argv: list[str] | None = None) -> int:
         CACHE.mkdir(parents=True, exist_ok=True)
         with ThreadPoolExecutor(a.jobs) as ex:
             for (_src, _flags, key), res in zip(
-                todo, ex.map(lambda j: check_file(*j, tgt, units, syms, a.equiv_trials), todo), strict=True
+                todo,
+                ex.map(
+                    lambda j: check_file(*j, tgt, units, syms, a.equiv_trials, equiv_salt, seeds_by_sym),
+                    todo,
+                ),
+                strict=True,
             ):
                 results[key] = res
                 if res["ok"]:

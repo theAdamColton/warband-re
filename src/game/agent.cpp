@@ -1261,7 +1261,7 @@ rglVec2 Agent::get_ideal_speed_human() const
             }
         }
     }
-    float vz = position_delta[2];
+    float vz = position_delta.z;
     if (vz > 0.0001f)
         factor *= 1.0f - vz * 0.2f;
     else if (vz < -0.0001f)
@@ -2520,7 +2520,7 @@ int Agent::get_total_ammo()
 
 void Agent::readjust_position_delta(const float &dt)
 {
-    float *p = position_delta;
+    float *p = position_delta.v;
     for (int i = 0; i < 3; i++, p++)
     {
         float &v = *p;
@@ -4253,6 +4253,59 @@ float Agent::get_weapon_mode_rating(int mode, float dist, bool a, bool b, bool &
 }
 
 // WBRE_WIP _ZN5Agent19set_position_clientERK7rglVec3: equivalent, but equiv.py passes the by-value rglVec3 in a GPR and so compares the unused rcx as the bool arg
+struct hkVector4f
+{
+    float v[4];
+    char extra;
+};
+hkVector4f get_hk_vec(const rglVec3 &v);
+
+class hkTransformf;
+
+class hkpShapePhantom
+{
+  public:
+    void setTransform(const hkTransformf &transform);
+};
+
+class hkpCharacterProxy
+{
+  public:
+    hkpShapePhantom *getShapePhantom();
+    void setPosition(const hkVector4f &pos);
+};
+
+// WBRE_EQUIV _ZN5Agent22copy_params_from_horseEv: identical copies and physics update; GCC schedules the independent field_64/facing/face_angle copies in a different order
+void Agent::copy_params_from_horse()
+{
+    Agent &horse = cur_mission->agents[horse_agent_no];
+    position = horse.position;
+    position_offset[0] = horse.position_offset[0];
+    position_offset[1] = horse.position_offset[1];
+    position_offset[2] = horse.position_offset[2];
+    position_correction = horse.position_correction;
+    facing = horse.facing;
+    face_angle = horse.face_angle;
+    field_64 = horse.field_64;
+    face_heading = horse.face_heading;
+    field_2a0 = horse.field_2a0;
+    field_9220 = horse.field_9220;
+    pos_vel = horse.pos_vel;
+    ground_quad = horse.ground_quad;
+    *(rglVec2 *)&kick_vel_x = *(const rglVec2 *)&horse.kick_vel_x;
+    *(int *)&integrate_flag = *(const int *)&horse.integrate_flag;
+    position_delta = horse.position_delta;
+    if (physics_entity)
+    {
+        hkVector4f p = get_hk_vec(horse.position);
+        p.v[2] += 2.6f;
+        hkpShapePhantom *horse_phantom = ((hkpCharacterProxy *)horse.physics_entity)->getShapePhantom();
+        hkpShapePhantom *phantom = ((hkpCharacterProxy *)physics_entity)->getShapePhantom();
+        phantom->setTransform(*(hkTransformf *)((char *)horse_phantom + 0xf0));
+        ((hkpCharacterProxy *)physics_entity)->setPosition(p);
+    }
+}
+
 void Agent::set_position_client(const rglVec3 &pos)
 {
     if ((no == cur_mission->player_agent_no ||
@@ -4841,9 +4894,9 @@ void Agent::get_quick_body_obj_space(rglCapsule &cap)
         base.x = 0.0f;
         base.y = 0.0f;
         base.z = horse_agent_no == -1 ? 0.95f : 1.5f;
-        delta.x = position_delta[0];
-        delta.y = position_delta[1];
-        delta.z = position_delta[2];
+        delta.x = position_delta.x;
+        delta.y = position_delta.y;
+        delta.z = position_delta.z;
         rglVec3 p = base * s - delta;
         lo.x = 0.0f;
         lo.y = 0.0f;

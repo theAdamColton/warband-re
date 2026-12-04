@@ -627,6 +627,7 @@ class Agent
     void set_human_walk_animation(const rglVec2 &vel, const float &speed);
     void auto_select_weapon_mode();
     void set_position_client(const rglVec3 &pos);
+    void copy_params_from_horse();
     Item get_ammo_info(int slot, int &ammo, int &max_ammo, int &ammo_slot) const;
     float get_weapon_quality(const Item &item, float dist, bool a, bool b) const;
     float get_weapon_mode_rating(int mode, float dist, bool a, bool b, bool &keep) const;
@@ -748,7 +749,9 @@ class Agent
     unsigned long defend_msec;        // 0x0278 when the current defend direction was chosen
     int attack_timer_type;            // 0x0280 rgl_cur_msec index
     unsigned long attack_msec;        // 0x0288 when the current attack direction was chosen
-    char pad_290[0x2a8 - 0x290];      // 0x0290
+    char pad_290[0x2a0 - 0x290];      // 0x0290
+    float field_2a0;                  // 0x02a0 copied from the mount
+    char pad_2a4[0x2a8 - 0x2a4];      // 0x02a4
     int controller;                   // 0x02a8 1: AI
     char pad_2ac[0x2c0 - 0x2ac];      // 0x02ac
   public:
@@ -765,8 +768,7 @@ class Agent
     char pad_2d8[0x2dc - 0x2d8];     // 0x02d8
     float rider_yaw_offset;          // 0x02dc (horses) centre of the rider's allowed body turn
     char pad_2e0[0x2e4 - 0x2e0];     // 0x02e0
-    float position_delta[3];         // 0x02e4 eased back towards 0 by readjust_position_delta
-    char pad_2f0[0x2f4 - 0x2f0];     // 0x02f0
+    rglVec3 position_delta;          // 0x02e4 eased back towards 0 by readjust_position_delta
     float kick_vel_x;                // 0x02f4 horizontal velocity x for throw/kick speed
     float kick_vel_y;                // 0x02f8 horizontal velocity y for throw/kick speed
     char pad_2fc[0x308 - 0x2fc];     // 0x02fc

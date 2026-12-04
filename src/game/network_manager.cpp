@@ -449,6 +449,9 @@ class Network_manager
     void get_change_agent_modifier_event(MPL_event &e, int a, int b, float c);
     void get_setup_animation_event(MPL_event &e, int const &a, rglMatrix_frame const &m, float const &f,
                                    int const &g, float const &h);
+    void get_setup_continuous_animation_event(MPL_event &e, int const &a, rglMatrix_frame const &m,
+                                              rglMatrix_frame const &n, float const &f, int const &g,
+                                              float const &h);
 
   private:
     char pad_0[0x38];
@@ -1317,6 +1320,30 @@ void Network_manager::get_setup_animation_event(MPL_event &e, int const &a, rglM
     {
         buffer.append_uint(1u, 1, 0);
         buffer.append_float(h, 20, setup_else_offset, setup_else_scale);
+    }
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_setup_continuous_animation_event(MPL_event &e, int const &a,
+                                                           rglMatrix_frame const &m, rglMatrix_frame const &n,
+                                                           float const &f, int const &g, float const &h)
+{
+    e.type = 0x2c;
+    Network_buffer buffer(0);
+    buffer.append_int(a, setup_int_bits, setup_int_num_bits);
+    buffer.append_matrix_frame(m, setup_bits_0, setup_scale_0, setup_offset_0, setup_bits_1, setup_scale_1,
+                               setup_offset_1);
+    buffer.append_matrix_frame(n, setup_bits_0, setup_scale_0, setup_offset_0, setup_bits_1, setup_scale_1,
+                               setup_offset_1);
+    buffer.append_float(f, 17, setup_float_offset, setup_float_scale);
+    if (g != 0)
+    {
+        buffer.append_uint(1u, 1, 0);
+        buffer.append_float(h, 20, setup_else_offset, setup_else_scale);
+    }
+    else
+    {
+        buffer.append_uint(0u, 1, 0);
     }
     e.append_buffer(buffer);
 }

@@ -80,7 +80,7 @@ bool Mission::check_scene_prop_instance_has_someone_on_it(const int &instance_no
         Agent &agent = agents[i];
         if (!agent.is_alive())
             continue;
-        int entity_no = agent.ground_quad->entity_no;
+        int entity_no = agent.ground_quad->entity_id;
         if (entity_no < 0)
             continue;
         rglEntity *e = cur_mission->scene->get_entity_with_index(entity_no);
@@ -97,7 +97,7 @@ bool Mission::check_scene_prop_instance_has_agent_on_it(const int &instance_no, 
     Agent &agent = agents[agent_no];
     if (!agent.is_alive())
         return false;
-    int entity_no = agent.ground_quad->entity_no;
+    int entity_no = agent.ground_quad->entity_id;
     if (entity_no < 0)
         return false;
     rglEntity *e = cur_mission->scene->get_entity_with_index(entity_no);

@@ -51,7 +51,7 @@ void Party::set_move_mode_point(const rglVec2 &p, rglQuad *q)
     move_mode = 1;
     move_quad = q;
     move_point = p;
-    if (move_point_kind != q->id)
+    if (move_point_kind != q->field_8)
     {
         move_point_reset = 0;
         move_point_valid = 1;
@@ -224,7 +224,7 @@ bool Party::can_hide()
 {
     if (cur_quad)
     {
-        int type = basic_game.map_scene->mesh->faces[cur_quad->id].terrain_type;
+        int type = basic_game.map_scene->mesh->faces[cur_quad->field_8].terrain_type;
         if (type >= 10 && type <= 13)
             return true;
     }

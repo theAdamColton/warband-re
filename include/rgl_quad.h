@@ -1,19 +1,18 @@
-// rglQuad: a ground/navigation quad (physics body part). The vtable layout is
-// pinned by the disassembly: D1 at slot 2, D0 at slot 3, write at slot 7, and
-// the virtual calls in skip_reading hit slots 17 and 28.
+// rglQuad: a ground/navigation quad (physics body part). It derives from
+// rglBody_part; the vtable order (body_type/type_name/read/write/copy/display/
+// scale_body/...) matches the base class declaration order.
 
 #ifndef WBRE_RGL_QUAD_H
 #define WBRE_RGL_QUAD_H
 
 #include "../src/rgl/rgl_io.h"
+#include "../src/rgl/rgl_body_part.h"
 #include "rgl_math.h"
 #include <cmath>
 
-class rglQuad
+class rglQuad : public rglBody_part
 {
   public:
-    virtual void vf_0();
-    virtual void vf_1();
     virtual ~rglQuad() {}
     virtual int body_type() const
     {
@@ -23,7 +22,7 @@ class rglQuad
     {
         return "face";
     }
-    virtual void vf_6();
+    virtual void read(rglIO_Stream &stream);
     virtual void write(rglIO_Stream &stream) const
     {
         stream << vertex_count;
@@ -31,68 +30,60 @@ class rglQuad
             stream << vertices[i];
         stream << flags;
     }
-    virtual void vf_8();
-    virtual void vf_9();
-    virtual void vf_10();
-    virtual void vf_11();
-    virtual void vf_12();
-    virtual void vf_13();
-    virtual void vf_14();
-    virtual void vf_15();
-    virtual void vf_16();
-    virtual void vf_17(int &x);
-    virtual void vf_18();
-    virtual void vf_19();
-    virtual void vf_20();
-    virtual void vf_21();
-    virtual void vf_22();
-    virtual void vf_23();
-    virtual void vf_24();
-    virtual void vf_25();
-    virtual void vf_26();
-    virtual void vf_27();
-    virtual void vf_28(int n);
-    virtual void read(rglIO_Stream &stream);
-
-    void skip_reading(rglIO_Stream &stream);
-
-    // Recomputes the per-edge normals (vertices[5..8]) from the transformed
-    // world vertices and the face normal (vertices[4]).
-    // WBRE_EQUIV _ZN7rglQuad20refresh_edge_normalsEv: identical math; GCC picks a different register
-    // allocation/scheduling (cross component and square-sum order, edge.y-based addressing, +8 bytes)
-    void refresh_edge_normals()
+    virtual rglBody_part *copy() const;
+    // WBRE_EQUIV _ZN7rglQuad10scale_bodyERK7rglVec3: identical semantics and math; GCC emits a
+    // 9-byte loop-alignment nop the target lacks (its loop starts unaligned) and schedules the
+    // face-normal negation sequentially instead of loading all three components first, +8 bytes
+    virtual void scale_body(const rglVec3 &s)
     {
         for (int i = 0; i < vertex_count; i++)
         {
-            const rglVec3 &a = world_vertices[i];
-            const rglVec3 &b = world_vertices[(i + 1) % vertex_count];
-            rglVec3 d;
-            d.z = b.z - a.z;
-            d.y = b.y - a.y;
-            d.x = b.x - a.x;
-            rglVec3 &edge = vertices[5 + i];
-            edge = cross(vertices[4], d);
-            edge.w = edge.x * edge.x + edge.y * edge.y + edge.z * edge.z;
-            if (edge.w > 0.0f)
+            vertices[i].x *= s.x;
+            vertices[i].y *= s.y;
+            vertices[i].z *= s.z;
+        }
+        // A mirrored transform (an odd number of negative scale components)
+        // flips the face normal; fix the vertex winding to match.
+        int mirrored = (s.x < 0.0f);
+        if (s.y < 0.0f)
+            mirrored++;
+        if (s.z < 0.0f)
+            mirrored++;
+        if (mirrored == 1 || mirrored == 3)
+        {
+            vertices[4].z = -vertices[4].z;
+            vertices[4].y = -vertices[4].y;
+            vertices[4].x = -vertices[4].x;
+            if (vertex_count == 3)
             {
-                float inv = 1.0f / sqrtf(edge.w);
-                edge.x *= inv;
-                edge.y *= inv;
-                edge.z *= inv;
+                rglVec3 tmp = vertices[0];
+                vertices[0] = vertices[2];
+                vertices[2] = tmp;
             }
             else
             {
-                edge.x = 0.0f;
-                edge.y = 1.0f;
-                edge.z = 0.0f;
+                rglVec3 tmp = vertices[1];
+                vertices[1] = vertices[3];
+                vertices[3] = tmp;
             }
+            refresh_edge_normals();
         }
+        else
+        {
+            refresh_edge_normals();
+        }
+        refresh_min_max();
     }
+    virtual rglVec3 box_min_();
+    virtual rglVec3 box_max_();
+    virtual void operator=(const rglQuad &other);
 
-    int id;        // 0x08
-    int flags;     // 0x0c
-    int entity_no; // 0x10 index of the scene entity the quad belongs to (-1: terrain)
-    char pad_14[0x50 - 0x14];
+    static void skip_reading(rglIO_Stream &stream);
+
+    // Recomputes the per-edge normals (vertices[5..8]) from the transformed
+    // world vertices and the face normal (vertices[4]).
+    void refresh_edge_normals();
+
     rglVec3 world_vertices[4]; // 0x50 transformed vertices
     rglVec3 vertices[9];       // 0x90 local vertices, then normal (4), edge normals (5..8)
     int vertex_count;          // 0x120

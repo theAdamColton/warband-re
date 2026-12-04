@@ -17,6 +17,35 @@ rglString TurkceEkler::ekle_iyelik1_tekil(const rglString &s)
     return i_ + "m";
 }
 
+// WBRE_EQUIV _ZN11TurkceEkler12sonu_yumusatER9rglString: GCC omits the redundant `mov ebp,1` before the shared success epilogue (it knows bpl==1 there), so the return-value materialisation and block merging differ.
+bool TurkceEkler::sonu_yumusat(rglString &s)
+{
+    int len = s.length;
+    if (len <= 1)
+        return false;
+    rglString son = s.get_substring(len - 2, len);
+    if (!son.same_as(c_))
+    {
+        if (s[len - 1] == 'p')
+            s[len - 1] = 'b';
+        else if (s[len - 1] == 't')
+            s[len - 1] = 'd';
+        else if (s[len - 1] == 'k')
+        {
+            s[len - 1] = 0;
+            s.append(g_);
+        }
+        else
+            return false;
+    }
+    else
+    {
+        s[len - 2] = 'c';
+        s[len - 1] = 0;
+    }
+    return true;
+}
+
 rglString TurkceEkler::ekle_iyelik2_tekil(const rglString &s)
 {
     rglString harf = sonHarf(s);

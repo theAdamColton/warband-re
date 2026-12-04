@@ -3,7 +3,11 @@
 #ifndef WBRE_RGL_COMPOSITE_BODY_H
 #define WBRE_RGL_COMPOSITE_BODY_H
 
+#include <cstdio>
+
 #include "rgl_body_part.h"
+#include "rgl_io.h"
+#include "rgl_string.h"
 
 class rglIO_Stream;
 
@@ -30,6 +34,25 @@ class rglComposite_body : public rglBody_part
         return "composite_body";
     }
     // WBRE_WIP _ZNK17rglComposite_body4copyEv: identical instructions; GCC schedule/register allocation (r13/r14 swap, loop increment placement) differs [demoted seed=0xd1e6fa1edd6b1f94: run #8 (rand): stop mismatch: target=noreturn:_Unwind_Resume vs ours=fault_fetch:0xcafe0000]
+    // WBRE_EQUIV _ZNK17rglComposite_body5writeER12rglIO_Stream: target speculatively devirtualizes stream<<int for text_stream (vtable[6] guard + inline sprintf path); our GCC emits a plain virtual call
+    virtual void write(rglIO_Stream &stream) const
+    {
+        stream << part_count_;
+        for (int i = 0; i < part_count_; ++i)
+        {
+            if (parts_[i]->body_type() == 0)
+                stream << "sphere";
+            else if (parts_[i]->body_type() == 1)
+                stream << "capsule";
+            else if (parts_[i]->body_type() == 2)
+                stream << "face";
+            else if (parts_[i]->body_type() == 4)
+                stream << "manifold";
+            else
+                rgl_error("unrecognized body \n");
+            parts_[i]->write(stream);
+        }
+    }
     virtual rglBody_part *copy() const
     {
         rglComposite_body *body = new rglComposite_body;

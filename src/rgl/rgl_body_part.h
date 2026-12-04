@@ -7,6 +7,8 @@
 #include "../../include/rgl_math.h"
 #include "rgl_physics_manager.h"
 
+class rglIO_Stream;
+
 class rglRender_context;
 
 class rglBody_part
@@ -40,10 +42,16 @@ class rglBody_part
         m_box_max = o.m_box_max;
     }
     virtual ~rglBody_part() {}
-    virtual void vf0() {}
-    virtual void vf1() {}
+    virtual int body_type() const
+    {
+        return 0;
+    }
+    virtual char *type_name()
+    {
+        return "";
+    }
     virtual void vf2() {}
-    virtual void vf3() {}
+    virtual void write(rglIO_Stream &stream) const {}
     virtual rglBody_part *copy() const
     {
         return 0;

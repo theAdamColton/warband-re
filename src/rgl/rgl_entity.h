@@ -232,6 +232,8 @@ class rglMesh : public rglResource
 
     void clear();
     void clear_with_swap();
+    void add_rect(const rglVec3 &a, const rglVec3 &b, const rglVec2 &uv0, const rglVec2 &uv1,
+                  const unsigned int &color);
     void add_rectangle(const rglVec3 &base, const rglVec2 &size, const rglVec2 &uv0, const rglVec2 &uv1,
                        const unsigned int &color);
     void compute_corner_normals();

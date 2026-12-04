@@ -40,7 +40,7 @@ class rglScene
     // Nonzero when nothing blocks the segment from a to b within max_dist; the blocking body goes to *blocker.
     int check_point_can_see_point(const rglVec3 &a, const rglVec3 &b, float max_dist, rglBody_part **blocker);
     int pre_process_for_textures(const rglVec3 &pos);
-    void add_entity(int type);
+    rglEntity *add_entity(int type);
     void add_body(rglBody_part *body, const rglMatrix_frame &frame, bool flag);
     void render(rglRender_context *ctx, bool flag);
 

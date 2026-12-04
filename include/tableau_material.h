@@ -39,15 +39,24 @@ class Tableau_material : public rglString
             operator delete[](m_c0);
     }
 
+    char pad_98[8]; // 0x98
+    int f_a0;       // 0xa0 render target width
+    int f_a4;       // 0xa4 render target height
+    int f_a8;       // 0xa8 scaled width
+    int f_ac;       // 0xac scaled height
+    float f_b0;     // 0xb0 rect x
+    float f_b4;     // 0xb4 rect y
+    float f_b8;     // 0xb8 rect width
+    float f_bc;     // 0xbc rect height
+    void *m_c0;     // 0xc0
+
   private:
-    char pad_98[0xc0 - 0x98]; // 0x98
-    void *m_c0;               // 0xc0
-    char pad_c8[8];           // 0xc8
-    rglString m_d0;           // 0xd0
-    rglMaterial **m_168;      // 0x168 begin
-    rglMaterial **m_170;      // 0x170 end
-    char pad_178[8];          // 0x178
-    rglMaterial **m_180;      // 0x180 capacity
+    char pad_c8[8];      // 0xc8
+    rglString m_d0;      // 0xd0
+    rglMaterial **m_168; // 0x168 begin
+    rglMaterial **m_170; // 0x170 end
+    char pad_178[8];     // 0x178
+    rglMaterial **m_180; // 0x180 capacity
 };
 
 #endif

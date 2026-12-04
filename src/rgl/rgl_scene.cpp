@@ -103,8 +103,7 @@ int rglScene::pre_process_for_textures(const rglVec3 &pos)
     return result;
 }
 
-// WBRE_EQUIV _ZN8rglScene10add_entityEi: canary check interleaved with m_scene store (instruction scheduling)
-void rglScene::add_entity(int type)
+rglEntity *rglScene::add_entity(int type)
 {
     rglEntity *e = create_entity(type);
     if (!e)
@@ -115,4 +114,5 @@ void rglScene::add_entity(int type)
     m_entity_count++;
     m_entities.push_back(e);
     e->m_scene = this;
+    return e;
 }

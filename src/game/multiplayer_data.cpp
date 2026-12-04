@@ -82,6 +82,7 @@ class Multiplayer_data
     void edit_server_value_without_update(const int &a, const int &b, const int &c, const int &val);
     void edit_server_value_without_update(const int &a, const int &b, const int &c, const rglVec3 &v);
     rglVec3 get_server_vec3_value(const int &a, const int &b, const int &c) const;
+    void set_server_value(const int &a, const int &b, const int &c, const float &value, const bool &force);
     void disconnect_player_later(const int &player_idx);
     void disconnect_player_later_with_notification(const int &player_idx);
     int get_player_with_agent_id(const int &agent_id);
@@ -109,6 +110,44 @@ void Multiplayer_data::disconnect_player_later_with_notification(const int &play
     }
 
     disconnect_player_later(player_idx);
+}
+
+// WBRE_EQUIV _ZNK16Multiplayer_data21get_server_vec3_valueERKiS1_S1_: loads/stores, call order and 16-byte
+// return verified against the disassembly; remaining gap is register allocation (this vs param_1 in
+// rbp/r12, table pointer folded into the index constant) and movsxd scheduling around the ensure call.
+rglVec3 Multiplayer_data::get_server_vec3_value(const int &a, const int &b, const int &c) const
+{
+    network_manager.crit_.enter(true);
+    int idx = basic_game.server_table_widths[a] * b + c;
+    int size = idx + 1;
+    network_manager.ensure_server_table_size(a, size);
+    long long ta = a;
+    rglVec3 r;
+    unsigned long long *v = (unsigned long long *)((char const *)tables_[ta * 3] + (long long)idx * 48 + 0xc);
+    *(unsigned long long *)&r.x = v[0];
+    *(unsigned long long *)&r.z = v[1];
+    network_manager.crit_.leave(true);
+    return r;
+}
+
+// WBRE_EQUIV _ZN16Multiplayer_data16set_server_valueERKiS1_S1_RKfRKb: ucomiss/branch structure, stores
+// and call order verified against the disassembly; remaining gap is register allocation (this vs param
+// swap in the callee-saved set, table pointer folded into the index constant) and prologue scheduling.
+void Multiplayer_data::set_server_value(const int &a, const int &b, const int &c, const float &value,
+                                        const bool &force)
+{
+    network_manager.crit_.enter(true);
+    int idx = basic_game.server_table_widths[a] * b + c;
+    int size = idx + 1;
+    network_manager.ensure_server_table_size(a, size);
+    long long ta = a;
+    char *slot = (char *)tables_[ta * 3] + (long long)idx * 48;
+    if (value != *(float *)(slot + 4) || force)
+    {
+        *(float *)(slot + 4) = value;
+        *(int *)(slot + 0x2c) = *(int *)((char *)this + 0xfdb5c0) + 1;
+    }
+    network_manager.crit_.leave(true);
 }
 
 void Multiplayer_data::disconnect_player_later(const int &player_idx)

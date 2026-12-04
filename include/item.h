@@ -67,6 +67,7 @@ struct Item_kind
     void get_holster_frame(rglMatrix_frame &frame, int &bone, int &flags) const;
     const rglString *get_plural_name() const;
     int get_default_ammo_item_id() const;
+    rglMatrix_frame get_weapon_frame() const;
 };
 
 // One entry of the global item-modifier table; 0x138 bytes. `name` holds the

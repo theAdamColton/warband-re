@@ -15,6 +15,7 @@
 #include "../rgl/rgl_physics_manager.h"
 #include "../rgl/rgl_scene.h"
 
+#include <algorithm>
 #include <math.h>
 
 #include "../rgl/rgl_gl_common.h"
@@ -5408,7 +5409,7 @@ void Agent::add_blood_to_body_meshes(const rglVec3 &pos, float amount)
     for (int i = 0; i < n; i++)
     {
         rglMeta_mesh *mm = meta_meshes[i];
-        if (!mm || !mm->paintable)
+        if (!mm || !mm->visibility_mask)
             continue;
         int cur = mm->cur_lod;
         if (cur >= mm->num_lods)
@@ -5429,4 +5430,89 @@ void Agent::add_blood_to_body_meshes(const rglVec3 &pos, float amount)
             }
         }
     }
+}
+
+// WBRE_EQUIV _ZN5Agent35update_cur_weapon_offset_for_lancerEv: the bone switch and the detach loop are laid out differently
+// Pushes a couched lance forward in the hand as the couch animation blends in.
+void Agent::update_cur_weapon_offset_for_lancer()
+{
+    int item = get_weapon_item(0).item_id;
+    float old_offset = lance_offset;
+    if (item < 0 || !cur_mission->agents.is_valid(horse_agent_no) ||
+        (unsigned)(action_slot[1].state - 132) > 1 || !(item_kinds[item].properties & 0x40000000))
+        lance_offset = 0.0f;
+    else
+    {
+        float blend = input->skeleton->pose->blend / 0.1f;
+        if (blend >= 1.0f)
+            blend = 1.0f;
+        float offset = item_kinds[item].missile_len * 0.01f * 0.18f;
+        if (offset >= 0.5f)
+            offset = 0.5f;
+        lance_offset = offset * blend;
+    }
+    if (old_offset == lance_offset || wielded[0] < 0 || !entity_ptrs[wielded[0] + 9])
+        return;
+    unsigned long long props = item_kinds[item].properties;
+    int bone;
+    switch (props & 0xf00)
+    {
+    case 0:
+        switch (props & 0xff)
+        {
+        case 2:
+        case 3:
+        case 4:
+        case 9:
+        case 10:
+        case 16:
+        case 17:
+            bone = 19;
+            break;
+        case 8:
+            bone = 14;
+            break;
+        case 7:
+            bone = 12;
+            break;
+        default:
+            bone = -1;
+        }
+        break;
+    case 0x100:
+        bone = 14;
+        break;
+    case 0x200:
+        bone = 19;
+        break;
+    case 0x300:
+        bone = 12;
+        break;
+    default:
+        bone = -1;
+    }
+    rglMatrix_frame frame = item_kinds[item].get_weapon_frame();
+    frame.o.y += lance_offset;
+    rglMeta_mesh *mm = (rglMeta_mesh *)entity_ptrs[wielded[0] + 9];
+    rglSkeleton *skel = input->skeleton;
+    if (mm)
+    {
+        std::vector<rglMeta_mesh *>::iterator it =
+            std::remove(skel->meta_meshes.begin(), skel->meta_meshes.end(), mm);
+        if (it != skel->meta_meshes.end())
+            skel->meta_meshes.erase(it, skel->meta_meshes.end());
+        else
+            for (int i = 0; i < skel->num_bones; i++)
+            {
+                std::vector<rglMeta_mesh *> &v = skel->bones[i].meta_meshes;
+                it = std::remove(v.begin(), v.end(), mm);
+                if (it != v.end())
+                {
+                    v.erase(it, v.end());
+                    break;
+                }
+            }
+    }
+    mm->frame = frame;
+    skel->bones[bone].meta_meshes.push_back(mm);
 }

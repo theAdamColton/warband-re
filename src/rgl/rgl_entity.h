@@ -285,9 +285,8 @@ class rglMeta_mesh
     rglMesh_lod lods[5];   // 0x48 meshes of each level of detail
     int num_lods;          // 0xc0
     int cur_lod;           // 0xc4
-    rglMatrix_frame frame; // 0xc8
-
-    int paintable; // 0x108 nonzero: accepts sprayed colour (blood)
+    rglMatrix_frame frame; // 0xc8 placement on the bone it is attached to
+    int visibility_mask;   // 0x108 0: hidden
     char pad_10c[0x110 - 0x10c];
     rglString name; // 0x110
 };
@@ -296,7 +295,7 @@ inline rglMeta_mesh::rglMeta_mesh()
 {
     num_lods = 0;
     frame.identity();
-    paintable = 0xffff;
+    visibility_mask = 0xffff;
     cur_lod = 0;
     m_deform_state = 0;
 }

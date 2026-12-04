@@ -60,6 +60,13 @@ struct Agent_input_inner
 class rglMeta_mesh;
 class rglMesh;
 class rglLight;
+
+// The part of a skeleton's animation state read by the game.
+struct rglSkeleton_pose
+{
+    char pad_0[0xe0];
+    float blend; // 0xe0 weight of the current animation, ramps up from 0
+};
 struct rglBone
 {
     virtual void add_particle_system(rglParticle_system *ps);
@@ -142,7 +149,8 @@ struct rglSkeleton
     rglSkeleton_model_data *model; // 0x10
     char pad_18[0x58 - 0x18];
     std::vector<rglMeta_mesh *> meta_meshes; // 0x58 meshes attached to the whole skeleton
-    char pad_70[0x8c - 0x70];
+    rglSkeleton_pose *pose;                  // 0x70
+    char pad_78[0x8c - 0x78];
     bool frames_valid; // 0x8c setup_frames() has run
     char pad_8d[0x90 - 0x8d];
     int field_90; // 0x90 cleared by setup_frames
@@ -308,6 +316,7 @@ class Agent
     bool camera_attachable();
     void check_for_sprinting();
     void throw_kick();
+    void update_cur_weapon_offset_for_lancer();
     void add_blood_to_body_meshes(const rglVec3 &pos, float amount);
     void reset_sword_motion_blur();
     void check_update_weapons();
@@ -759,7 +768,8 @@ class Agent
   public:
     float height_scale; // 0x02c0
   private:
-    char pad_2c4[0x2cc - 0x2c4]; // 0x02c4
+    float lance_offset;          // 0x02c4 couched lance pushed forward in the hand
+    char pad_2c8[0x2cc - 0x2c8]; // 0x02c8
     float turn_blend;            // 0x02cc 0..0.5: how much of the turn step tracks the timestep
 
   public:

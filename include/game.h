@@ -12,6 +12,7 @@
 
 #include "basic_game.h"
 #include "game_sounds.h"
+#include "item.h"
 #include "language_manager.h"
 #include "party.h"
 #include "rgl_containers.h"
@@ -22,6 +23,17 @@
 
 #include <vector>
 
+// A skill kind; 0x1e0 bytes.
+struct Skill
+{
+    char pad_0[0x1cc];
+    int max_level; // 0x1cc
+    char pad_1d0[0x1d8 - 0x1d0];
+    unsigned int flags; // 0x1d8 (0x10: the party leader's level adds a bonus)
+    char pad_1dc[0x1e0 - 0x1dc];
+};
+extern Skill skills[42];
+
 // One entry of the global troop/skill table (Game::troop_kinds); 0x1070 bytes.
 // Named fields at their absolute offsets; the rest is opaque padding.
 struct Troop_kind
@@ -29,6 +41,43 @@ struct Troop_kind
     int get_skill_level(int skill) const
     {
         return (skill_levels[skill / 8] >> (skill % 8 * 4)) & 0xf;
+    }
+
+    int inv_count() const
+    {
+        if (!(flags & 0x10))
+            return 0x5a;
+        int level = get_skill_level(12);
+        int max = skills[12].max_level;
+        if (level > max)
+            level = max;
+        switch (level)
+        {
+        case 0:
+            return 0x1e;
+        case 1:
+            return 0x24;
+        case 2:
+            return 0x2a;
+        case 3:
+            return 0x30;
+        case 4:
+            return 0x36;
+        case 5:
+            return 0x3c;
+        case 6:
+            return 0x42;
+        case 7:
+            return 0x48;
+        case 8:
+            return 0x4e;
+        case 9:
+            return 0x54;
+        case 10:
+            return 0x60;
+        default:
+            return 0x60;
+        }
     }
 
     char pad_0[0x268];
@@ -49,27 +98,12 @@ struct Troop_kind
     int f2e4;                     // 0x2e4
     int level;                    // 0x2e8
     int troop_class;              // 0x2ec default group class
-    char pad_2f0[0x5f0 - 0x2f0];
-    unsigned int gold; // 0x5f0
+    Item inv[96];                 // 0x2f0..0x5f0 the troop's inventory items
+    unsigned int gold;            // 0x5f0
     char pad_5f4[0x1008 - 0x5f4];
-    struct
-    {
-        int item_id; // 0x1008 item currently in this equipment slot (-1 none)
-        int amount;  // 0x100c quantity-like value of the item in this slot
-    } f_1008[10];    // 0x1008..0x1058 the ten equipment slots
+    Item f_1008[10]; // 0x1008..0x1058 the ten equipment slots
     char pad_1058[0x1070 - 0x1058];
 };
-
-// A skill kind; 0x1e0 bytes.
-struct Skill
-{
-    char pad_0[0x1cc];
-    int max_level; // 0x1cc
-    char pad_1d0[0x1d8 - 0x1d0];
-    unsigned int flags; // 0x1d8 (0x10: the party leader's level adds a bonus)
-    char pad_1dc[0x1e0 - 0x1dc];
-};
-extern Skill skills[42];
 
 // A battle / map event; 0x130 bytes.
 // A scene (site); 0x8328 bytes.
@@ -308,7 +342,8 @@ class Game
     int main_party;            // 0x0738 the player's party id
     char pad_73c[0x74c - 0x73c];
     int player_troop; // 0x074c
-    char pad_750[0x774 - 0x750];
+    int field_750;    // 0x0750
+    char pad_754[0x774 - 0x754];
     int field_774; // 0x0774
     int field_778; // 0x0778
     char pad_77c[0x818 - 0x77c];

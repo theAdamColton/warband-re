@@ -121,6 +121,7 @@ class Item
     union
     {
         int cur_ammo; // 0x4
+        int amount;   // 0x4 (equipment slot quantity view)
         struct
         {
             unsigned char b0;

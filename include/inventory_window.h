@@ -12,6 +12,8 @@
 #include "language_manager.h"
 #include "rgl_window_manager.h"
 
+class rglInventory_slot_widget;
+
 class Inventory_window : public Game_window
 {
   public:
@@ -55,6 +57,40 @@ class Inventory_window : public Game_window
         }
     }
 
+    // Refresh every inventory and equipment slot for the troops on display.
+    // WBRE_EQUIV _ZN16Inventory_window13refresh_menusEv: identical logic; GCC keeps the
+    // inlined inv_count result in eax instead of r15d and spills it before the zero test.
+    void refresh_menus()
+    {
+        for (int page = 0; page < m_dc0; page++)
+        {
+            int t = cur_game->player_troop;
+            if (page != 0)
+                t = m_18;
+            int count;
+            if (t == cur_game->field_750 && m_8 == 0)
+                count = 9;
+            else
+                count = cur_game->troop_kinds[t].inv_count();
+            for (int i = 0; i < count; i++)
+                refresh_slot(m_1c0[page][i], cur_game->troop_kinds[t].inv[i], i, m_7c0[page], page, false);
+        }
+        for (int row = 0; row < m_dc4; row++)
+        {
+            int t = cur_game->player_troop;
+            if (row != 0)
+                t = m_18;
+            for (int i = 0; i < 10; i++)
+            {
+                if (m_dd0[row][i])
+                    refresh_slot(m_dd0[row][i], cur_game->troop_kinds[t].f_1008[i], i, m_e70[row], row, true);
+            }
+        }
+        update_armor_info(&m_f18, cur_game->player_troop);
+        if (m_dc4 == 2)
+            update_armor_info(&m_f38, m_18);
+    }
+
     // Refresh a money label: which == 0 shows the player's gold, otherwise the
     // gold of the currently selected troop (m_18).
     // WBRE_WIP _ZN16Inventory_window11update_goldEi: target hoists the cur_game load and player_troop read before the branch; ours sinks them into the zero arm and reloads cur_game at the call (same semantics) [demoted seed=0x9e42bd446a91e98: run #9 (float): stop mismatch: target=fault:0x74c vs ours=ret]
@@ -95,11 +131,26 @@ class Inventory_window : public Game_window
     }
 
   private:
+    void refresh_slot(rglInventory_slot_widget *slot, Item &item, int index, int *states, int group,
+                      bool equipment);
+    void update_armor_info(rglWidget_base **widgets, int troop_no);
+
     char pad_150[0x180 - 0x150];
     rglWidget_base *m_180[2]; // 0x180 money labels
-    char pad_190[0xf10 - 0x190];
-    rglWidget_base *m_f10; // 0xf10
-    char pad_f18[0xf78 - 0xf18];
+    char pad_190[0x1c0 - 0x190];
+    rglInventory_slot_widget *m_1c0[2][96]; // 0x1c0 inventory slot widgets
+    int m_7c0[2][96];                       // 0x7c0 inventory slot states
+    char pad_ac0[0xdc0 - 0xac0];
+    int m_dc0; // 0xdc0 number of inventory rows shown
+    int m_dc4; // 0xdc4 number of equipment rows shown
+    char pad_dc8[0xdd0 - 0xdc8];
+    rglInventory_slot_widget *m_dd0[2][10]; // 0xdd0 equipment slot widgets
+    int m_e70[4][10];                       // 0xe70 equipment slot states
+    rglWidget_base *m_f10;                  // 0xf10
+    rglWidget_base *m_f18;                  // 0xf18
+    char pad_f20[0xf38 - 0xf20];
+    rglWidget_base *m_f38; // 0xf38
+    char pad_f40[0xf78 - 0xf40];
     int m_f78; // 0xf78
 };
 

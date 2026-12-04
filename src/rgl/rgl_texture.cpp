@@ -23,6 +23,34 @@ unsigned int rglTexture::get_top_surface()
     return (m_level == 1) ? m_surface : m_depth_stencil;
 }
 
+unsigned int rglTexture::get_cur_handle(float t)
+{
+    if (m_loaded == 0)
+        return 0;
+    if (m_flags & 0x10000000)
+    {
+        if (m_type == 2)
+        {
+            m_0x100 = rgl_cur_msec[0];
+            return m_cur_handle;
+        }
+        if (m_type == 0)
+        {
+            add_to_load_queue();
+        }
+        if (m_type < 2)
+        {
+            return m_handles[0];
+        }
+    }
+    int index = 0;
+    if (m_flags & 0xf000000)
+    {
+        index = (int)(t * (float)m_num_handles) % m_num_handles;
+    }
+    return m_handles[index];
+}
+
 void rglTexture::is_ondemand_texture_calc()
 {
     unsigned int flags = m_flags & 0xf000000;

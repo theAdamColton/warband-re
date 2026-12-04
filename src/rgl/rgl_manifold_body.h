@@ -8,6 +8,7 @@
 #include "rgl_body_part.h"
 #include "rgl_io.h"
 #include "rgl_physics_manager.h"
+#include "../../include/rgl_skeleton_frames.h"
 
 struct rglBm_face
 {
@@ -118,6 +119,14 @@ class rglManifold_body : public rglBody_part
             mid[i].y *= s.y;
             mid[i].z *= s.z;
         }
+        refresh_min_max();
+    }
+
+    virtual void set_frame(const rglMatrix_frame &frame)
+    {
+        size_t n = faces.size();
+        for (size_t i = 0; i < n; i++)
+            faces[i] = frame.transform_to_parent(mid[i]);
         refresh_min_max();
     }
 

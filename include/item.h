@@ -247,4 +247,100 @@ inline void Item::refill(int spent)
     }
 }
 
+// WBRE_EQUIV _ZNK4Item10head_armorEv: GCC if-converts the v<0 branch (cmovns) and uses memory compare for bounds check; target uses register compare and branch
+inline int Item::head_armor() const
+{
+    if (item_id < 0)
+        return 0;
+    int v = item_kinds[item_id].head_armor_val;
+    if (v != 0)
+    {
+        int k = kind;
+        switch (k)
+        {
+        case 1:
+            v -= 4;
+            break;
+        case 2:
+        case 0x15:
+            v -= 3;
+            break;
+        case 5:
+        case 0x16:
+            v -= 2;
+            break;
+        case 7:
+            v -= 1;
+            break;
+        case 0x12:
+        case 0x1a:
+            v += 3;
+            break;
+        case 0x18:
+            v += 1;
+            break;
+        case 0x19:
+            v += 2;
+            break;
+        case 0x1b:
+            v += 4;
+            break;
+        case 0x1d:
+            v += 6;
+            break;
+        }
+        if (v < 0)
+            return 0;
+    }
+    return v;
+}
+
+// WBRE_EQUIV _ZNK4Item9leg_armorEv: GCC if-converts the v<0 branch (cmovns) and uses memory compare for bounds check; target uses register compare and branch
+inline int Item::leg_armor() const
+{
+    if (item_id < 0)
+        return 0;
+    int v = item_kinds[item_id].accuracy_val;
+    if (v != 0)
+    {
+        int k = kind;
+        switch (k)
+        {
+        case 1:
+            v -= 4;
+            break;
+        case 2:
+        case 0x15:
+            v -= 3;
+            break;
+        case 5:
+        case 0x16:
+            v -= 2;
+            break;
+        case 7:
+            v -= 1;
+            break;
+        case 0x12:
+        case 0x1a:
+            v += 3;
+            break;
+        case 0x18:
+            v += 1;
+            break;
+        case 0x19:
+            v += 2;
+            break;
+        case 0x1b:
+            v += 4;
+            break;
+        case 0x1d:
+            v += 6;
+            break;
+        }
+        if (v < 0)
+            return 0;
+    }
+    return v;
+}
+
 #endif

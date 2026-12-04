@@ -150,6 +150,16 @@ class Mission
     char pad_59d38[0x59d60 - 0x59d38];                       // 0x59d38
     int last_key_press; // 0x59d60 0..3: the last of the four direction keys clicked
 
+    // WBRE_EQUIV _ZN7Mission14add_item_armorER4ItemPi: target branches to the out-of-line modifier switches while GCC keeps them inline, and uses branches instead of cmov for the negative clamp
+    static void add_item_armor(Item &item, int *stats)
+    {
+        if (item.item_id < 0)
+            return;
+        stats[0] += item.head_armor();
+        stats[1] += item.body_armor();
+        stats[2] += item.leg_armor();
+    }
+
     int get_num_instances_of_scene_item(int kind_no)
     {
         int count = 0;

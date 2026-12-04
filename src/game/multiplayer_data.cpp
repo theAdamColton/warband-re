@@ -40,6 +40,7 @@ class Network_manager
     void ensure_server_table_size(const int &a, const int &b);
     void get_server_disconnect_event(MPL_event &e);
     void get_client_disconnect_event(MPL_event &e);
+    void get_server_kick_event(MPL_event &e);
     char pad_0[0x60];
     rglCritical_section crit_;
     char pad_end_[8];
@@ -96,6 +97,7 @@ class Multiplayer_data
     void set_server_value(const int &a, const int &b, const int &c, const rglVec3 &v, const bool &force);
     void disconnect_player_later(const int &player_idx);
     void disconnect_player_later_with_notification(const int &player_idx);
+    void kick_player_later_with_notification(const int &player_idx);
     int get_player_with_agent_id(const int &agent_id);
 };
 
@@ -271,6 +273,22 @@ void Multiplayer_data::disconnect_player_later(const int &player_idx)
     *(char *)((char *)this + offset + 0x178) = 1;
     int msec_idx = *(int *)(base + 0x10);
     *(long long *)(base + 0x18) = (long long)rgl_cur_msec[msec_idx] + 300000;
+}
+
+// WBRE_EQUIV _ZN16Multiplayer_data35kick_player_later_with_notificationERKi: this/param register swap
+// (r12/rbp), target's rep movsq clobbers rcx forcing scaled-index and _M_finish reloads around the
+// inlined push_back tail, and cold _M_emplace_back_aux path placement.
+void Multiplayer_data::kick_player_later_with_notification(const int &player_idx)
+{
+    MPL_event event;
+    network_manager.get_server_kick_event(event);
+    long long offset = (long long)player_idx * 0x103c8;
+    Network_player *np = (Network_player *)((char *)this + 0x158 + offset);
+    if (!np->disconnecting && (basic_game.is_multiplayer_client_ == 1 || np->status != 0))
+    {
+        np->events.push_back(event);
+    }
+    disconnect_player_later(player_idx);
 }
 
 int Multiplayer_data::get_player_with_agent_id(const int &agent_id)

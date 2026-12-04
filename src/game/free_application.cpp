@@ -94,3 +94,21 @@ std::vector<screen_size *> get_available_screen_sizes_list(bool)
 {
     return std::vector<screen_size *>();
 }
+
+// --- application_load_language_csv_files ---
+
+#include "../../include/application.h"
+#include "../../include/game_screen.h"
+
+extern Application app;
+
+void application_load_language_csv_files()
+{
+    app.load_language_csv_files();
+    int window_id = game_screen.m_100.back();
+    game_screen.set_active_window(window_id);
+    bool flag = false;
+    int color = 0xffff0000;
+    rglString text("Language files are loaded...");
+    rgl_window_manager.post_message_line(text, color, flag);
+}

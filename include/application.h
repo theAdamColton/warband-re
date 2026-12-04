@@ -7,6 +7,7 @@ class Application
     ~Application() {}
     void FinalCleanup();
     void OneTimeSceneInit();
+    void load_language_csv_files();
 };
 
 #endif

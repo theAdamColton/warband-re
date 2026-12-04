@@ -29,9 +29,11 @@ class Game_screen
         return m_windows[window_id];
     }
 
-  private:
+  public:
     Game_window *m_windows[0x100 / sizeof(Game_window *)];
     std::deque<int> m_100;
+
+  private:
 };
 
 extern Game_screen game_screen;

@@ -60,9 +60,12 @@ class Basic_game
     char pad_7cf0[0x7e30 - 0x7cf0];
     int mode;                   // 0x7e30 1 = dedicated/listen server hosting (all players get events)
     unsigned int bit_masks[33]; // 0x7e34 (1 << n) - 1
-    char pad_7eb8[0x7f64 - 0x7eb8];
+    char pad_7eb8[0x7f61 - 0x7eb8];
+    char field_7f61; // 0x7f61
+    char pad_7f62[0x7f64 - 0x7f62];
     int conv_script_result; // 0x7f64
-    char pad_7f68[0x81d0 - 0x7f68];
+    float field_7f68;       // 0x7f68
+    char pad_7f6c[0x81d0 - 0x7f6c];
     bool m_81d0; // 0x81d0
     bool m_81d1; // 0x81d1
 

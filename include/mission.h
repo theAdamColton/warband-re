@@ -181,7 +181,10 @@ class Mission
     Mission_team_count team_counts[8];                       // 0xcc88
     char pad_cd48[0xd77c - 0xcd48];                          // 0xcd48
     unsigned int field_d77c;                                 // 0xd77c bit 0: the player stands with a weapon
-    char pad_d780[0xd790 - 0xd780];                          // 0xd780
+    float field_d780;                                        // 0xd780
+    float field_d784;                                        // 0xd784
+    float field_d788;                                        // 0xd788
+    float field_d78c;                                        // 0xd78c
     float bounds_min_x;                                      // 0xd790 scene walkable area
     float bounds_min_y;                                      // 0xd794
     float bounds_max_x;                                      // 0xd798

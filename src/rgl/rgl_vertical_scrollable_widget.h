@@ -8,7 +8,7 @@
 class rglVertical_scrollable_widget : public rglScrollable_widget
 {
   public:
-    // WBRE_EQUIV _ZN29rglVertical_scrollable_widget45update_board_size_and_position_using_childrenEv: codegen only — target pre-computes the child count (sub/sar 3/test) before a bottom-tested loop while ours top-tests pointers, keeps the board in rdi and reloads it into rbp (ours keeps it in rbx), and folds max into the accumulator (maxss xmm2/xmm1, val) vs our maxss-into-val + movaps; same stores, calls and semantics
+    // WBRE_WIP _ZN29rglVertical_scrollable_widget45update_board_size_and_position_using_childrenEv: codegen only — target pre-computes the child count (sub/sar 3/test) before a bottom-tested loop while ours top-tests pointers, keeps the board in rdi and reloads it into rbp (ours keeps it in rbx), and folds max into the accumulator (maxss xmm2/xmm1, val) vs our maxss-into-val + movaps; same stores, calls and semantics [demoted seed=0x57948b9e41d09605: run #10 (ptr): stop mismatch: target=pages vs ours=steps]
     void update_board_size_and_position_using_children()
     {
         rglContainer_widget *board = f_830;

@@ -271,9 +271,14 @@ static inline Party &get_party_ref(rglHash_vector<Party> &v, unsigned int id)
     return chunks[index >> 4][index & 15];
 }
 
+class Troop;
+
 class Game
 {
   public:
+    // Positions the tooltip overlay at pos and fills it with the troop's name
+    // and buying price; defined inline in troop.h.
+    void setup_slot_troop_overlay(const Troop &troop, const rglVec2 &pos, int price);
     // Runs a game script command; the script writes its result back through
     // basic_game's scratch register, which the caller reads back. Declared,
     // defined out of line elsewhere.

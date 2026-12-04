@@ -187,7 +187,9 @@ class Troop
     }
 
   private:
-    char pad_0[8];
+    friend class Game;
+    bool f_00; // use the stored name directly instead of its translation key
+    char pad_01[7];
     rglString f_08;
     rglString f_a0;
     rglString f_138;
@@ -212,5 +214,25 @@ class Troop
     char pad_1000[0x1058 - 0x1000];
     void *f_1058;
 };
+
+// WBRE_EQUIV _ZN4Game24setup_slot_troop_overlayERK5TroopRK7rglVec2i: same source; GCC hoists the fallback-pointer move before the null test and inverts the branch polarity of the get_data_text fallback
+inline void Game::setup_slot_troop_overlay(const Troop &troop, const rglVec2 &pos, int price)
+{
+    rgl_window_manager.set_overlay_mesh(0, true);
+    rgl_window_manager.set_overlay_mesh_position(pos, 0);
+    const rglString *name;
+    if (troop.f_00)
+        name = &troop.f_08;
+    else
+    {
+        const rglString *translated = language_manager.get_data_text(troop.f_1d0);
+        name = translated ? translated : &troop.f_08;
+    }
+    char buf[0x200];
+    rgl_snprintf(buf, sizeof buf, "%s", name->char_p());
+    rgl_window_manager.add_overlay_mesh_line(rglString(buf), 0.025f, 0xfff0e0d0, true);
+    rgl_snprintf(buf, sizeof buf, language_manager.get_text(rglString("ui_buying_price")).char_p(), price);
+    rgl_window_manager.add_overlay_mesh_line(rglString(buf), 0.021f, 0xffc0b0e0, true);
+}
 
 #endif

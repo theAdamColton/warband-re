@@ -22,7 +22,7 @@ class rglCheck_box_widget : public rglContainer_widget
     {
         rglWidget_base::set_highlight_text_color(c);
         if (m_child)
-            m_child->_vpad42();
+            m_child->set_highlight_text_color(c);
     }
 
     virtual void set_value_i(int v)

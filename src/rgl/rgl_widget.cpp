@@ -32,8 +32,6 @@ void rglWidget_base::focus_obtained()
         rgl_window_manager.m_18 = this;
 }
 
-void rglWidget_base::_vpad42() {}
-
 void rglWidget_base::set_position(const rglVec2 &p)
 {
     local_position = p;

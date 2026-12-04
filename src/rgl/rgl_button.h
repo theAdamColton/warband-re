@@ -8,6 +8,12 @@
 class rglButton_base : public rglWidget_base
 {
   public:
+    rglButton_base()
+    {
+        state_314 = 0;
+        highlighted = false;
+    }
+
     virtual ~rglButton_base() {}
 
     virtual bool mark_highlight() const

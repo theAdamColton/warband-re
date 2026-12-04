@@ -255,7 +255,10 @@ class rglWidget_base
     virtual void focus_obtained();
     virtual rglVec2 update_text();
     virtual void set_text_color(const unsigned int &c);
-    virtual void _vpad42();
+    virtual void set_highlight_text_color(const unsigned int &c)
+    {
+        highlight_color = c;
+    }
     virtual void set_text_font(rglFont *font)
     {
         m_font = font;
@@ -313,11 +316,6 @@ class rglWidget_base
     float get_value_f()
     {
         return value_f;
-    }
-
-    void set_highlight_text_color(const unsigned int &c)
-    {
-        highlight_color = c;
     }
 
     void set_text_is_password(const bool &v)

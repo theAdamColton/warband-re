@@ -8,6 +8,36 @@
 
 extern template void std::vector<rglWidget_base *>::emplace_back<rglWidget_base *>(rglWidget_base *&&);
 
+__attribute__((weak)) int Presentation_container::add_button_object(rglString const &text, int flags)
+{
+    rglWidget_base *button = new rglSimple_button();
+    button->set_position(rglVec2{0.0f, 0.0f});
+
+    button->set_text_flags((flags & 0x181c) | 0x200);
+    button->set_highlight_text_color(0xff55ff50);
+    button->set_size(rglVec2{1.0f, 0.75f});
+    button->set_text(text);
+
+    typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+    if (m_40 < 0)
+    {
+        rglContainer_widget *container = m_38;
+        add_child_fn add_child = ((add_child_fn *)(*(void ***)container))[0x1e8 / sizeof(void *)];
+        add_child(container, button);
+    }
+    else
+    {
+        rglContainer_widget *container = ((rglScrollable_widget *)m_0[m_40])->f_830;
+        add_child_fn add_child = ((add_child_fn *)(*(void ***)container))[0x1e8 / sizeof(void *)];
+        add_child(container, button);
+    }
+
+    std::vector<rglWidget_base *> &objects = *reinterpret_cast<std::vector<rglWidget_base *> *>(this);
+    rglWidget_base *object = button;
+    objects.emplace_back(std::move(object));
+    return (int)objects.size() - 1;
+}
+
 rglWidget_base *widget_create_number_box(rglContainer_widget *parent, rglString const &name, int const &a,
                                          int const &b, float const &f1, float const &f2, float const &f3,
                                          float const &f4, int const &unknown);

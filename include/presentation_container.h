@@ -10,6 +10,7 @@
 #include "../src/rgl/rgl_image_widget.h"
 #include "../src/rgl/rgl_popup.h"
 #include "../src/rgl/rgl_scrollable_widget.h"
+#include "../src/rgl/rgl_simple_button.h"
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_widget.h"
 
@@ -30,6 +31,8 @@ class Presentation_container
     int add_combo_label_object();
     int add_text_box_simple_object();
     int add_mesh_object(int mesh_id);
+
+    int add_button_object(rglString const &text, int flags);
 
     void set_object_tooltip(int index, rglString &text)
     {

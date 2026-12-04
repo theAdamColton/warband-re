@@ -9,6 +9,12 @@
 class rglSimple_button : public rglButton_base
 {
   public:
+    rglSimple_button()
+    {
+        field_318 = false;
+        flags_31c = 0;
+    }
+
     ~rglSimple_button() {}
 
     virtual void render(rglRender_context *ctx, float &time, const rglVec2 &a, const rglVec2 &b)

@@ -95,6 +95,14 @@ bool TurkceEkler::sonu_yumusat(rglString &s)
     return true;
 }
 
+rglString TurkceEkler::ekle_iyelik1_cogul(const rglString &s)
+{
+    rglString sesli = iyelikEkiSeslisiStr(s);
+    if (harfUnlu(sonHarf(s)))
+        return rglString("m") + sesli + "z";
+    return sesli + "m" + sesli + "z";
+}
+
 rglString TurkceEkler::ekle_iyelik2_tekil(const rglString &s)
 {
     rglString harf = sonHarf(s);

@@ -15,17 +15,89 @@ struct tex_buf_entry
     char pad_c0[0x150 - 0xc0];
 };
 
+// One bone/weight influence within a Face_constraint; 8 bytes.
+struct Face_constraint_influence
+{
+    float weight;   // 0x00
+    int bone_index; // 0x04
+};
+
+// A single linear constraint on the face weight vector; 0x204 bytes.
+struct Face_constraint
+{
+    int num_influences;                       // 0x000
+    Face_constraint_influence influences[63]; // 0x004 (ends 0x1fc)
+    int type;                                 // 0x1fc -1 upper bound, 1 lower bound
+    float limit;                              // 0x200
+};
+
 class Face_instance
 {
   public:
     ~Face_instance();
+
+    // WBRE_EQUIV _ZN13Face_instance19enforce_constraintsEiPf: register/loop-induction and iteration back-edge layout differ; algorithm identical
+    void enforce_constraints(int bone, float *weights)
+    {
+        if (constraints.size() == 0)
+            return;
+        for (Face_constraint &c : constraints)
+        {
+            for (int iteration = 0; iteration < 32; ++iteration)
+            {
+                int sum_count = 0;
+                float sum = 0.0f;
+                for (int i = 0; i < c.num_influences; ++i)
+                {
+                    int idx = c.influences[i].bone_index;
+                    sum += weights[idx] * c.influences[i].weight;
+                    if (idx != bone)
+                        ++sum_count;
+                }
+                float diff;
+                if (c.type == -1)
+                {
+                    if (!(c.limit > sum))
+                        break;
+                    diff = c.limit - sum;
+                }
+                else if (c.type == 1)
+                {
+                    if (!(sum > c.limit))
+                        break;
+                    diff = c.limit - sum;
+                }
+                else
+                    break;
+                float count_f = sum_count;
+                float denom = count_f > 1.0f ? count_f : 1.0f;
+                diff /= denom;
+                for (int i = 0; i < c.num_influences; ++i)
+                {
+                    int idx = c.influences[i].bone_index;
+                    if (idx == bone)
+                        continue;
+                    float *value = &weights[idx];
+                    float next = *value + diff / c.influences[i].weight;
+                    if (next < 0.0f)
+                        *value = 0.0f;
+                    else if (next > 1.0f)
+                        *value = 1.0f;
+                    else
+                        *value = next;
+                }
+            }
+        }
+    }
 
     void build_meta_mesh(rglMeta_mesh *&m1, rglMeta_mesh *&m2, rglMeta_mesh *&m3, float *weights, int a,
                          int b, int c, int d, float e, float f, bool g);
 
     char pad_0[0x168];
     int num_faces; // 0x168
-    char pad_16c[0x428 - 0x16c];
+    char pad_16c[0x1c8 - 0x16c];
+    std::vector<Face_constraint> constraints; // 0x1c8
+    char pad_1e0[0x428 - 0x1e0];
     tex_buf_entry *textures; // 0x428 base of 0x150-stride texture buffer table
     char pad_430[0x440 - 0x430];
     int voices[14]; // 0x440 sound per voice type, -1 if none

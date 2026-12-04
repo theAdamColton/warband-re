@@ -8,6 +8,7 @@
 #include "../src/rgl/rgl_io.h"
 #include "../src/rgl/rgl_body_part.h"
 #include "rgl_math.h"
+#include <assert.h>
 #include <cmath>
 
 class rglQuad : public rglBody_part
@@ -74,8 +75,60 @@ class rglQuad : public rglBody_part
         }
         refresh_min_max();
     }
-    virtual rglVec3 box_min_();
-    virtual rglVec3 box_max_();
+    // WBRE_EQUIV _ZN7rglQuad8box_min_Ev: identical min-reduction math; GCC picks non-fused
+    // load/minss/movaps instead of the target's fused minss-mem, plus a loop-alignment nop and
+    // different return-packing register schedule.
+    virtual rglVec3 box_min_()
+    {
+        if (!(vertex_count > 0))
+            __assert_fail("num_edges > 0", "/home/taleworlds/Develop/MBExp/Program/src/../../rgl/rglBody.h",
+                          733, "virtual rglVec3 rglQuad::box_min_()");
+        rglVec3 result = world_vertices[0];
+        float mx = result.x;
+        float my = result.y;
+        float mz = result.z;
+        for (int i = 1; i < vertex_count; i++)
+        {
+            const rglVec3 &v = world_vertices[i];
+            if (v.x < mx)
+                mx = v.x;
+            if (v.y < my)
+                my = v.y;
+            if (v.z < mz)
+                mz = v.z;
+        }
+        result.x = mx;
+        result.y = my;
+        result.z = mz;
+        return result;
+    }
+    // WBRE_EQUIV _ZN7rglQuad8box_max_Ev: identical max-reduction math; GCC picks non-fused
+    // load/maxss/movaps instead of the target's fused maxss-mem, plus a loop-alignment nop and
+    // different return-packing register schedule.
+    virtual rglVec3 box_max_()
+    {
+        if (!(vertex_count > 0))
+            __assert_fail("num_edges > 0", "/home/taleworlds/Develop/MBExp/Program/src/../../rgl/rglBody.h",
+                          742, "virtual rglVec3 rglQuad::box_max_()");
+        rglVec3 result = world_vertices[0];
+        float mx = result.x;
+        float my = result.y;
+        float mz = result.z;
+        for (int i = 1; i < vertex_count; i++)
+        {
+            const rglVec3 &v = world_vertices[i];
+            if (mx < v.x)
+                mx = v.x;
+            if (my < v.y)
+                my = v.y;
+            if (mz < v.z)
+                mz = v.z;
+        }
+        result.x = mx;
+        result.y = my;
+        result.z = mz;
+        return result;
+    }
     // WBRE_EQUIV _ZN7rglQuadaSERKS_: identical semantics (copy field_8/vertex_count, copy
     // vertices[0..count), set flags and field_124=-1, rebuild edge normals, refresh box);
     // GCC differs only in copy-loop alignment nop, world-vertex address folding ((idx+5)<<4

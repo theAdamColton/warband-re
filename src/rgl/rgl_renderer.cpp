@@ -3,6 +3,7 @@
 #include "rgl_renderer.h"
 #include "rgl_gl_common.h"
 #include "rgl_graphics_context.h"
+#include "rgl_postfx_params.h"
 #include "rgl_texture.h"
 
 #include <ctime>
@@ -140,6 +141,65 @@ void rglRenderer::return_postFX_nodes_rt()
         rgl_rm.return_render_target_texture(m_d388);
         m_d388 = 0;
     }
+}
+
+// WBRE_EQUIV _ZN11rglRenderer26reset_postfx_editor_vectorEb: identical field values; GCC merges the selected-parameter float pairs into qword loads/stores and keeps three redundant tail-field stores, where ours uses scalar moves.
+void rglRenderer::reset_postfx_editor_vector(bool from_selected)
+{
+    if (from_selected)
+    {
+        m_d554 = 0;
+        m_d558 = 0;
+        m_d55c = 0;
+        m_d560 = rgl_selected_postfx_params.m_a0;
+        m_d564 = rgl_selected_postfx_params.m_a4;
+        m_d568 = rgl_selected_postfx_params.m_a8;
+        m_d56c = rgl_selected_postfx_params.m_ac;
+        m_d570 = rgl_selected_postfx_params.m_b0;
+        m_d574 = rgl_selected_postfx_params.m_b4;
+        m_d578 = rgl_selected_postfx_params.m_b8;
+        m_d57c = rgl_selected_postfx_params.m_bc;
+        m_d580 = rgl_selected_postfx_params.m_c0;
+        m_d584 = rgl_selected_postfx_params.m_c4;
+        m_d588 = rgl_selected_postfx_params.m_c8;
+        m_d58c = rgl_selected_postfx_params.m_cc;
+        m_d550 = (float)rgl_selected_postfx_params.m_9c + 0.1f;
+    }
+    else
+    {
+        m_d550 = 1.765f;
+        m_d554 = 0;
+        m_d558 = 0;
+        m_d55c = 0;
+        m_d560 = 128.0f;
+        m_d564 = 1.0f;
+        m_d568 = 1.0f;
+        m_d56c = 1.0f;
+        m_d570 = 1.0f;
+        m_d574 = 1.0f;
+        m_d578 = 1.0f;
+        m_d57c = 1.0f;
+        m_d580 = 1.0f;
+        m_d584 = 1.0f;
+        m_d588 = 1.0f;
+        m_d58c = 0.0f;
+    }
+    m_d590 = 3.1f;
+    m_d594 = 16.0f;
+    m_d598 = 128.0f;
+    m_d59c = 1.0f;
+    m_d5a0 = 128.0f;
+    m_d5a4 = 10.0f;
+    m_d5a8 = 10.0f;
+    m_d5ac = 10.0f;
+    m_d5b0 = 5.0f;
+    m_d5b4 = 10.0f;
+    m_d5b8 = 10.0f;
+    m_d5bc = 2.0f;
+    m_d5c0 = 10.0f;
+    m_d5c4 = 10.0f;
+    m_d5c8 = 10.0f;
+    m_d5cc = 1.0f;
 }
 
 void rglRenderer::restore_hardcoded_fxs()

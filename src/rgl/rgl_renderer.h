@@ -38,6 +38,7 @@ class rglRenderer
     void restore_resources();
     void restore_hardcoded_fxs();
     void return_postFX_nodes_rt();
+    void reset_postfx_editor_vector(bool from_selected);
 
     // Drop last frame's render contexts.
     void clear_active_contexts()
@@ -91,7 +92,40 @@ class rglRenderer
     rglTexture *m_d2c0;                                 // 0xd2c0
     char pad_d2c8[0xd388 - 0xd2c8];                     // 0xd2c8
     rglTexture *m_d388;                                 // 0xd388
-    char pad_d390[0xd6ac - 0xd390];                     // 0xd390
+    char pad_d390[0xd550 - 0xd390];                     // 0xd390
+    float m_d550;                                       // 0xd550
+    int m_d554;                                         // 0xd554
+    int m_d558;                                         // 0xd558
+    int m_d55c;                                         // 0xd55c
+    float m_d560;                                       // 0xd560
+    float m_d564;                                       // 0xd564
+    float m_d568;                                       // 0xd568
+    float m_d56c;                                       // 0xd56c
+    float m_d570;                                       // 0xd570
+    float m_d574;                                       // 0xd574
+    float m_d578;                                       // 0xd578
+    float m_d57c;                                       // 0xd57c
+    float m_d580;                                       // 0xd580
+    float m_d584;                                       // 0xd584
+    float m_d588;                                       // 0xd588
+    float m_d58c;                                       // 0xd58c
+    float m_d590;                                       // 0xd590
+    float m_d594;                                       // 0xd594
+    float m_d598;                                       // 0xd598
+    float m_d59c;                                       // 0xd59c
+    float m_d5a0;                                       // 0xd5a0
+    float m_d5a4;                                       // 0xd5a4
+    float m_d5a8;                                       // 0xd5a8
+    float m_d5ac;                                       // 0xd5ac
+    float m_d5b0;                                       // 0xd5b0
+    float m_d5b4;                                       // 0xd5b4
+    float m_d5b8;                                       // 0xd5b8
+    float m_d5bc;                                       // 0xd5bc
+    float m_d5c0;                                       // 0xd5c0
+    float m_d5c4;                                       // 0xd5c4
+    float m_d5c8;                                       // 0xd5c8
+    float m_d5cc;                                       // 0xd5cc
+    char pad_d5d0[0xd6ac - 0xd5d0];                     // 0xd5d0
     bool m_d6ac;                                        // 0xd6ac
     char pad_d6ad[0xd6b8 - 0xd6ad];                     // 0xd6ad
     rglTexture *m_d6b8;                                 // 0xd6b8 current color target

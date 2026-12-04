@@ -438,6 +438,22 @@ class Game
         game_sounds.play_sound_code(4, &props, 0);
     }
 
+    // Clear a quest's state, show its name in the message log and play the
+    // cancellation sound.
+    void cancel_quest(int quest_no)
+    {
+        Quest &quest = quests[quest_no];
+        quest.m_398 = 0;
+        rglString name = quest.m_260;
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf,
+                     language_manager.get_text(rglString("ui_quest_cancelled_value")).char_p(),
+                     name.char_p());
+        rgl_window_manager.post_qued_msg_line(rglString(buf), 0xffd02028);
+        rglSound_properties props;
+        game_sounds.play_sound_code(7, &props, 0);
+    }
+
     // Gold amount as display text.
     rglString get_money_string(int amount);
 

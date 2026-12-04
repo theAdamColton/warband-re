@@ -131,11 +131,11 @@ class MPL_event
 
 struct Server_player_agent_data
 {
-    int f0;
-    int f4;
-    int f8;
+    int f0 = 0xc61c4000;
+    int f4 = 0xc61c4000;
+    int f8 = 0xc61c4000;
     int f12;
-    int f16;
+    int f16 = 0;
 };
 
 struct Server_data_cell
@@ -146,11 +146,11 @@ struct Server_data_cell
     int f0c;
     int f10;
     int f14;
-    int f18;
+    char pad_18[4];
     int f1c;
     int f20;
     int f24;
-    int f28;
+    char pad_28[4];
     int f2c;
 };
 
@@ -513,6 +513,56 @@ void Network_manager::ensure_client_table_size(int const &table, int const &size
                     ->reset_table_data_to_default(table, i);
             }
         } while (table_data.size() < size);
+    }
+}
+
+struct Player_agent_data_slot
+{
+    char pad_0[0xf470];
+    std::vector<Server_player_agent_data> agents; // 0xf470
+    char pad_f488[0x103c8 - 0xf488];
+};
+
+// WBRE_EQUIV _ZN15Network_manager36ensure_server_player_agent_data_sizeERKiS1_: identical loop, stores and
+// callee call; only register allocation differs (slot-base vs vector-pointer live in rbp/rbx vs mirrored,
+// size/magic constants in r12/r13 vs rbp/r12) and the symbol base is folded into a reloc add vs a lea.
+void Network_manager::ensure_server_player_agent_data_size(int const &player, int const &size)
+{
+    Player_agent_data_slot &slot = reinterpret_cast<Player_agent_data_slot *>(&multiplayer_data)[player];
+    std::vector<Server_player_agent_data> &agents = slot.agents;
+    while (agents.size() < (size_t)size)
+    {
+        Server_player_agent_data data;
+        agents.push_back(std::move(data));
+    }
+}
+
+// WBRE_EQUIV _ZN15Network_manager24ensure_server_table_sizeERKiS1_: identical structure, calls and cell
+// resets; only the scheduler swapped the two independent movs after _M_default_append (loop-init store vs
+// eax copy order), which shifts the remaining bytes.
+void Network_manager::ensure_server_table_size(int const &a, int const &b)
+{
+    std::vector<Server_data_cell> &table_data = multiplayer_data.server_tables_[a];
+    size_t old_size = table_data.size();
+    if (old_size < (size_t)b)
+    {
+        table_data.resize(b);
+        for (int i = (int)old_size; i < b; ++i)
+        {
+            Server_data_cell &cell = multiplayer_data.server_tables_[a][i];
+            cell.f00 = 0;
+            cell.f04 = 0;
+            cell.f08 = 0;
+            cell.f0c = 0;
+            cell.f10 = 0;
+            cell.f14 = 0;
+            cell.f1c = 0;
+            cell.f20 = 0;
+            cell.f24 = 0;
+            cell.f2c = 0;
+            reinterpret_cast<Server_network *>(reinterpret_cast<char *>(&network_manager) + 0xf0)
+                ->reset_table_data_to_default(a, i);
+        }
     }
 }
 

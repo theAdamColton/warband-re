@@ -37,6 +37,7 @@ class rglResource_manager
 {
     friend struct rglRender_postFX_Node;
     friend int on_demand_texture_loader(void *);
+    friend void rgl_wait_for_all_textures(int);
 
   public:
     ~rglResource_manager();

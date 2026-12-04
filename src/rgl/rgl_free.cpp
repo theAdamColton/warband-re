@@ -7,7 +7,17 @@
 
 #include "rgl_body_part.h"
 #include "rgl_gl_common.h"
+#include "rgl_resource_manager.h"
 #include "rgl_string.h"
+
+namespace neosmart
+{
+struct neosmart_event_t_;
+int SetEvent(neosmart_event_t_ *);
+} // namespace neosmart
+
+extern neosmart::neosmart_event_t_ *hEvent_texture_load_start;
+extern rglCritical_section texture_load_critical_section;
 
 static int rgl_cur_tick_no;
 
@@ -125,6 +135,42 @@ float rgl_distance_between_bodies(rglBody_part const *a, rglBody_part const *b)
             best = d;
     }
     return best;
+}
+
+// WBRE_EQUIV _Z25rgl_wait_for_all_texturesi: GCC 5.4 renumbers the do-while
+// counter (r12d = max-1, increment sunk to the back edge) and reorders the
+// entry config/param tests; behaviourally identical wait loop.
+void rgl_wait_for_all_textures(int max_waits)
+{
+    if (rgl_config.m_at_0xb0 != 0 && max_waits > 0)
+    {
+        int waited = 0;
+        while (true)
+        {
+            int count;
+            if (rgl_config.m_at_0xb0 != 0)
+            {
+                texture_load_critical_section.enter(true);
+                count = (int)rgl_rm.m_at_0x778.size();
+                if (rgl_config.m_at_0xb0 != 0)
+                    texture_load_critical_section.leave(true);
+            }
+            else
+            {
+                count = (int)rgl_rm.m_at_0x778.size();
+            }
+            if (count <= 0)
+                break;
+            ++waited;
+            neosmart::SetEvent(hEvent_texture_load_start);
+            struct timespec ts;
+            ts.tv_sec = 0;
+            ts.tv_nsec = 1000000;
+            nanosleep(&ts, NULL);
+            if (max_waits == waited)
+                break;
+        }
+    }
 }
 
 int rgl_intersect_bodies(rglBody_part const *a, rglBody_part const *b, int count, rglIntersection *out)

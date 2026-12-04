@@ -793,6 +793,20 @@ class rglIO_Output_binary_file_stream : public rglIO_binary_stream
   public:
     virtual int open(const char *filename);
 
+    // WBRE_EQUIV _ZN31rglIO_Output_binary_file_stream5flushEv: same calls/semantics; GCC 5.4 emits a duplicated shared-epilogue layout with the file pointer reloaded after fwrite and the error count recomputed from memory, vs the target's single prologue frame, file pointer kept in r12 across the calls, and count precomputed into ebp (scheduling/register allocation only)
+    bool flush()
+    {
+        bool error = false;
+        if (f_151 && m_flushed_length < m_b.length)
+        {
+            int n = fwrite(m_b.char_p() + m_flushed_length, 1, m_b.length - m_flushed_length, m_file);
+            error = n != m_b.length - m_flushed_length;
+            fflush(m_file);
+            m_flushed_length = m_b.length;
+        }
+        return error;
+    }
+
     FILE *m_file; // 0x148
     bool f_150;   // 0x150
     bool f_151;   // 0x151

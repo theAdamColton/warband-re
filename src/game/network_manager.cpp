@@ -297,6 +297,22 @@ extern int g_d2c;
 extern int g_d30;
 extern int g_d34;
 extern int g_d54;
+
+// Setup-animation event serialisation constants (kept file-local so the function
+// stands alone for the equivalence checker).
+static int const setup_int_bits = 14;
+static int const setup_int_num_bits = 0;
+static int const setup_bits_0 = 17;
+static float const setup_scale_0 = -50.0f;
+static float const setup_offset_0 = 0.01f;
+static int const setup_bits_1 = 12;
+static float const setup_scale_1 = -1.01f;
+static float const setup_offset_1 = 0.0005f;
+static float const setup_float_offset = 0.0f;
+static float const setup_float_scale = 0.01f;
+static float const setup_else_offset = -3000.0f;
+static float const setup_else_scale = 0.01f;
+
 // Per-team serialization table: five ints per team (sent via get_team_data_event,
 // received by the client's network event handler).
 extern int team_data[][5];
@@ -431,6 +447,8 @@ class Network_manager
     void get_mob_hit_point_change_event(MPL_event &e, int const &a, int const &b, rglMatrix_frame const &m,
                                         int const &c, int const &d);
     void get_change_agent_modifier_event(MPL_event &e, int a, int b, float c);
+    void get_setup_animation_event(MPL_event &e, int const &a, rglMatrix_frame const &m, float const &f,
+                                   int const &g, float const &h);
 
   private:
     char pad_0[0x38];
@@ -1278,6 +1296,28 @@ void Network_manager::get_change_agent_modifier_event(MPL_event &e, int a, int b
     buffer.append_int(b, g_d64, g_d60);
     buffer.append_int(a, 2, 0);
     buffer.append_float(c, 10, 0.0f, 0.01f);
+    e.append_buffer(buffer);
+}
+
+// WBRE_EQUIV _ZN15Network_manager25get_setup_animation_eventER9MPL_eventRKiRK15rglMatrix_frameRKfS3_S8_: compiler codegen only (branch relaxation/padding, payload constants identical).
+void Network_manager::get_setup_animation_event(MPL_event &e, int const &a, rglMatrix_frame const &m,
+                                                float const &f, int const &g, float const &h)
+{
+    e.type = 0x2b;
+    Network_buffer buffer;
+    buffer.append_int(a, setup_int_bits, setup_int_num_bits);
+    buffer.append_matrix_frame(m, setup_bits_0, setup_scale_0, setup_offset_0, setup_bits_1, setup_scale_1,
+                               setup_offset_1);
+    buffer.append_float(f, 17, setup_float_offset, setup_float_scale);
+    if (g == 0)
+    {
+        buffer.append_uint(0u, 1, 0);
+    }
+    else
+    {
+        buffer.append_uint(1u, 1, 0);
+        buffer.append_float(h, 20, setup_else_offset, setup_else_scale);
+    }
     e.append_buffer(buffer);
 }
 

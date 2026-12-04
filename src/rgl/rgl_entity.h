@@ -338,6 +338,7 @@ class rglMeta_mesh
     float get_current_deform_animation_frame();
     void start_deform_animation(int state, float a, float b, float period);
     float get_current_deform_animation_progress();
+    void clear_mesh_links_nomaterial();
 
     float m_deform_a;      // 0x00
     float m_deform_b;      // 0x04
@@ -348,11 +349,38 @@ class rglMeta_mesh
     rglMesh_lod lods[5];   // 0x48 meshes of each level of detail
     int num_lods;          // 0xc0
     int cur_lod;           // 0xc4
+
+    void set_vertex_color(int color);
+
     rglMatrix_frame frame; // 0xc8 placement on the bone it is attached to
     int visibility_mask;   // 0x108 0: hidden
     char pad_10c[0x110 - 0x10c];
     rglString name; // 0x110
 };
+
+// Paints every vertex corner of every LOD mesh with `color`, marking each mesh's
+// face data dirty. Meshes without their own faces first copy theirs from the
+// base mesh via ensure_local() (not reconstructed yet: left undefined so the
+// call site stays real).
+inline void rglMeta_mesh::set_vertex_color(int color)
+{
+    for (int i = 0; i < num_lods; i++)
+    {
+        std::vector<rglMesh *> &meshes = lods[i].meshes;
+        std::vector<rglMesh *>::iterator it = meshes.begin();
+        while (it < meshes.end())
+        {
+            rglMesh *mesh = *it;
+            if (!mesh->has_own_faces)
+                mesh->ensure_local();
+            std::vector<rglCorner> &corners = mesh->face_corners;
+            for (size_t k = 0; k < corners.size(); k++)
+                corners[k].u0 = color;
+            mesh->f_2cc = true;
+            ++it;
+        }
+    }
+}
 
 inline rglMeta_mesh::rglMeta_mesh()
 {

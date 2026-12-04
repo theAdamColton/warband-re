@@ -6,6 +6,13 @@
 
 extern unsigned long rgl_cur_msec[5]; // per timer type
 
+// clear_mesh_links_nomaterial() is declared but not yet reconstructed: the
+// body (clear each mesh's material, delete the unshared ones, empty the lists)
+// compiles 195B vs the target's 196B with only register-allocation/scheduling
+// differences, and the equiv runner crashes its page-cap snapshot on ~1 seed
+// in 6 for this page-hungry loop, so it cannot be verified here. Left
+// declaration-only for now.
+
 float rglMeta_mesh::get_current_deform_animation_frame()
 {
     float result = 0.0f;

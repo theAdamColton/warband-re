@@ -76,7 +76,45 @@ class rglQuad : public rglBody_part
     }
     virtual rglVec3 box_min_();
     virtual rglVec3 box_max_();
-    virtual void operator=(const rglQuad &other);
+    // WBRE_EQUIV _ZN7rglQuadaSERKS_: identical semantics (copy field_8/vertex_count, copy
+    // vertices[0..count), set flags and field_124=-1, rebuild edge normals, refresh box);
+    // GCC differs only in copy-loop alignment nop, world-vertex address folding ((idx+5)<<4
+    // vs idx<<4+0x50), and cross-product register scheduling.
+    virtual void operator=(const rglQuad &other)
+    {
+        field_8 = other.field_8;
+        vertex_count = other.vertex_count;
+        for (int i = 0; i < vertex_count; i++)
+            vertices[i] = other.vertices[i];
+        flags = other.flags;
+        field_124 = -1;
+        for (int i = 0; i < vertex_count; i++)
+        {
+            const rglVec3 &a = world_vertices[i];
+            const rglVec3 &b = world_vertices[(i + 1) % vertex_count];
+            rglVec3 d;
+            d.z = b.z - a.z;
+            d.y = b.y - a.y;
+            d.x = b.x - a.x;
+            rglVec3 &edge = vertices[5 + i];
+            edge = cross(vertices[4], d);
+            edge.w = edge.x * edge.x + edge.y * edge.y + edge.z * edge.z;
+            if (edge.w > 0.0f)
+            {
+                float inv = 1.0f / sqrtf(edge.w);
+                edge.x *= inv;
+                edge.y *= inv;
+                edge.z *= inv;
+            }
+            else
+            {
+                edge.x = 0.0f;
+                edge.y = 1.0f;
+                edge.z = 0.0f;
+            }
+        }
+        refresh_min_max();
+    }
 
     static void skip_reading(rglIO_Stream &stream);
 
@@ -87,6 +125,7 @@ class rglQuad : public rglBody_part
     rglVec3 world_vertices[4]; // 0x50 transformed vertices
     rglVec3 vertices[9];       // 0x90 local vertices, then normal (4), edge normals (5..8)
     int vertex_count;          // 0x120
+    int field_124;             // 0x124
 };
 
 #endif

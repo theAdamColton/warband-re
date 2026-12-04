@@ -29,7 +29,7 @@ enum rglWidget_mesh_kind
 class rglWidget_base
 {
   public:
-    rglWidget_base()
+    rglWidget_base() __attribute__((noinline))
     {
         f_198 = true;
         position.x = 0;
@@ -142,7 +142,7 @@ class rglWidget_base
     virtual void _vpad5() {}
     virtual void _vpad6() {}
     virtual void tick(float);
-    virtual void _vpad8() {}
+    virtual void calculate_size_from_meshes();
     virtual void _vpad9() {}
     virtual void start_alpha_animation(float duration, unsigned int target)
     {

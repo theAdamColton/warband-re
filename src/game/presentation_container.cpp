@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "../rgl/rgl_container_widget.h"
+#include "../rgl/rgl_image_widget.h"
 #include "../rgl/rgl_scrollable_widget.h"
 
 extern template void std::vector<rglWidget_base *>::emplace_back<rglWidget_base *>(rglWidget_base *&&);
@@ -82,6 +83,32 @@ int Presentation_container::add_text_box_simple_object()
     else
         widget = widget_create_text_box_simple(((rglScrollable_widget *)m_0[m_40])->f_830, "", "", f1, f2, f3,
                                                f4, unknown);
+
+    std::vector<rglWidget_base *> &objects = *reinterpret_cast<std::vector<rglWidget_base *> *>(this);
+    objects.emplace_back(std::move(widget));
+    return (int)objects.size() - 1;
+}
+
+// WBRE_EQUIV _ZN22Presentation_container15add_mesh_objectEi: same logic; the target keeps the
+// set_raw_mesh function pointer in r14 and the emplace slot address in r13 and compares the two
+// devirtualised slots against their base-function addresses, while our GCC spills the widget to
+// the frame and uses a null test for the same guard.
+__attribute__((weak)) int Presentation_container::add_mesh_object(int mesh_id)
+{
+    rglWidget_base *widget = new rglImage_widget();
+    rglVec2 position = {0.0f, 0.0f};
+    widget->set_position(position);
+
+    unsigned int text_flags = (m_1c & 0x8000) ? 0x200 : 0x300;
+    widget->set_text_flags(text_flags);
+
+    widget->set_raw_mesh(RGL_WIDGET_MESH_0, game_mesh_manager.get_mesh_via_copy(mesh_id));
+    widget->calculate_size_from_meshes();
+
+    rglContainer_widget *container = m_40 < 0 ? m_38 : ((rglScrollable_widget *)m_0[m_40])->f_830;
+    typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+    add_child_fn add_child = ((add_child_fn *)(*(void ***)container))[0x1e8 / sizeof(void *)];
+    add_child(container, widget);
 
     std::vector<rglWidget_base *> &objects = *reinterpret_cast<std::vector<rglWidget_base *> *>(this);
     objects.emplace_back(std::move(widget));

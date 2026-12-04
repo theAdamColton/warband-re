@@ -3,13 +3,23 @@
 #ifndef WBRE_PRESENTATION_CONTAINER_H
 #define WBRE_PRESENTATION_CONTAINER_H
 
+#include <utility>
 #include <vector>
 
 #include "basic_game.h"
+#include "../src/rgl/rgl_image_widget.h"
 #include "../src/rgl/rgl_popup.h"
 #include "../src/rgl/rgl_scrollable_widget.h"
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_widget.h"
+
+class Game_mesh_manager
+{
+  public:
+    rglMesh *get_mesh_via_copy(int mesh_id);
+};
+
+extern Game_mesh_manager game_mesh_manager;
 
 class Presentation_container
 {
@@ -19,6 +29,7 @@ class Presentation_container
     int add_number_box_object(int a, int b);
     int add_combo_label_object();
     int add_text_box_simple_object();
+    int add_mesh_object(int mesh_id);
 
     void set_object_tooltip(int index, rglString &text)
     {
@@ -104,7 +115,7 @@ class Presentation_container
     void *m_8;                 // 0x08
     void *m_10;                // 0x10
     int m_18;                  // 0x18
-    char pad_1c[4];            // 0x1c
+    int m_1c;                  // 0x1c
     int m_20;                  // 0x20
     char pad_24[4];            // 0x24
     long m_28;                 // 0x28

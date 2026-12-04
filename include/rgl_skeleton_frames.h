@@ -93,6 +93,20 @@ inline void rglSkeleton::setup_frames()
     }
 }
 
+// Returns the particle system with `tag` on bone `bone`, or null if none.
+// WBRE_EQUIV _ZN11rglSkeleton26get_particle_system_by_tagERKiS1_: the speculative inlined rglBone loop schedules its second-loop counter/flags differently (extra cmov/loop rotation) than the target; same lookup order and result
+inline rglParticle_system *rglSkeleton::get_particle_system_by_tag(int const &bone, int const &tag)
+{
+    int index;
+    bool flag;
+    bones[bone].get_particle_system_by_tag(&index, &flag, tag);
+    if (index < 0)
+        return 0;
+    if (flag)
+        return bones[bone].meta_meshes[0]->lods[0].meshes[0]->v_238[index];
+    return bones[bone].meshes_1f0[0]->v_238[index];
+}
+
 // Moves `mesh` from wherever it is attached to bone `bone`, giving it `frame`.
 // WBRE_EQUIV _ZN11rglSkeleton23reloc_meta_mesh_to_boneERKiP12rglMeta_meshRK15rglMatrix_frame: same calls/removal/copy, but the mesh argument is spilled instead of kept in rbx and the frame reference lands in r15 instead of r14 (register allocation only)
 inline void rglSkeleton::reloc_meta_mesh_to_bone(int const &bone, rglMeta_mesh *mesh,

@@ -14,6 +14,7 @@
 #include "rgl_math.h"
 #include "rgl_quad.h"
 #include "../src/rgl/rgl_entity.h"
+#include "../src/rgl/rgl_particle_system.h"
 #include "../src/rgl/rgl_fmod.h"
 
 // One entry of the shared `actions` table; 0x148 bytes. The fields the
@@ -57,12 +58,50 @@ struct Agent_input_inner
 // Skeleton bone (0x248 bytes): its frame relative to its parent bone at
 // 0x48 and relative to the skeleton at 0x88.
 class rglMeta_mesh;
+class rglMesh;
+class rglLight;
 struct rglBone
 {
-    char pad_0[0x48];
+    virtual void add_particle_system(rglParticle_system *ps);
+    virtual void add_light(rglLight *light);
+    // WBRE_EQUIV _ZN7rglBone26get_particle_system_by_tagEPiPbi: loop-initialisation scheduling only; the target hoists the second loop's i=0 above its size computation, ours computes the count first (same result)
+    virtual void get_particle_system_by_tag(int *result, bool *flag, int tag)
+    {
+        int index = -1;
+        *flag = false;
+        if (meshes_1f0.size() != 0)
+        {
+            std::vector<rglParticle_system *> &v = meshes_1f0[0]->v_238;
+            for (size_t i = 0; i != v.size(); i++)
+                if (v[i]->m_tag == tag)
+                    index = (int)i;
+        }
+        if (meta_meshes.size() != 0)
+        {
+            std::vector<rglMesh *> &meshes = meta_meshes[0]->lods[0].meshes;
+            if (meshes.size() != 0)
+            {
+                std::vector<rglParticle_system *> &v = meshes[0]->v_238;
+                size_t i = 0;
+                while (i != v.size())
+                {
+                    if (v[i]->m_tag == tag)
+                    {
+                        index = (int)i;
+                        *flag = true;
+                    }
+                    i++;
+                }
+            }
+        }
+        *result = index;
+    }
+
+    char pad_0[0x40];
     rglMatrix_frame local; // 0x48
     rglMatrix_frame frame; // 0x88
-    char pad_c8[0x208 - 0xc8];
+    char pad_c8[0x1f0 - 0xc8];
+    std::vector<rglMesh *> meshes_1f0;       // 0x1f0 meshes attached to the bone
     std::vector<rglMeta_mesh *> meta_meshes; // 0x208 meshes attached to the bone
     int parent;                              // 0x220 parent bone index, -1 for the root
     char pad_224[0x248 - 0x224];
@@ -113,6 +152,7 @@ struct rglSkeleton
     void setup_frames();
     void setup_frames_dynamic();
     void reloc_meta_mesh_to_bone(int const &bone, rglMeta_mesh *mesh, rglMatrix_frame const &frame);
+    rglParticle_system *get_particle_system_by_tag(int const &bone, int const &tag);
     static void deform_mesh_Imp(rglSkeleton *skel, rglMesh *mesh);
     void deform_mesh(rglMesh *mesh, bool flag);
 };

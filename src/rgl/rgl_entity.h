@@ -211,7 +211,7 @@ class rglMesh : public rglResource
     bool has_own_vertices;                        // 0x230
     bool has_own_faces;                           // 0x231
     int f_234;                                    // 0x234
-    std::vector<int> v_238;                       // 0x238
+    std::vector<rglParticle_system *> v_238;      // 0x238
     void *f_250;                                  // 0x250
     float deform_time_a;                          // 0x258
     float deform_time_b;                          // 0x25c

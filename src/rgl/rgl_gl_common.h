@@ -37,6 +37,9 @@ extern "C"
     void glDisable(unsigned int cap);
     void glDrawArrays(unsigned int mode, int first, int count);
     void glViewport(int x, int y, int w, int h);
+    void glClearColor(float red, float green, float blue, float alpha);
+    void glDepthMask(unsigned char flag);
+    void glClear(unsigned int mask);
     void glBlendFunc(unsigned int sfactor, unsigned int dfactor);
     void glTexEnvi(unsigned int target, unsigned int pname, int params);
     void glDeleteTextures(unsigned int n, const unsigned int *);

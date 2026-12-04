@@ -113,6 +113,7 @@ class rglResource_manager
 
     rglSkeleton_model *get_skeleton_model(rglString const &name);
     rglShader *get_working_shader(rglString const &name);
+    rglShader *get_shader(rglString const &name, bool warn);
 
   private:
     void update_material_shaders();

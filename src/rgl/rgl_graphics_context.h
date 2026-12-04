@@ -6,6 +6,15 @@
 
 #include "rgl_gl_common.h"
 
+// Current depth/stencil state (the global cache the renderer compares against).
+struct rglDepth_stencil_state
+{
+    char pad_0[1];     // 0x00
+    bool m_depth_test; // 0x01
+    char pad_2[3];     // 0x02
+    bool m_depth_mask; // 0x05
+};
+
 class rglGraphics_context
 {
   public:
@@ -57,16 +66,19 @@ class rglGraphics_context
     unsigned int m_at_0x108; // 0x108 quad VBO handle
 
   private:
-    char pad_10c[0x158 - 0x10c];          // 0x10c
-    void *m_ptrs_0x158[16];               // 0x158
-    void *m_ptrs_0x1d8[5];                // 0x1d8
-    void *m_ptrs_0x200[5];                // 0x200
-    void *m_ptr_0x228;                    // 0x228
-    void *m_ptr_0x230;                    // 0x230
-    void *m_ptr_0x238;                    // 0x238
-    void *m_ptr_0x240;                    // 0x240
-    void *m_ptrs_0x248[5];                // 0x248
-    char pad_270[0x278 - 0x270];          // 0x270
+    char pad_10c[0x158 - 0x10c]; // 0x10c
+    void *m_ptrs_0x158[16];      // 0x158
+    void *m_ptrs_0x1d8[5];       // 0x1d8
+    void *m_ptrs_0x200[5];       // 0x200
+    void *m_ptr_0x228;           // 0x228
+    void *m_ptr_0x230;           // 0x230
+    void *m_ptr_0x238;           // 0x238
+    void *m_ptr_0x240;           // 0x240
+    void *m_ptrs_0x248[5];       // 0x248
+  public:
+    rglDepth_stencil_state *m_at_0x270; // 0x270 currently bound depth/stencil state
+
+  private:
     rglBlendState *m_current_blend_state; // 0x278
     char pad_280[0x288 - 0x280];          // 0x280
     void *m_postfx_msaa_src;              // 0x288

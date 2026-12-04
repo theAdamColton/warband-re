@@ -6,6 +6,7 @@
 #include "rgl_resource_manager.h"
 #include "rgl_string.h"
 #include "rgl_render_context.h"
+#include "rgl_graphics_context.h"
 
 #include <vector>
 
@@ -36,7 +37,32 @@ class rglRenderer
     bool set_render_target(rglTexture *rt, rglTexture *depth, int mode);
     void draw_fullscreen_quad();
     void draw_postFX_node(const rglRender_context *ctx, rglRender_postFX_Node *node);
-    void restore_resources();
+    void restore_resources()
+    {
+        m_d6b0 = 0;
+        m_d6b4 = 0;
+        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        glDepthMask(1);
+        glClear(0x4100);
+        if (rgl_gc.m_at_0x270 != 0 && !rgl_gc.m_at_0x270->m_depth_mask)
+            glDepthMask(0);
+        ++m_c8f8;
+        m_58 = rgl_rm.get_shader(rglString("render_to_depth_shader"), true);
+        m_60 = rgl_rm.get_shader(rglString("render_to_depth_skin_shader"), true);
+        m_68 = rgl_rm.get_shader(rglString("render_to_depth_biased_shader"), true);
+        m_70 = rgl_rm.get_shader(rglString("render_character_shadow"), true);
+        m_78 = rgl_rm.get_shader(rglString("render_character_shadow_with_skin"), true);
+        m_80 = rgl_rm.get_shader(rglString("render_to_light_depth_shader"), true);
+        m_88 = rgl_rm.get_shader(rglString("render_to_light_depth_skin_shader"), true);
+        m_d6b8 = 0;
+        m_d6c0 = 0;
+        m_d6c8 = -1;
+        m_cacc = 3;
+        m_14 = -1;
+        m_18 = -1;
+        m_20 = -1;
+        m_10 = 0;
+    }
     void restore_hardcoded_fxs();
     void return_postFX_nodes_rt();
     void reset_postfx_editor_vector(bool from_selected);
@@ -60,7 +86,14 @@ class rglRenderer
     int m_18;                                           // 0x18
     char pad_1c[4];                                     // 0x1c
     int m_20;                                           // 0x20
-    char pad_24[0x90 - 0x24];                           // 0x24
+    char pad_24[0x58 - 0x24];                           // 0x24
+    rglShader *m_58;                                    // 0x58
+    rglShader *m_60;                                    // 0x60
+    rglShader *m_68;                                    // 0x68
+    rglShader *m_70;                                    // 0x70
+    rglShader *m_78;                                    // 0x78
+    rglShader *m_80;                                    // 0x80
+    rglShader *m_88;                                    // 0x88
     rglTexture *m_90;                                   // 0x90
     char pad_98[0xc0 - 0x98];                           // 0x98
     char m_contexts[0xc800];                            // 0xc0 (128 * 0x320 = 0xc800, ends 0xc8c0)
@@ -68,7 +101,8 @@ class rglRenderer
     int m_c8d8;                                         // 0xc8d8
     int m_c8dc;                                         // 0xc8dc
     std::vector<rglRender_context *> m_active_contexts; // 0xc8e0
-    char pad_c8f8[0xcab8 - 0xc8f8];                     // 0xc8f8
+    int m_c8f8;                                         // 0xc8f8
+    char pad_c8fc[0xcab8 - 0xc8fc];                     // 0xc8fc
     rglOpenGL_effect *m_cab8;                           // 0xcab8
     rglOpenGL_effect *m_cac0;                           // 0xcac0
     char pad_cac8[0xcacc - 0xcac8];                     // 0xcac8
@@ -133,7 +167,9 @@ class rglRenderer
     char pad_d5d0[0xd6a8 - 0xd5d0];                     // 0xd5d0
     _D3DMULTISAMPLE_TYPE m_d6a8;                        // 0xd6a8
     bool m_d6ac;                                        // 0xd6ac
-    char pad_d6ad[0xd6b8 - 0xd6ad];                     // 0xd6ad
+    char pad_d6ad[0xd6b0 - 0xd6ad];                     // 0xd6ad
+    int m_d6b0;                                         // 0xd6b0
+    int m_d6b4;                                         // 0xd6b4
     rglTexture *m_d6b8;                                 // 0xd6b8 current color target
     rglTexture *m_d6c0;                                 // 0xd6c0 current depth target
     int m_d6c8;                                         // 0xd6c8 current target mode

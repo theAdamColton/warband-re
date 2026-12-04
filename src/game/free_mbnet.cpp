@@ -1,6 +1,7 @@
 // Free functions: mbnet network initialization stubs.
 
 #include <arpa/inet.h>
+#include <cerrno>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <string.h>
@@ -91,5 +92,25 @@ extern "C"
         if (res == -1)
             close(fd);
         return fd;
+    }
+
+    int mbnet_socket_send(int fd, const MBNetAddressInfo *dest, struct iovec *iov)
+    {
+        struct msghdr msg;
+        struct sockaddr_in sa;
+        memset(&msg, 0, sizeof(msg));
+        if (dest != nullptr)
+        {
+            sa.sin_family = AF_INET;
+            memset(sa.sin_zero, 0, sizeof(sa.sin_zero));
+            sa.sin_port = htons(dest->port);
+            msg.msg_name = &sa;
+            msg.msg_namelen = sizeof(sa);
+            sa.sin_addr.s_addr = dest->addr;
+        }
+        msg.msg_iov = iov;
+        msg.msg_iovlen = 1;
+        int n = sendmsg(fd, &msg, MSG_NOSIGNAL);
+        return n == -1 ? -(errno != EAGAIN) : n;
     }
 }

@@ -9,6 +9,22 @@ extern rglPostFX_params *game_postfx_params;
 extern int rgl_auto_reset_postfx;
 extern rglRenderer rgl_renderer;
 
+rglString get_final_node_name(bool first, int n, bool last)
+{
+    rglString name("postFX_final_");
+    name.append(first ? '1' : '0');
+    name.append('_');
+    name.append((char)(n + 0x30));
+    name.append('_');
+    char c;
+    if (n != 0 && last)
+        c = '1';
+    else
+        c = '0';
+    name.append(c);
+    return name;
+}
+
 void change_selected_postfx(const rglPostFX_params *params);
 
 bool change_selected_postfx(const rglString &name)

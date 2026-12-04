@@ -64,3 +64,32 @@ extern "C"
 }
 
 int mbnet_socket_create_tcp(const MBNetAddress *);
+
+struct MBNetAddressInfo
+{
+    in_addr_t addr;
+    unsigned short port;
+    char pad[10];
+};
+
+extern "C"
+{
+    // WBRE_EQUIV mbnet_socket_create: codegen-only diffs: target keeps addr in rbp / fd in ebx (ours swaps), sink order of the null test vs the zero stores, and port-then-addr vs addr-then-port store order; bind-result and error paths are equivalent
+    int mbnet_socket_create(const MBNetAddressInfo *addr)
+    {
+        int fd = socket(AF_INET, 2, 0);
+        struct sockaddr_in sa;
+        memset(&sa, 0, sizeof(sa));
+        sa.sin_family = AF_INET;
+        if (addr != nullptr)
+        {
+            sa.sin_family = AF_INET;
+            sa.sin_addr.s_addr = addr->addr;
+            sa.sin_port = htons(addr->port);
+        }
+        int res = bind(fd, (struct sockaddr *)&sa, sizeof(sa));
+        if (res == -1)
+            close(fd);
+        return fd;
+    }
+}

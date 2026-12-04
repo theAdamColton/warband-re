@@ -33,6 +33,20 @@ class rglCombo_label_widget : public rglContainer_widget
         if (m_items.size() == 1)
             set_value_i(0);
     }
+    virtual void insert_item(const rglString &text, int const &index)
+    {
+        int count = rgl_get_num_chars(text);
+        float size = 0.02f;
+        float width = (float)count * 0.02f * 0.39f;
+        if (width > 0.21f)
+            size = (0.21f / width) * 0.02f;
+        if (m_font_size > size)
+            set_text_size(rglVec2{size, size});
+        m_items.insert(m_items.begin() + index, text);
+        f_300++;
+        if (m_items.size() == 1)
+            set_value_i(0);
+    }
     virtual void clear_items()
     {
         m_items.clear();

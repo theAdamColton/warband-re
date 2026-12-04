@@ -54,6 +54,11 @@ template <class T> class rglStable_vector
         return chunks[id >> 4][id & 15];
     }
 
+    const T &operator[](unsigned int id) const
+    {
+        return chunks[id >> 4][id & 15];
+    }
+
     // Whether id addresses an allocated slot that is in use.
     bool is_valid(int id)
     {

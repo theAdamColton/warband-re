@@ -416,6 +416,7 @@ class Mission
     bool check_defend_dir_blocks_attack_dir(const int &defend_dir, const int &attack_dir) const;
     bool check_attack_crush_trough_block(const int &victim_no, const int &attacker_no, const Item &item,
                                          Missile *missile, Blow &blow, Attack_rec &attack);
+    float get_swing_power(const int &agent_no, const int &target_agent_no, bool flag) const;
     void multiplayer_callback_write_missile_to_buffer(int missile_no, Network_buffer &buffer);
     void multiplayer_callback_create_missile_from_buffer(int, Network_buffer &, bool const &, bool const &);
     void add_missile_aux(bool const &, rglVec3 const &, rglVec3 const &, rglVec3 const &, Item const &,

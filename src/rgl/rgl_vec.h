@@ -21,6 +21,7 @@ struct rglVec2
     };
 
     // Rescales to unit length; a zero vector becomes (0, 1).
+#ifndef WBRE_NO_RGL_VEC2_NORMALIZE_DEF
     void normalize()
     {
         float len = sqrtf(x * x + y * y);
@@ -35,6 +36,9 @@ struct rglVec2
             y = 1.0f;
         }
     }
+#else
+    void normalize();
+#endif
 
     float &operator[](int i)
     {

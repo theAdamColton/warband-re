@@ -3,6 +3,7 @@
 // Keep rglHash_vector::operator[] out of line here so callers emit the shared
 // template instance instead of inlining the header definition.
 #define WBRE_NO_HASH_VECTOR_OP_DEF
+#define WBRE_NO_RGL_VEC2_NORMALIZE_DEF
 
 #define WBRE_NO_MISSION_DELETE_OBJECT_DEF
 #include "../../include/mission.h"
@@ -606,4 +607,74 @@ bool Mission::check_attack_crush_trough_block(const int &victim_no, const int &a
     }
 divide:
     return strength / resist > module_ini_options.m_234;
+}
+
+static float mission_swing_ramp(float p, float lo, float mid, float high_start, float high_end)
+{
+    if (p < lo)
+        return 0.0f;
+    if (p < mid)
+    {
+        float t = (p - lo) / (mid - lo);
+        if (t < 0.0f)
+            return 0.0f;
+        if (t >= 1.0f)
+            return 1.0f;
+        return t;
+    }
+    if (p <= high_start)
+        return 1.0f;
+    float t = (p - high_end) / (high_start - high_end);
+    if (t < 0.0f)
+        return 0.0f;
+    if (t >= 1.0f)
+        return 1.0f;
+    return t;
+}
+
+// WBRE_EQUIV _ZNK7Mission15get_swing_powerERKiS1_b: register allocation and block layout of the shared piecewise ramp differ; identical bounds checks, normalize alignment and constants
+float Mission::get_swing_power(const int &agent_no, const int &target_agent_no, bool flag) const
+{
+    if (agent_no < 0)
+        return 1.0f;
+    if (agents[(unsigned)agent_no].is_charging())
+        return 1.0f;
+    int dir = agents[(unsigned)agent_no].attack_dir;
+    float p = agents[(unsigned)agent_no].action_slot[1].progress;
+    float lo, mid, high_start, high_end;
+    if (flag < (dir == 3))
+    {
+        lo = 0.3f;
+        mid = 0.45f;
+        high_start = 1.0f;
+        high_end = 0.9f;
+    }
+    else if (dir == 0 || (flag && dir == 3))
+    {
+        lo = 0.0f;
+        mid = 0.45f;
+        high_start = 0.7f;
+        high_end = 0.85f;
+    }
+    else if (agents[(unsigned)agent_no].horse_agent_no < 0 && target_agent_no >= 0 &&
+             target_agent_no < agents.num_allocated && agents[(unsigned)target_agent_no].valid)
+    {
+        rglVec2 d;
+        d.x = agents[(unsigned)target_agent_no].position.x - agents[(unsigned)agent_no].position.x;
+        d.y = agents[(unsigned)target_agent_no].position.y - agents[(unsigned)agent_no].position.y;
+        d.normalize();
+        p = agents[(unsigned)agent_no].facing.x * d.x + agents[(unsigned)agent_no].facing.y * d.y;
+        lo = 0.05f;
+        mid = 0.55f;
+        high_start = 1.0f;
+        high_end = 0.9f;
+    }
+    else
+    {
+        lo = 0.2f;
+        mid = 0.45f;
+        high_start = 0.7f;
+        high_end = 0.9f;
+    }
+    return mission_swing_ramp(p, lo, mid, high_start, high_end);
 }

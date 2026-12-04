@@ -4362,7 +4362,8 @@ void Agent::ragdoll_recursive_add_force(const rglVec3 &force, const int &bone, c
             scale = 10.0f;
         rglVec3 f = force * scale;
         f.w = 0;
-        hkVector4f hk = get_hk_vec(f);
+        hkVector4f hk = {};
+        hk = get_hk_vec(f);
         float dt = 0.025f;
         if (!(dt > rgl_dt[2]))
             dt = rgl_dt[2];

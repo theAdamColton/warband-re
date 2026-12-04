@@ -18,6 +18,7 @@
 #include "item.h"
 #include "language_manager.h"
 #include "party.h"
+#include "quest.h"
 #include "rgl_containers.h"
 #include "rgl_random.h"
 #include "rgl_window_manager.h"
@@ -421,6 +422,22 @@ class Game
         }
     }
 
+    // Mark a quest as succeeded (the success flag and the "succeeded" bit),
+    // show its name in the message log and play the success sound.
+    void succeed_quest(int quest_no)
+    {
+        Quest &quest = quests[quest_no];
+        quest.m_398 |= 0x1400;
+        rglString name = quest.m_260;
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf,
+                     language_manager.get_text(rglString("ui_quest_succeeded_value")).char_p(),
+                     name.char_p());
+        rgl_window_manager.post_qued_msg_line(rglString(buf), 0xff90ff28);
+        rglSound_properties props;
+        game_sounds.play_sound_code(4, &props, 0);
+    }
+
     // Gold amount as display text.
     rglString get_money_string(int amount);
 
@@ -585,7 +602,9 @@ class Game
     int report_gold; // 0x141e0 nonzero: the player is told of gold lost
     char pad_141e4[0x14208 - 0x141e4];
     Site *sites; // 0x14208
-    char pad_14210[0x194f4 - 0x14210];
+    char pad_14210[0x14218 - 0x14210];
+    Quest *quests; // 0x14218 base of the 0xda0-stride quest table
+    char pad_14220[0x194f4 - 0x14220];
     int trace_scripts;                 // 0x194f4 log runs of the script named trace_script_name
     rglString trace_script_name;       // 0x194f8
     int trace_flags;                   // 0x19590 low half of a traced script run's trace argument

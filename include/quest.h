@@ -22,10 +22,12 @@ class Quest
     rglString m_260;
     char pad_2f8[0x300 - 0x2f8];
     rglString m_300;
-    char pad_398[0x3e0 - 0x398];
+    int m_398; // 0x398 quest state flags
+    char pad_39c[0x3e0 - 0x39c];
     rglString m_3e0[16];
     char pad_d60[0xd88 - 0xd60];
     void *m_d88;
+    char pad_d90[0xda0 - 0xd90];
 };
 
 #endif

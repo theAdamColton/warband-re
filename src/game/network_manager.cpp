@@ -154,6 +154,23 @@ struct Server_data_cell
     int f2c;
 };
 
+struct Client_data_cell
+{
+    int f00;
+    int f04;
+    int f08;
+    int f0c;
+    int f10;
+    int f14;
+    char pad_18[4];
+    int f1c;
+    int f20;
+    int f24;
+    char pad_28[4];
+    int f2c;
+    int f30;
+};
+
 class MBNetPeer
 {
   public:
@@ -170,10 +187,16 @@ struct Multiplayer_data
 {
     char pad_0[0x1a8];
     MBNetPeer players[250];
-    char pad_1_[0x158];
-    std::vector<Server_data_cell> tables_[12];
+    char pad_1_[0xfdb300 - 0xfdb2f8];
+    std::vector<Server_data_cell> server_tables_[2];
+    std::vector<Client_data_cell> client_tables_[2];
 };
 extern Multiplayer_data multiplayer_data;
+
+struct Client_network
+{
+    void reset_table_data_to_default(int const &a, int const &b);
+};
 
 struct Server_network
 {
@@ -309,6 +332,7 @@ class Network_manager
     void send_https_request(rglString const &url);
     void ensure_server_table_size(unsigned int size);
     void ensure_server_player_agent_data_size(int const &player, int const &size);
+    void ensure_client_table_size(int const &table, int const &size);
 
     void get_clear_scene_event(MPL_event &e);
     void get_damage_done_event(MPL_event &e);
@@ -458,6 +482,38 @@ void Network_manager::init_num_bits_required()
     nb_d_ = get_num_bits_required_for_unsigned_amount((unsigned int)num_mob_kinds);
     nb_e_ = get_num_bits_required_for_unsigned_amount(*(unsigned int *)&game_sounds);
     nb_f_ = get_num_bits_required_for_unsigned_amount(0x1e);
+}
+
+// WBRE_EQUIV _ZN15Network_manager24ensure_client_table_sizeERKiS1_: vector-size loop rotation/inlining,
+// register allocation and old-size reload differ; resized range and per-cell reset are the same.
+void Network_manager::ensure_client_table_size(int const &table, int const &size)
+{
+    std::vector<Client_data_cell> &table_data = multiplayer_data.client_tables_[table];
+    size_t old_size = table_data.size();
+    if (old_size < size)
+    {
+        do
+        {
+            table_data.resize(size);
+            for (int i = old_size; i < size; ++i)
+            {
+                Client_data_cell &cell = table_data[i];
+                cell.f00 = 0;
+                cell.f04 = 0;
+                cell.f08 = 0;
+                cell.f0c = 0;
+                cell.f10 = 0;
+                cell.f14 = 0;
+                cell.f1c = 0;
+                cell.f20 = 0;
+                cell.f24 = 0;
+                cell.f2c = 0;
+                cell.f30 = 0;
+                reinterpret_cast<Client_network *>(reinterpret_cast<char *>(&network_manager) + 0x170)
+                    ->reset_table_data_to_default(table, i);
+            }
+        } while (table_data.size() < size);
+    }
 }
 
 bool Network_manager::send_unreliable_packet_to_player(int const &player, Network_buffer const &buf)

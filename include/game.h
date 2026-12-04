@@ -5,6 +5,7 @@
 #ifndef WBRE_GAME_H
 #define WBRE_GAME_H
 
+#include "../src/rgl/rgl_game_object.h"
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_snprintf.h"
 #include "achievement_manager.h"
@@ -16,6 +17,8 @@
 #include "rgl_containers.h"
 #include "rgl_random.h"
 #include "rgl_window_manager.h"
+
+#include <math.h>
 
 #include <vector>
 
@@ -71,22 +74,35 @@ struct Site
     char pad_15c[0x8328 - 0x15c];
 };
 
-class Map_event
+class Map_event : public rglSimple_game_object
 {
   public:
     virtual ~Map_event() {}
     void terminate();
 
+    // Resets the event to its default state (RGL object construction hook).
+    void _rgl_construct_obj();
+
   private:
-    char pad_8[0x18 - 0x8];   // 0x08
-    rglString m_18;           // 0x18
-    char pad_b0[0xb8 - 0xb0]; // 0xb0
+    char pad_8[0x14 - 0x8]; // 0x08
+    int f14;                // 0x14
+    rglString m_18;         // 0x18
   public:
-    rglVec2 pos;              // 0xb8 map position
-    char pad_c0[0xe0 - 0xc0]; // 0xc0
-    rglQuad *quad;            // 0xe0 map quad
+    float f_b0;  // 0xb0
+    float f_b4;  // 0xb4
+    rglVec2 pos; // 0xb8 map position
+    float f_c0;  // 0xc0
+    float f_c4;  // 0xc4
+    char pad_c8[0xcc - 0xc8];
+    float f_cc; // 0xcc
+    float f_d0; // 0xd0
+    char pad_d4[0xe0 - 0xd4];
+    rglQuad *quad; // 0xe0 map quad
   private:
-    char pad_e8[0x130 - 0xe8];
+    unsigned long long f_e8; // 0xe8
+    char pad_f0[0x128 - 0xf0];
+    int f_128; // 0x128
+    char pad_12c[0x130 - 0x12c];
 };
 
 class Game

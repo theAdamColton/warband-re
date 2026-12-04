@@ -167,6 +167,11 @@ inline void *Item::get_meta_mesh() const
 }
 
 // get_plural_name: returns the translated plural name; falls back to `this` if no translation found.
+inline const rglString *Item_kind::get_plural_name() const
+{
+    const rglString *text = language_manager.get_data_text(name + rglString("_pl"));
+    return text != 0 ? text : (const rglString *)this;
+}
 
 // Item difficulty adjusted by the modifier; 0 without an item or difficulty.
 inline int Item::get_difficulty() const

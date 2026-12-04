@@ -19,7 +19,7 @@ class Simple_trigger_list
 struct Mob_kind
 {
     rglString name;               // 0x000
-    char pad_98[1];               // 0x098
+    unsigned char flags_98;       // 0x098
     unsigned char flags_99;       // 0x099 bit 0x40 invisible outside edit mode
     char pad_9a[0x100 - 0x9a];    // 0x09a
     Simple_trigger_list triggers; // 0x100

@@ -15,6 +15,7 @@
 #include "rgl_texture.h"
 #include "rgl_vec.h"
 
+class rglBody_part;
 class rglIO_Stream;
 class rglParticle_system;
 class rglRender_context;
@@ -520,10 +521,9 @@ class rglEntity
     float m_radius;                          // 0x104
     std::vector<rglMeta_mesh *> meta_meshes; // 0x108
     std::vector<rglMesh *> meshes;           // 0x120
-    void *f_138;                             // 0x138
-    char pad_140[0x150 - 0x140];
-    void *physics_entity; // 0x150
-    bool f_158;           // 0x158
+    std::vector<rglBody_part *> body_parts;  // 0x138 collision parts
+    void *physics_entity;                    // 0x150
+    bool f_158;                              // 0x158
     char pad_159[0x160 - 0x159];
     void *f_160;       // 0x160 polymorphic
     void *f_168;       // 0x168 polymorphic

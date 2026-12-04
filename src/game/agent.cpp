@@ -16,6 +16,7 @@
 #include "../rgl/rgl_physics_manager.h"
 #include "../rgl/rgl_scene.h"
 #include "../rgl/rgl_scene_ai_face.h"
+#include "../rgl/rgl_sphere.h"
 
 #include <algorithm>
 #include <math.h>
@@ -5606,4 +5607,60 @@ void Agent::clear_meshes()
     skel->meta_meshes.resize(0);
     for (int i = 0; i < 28; i++)
         entity_ptrs[i] = 0;
+}
+
+// Result of rgl_intersect_bodies.
+class rglIntersection
+{
+  public:
+    rglVec3 normal; // 0x00
+    char pad_10[0x30 - 0x10];
+};
+
+int rgl_intersect_bodies(rglBody_part const *a, rglBody_part const *b, int count, rglIntersection *out);
+void world_raycast_closest(const rglVec3 &from, const rglVec3 &to, rglBody_part **part, rglEntity **entity);
+
+// Whether the agent is close enough to use scene prop instance_no: its eyes
+// must be within 2.7 m of the prop's body, the prop usable and unoccupied, and
+// for the player nothing may stand in the way of the prop's centre.
+// WBRE_EQUIV _ZN5Agent12can_use_itemEi: the rider eye height is inlined here; the original calls a local copy of get_eye_height's human branch
+bool Agent::can_use_item(int instance_no)
+{
+    Mission_object &obj = cur_mission->mission_objects[instance_no];
+    rglEntity *entity = obj.entity;
+    if (!entity)
+        return false;
+    rglBody_part *body = (rglBody_part *)entity->f_a8;
+    if (!body)
+        return false;
+    rglVec3 eye = position;
+    if (type == 0)
+    {
+        if (cur_mission->agents.is_valid(horse_agent_no))
+            eye.z += height_scale * 1.5f + cur_mission->agents[horse_agent_no].height_scale * 0.9f;
+        else
+            eye.z += height_scale * 1.5f;
+    }
+    else
+        eye.z += height_scale * 1.5f;
+    rglSphere sphere(eye, 2.7f);
+    rglIntersection isect;
+    bool disabled = entity->body_parts.size() == 0 || (entity->body_parts[0]->flags & 2);
+    int hit = rgl_intersect_bodies(&sphere, body, 1, &isect);
+    if (disabled || !hit || cur_mission->check_scene_prop_instance_has_someone_on_it(instance_no))
+        return false;
+    if ((mob_kinds[obj.sub_kind_no].flags_98 & 0xb) == 0 && no == cur_mission->player_agent_no)
+    {
+        rglBody_part *hit_part = 0;
+        rglEntity *hit_entity = 0;
+        rglVec3 &lo = *((rglBody_part *)obj.entity->f_a8)->box_min();
+        rglVec3 &hi = *((rglBody_part *)obj.entity->f_a8)->box_max();
+        rglVec3 centre;
+        centre.y = (hi.y + lo.y) * 0.5f;
+        centre.z = (hi.z + lo.z) * 0.5f;
+        centre.x = (hi.x + lo.x) * 0.5f;
+        world_raycast_closest(eye, centre, &hit_part, &hit_entity);
+        return (hit_entity == 0 || obj.entity == hit_entity) && hit_part == 0;
+    }
+    return true;
 }

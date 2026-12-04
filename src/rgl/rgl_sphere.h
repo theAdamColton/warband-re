@@ -10,6 +10,15 @@
 class rglSphere : public rglBody_part
 {
   public:
+    // WBRE_EQUIV _ZN9rglSphereC2E7rglVec3RKf: see C1
+    // WBRE_EQUIV _ZN9rglSphereC1E7rglVec3RKf: the original packs the box corners through integer registers and stores them as qwords
+    rglSphere(rglVec3 center, const float &radius)
+    {
+        m_local_center = center;
+        m_center = center;
+        m_radius = radius;
+        refresh_min_max();
+    }
     virtual ~rglSphere() {}
     virtual int body_type() const
     {

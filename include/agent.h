@@ -319,6 +319,7 @@ class Agent
     void throw_kick();
     void update_cur_weapon_offset_for_lancer();
     void clear_meshes();
+    bool can_use_item(int instance_no);
     void add_blood_to_body_meshes(const rglVec3 &pos, float amount);
     void reset_sword_motion_blur();
     void check_update_weapons();

@@ -270,6 +270,7 @@ class rglMesh_lod
 class rglMeta_mesh
 {
   public:
+    rglMeta_mesh();
     ~rglMeta_mesh();
     float get_current_deform_animation_frame();
     void start_deform_animation(int state, float a, float b, float period);
@@ -280,7 +281,7 @@ class rglMeta_mesh
     float m_deform_period; // 0x08
     int m_deform_state;    // 0x0c 0: inactive, 1: play once, 2: loop
     float m_deform_start;  // 0x10
-    char pad_14[0x48 - 0x14];
+    rglMesh_bounds bounds; // 0x14
     rglMesh_lod lods[5];   // 0x48 meshes of each level of detail
     int num_lods;          // 0xc0
     int cur_lod;           // 0xc4
@@ -290,6 +291,15 @@ class rglMeta_mesh
     char pad_10c[0x110 - 0x10c];
     rglString name; // 0x110
 };
+
+inline rglMeta_mesh::rglMeta_mesh()
+{
+    num_lods = 0;
+    frame.identity();
+    paintable = 0xffff;
+    cur_lod = 0;
+    m_deform_state = 0;
+}
 
 // Paints `color` onto the vertices of `mesh` (placed at `frame`) around `pos`.
 void spray_color_mesh(rglMesh *mesh, const rglMatrix_frame &frame, const rglVec3 &pos, const float &size,

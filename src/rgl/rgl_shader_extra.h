@@ -6,6 +6,7 @@
 #include "rgl_entity.h"
 #include "rgl_io.h"
 #include "rgl_resource.h"
+#include "../../include/agent.h"
 
 class rglOpenGL_effect;
 
@@ -26,6 +27,17 @@ class rglSkeleton_model : public rglResource
     {
         return 7;
     }
+    inline ~rglSkeleton_model()
+    {
+        if (num_bones)
+            delete[] bones;
+        delete[] m_c0;
+    }
+
+    int num_bones; // 0xac bone count for the array below
+    char pad_b0[0xb8 - 0xb0];
+    rglSkeleton_model_bone *bones; // 0xb8
+    float *m_c0;                   // 0xc0
 };
 
 #include <vector>

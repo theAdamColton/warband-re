@@ -123,11 +123,15 @@ struct rglBone_capsule
     float radius; // 0x24
 };
 
-// Bone of a skeleton model (0x1c0 bytes): its collision capsules.
+// Bone of a skeleton model (0x1c0 bytes): its name and collision capsules.
 struct rglSkeleton_model_bone
 {
-    char pad_0[0x1a8];
-    std::vector<rglBone_capsule *> capsules; // 0x1a8
+    char pad_0[0x90];
+    rglString m_name; // 0x90 bone name
+    char pad_128[0x178 - 0x128];
+    std::vector<rglBone_capsule *> v_178;    // 0x178
+    std::vector<rglBone_capsule *> v_190;    // 0x190
+    std::vector<rglBone_capsule *> capsules; // 0x1a8 collision capsules
 };
 
 // The parts of a skeleton's model (rglSkeleton_model) used by the game.

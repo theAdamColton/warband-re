@@ -110,7 +110,7 @@ void Agent::setup_sound_sample(const int &kind, const bool &flag)
     }
     else if (kind == 2 || kind == 3)
         sound = 17;
-    if (sound != -1 && (item_kind_no < 0 || !(item_kinds[item_kind_no].properties & 0x40000000000000ULL)))
+    if (sound != -1 && (item.item_id < 0 || !(item_kinds[item.item_id].properties & 0x40000000000000ULL)))
     {
         bool positional = false;
         float pitch = (float)(vc_rand() % 15817) / 15817.0f * 0.4f + 0.8f;

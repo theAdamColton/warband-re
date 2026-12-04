@@ -320,6 +320,7 @@ class Agent
     void update_cur_weapon_offset_for_lancer();
     void clear_meshes();
     bool can_use_item(int instance_no);
+    int get_horse_to_mount();
     void add_blood_to_body_meshes(const rglVec3 &pos, float amount);
     void reset_sword_motion_blur();
     void check_update_weapons();
@@ -779,8 +780,7 @@ class Agent
     int troop_no; // 0x02d0 (read by the file-static class helpers)
 
   private:
-    int item_kind_no;                // 0x02d4 own item kind (horses), -1 none
-    char pad_2d8[0x2dc - 0x2d8];     // 0x02d8
+    Item item;                       // 0x02d4 own item (horses); item_id -1 none
     float rider_yaw_offset;          // 0x02dc (horses) centre of the rider's allowed body turn
     char pad_2e0[0x2e4 - 0x2e0];     // 0x02e0
     rglVec3 position_delta;          // 0x02e4 eased back towards 0 by readjust_position_delta

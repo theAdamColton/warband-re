@@ -5664,3 +5664,60 @@ bool Agent::can_use_item(int instance_no)
     }
     return true;
 }
+
+// WBRE_EQUIV _ZN5Agent18get_horse_to_mountEv: same search and scoring; register allocation and loop layout differ from the original
+// The free, living horse the agent is facing most and can ride (riding
+// skill at least the horse's difficulty), weighted by closeness; -1 if no
+// horse scores above 0.5.
+int Agent::get_horse_to_mount()
+{
+    int best_no = -1;
+    float best = 0.0f;
+    Mission *m = cur_mission;
+    int i = 0;
+    while (i < m->agents.num && !m->agents[i].valid)
+        i++;
+    if (i >= m->agents.num)
+        return -1;
+    for (; i < cur_mission->agents.num;)
+    {
+        Agent &horse = cur_mission->agents[i];
+        if (horse.type == 1 && horse.rider_agent_no == -1 && horse.status == 1 && horse.field_9384 == 2)
+        {
+            int difficulty = horse.item.get_difficulty();
+            if (cur_game->troop_get_skill_level(troop_no, 0x18, true) >= difficulty)
+            {
+                float dx = horse.position.x - position.x;
+                float dy = horse.position.y - position.y;
+                float dz = horse.position.z - position.z;
+                float len = sqrtf(dx * dx + dy * dy + dz * dz);
+                if (len > 1e-10f)
+                {
+                    dx *= 1.0f / len;
+                    dy *= 1.0f / len;
+                }
+                else
+                {
+                    dx = 0.0f;
+                    dy = 1.0f;
+                }
+                float closeness = 1.0f;
+                if (len >= 1.0f)
+                    closeness = 1.0f / len;
+                float facing = dx * look_dir.x + dy * look_dir.y + 1.0f;
+                float score = facing * facing * closeness;
+                if (score > best)
+                {
+                    best = score;
+                    best_no = i;
+                }
+            }
+        }
+        i++;
+        while (i < cur_mission->agents.num && !cur_mission->agents[i].valid)
+            i++;
+    }
+    if (best <= 0.5f)
+        best_no = -1;
+    return best_no;
+}

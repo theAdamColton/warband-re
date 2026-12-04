@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "rgl_fmod.h"
+#include "rgl_music_track.h"
 #include "rgl_string.h"
 
 #include "../../include/game_sounds.h"
@@ -77,17 +78,6 @@ class rglSound
 };
 
 extern unsigned int vc_rand_seed;
-
-class rglMusic_track
-{
-  public:
-    void read(rglIO_Stream &stream, rglString const &name);
-
-    unsigned char flags; // 0x00: bit 6 (0x40) selects the stream open mode
-    char pad_1[0xf];
-    rglString name; // 0x10
-    float m_a8;     // 0xa8: track start time (seconds)
-};
 
 class rglSound_manager
 {

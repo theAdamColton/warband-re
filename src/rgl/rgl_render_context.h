@@ -74,8 +74,12 @@ class rglRender_callback
     std::vector<rglRender_item_6> m_218;  // 0x218
 };
 
+class rglRenderer;
+
 class rglRender_context
 {
+    friend class rglRenderer;
+
   public:
     ~rglRender_context();
     void cleanup();
@@ -134,7 +138,9 @@ class rglRender_context
   private:
     char pad5b_[0x08];        // 0x1d8
     unsigned char m_at_0x1e0; // 0x1e0
-    char pad5c_[0x47];        // 0x1e1
+    char pad5c_[0x3c];        // 0x1e1
+    unsigned char m_at_0x21d; // 0x21d
+    char pad5d_[0x0a];        // 0x21e
     void **m_at_0x228;        // 0x228 (light array begin)
     void **m_at_0x230;        // 0x230 (light array end)
     char pad6a_[0x08];        // 0x238
@@ -145,7 +151,8 @@ class rglRender_context
     int m_at_0x244; // 0x244
 
   private:
-    char pad6b_[0x08];               // 0x248
+    unsigned char m_at_0x248;        // 0x248
+    char pad6b_[0x07];               // 0x249
     void *m_at_0x250;                // 0x250
     void **m_at_0x258;               // 0x258 (scene array begin)
     void **m_at_0x260;               // 0x260 (scene array end)

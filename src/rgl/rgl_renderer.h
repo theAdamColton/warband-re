@@ -117,6 +117,7 @@ class rglRenderer
     void return_postFX_nodes_rt();
     void reset_postfx_editor_vector(bool from_selected);
     void prepare_render_contexts(unsigned int const &count);
+    void add_render_context_to_this_frame(rglRender_context *ctx);
     void add_mesh_to_render(rglRender_context *ctx, rglMesh *mesh);
     void restore_PostFX_Pipeline(rglRender_context *ctx, _D3DMULTISAMPLE_TYPE &msaa);
     void update_postFX_nodes(rglRender_context *ctx, bool b);

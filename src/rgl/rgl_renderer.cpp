@@ -373,3 +373,26 @@ void rglRenderer::check_dof_blur_node(rglRender_context *ctx, float const &blur)
         m_d060 = 0;
     }
 }
+
+// WBRE_EQUIV _ZN11rglRenderer32add_render_context_to_this_frameEP17rglRender_context: identical semantics (resize+shift front insert, push_back tail insert); GCC 5.4 at -O2 keeps std::vector _M_emplace_back_aux/_M_default_append as out-of-line calls while the target has them inlined, so ours is shorter and avoids the target's non-canaried frame.
+void rglRenderer::add_render_context_to_this_frame(rglRender_context *ctx)
+{
+    if (ctx->m_at_0x240 != 0)
+        return;
+    if (ctx->m_at_0x248 == 0)
+        return;
+
+    if (ctx->m_at_0x21d & 0x10)
+    {
+        m_active_contexts.push_back(ctx);
+    }
+    else
+    {
+        m_active_contexts.resize(m_active_contexts.size() + 1);
+        for (int i = (int)m_active_contexts.size() - 1; i > 0; --i)
+            m_active_contexts[i] = m_active_contexts[i - 1];
+        m_active_contexts[0] = ctx;
+    }
+
+    ctx->m_at_0x240 = 1;
+}

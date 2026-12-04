@@ -1621,7 +1621,11 @@ def demote_equiv_marker(src: Path, symbol: str, seed_base: int, detail: str) -> 
         rf"^([ \t]*//[ \t]*)WBRE_EQUIV([ \t]+{re.escape(symbol)}[ \t]*:[ \t]*[^\n]*?)[ \t]*$",
         re.MULTILINE,
     )
-    new_text, n = pat.subn(rf"\1WBRE_WIP\2 [demoted seed={seed_base:#x}: {short}]", text, count=1)
+    new_text, n = pat.subn(
+        lambda m: f"{m.group(1)}WBRE_WIP{m.group(2)} [demoted seed={seed_base:#x}: {short}]",
+        text,
+        count=1,
+    )
     if n == 0:
         return False
     src.write_text(new_text)

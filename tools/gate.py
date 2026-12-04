@@ -196,12 +196,16 @@ def check_file(
                 if n in equiv_set and n not in wip:
                     if res.status == "MATCH":
                         err = f"{n}: MATCHes now; remove its WBRE_EQUIV marker"
+                    elif n not in own_equiv:
+                        # Included header's WBRE_EQUIV inline function: verified (3 random trials)
+                        # when its owning header is checked standalone; avoid re-fuzzing in every includer.
+                        equiv_funcs.append(n)
+                        lines.append(f"EQUIV {n} (inherited)")
+                        continue
                     else:
                         if syms is None:
                             syms = equiv.SymIndex(tgt, wbre_config.DATA)
-                        eq_res = equiv.check_equiv(
-                            fn, tgt, *loc, syms=syms, trials=3 if n in own_equiv else 1
-                        )
+                        eq_res = equiv.check_equiv(fn, tgt, *loc, syms=syms, trials=3)
                         if eq_res.status == "EQUIV":
                             equiv_funcs.append(n)
                             tb_c, tb_n = eq_res.target_blocks

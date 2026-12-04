@@ -1,4 +1,7 @@
 {
+  "_ZN11Game_sounds13play_sound_noEiP19rglSound_propertiesRKi": [
+    "0x980233ad746623e"
+  ],
   "_ZN11rglManifold37find_region_with_tag_for_joker_regionERKiS1_PiRiS1_S1_S1_": [
     "0x6fecf86cb435c756"
   ],
@@ -43,6 +46,9 @@
   ],
   "_ZN7Mission44multiplayer_callback_write_missile_to_bufferEiR14Network_buffer": [
     "0xc47b4f89f55f1752"
+  ],
+  "_ZNK14Network_player27get_value_of_original_itemsEv": [
+    "0xec308dc7623c934"
   ],
   "_ZNK17rglComposite_body4copyEv": [
     "0xd1e6fa1edd6b1f94"

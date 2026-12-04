@@ -83,7 +83,7 @@ void Network_player::reset_packet_data()
     field_f508 = 0;
 }
 
-// WBRE_EQUIV _ZNK14Network_player27get_value_of_original_itemsEv: register allocation and loop strength reduction only (target keeps the agent-chunk pointer live and spills the agent base; ours keeps the agent base live and indexes the slot array)
+// WBRE_WIP _ZNK14Network_player27get_value_of_original_itemsEv: register allocation and loop strength reduction only (target keeps the agent-chunk pointer live and spills the agent base; ours keeps the agent base live and indexes the slot array) [demoted seed=0xec308dc7623c934: run #13 (small): return (i32) differs: target=0x1 vs ours=0x2]
 int Network_player::get_value_of_original_items() const
 {
     int value = 0;

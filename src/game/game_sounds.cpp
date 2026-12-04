@@ -98,7 +98,7 @@ class rglSound_manager
 extern rglSound_manager rgl_sound_manager;
 extern unsigned int vc_rand_seed;
 
-// WBRE_EQUIV _ZN11Game_sounds13play_sound_noEiP19rglSound_propertiesRKi: same logic; GCC merges/orders the count and random-selection loops differently, giving a different register allocation and loop rotation
+// WBRE_WIP _ZN11Game_sounds13play_sound_noEiP19rglSound_propertiesRKi: same logic; GCC merges/orders the count and random-selection loops differently, giving a different register allocation and loop rotation [demoted seed=0x980233ad746623e: run #120 (m1:0x480062bc=1): call #0 differs: target=get_sound(b'\x00\x00\x80\xbf') vs ours=get_sound(b'\n\xd7\xa3<')]
 void Game_sounds::play_sound_no(int sound_id, rglSound_properties *props, const int &id)
 {
     if (props->m_0)

@@ -644,3 +644,14 @@ int main() { return 0; }
         compare.ObjFile(obj_bad).func(sym), tgt, *loc, syms=syms, seed_base=1, seeds_file=None
     )
     assert r_bad.status == "DIFF", equiv.render(r_bad)
+
+
+def test_demote_equiv_marker_handles_backslashes(tmp_path):
+    src = tmp_path / "foo.cpp"
+    src.write_text("// WBRE_EQUIV _Z3foov: minor diff\nvoid foo() {}\n")
+    detail = r"run #3: mem write differs: target=b'\x00\x01\x02' vs ours=b'\x03\1\g<1>'"
+    assert equiv.demote_equiv_marker(src, "_Z3foov", 0x1234, detail)
+    out = src.read_text()
+    assert out.startswith("// WBRE_WIP _Z3foov: minor diff [demoted seed=0x1234: ")
+    assert r"b'\x00\x01\x02'" in out
+    assert r"\1\g<1>" in out

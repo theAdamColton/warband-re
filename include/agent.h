@@ -677,6 +677,7 @@ class Agent
     void refresh_label();
     void set_group_no_client(const int &group_no);
     int get_wielded_item(const int &hand) const;
+    void drop_item(const int &slot, const int &count);
     void get_shield_info(int slot, int &hp, int &max_hp) const;
     bool can_equip(const Item &item) const;
     void compute_slope(float dt);

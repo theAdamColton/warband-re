@@ -117,6 +117,7 @@ class Server_network
     void process_team_change_event(const int &a, const int &b);
     void force_kill_player_agent(Network_player &p);
     void handle_packet_losses();
+    void process_drop_item_event(const int &param);
 
   private:
     int table_data;
@@ -208,6 +209,47 @@ void Server_network::add_player_to_ban_list(const unsigned long long &player_id,
     }
     network_manager.ban_player_nos.push_back(player_no);
     network_manager.ban_times.push_back((float)(long long)rgl_cur_msec[0] / 100000.0f + 3600.0f);
+}
+
+// WBRE_EQUIV _ZN14Server_network23process_drop_item_eventERKi: same logic but codegen differs (frame 0x18 vs 0x28; param kept in ebx/agent ptr in ebp vs rbx/rbp; slot store sunk between the count store and the get_wielded_item call vs before it; update_weapon_meshes/head block tail-merged with shared epilogue) identical behavior
+void Server_network::process_drop_item_event(const int &param)
+{
+    int event_param = param;
+    if (event_param < 0 || event_param >= cur_mission->agents.num_allocated)
+        return;
+    Agent &agent = cur_mission->agents[event_param];
+    if (!*(int *)((char *)&agent + 0x08) || *(int *)((char *)&agent + 0x34) != 1 ||
+        *(int *)((char *)&agent + 0x2c) != 0)
+        return;
+    int count = 0;
+    int slot = 0;
+    int hand = agent.get_wielded_item(count);
+    if (hand >= 0)
+    {
+        count = -1;
+        slot = hand;
+    }
+    else
+    {
+        count = 1;
+        int hand2 = agent.get_wielded_item(count);
+        if (hand2 < 0)
+            return;
+        count = -1;
+        slot = hand2;
+    }
+    agent.drop_item(slot, count);
+    agent.refresh_meshes_and_encumbrance();
+    agent.update_weapons();
+    int player_agent_no = cur_mission->player_agent_no;
+    if (event_param == player_agent_no && player_agent_no >= 0)
+    {
+        cur_mission->agents[player_agent_no].update_weapon_meshes();
+        if (cur_game->field_14174 != 0)
+            cur_mission->agents[player_agent_no].hide_head();
+        else
+            cur_mission->agents[player_agent_no].show_head();
+    }
 }
 
 void Server_network::broadcast_event_to_players_on_map(const MPL_event &event)

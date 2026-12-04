@@ -11,6 +11,7 @@
 #include "rgl_containers.h"
 #include "rgl_random.h"
 #include "../src/rgl/rgl_gl_common.h"
+#include "../src/rgl/rgl_scene.h"
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_timer.h"
 #include "missile.h"
@@ -444,6 +445,8 @@ class Mission
 
     int get_base_action(int action_no) const;
 
+    void delete_mission_object(int instance_no, bool const &broadcast);
+
     void tick(float dt, bool);
 
     void reset_first_third_person_view()
@@ -459,5 +462,61 @@ class Mission
 };
 
 extern Mission *cur_mission;
+
+#ifndef WBRE_NO_MISSION_DELETE_OBJECT_DEF
+struct MPL_event
+{
+    MPL_event();
+    long long pad[0x228 / 8];
+};
+
+struct Network_manager
+{
+    void get_delete_mission_object_event(MPL_event &e, int const &param);
+};
+
+extern Network_manager network_manager;
+
+struct Server_network
+{
+    void broadcast_event_to_players_on_map(MPL_event const &event);
+};
+
+// Removes the mission object from the scene (and, when hosting, tells the
+// clients still on the map), frees its id and shrinks the live range when it
+// was the last one.
+// WBRE_EQUIV _ZN7Mission21delete_mission_objectEiRKb: gate's -fkeep-inline-functions leaves the rvalue push_back out of line (aux<int> vs our inlined lvalue fast path with aux<int const&>); identical state
+inline void Mission::delete_mission_object(int instance_no, bool const &broadcast)
+{
+    Mission_object &obj = mission_objects[instance_no];
+    if (obj.entity)
+    {
+        scene->do_remove(obj.entity->m_index);
+        mission_objects[instance_no].entity = 0;
+    }
+    if ((unsigned)(basic_game.mode - 2) <= 1 && broadcast)
+    {
+        MPL_event event;
+        network_manager.get_delete_mission_object_event(event, instance_no);
+        ((Server_network *)((char *)&network_manager + 0xf0))->broadcast_event_to_players_on_map(event);
+    }
+    int id = instance_no;
+    mission_objects[id].valid = 0;
+    mission_objects.free_ids.push_back(id);
+    if (mission_objects.num - 1 == id)
+    {
+        int i = mission_objects.num_allocated - 1;
+        mission_objects.num = 0;
+        for (; i >= 0; i--)
+        {
+            if (mission_objects.chunks[i >> 4][i & 15].valid)
+            {
+                mission_objects.num = i + 1;
+                break;
+            }
+        }
+    }
+}
+#endif
 
 #endif

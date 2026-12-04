@@ -4,6 +4,7 @@
 // template instance instead of inlining the header definition.
 #define WBRE_NO_HASH_VECTOR_OP_DEF
 
+#define WBRE_NO_MISSION_DELETE_OBJECT_DEF
 #include "../../include/mission.h"
 #include "../../include/game_keys.h"
 #include "../rgl/rgl_entity.h"

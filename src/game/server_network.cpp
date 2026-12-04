@@ -1,6 +1,7 @@
 // Server_network (multiplayer server).
 
 #include "../../include/basic_game.h"
+#define WBRE_NO_MISSION_DELETE_OBJECT_DEF
 #include "../../include/mission.h"
 #include "../../include/rgl_math.h"
 #include <cstring>

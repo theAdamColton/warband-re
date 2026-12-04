@@ -6,6 +6,7 @@
 #include "../../include/game.h"
 #include "../../include/game_script.h"
 #include "../../include/item.h"
+#define WBRE_NO_MISSION_DELETE_OBJECT_DEF
 #include "../../include/mission.h"
 #include "../../include/mission_template.h"
 #include "../../include/mob_kind.h"

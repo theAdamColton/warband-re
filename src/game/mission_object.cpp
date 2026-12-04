@@ -1,4 +1,5 @@
 // Mission_object methods (scene-prop instances; see include/mission.h).
+#define WBRE_NO_MISSION_DELETE_OBJECT_DEF
 #include "../../include/mission.h"
 #include "../../include/module_ini_options.h"
 

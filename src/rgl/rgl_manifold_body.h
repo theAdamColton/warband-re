@@ -34,6 +34,31 @@ class rglManifold_body : public rglBody_part
     {
         return "manifold";
     }
+    virtual void read(rglIO_Stream &stream)
+    {
+        int n;
+        stream >> n;
+        faces.resize(n);
+        mid.resize(n);
+        for (int i = 0; i < n; i++)
+        {
+            rglVec3 *v = &mid[i];
+            stream >> v->x >> v->y >> v->z;
+            faces[i] = mid[i];
+        }
+        int m;
+        stream >> m;
+        bm_faces.resize(m);
+        for (int i = 0; i < m; i++)
+        {
+            stream >> bm_faces[i].f_0;
+            stream >> bm_faces[i].flags;
+            stream >> bm_faces[i].index_count;
+            for (int j = 0; j < bm_faces[i].index_count; j++)
+                stream >> bm_faces[i].indices[j];
+        }
+        refresh_min_max();
+    }
     virtual void display(rglRender_context *ctx) {}
 
     virtual void write(rglIO_Stream &stream) const

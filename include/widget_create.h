@@ -6,6 +6,7 @@
 #include "../src/rgl/rgl_container_widget.h"
 #include "../src/rgl/rgl_popup.h"
 #include "../src/rgl/rgl_resource_manager.h"
+#include "../src/rgl/rgl_simple_button.h"
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_widget.h"
 
@@ -115,6 +116,39 @@ inline rglPopup *widget_create_root_window(rglString const &name, bool with_mesh
     rgl_window_manager.m_4e98 = true;
     rgl_window_manager.m_popups.push_back(window);
     return window;
+}
+
+// A rglSimple_button at (x, y) sized (w, h) using the "button5" mesh set, carrying `text`, added
+// to `parent`.
+inline rglSimple_button *create_custom_size_button(rglContainer_widget *parent, const rglString &text,
+                                                   float x, float y, float w, float h)
+{
+    rglSimple_button *button = new rglSimple_button();
+    button->set_position(rglVec2{x, y});
+    button->set_size(rglVec2{w, h});
+    // Slot casts keep the set_mesh() calls plain indirect calls (set_mesh is defined inline above, so
+    // a direct call would get inlined); the slot is cached in each scope before the mesh name is built,
+    // exactly where the original loads it.
+    typedef void (*set_mesh_fn)(rglWidget_base *, rglWidget_mesh_kind, rglMesh *);
+    {
+        set_mesh_fn set_mesh = ((set_mesh_fn *)(*(void ***)button))[0x120 / sizeof(void *)];
+        rglString up("button5_up");
+        set_mesh(button, (rglWidget_mesh_kind)4, rgl_rm.get_mesh(up)->create_copy());
+    }
+    {
+        set_mesh_fn set_mesh = ((set_mesh_fn *)(*(void ***)button))[0x120 / sizeof(void *)];
+        rglString down("button5_down");
+        set_mesh(button, (rglWidget_mesh_kind)3, rgl_rm.get_mesh(down)->create_copy());
+    }
+    {
+        set_mesh_fn set_mesh = ((set_mesh_fn *)(*(void ***)button))[0x120 / sizeof(void *)];
+        rglString highlight("button5_hl");
+        set_mesh(button, (rglWidget_mesh_kind)5, rgl_rm.get_mesh(highlight)->create_copy());
+    }
+    button->set_text(text);
+    typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+    ((add_child_fn *)(*(void ***)parent))[0x1e8 / sizeof(void *)](parent, button);
+    return button;
 }
 
 #endif

@@ -112,3 +112,43 @@ void application_load_language_csv_files()
     rglString text("Language files are loaded...");
     rgl_window_manager.post_message_line(text, color, flag);
 }
+
+// --- application_load_game_variables ---
+
+class rglConfig_local
+{
+  public:
+    char pad_c4[0xc4];
+    int m_at_0xc4; // 0xc4
+};
+extern rglConfig_local rgl_config;
+
+void application_load_game_variables(bool flag)
+{
+    if (!flag && rgl_config.m_at_0xc4 == 0)
+        return;
+    app.load_game_variables();
+    if (flag)
+        return;
+    int window_id = game_screen.m_100.back();
+    game_screen.set_active_window(window_id);
+    bool do_flag = false;
+    int color = 0xffff0000;
+    rglString text("Menu variables are loaded...");
+    rgl_window_manager.post_message_line(text, color, do_flag);
+}
+
+void application_load_skyboxes(bool flag)
+{
+    if (!flag && rgl_config.m_at_0xc4 == 0)
+        return;
+    app.load_skyboxes();
+    if (flag)
+        return;
+    int window_id = game_screen.m_100.back();
+    game_screen.set_active_window(window_id);
+    bool do_flag = false;
+    int color = 0xffff0000;
+    rglString text("Skyboxes are loaded...");
+    rgl_window_manager.post_message_line(text, color, do_flag);
+}

@@ -8,6 +8,8 @@ class Application
     void FinalCleanup();
     void OneTimeSceneInit();
     void load_language_csv_files();
+    void load_game_variables();
+    void load_skyboxes();
 };
 
 #endif

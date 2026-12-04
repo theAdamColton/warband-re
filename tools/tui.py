@@ -428,10 +428,7 @@ def discover_workers(explicit: list[str]) -> list[str]:
         n for n in names if n.startswith("pi") or (SBHOME / n / "autopilot_state.json").exists()
     )
     workers = pi_names or sorted(names)
-    mq_up = (
-        subprocess.run(["pgrep", "-f", "python.*tools/mergeq\\.py"], capture_output=True, check=False).returncode == 0
-    )
-    if mq_up or (ROOT / "build" / "mergeq" / "state.json").exists():
+    if _mergeq_pids_ttys() or (ROOT / "build" / "mergeq" / "state.json").exists():
         workers.append("mergeq")
     return workers
 
@@ -577,10 +574,25 @@ def colorize_autopilot_line(line: str) -> str:
     return f"{C_MUTED}{line}{RESET}"
 
 
+def _mergeq_pids_ttys() -> list[tuple[str, str]]:
+    """Return (pid, tty) pairs for running python tools/mergeq.py processes."""
+    ps = subprocess.run(["ps", "-eo", "pid=,tty=,args="], capture_output=True, text=True, check=False)
+    out: list[tuple[str, str]] = []
+    for ln in ps.stdout.splitlines():
+        parts = ln.split(None, 2)
+        if len(parts) < 3:
+            continue
+        pid, tty, args = parts
+        argv = args.split()
+        if argv and "python" in Path(argv[0]).name and any(a.endswith("tools/mergeq.py") for a in argv[1:]):
+            out.append((pid, tty))
+    return out
+
+
 def _find_mergeq_tmux_pane() -> str | None:
-    """Locate the host tmux pane running tools/mergeq.py (by pane title or process tree)."""
+    """Locate the host tmux pane running tools/mergeq.py via its controlling TTY."""
     r = subprocess.run(
-        ["tmux", "list-panes", "-a", "-F", "#{pane_id}\t#{pane_pid}\t#{pane_title}"],
+        ["tmux", "list-panes", "-a", "-F", "#{pane_id}\t#{pane_tty}\t#{pane_title}"],
         capture_output=True,
         text=True,
         check=False,
@@ -588,39 +600,20 @@ def _find_mergeq_tmux_pane() -> str | None:
     if r.returncode != 0:
         return None
     panes = [ln.split("\t", 2) for ln in r.stdout.splitlines() if "\t" in ln]
-    # First try matching by mergeq.py ancestor PID (match the python process itself, not shell commands)
-    pg = subprocess.run(["pgrep", "-f", "python.*tools/mergeq\\.py"], capture_output=True, text=True, check=False)
-    mq_pids = {p.strip() for p in pg.stdout.splitlines() if p.strip()}
-    if mq_pids:
-        ppid_map: dict[str, str] = {}
-        ps = subprocess.run(["ps", "-eo", "pid=,ppid="], capture_output=True, text=True, check=False)
-        for ln in ps.stdout.splitlines():
-            parts = ln.split()
-            if len(parts) == 2:
-                ppid_map[parts[0]] = parts[1]
-        ancestors: set[str] = set()
-        for pid in mq_pids:
-            cur = pid
-            for _ in range(8):
-                if not cur or cur in ancestors:
-                    break
-                ancestors.add(cur)
-                cur = ppid_map.get(cur, "")
-        for pid_id, ppid, _title in panes:
-            if ppid in ancestors:
-                return pid_id
-    for pid_id, _ppid, title in panes:
+    ttys = {f"/dev/{tty}" for _pid, tty in _mergeq_pids_ttys() if tty and tty != "?"}
+    for pane_id, pane_tty, _title in panes:
+        if pane_tty in ttys:
+            return pane_id
+    for pane_id, _pane_tty, title in panes:
         if "mergeq" in title:
-            return pid_id
+            return pane_id
     return None
 
 
 def fetch_mergeq_worker(raw_mode: bool) -> WorkerView:
     wv = WorkerView(name="mergeq", areas="queue")
     mq_dir = ROOT / "build" / "mergeq"
-    wv.running = (
-        subprocess.run(["pgrep", "-f", "python.*tools/mergeq\\.py"], capture_output=True, check=False).returncode == 0
-    )
+    wv.running = bool(_mergeq_pids_ttys())
     state_file = mq_dir / "state.json"
     if state_file.exists():
         try:

@@ -16,6 +16,7 @@ class Presentation_container
   public:
     void tick(float const &dt);
     void init(rglPopup *popup, int window_id, std::vector<Presentation_container *> *vec);
+    int add_number_box_object(int a, int b);
 
     void set_object_tooltip(int index, rglString &text)
     {
@@ -75,6 +76,7 @@ class Presentation_container
     float m_30;                // 0x30
     char pad_34[4];            // 0x34
     rglContainer_widget *m_38; // 0x38
+    int m_40;                  // 0x40
 };
 
 #endif

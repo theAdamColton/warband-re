@@ -4,6 +4,8 @@
 #ifndef WBRE_MULTIPLAYER_DATA_H
 #define WBRE_MULTIPLAYER_DATA_H
 
+#include <cstdint>
+
 // One player slot; 0x103c8 bytes.
 class Network_player
 {
@@ -13,8 +15,10 @@ class Network_player
         return status == 2;
     }
 
-    int status;                 // 0x00000 (2 = active)
-    char pad_4[0x103c8 - 0x04]; // 0x00004
+    int status;                // 0x00000 (2 = active)
+    char pad_4[0xfd10 - 0x04]; // 0x00004
+    uint64_t gs_unique_id;     // 0xfd10
+    char pad_fd18[0x103c8 - 0xfd18];
 };
 
 class Multiplayer_data

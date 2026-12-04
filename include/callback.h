@@ -8,6 +8,8 @@
 #include <cstddef>
 #include <cstdint>
 
+extern "C" void SteamAPI_UnregisterCallback(void *p);
+
 // Steam callback payload structures.
 
 // Steam packs callback structs to 4 bytes on Linux.
@@ -46,8 +48,14 @@ template <class T, class U, bool V> class CCallback
         return sizeof(U);
     }
 
+    ~CCallback()
+    {
+        if (m_registered & 1)
+            SteamAPI_UnregisterCallback(this);
+    }
+
   private:
-    T *m_obj;
+    char m_registered;
     void *m_base;
     uint64_t m_target;
     ptrdiff_t m_off;

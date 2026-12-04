@@ -1,7 +1,12 @@
 // Steam_manager: callback stubs for the Steamworks interface.
 
-#include "../../include/callback.h"
+#include "../../include/steam_manager.h"
+
+#include "../../include/multiplayer_data.h"
+#include "../rgl/rgl_gl_common.h"
 #include "../rgl/rgl_io.h"
+
+#include <vector>
 
 class ISteamGameServer
 {
@@ -18,43 +23,17 @@ class ISteamGameServer
 };
 extern "C" ISteamGameServer *SteamGameServer();
 
-struct GSClientApprove_t
-{
-    uint64_t m_unUniqueGameServer;
-    uint64_t m_ulUserID;
-};
+Steam_manager steam_manager;
 
-struct GSClientDeny_t
-{
-    uint8_t m_data[140];
-};
-
-struct GSClientKick_t
-{
-    uint8_t m_data[12];
-};
-
-struct GSPolicyResponse_t
-{
-};
-
-struct SteamServersConnected_t
-{
-};
-
-struct SteamServersDisconnected_t
-{
-    uint32_t m_eExitReason;
-};
-
-class Steam_manager
+class Network_manager
 {
   public:
-    void OnGSClientApprove(GSClientApprove_t *p);
-    void OnPolicyResponse(GSPolicyResponse_t *p);
-    void OnSteamServersConnected(SteamServersConnected_t *p);
-    void OnSteamServersDisconnected(SteamServersDisconnected_t *p);
+    char pad_0[0x60];
+    rglCritical_section crit_;
 };
+extern Network_manager network_manager;
+
+std::vector<int> steam_kicked_clients;
 
 void Steam_manager::OnGSClientApprove(GSClientApprove_t *p) {}
 
@@ -74,6 +53,32 @@ void Steam_manager::OnSteamServersConnected(SteamServersConnected_t *p)
 void Steam_manager::OnSteamServersDisconnected(SteamServersDisconnected_t *p)
 {
     rgl_log << "Server got logged out of Steam.\n";
+}
+
+// WBRE_EQUIV _ZN13Steam_manager14OnGSClientKickEP14GSClientKick_t: register allocation (rbx vs rdi for p->m_unUniqueGameServer), branch polarity (jne vs je on past flag), and frame layout (push rbx vs sub rsp) differ; semantics identical
+void Steam_manager::OnGSClientKick(GSClientKick_t *p)
+{
+    int matched = 0;
+    char past = 0;
+    char *base = (char *)&multiplayer_data;
+    int i = 0;
+    for (;;)
+    {
+        if (*(int *)(base + 0x158) == 2 && *(uint64_t *)(base + 0xfd10) == p->m_unUniqueGameServer)
+        {
+            if (past)
+                matched = i;
+            network_manager.crit_.enter(true);
+            steam_kicked_clients.push_back(matched);
+            network_manager.crit_.leave(true);
+            return;
+        }
+        past = 1;
+        base += 0x103c8;
+        i++;
+        if (i == 250)
+            return;
+    }
 }
 
 template void CCallback<Steam_manager, GSClientApprove_t, true>::Run(void *);

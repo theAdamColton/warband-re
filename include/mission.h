@@ -578,6 +578,40 @@ class Mission
         return cam_color_target;
     }
 
+    // Whether the agent can kick: false when it wields a melee/throwing-kind
+    // item while its second action slot plays one of the kick-occupied
+    // animations or it belongs to a special class, when the hands' action ids
+    // carry the "occupied" low-bit pattern, or while the last kick is still
+    // too recent; a weapon in the off hand then also needs field_90d8 > 0.2.
+    // WBRE_EQUIV _ZNK7Mission10kick_clearEi: GCC 5.4 folds the 25-value state set into a magic-bitmask test (lea/shr/and) and reorders the checks past the 0x80c/0x83c guards; target keeps a descending compare chain (575B vs 327B)
+    bool kick_clear(int agent_id) const
+    {
+        const Agent &agent = const_cast<Mission *>(this)->agents[agent_id];
+        Item wield_item = agent.get_weapon_item(0);
+        if (wield_item.item_id >= 0 &&
+            (wield_item.type() == 8 || wield_item.type() == 9 || wield_item.type() == 10 ||
+             wield_item.type() == 16 || wield_item.type() == 17))
+        {
+            int state = agent.action_slot[1].state;
+            if ((state >= 0xc9 && state <= 0x132 && (state - 0xc9) % 5 == 0) ||
+                (state == 0x1df || state == 0x1e5 || state == 0x1ea))
+                return false;
+            if (agent.agent_class)
+                return false;
+        }
+        if ((agent.action_slot[0].action_id & 0xfff) > 0x1d)
+            return false;
+        if ((agent.action_slot[1].action_id & 0xfff) > 0x1d)
+            return false;
+        if ((float)(long)(rgl_cur_msec[agent.field_9310] - agent.field_9318) / 100000.0f > 0.0f)
+        {
+            if (agent.get_weapon_item_ref(1))
+                return 0.2f > agent.field_90d8;
+            return true;
+        }
+        return false;
+    }
+
     int get_base_action(int action_no) const;
 
     void delete_mission_object(int instance_no, bool const &broadcast);

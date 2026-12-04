@@ -960,7 +960,8 @@ class Agent
     int next_attack_action;             // 0x90cc attack action requested by the network
     int next_attack_release;            // 0x90d0
     int next_attack_dir;                // 0x90d4
-    char pad_90d8[0x90e4 - 0x90d8];     // 0x90d8
+    float field_90d8;                   // 0x90d8 compared against 0.2 by the kick-clear check
+    char pad_90dc[0x90e4 - 0x90dc];     // 0x90dc
     int reload_action;                  // 0x90e4
     char pad_90e8[0x9100 - 0x90e8];     // 0x90e8
     rglVec3 client_position;            // 0x9100 last position received from the server
@@ -996,7 +997,11 @@ class Agent
     int hit_points_i;                   // 0x92ac
     char pad_92b0[0x92e8 - 0x92b0];     // 0x92b0
     bool field_92e8;                    // 0x92e8 nonzero: thinner quick body capsule
-    char pad_92e9[0x9340 - 0x92e9];     // 0x92e9
+    char pad_92ea[0x9310 - 0x92ea];     // 0x92ea
+    int field_9310;                     // 0x9310 rgl_cur_msec index read by the kick-clear check
+    char pad_9314[0x9318 - 0x9314];     // 0x9314
+    unsigned long field_9318;           // 0x9318 rgl_cur_msec value the kick-clear check ages out
+    char pad_9320[0x9340 - 0x9320];     // 0x9320
     int death_timer_type;               // 0x9340 rgl_cur_msec index
     unsigned long death_msec;           // 0x9348 time of death
     char pad_9350[0x9384 - 0x9350];     // 0x9350

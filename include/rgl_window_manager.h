@@ -127,8 +127,8 @@ struct rglWindow_manager
     char pad_4e75[0x4e90 - 0x4e75];
     int m_overlay_4e90; // 0x4e90
     int m_4e94;         // 0x4e94
-    char pad_4e98[0x4e99 - 0x4e98];
-    bool m_4e99; // 0x4e99
+    bool m_4e98;        // 0x4e98
+    bool m_4e99;        // 0x4e99
     char pad_4e9a[0x4e9c - 0x4e9a];
     int m_4e9c;  // 0x4e9c click sound id
     bool m_4ea0; // 0x4ea0

@@ -4,8 +4,12 @@
 #define WBRE_WIDGET_CREATE_H
 
 #include "../src/rgl/rgl_container_widget.h"
+#include "../src/rgl/rgl_popup.h"
+#include "../src/rgl/rgl_resource_manager.h"
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_widget.h"
+
+#include "rgl_window_manager.h"
 
 // The big static in the original TU that the widget_create_* family shares
 // (parses a text-settings string and applies it to the widget). Not yet
@@ -79,6 +83,38 @@ inline rglWidget_base *create_medium_button(rglContainer_widget *parent, const r
     rglString down("medium_button_down");
     rglString up("medium_button");
     return create_new_button(parent, text, a, b, c, up, down, 3.7f, 0.072f, 0.085f);
+}
+
+// A top-level popup window (rglPopup) pushed onto the window manager's popup list, nudged off the
+// origin and (optionally) given a copy of the "load_window" mesh.
+// WBRE_EQUIV _Z25widget_create_root_windowRK9rglStringb: identical statements and call sequence;
+// GCC 5.4 keeps the window in rbp with the update_children() iterator in rbx (target: rbx/rbp),
+// spills the window one slot earlier, rotates the child loop as bottom-tested with the vtable
+// reloaded in the latch, and lays the frame out 8 bytes larger (0xb8 vs 0xb0).
+inline rglPopup *widget_create_root_window(rglString const &name, bool with_mesh)
+{
+    rglPopup *window = new rglPopup(name);
+    window->local_position.x = -0.00001f;
+    window->local_position.y = -0.00001f;
+    rglWidget_base *parent = window->parent;
+    if (parent != 0)
+        parent->update_child(window);
+    else
+        window->position = window->local_position;
+    window->update_children();
+    window->set_size(rglVec2{1.00002f, 0.75002f});
+    if (with_mesh)
+    {
+        // Slot cast: the original made a plain indirect set_mesh() call (its slot loaded before the
+        // mesh name is built) instead of speculatively inlining rglWidget_base::set_mesh's body.
+        typedef void (*set_mesh_fn)(rglWidget_base *, rglWidget_mesh_kind, rglMesh *);
+        set_mesh_fn set_mesh = ((set_mesh_fn *)(*(void ***)window))[0x120 / sizeof(void *)];
+        rglString mesh_name("load_window");
+        set_mesh(window, RGL_WIDGET_MESH_0, rgl_rm.get_mesh(mesh_name)->create_copy());
+    }
+    rgl_window_manager.m_4e98 = true;
+    rgl_window_manager.m_popups.push_back(window);
+    return window;
 }
 
 #endif

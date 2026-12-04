@@ -8,6 +8,11 @@
 class rglPopup : public rglContainer_widget
 {
   public:
+    rglPopup(rglString const &name) : rglContainer_widget(name)
+    {
+        f_3cc = false;
+    }
+
     virtual ~rglPopup() {}
 
     virtual bool handle_event(rglWindow_event e);

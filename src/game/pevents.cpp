@@ -9,13 +9,55 @@ namespace neosmart
 {
 struct neosmart_event_t_
 {
-    bool f0_;
+    char f0_;
     pthread_cond_t cond;
     pthread_mutex_t mutex;
-    unsigned char flag;
+    bool flag;
 };
 
-int UnlockedWaitForEvent(neosmart_event_t_ *e, unsigned long timeout);
+namespace
+{
+const unsigned long k_infinite = 0xffffffffffffffffUL;
+}
+
+// WBRE_EQUIV _ZN8neosmart20UnlockedWaitForEventEPNS_17neosmart_event_t_Em: identical except one
+// phi-materialising `xor eax,eax` in the already-signalled block is scheduled after the f0_ check
+// instead of before it (pure instruction-scheduling codegen diff).
+int UnlockedWaitForEvent(neosmart_event_t_ *e, unsigned long timeout)
+{
+    int result = 0;
+    struct timespec ts;
+    if (!e->flag)
+    {
+        if (timeout == 0)
+            return 0x6e;
+        if (timeout != k_infinite)
+        {
+            struct timeval tv;
+            gettimeofday(&tv, 0);
+            unsigned long long total_ns = (unsigned long long)tv.tv_sec * 1000000000ULL +
+                                          (unsigned long long)tv.tv_usec * 1000ULL + timeout * 1000000ULL;
+            ts.tv_sec = total_ns / 1000000000ULL;
+            ts.tv_nsec = total_ns % 1000000000ULL;
+        }
+        do
+        {
+            if (timeout == k_infinite)
+                result = pthread_cond_wait(&e->cond, &e->mutex);
+            else
+                result = pthread_cond_timedwait(&e->cond, &e->mutex, &ts);
+            if (result != 0)
+                return result;
+        } while (!e->flag);
+    }
+    else
+    {
+        result = 0;
+    }
+    if (e->f0_)
+        e->flag = 0;
+    return result;
+}
 
 int SetEvent(neosmart_event_t_ *e)
 {

@@ -277,7 +277,9 @@ class Game
     int trace_flags;                   // 0x19590 low half of a traced script run's trace argument
     char pad_19594[0x19634 - 0x19594]; // 0x19594
     int m_19634;                       // 0x19634
-    char pad_19638[0x198ac - 0x19638]; // 0x19638
+    char pad_19638[0x197f0 - 0x19638]; // 0x19638
+    int m_197f0;                       // 0x197f0
+    char pad_197f4[0x198ac - 0x197f4]; // 0x197f4
     int field_198ac;                   // 0x198ac
     rglString conv_strings[5];         // 0x198b0 (5 * 0x98 = 0x2f8, ends at 0x19ba8)
     unsigned char field_19ba8;         // 0x19ba8

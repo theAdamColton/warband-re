@@ -10,6 +10,7 @@
 #include "mob_kind.h"
 #include "rgl_containers.h"
 #include "rgl_random.h"
+#include "../src/rgl/rgl_gl_common.h"
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_timer.h"
 
@@ -34,7 +35,9 @@ class Mission_object
     int sub_kind_no;             // 0x1b8 scene prop kind
     char pad_1bc[0x1c0 - 0x1bc]; // 0x1bc
     rglString m_1c0;             // 0x1c0
-    char pad_258[0x280 - 0x258]; // 0x258
+    char pad_258[0x268 - 0x258]; // 0x258
+    rglEntity *entity;           // 0x268 the prop's scene entity
+    char pad_270[0x280 - 0x270]; // 0x270
     bool prune;                  // 0x280 remove once prune_msec is reached
     char pad_281[0x288 - 0x281]; // 0x281
     int prune_timer_type;        // 0x288 rgl_cur_msec index
@@ -124,7 +127,9 @@ class Mission
     int weather_mode;                                        // 0xd8cc 1: agents move 10% slower
     char pad_d8d0[0xd990 - 0xd8d0];                          // 0xd8d0
     rglStable_vector<Mission_object> mission_objects;        // 0xd990
-    char pad_d9c8[0xdb94 - 0xd9c8];                          // 0xd9c8
+    char pad_d9c8[0xdad8 - 0xd9c8];                          // 0xd9c8
+    rglEntity *edit_entity;                                  // 0xdad8 edit-mode marker entity
+    char pad_dae0[0xdb94 - 0xdae0];                          // 0xdae0
     unsigned int cam_color_source;                           // 0xdb94
     unsigned int cam_color_target;                           // 0xdb98
     float cam_color_duration;                                // 0xdb9c
@@ -267,6 +272,52 @@ class Mission
                 mission_objects[i].m_1c0 = mob_kinds[new_kind_no].name;
                 mission_objects[i].meta_type = 0;
             }
+            i++;
+            while (i < mission_objects.num && !mission_objects[i].valid)
+                i++;
+        }
+    }
+
+    // WBRE_EQUIV _ZN7Mission30fix_mission_objects_visibilityEv: GCC merges the meta_type 1/5 compares into one masked compare and hoists the entity pointer load above the m_197f0 test; identical logic and branches
+    void fix_mission_objects_visibility()
+    {
+        if (!rgl_config.edit_mode)
+            return;
+        if (edit_entity)
+        {
+            bool visible = false;
+            if (cur_game->m_197f0 == 0)
+                visible = cur_game->m_19634 != 0;
+            edit_entity->f_170 = visible;
+        }
+        int i = mission_objects.first();
+        while (i < mission_objects.num)
+        {
+            Mission_object &obj = mission_objects[i];
+            int meta_type = obj.meta_type;
+            if (meta_type == 0 || meta_type == 10)
+            {
+                if (!(mob_kinds[obj.sub_kind_no].flags_99 & 0x40))
+                    goto next;
+            }
+            else if (meta_type == 1)
+            {
+            }
+            else if (meta_type == 5)
+            {
+            }
+            else
+                goto next;
+            if (cur_game->m_19634 != 0)
+            {
+                if (cur_game->m_197f0 == 0)
+                    obj.entity->f_170 = 1;
+                else
+                    obj.entity->f_170 = 0;
+            }
+            else
+                obj.entity->f_170 = 0;
+        next:
             i++;
             while (i < mission_objects.num && !mission_objects[i].valid)
                 i++;

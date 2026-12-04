@@ -304,7 +304,8 @@ class Game
     int player_troop; // 0x074c
     char pad_750[0x774 - 0x750];
     int field_774; // 0x0774
-    char pad_778[0x818 - 0x778];
+    int field_778; // 0x0778
+    char pad_77c[0x818 - 0x77c];
     long conv_begin; // 0x0818
     long conv_end;   // 0x0820
     char pad_828[0x850 - 0x828];

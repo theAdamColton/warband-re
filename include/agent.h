@@ -153,16 +153,28 @@ struct rglBone
         *result = index;
     }
 
+    rglBone();
+
     char pad_0[0x40];
     rglMatrix_frame local; // 0x48
     rglMatrix_frame frame; // 0x88
-    char pad_c8[0x1f0 - 0xc8];
+    char pad_c8[0xf8 - 0xc8];
+    rglVec3 f_f8;                            // 0xf8 (1, 0, 0, 0)
+    rglVec3 f_108;                           // 0x108 (0, 0, 0, untouched w)
+    rglMat3 f_118;                           // 0x118 identity rotation
+    int f_148;                               // 0x148
+    int joint_limits[4];                     // 0x14c (-1000 sentinels)
+    void *f_160[2];                          // 0x160 (null)
+    rglVec3 f_170[2][2];                     // 0x170 (1, 0, 0, 0) axes
+    rglVec3 f_1b0[2][2];                     // 0x1b0 (1, 0, 0, 0) axes
     std::vector<rglMesh *> meshes_1f0;       // 0x1f0 meshes attached to the bone
     std::vector<rglMeta_mesh *> meta_meshes; // 0x208 meshes attached to the bone
     int parent;                              // 0x220 parent bone index, -1 for the root
     int num_children;                        // 0x224 number of child bones
     int *children;                           // 0x228 child bone indices
-    char pad_230[0x240 - 0x230];             // 0x230
+    void *f_230;                             // 0x230
+    float f_238;                             // 0x238 (1.0)
+    float f_23c;                             // 0x23c (1.0)
     hkpEntity *entity;                       // 0x240 physics body of the bone
 };
 

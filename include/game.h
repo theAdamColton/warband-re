@@ -6,6 +6,8 @@
 #define WBRE_GAME_H
 
 #include "../src/rgl/rgl_game_object.h"
+#include "../src/rgl/rgl_resource_manager.h"
+#include "../src/rgl/rgl_strategic_entity.h"
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_io.h"
 #include "../src/rgl/rgl_snprintf.h"
@@ -488,6 +490,28 @@ class Game
         if (troop.flags & 0x10)
             return 0;
         return troop.level * troop.level / 20 + 25;
+    }
+
+    // Attaches a new "map_legend" info mesh to a strategic entity.
+    // WBRE_EQUIV _ZN4Game13add_info_meshEP19rglStrategic_entity: same stores/branches/calls; GCC 5.4 spills the mesh pointer to the stack after the rglString call and reloads it for the field stores, and swaps which callee-saved register holds mesh vs entity (8 bytes longer)
+    void add_info_mesh(rglStrategic_entity *entity)
+    {
+        rglMesh *mesh = new rglMesh();
+        mesh->f_15c = 2;
+        mesh->material = rgl_rm.get_material(rglString("map_legend"));
+        mesh->render_flags = 1;
+        if (mesh->f_2c4 != 1)
+        {
+            mesh->f_2c4 = 1;
+            mesh->sorting_key_valid = false;
+        }
+        if (mesh->vertex_data_id != 1)
+        {
+            mesh->vertex_data_id = 1;
+            mesh->sorting_key_valid = false;
+        }
+        entity->meshes.push_back(mesh);
+        entity->compute_radius();
     }
 
     // Data members (public: script.cpp and the party methods reach them).

@@ -32,6 +32,9 @@
   "_ZN7Mission23calculate_region_countsEPf": [
     "0x8b35bd3ec3649eb3"
   ],
+  "_ZN7Mission44multiplayer_callback_write_missile_to_bufferEiR14Network_buffer": [
+    "0xc47b4f89f55f1752"
+  ],
   "_ZNK17rglComposite_body4copyEv": [
     "0xd1e6fa1edd6b1f94"
   ]

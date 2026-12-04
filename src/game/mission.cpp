@@ -78,7 +78,7 @@ template <class T> inline void rglStable_vector<T>::next(int &id)
         id++;
 }
 
-// WBRE_EQUIV _ZN7Mission44multiplayer_callback_write_missile_to_bufferEiR14Network_buffer: quantisation value and bit-count stack slots are swapped and the 0.5 rounding test is a branch instead of cmov; identical serialisation
+// WBRE_WIP _ZN7Mission44multiplayer_callback_write_missile_to_bufferEiR14Network_buffer: quantisation value and bit-count stack slots are swapped and the 0.5 rounding test is a branch instead of cmov; identical serialisation [demoted seed=0xc47b4f89f55f1752: run #59 (m4:0x42c9ef10=-1): call #3 differs: target=_Z33append_bits_from_uint32_to_bufferPjRiRKjS2_((4692750811720056832]
 void Mission::multiplayer_callback_write_missile_to_buffer(int missile_no, Network_buffer &buffer)
 {
     Missile &missile = missiles[(unsigned)missile_no];

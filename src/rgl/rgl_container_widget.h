@@ -66,7 +66,12 @@ class rglContainer_widget : public rglWidget_base
         child->parent = this;
         update_child(child);
     }
-    virtual void insert_child(rglWidget_base *child, const int &index);
+    virtual void insert_child(rglWidget_base *child, const int &index)
+    {
+        m_children.insert(m_children.begin() + index, child);
+        child->parent = this;
+        update_child(child);
+    }
     virtual void remove_child(rglWidget_base *child, const bool &flag);
     virtual bool is_over_widget(const rglWidget_base *child, const rglVec2 &pos);
 

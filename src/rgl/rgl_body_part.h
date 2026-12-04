@@ -50,7 +50,7 @@ class rglBody_part
     {
         return "";
     }
-    virtual void vf2() {}
+    virtual void read(rglIO_Stream &stream) {}
     virtual void write(rglIO_Stream &stream) const {}
     virtual rglBody_part *copy() const
     {

@@ -14,6 +14,7 @@
 class rglQuad : public rglBody_part
 {
   public:
+    rglQuad() : vertex_count(0), field_124(-1) {}
     virtual ~rglQuad() {}
     virtual int body_type() const
     {

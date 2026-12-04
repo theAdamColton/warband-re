@@ -10,6 +10,7 @@
 class rglSphere : public rglBody_part
 {
   public:
+    rglSphere() {}
     // WBRE_EQUIV _ZN9rglSphereC2E7rglVec3RKf: see C1
     // WBRE_EQUIV _ZN9rglSphereC1E7rglVec3RKf: the original packs the box corners through integer registers and stores them as qwords
     rglSphere(rglVec3 center, const float &radius)

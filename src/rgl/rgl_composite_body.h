@@ -36,6 +36,7 @@ class rglComposite_body : public rglBody_part
     {
         return "composite_body";
     }
+    virtual void read(rglIO_Stream &stream);
     // WBRE_WIP _ZNK17rglComposite_body4copyEv: identical instructions; GCC schedule/register allocation (r13/r14 swap, loop increment placement) differs [demoted seed=0xd1e6fa1edd6b1f94: run #8 (rand): stop mismatch: target=noreturn:_Unwind_Resume vs ours=fault_fetch:0xcafe0000]
     // WBRE_EQUIV _ZNK17rglComposite_body5writeER12rglIO_Stream: target speculatively devirtualizes stream<<int for text_stream (vtable[6] guard + inline sprintf path); our GCC emits a plain virtual call
     virtual void write(rglIO_Stream &stream) const

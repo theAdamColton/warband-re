@@ -91,6 +91,7 @@ class rglResource_manager
     rglMesh *search_mesh(rglString const &name);
     rglMesh *get_mesh(rglString const &name);
     std::vector<rglMesh *> get_mesh_and_lods_with_name(rglString const &name);
+    std::vector<rglMesh *> get_meshes_with_base_name(rglString const &name);
 
     rglMaterial *get_default_material()
     {
@@ -126,6 +127,7 @@ class rglResource_manager
     rglShader *get_working_shader(rglString const &name);
     rglShader *get_shader(rglString const &name, bool warn);
     rglTexture *get_texture(rglString const &name, bool warn);
+    rglTexture *get_dynamic_image_texture(rglString const &name, rglString const &image_name, int flags);
 
   private:
     void update_material_shaders();
@@ -133,8 +135,11 @@ class rglResource_manager
     void register_resource(rglResource *resource, rglString const &name, int const &index);
     rglTexture *get_free_render_target_texture(int w, int h, _D3DFORMAT fmt, int a, int b,
                                                _D3DMULTISAMPLE_TYPE ms);
+    rglMaterial *get_free_render_target_material(int w, int h, _D3DFORMAT fmt, int x);
 
-    char pad_0[0x10];                                   // 0x00
+    char pad_0[0x04];                                   // 0x00
+    int m_rt_material_index;                            // 0x04 render target material counter
+    char pad_4[0x10 - 0x08];                            // 0x08
     std::vector<rglString> m_at_0x10;                   // 0x10 (24 bytes, ends 0x28)
     std::vector<rglMeta_mesh *> m_meta_meshes;          // 0x28 (24 bytes, ends 0x40)
     std::vector<rglMesh *> m_at_0x40;                   // 0x40 (24 bytes, ends 0x58)

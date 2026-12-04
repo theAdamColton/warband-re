@@ -48,7 +48,8 @@ class rglTexture : public rglResource
 
   private:
     unsigned char m_loaded;       // 0xac
-    char pad2_[0x07];             // 0xad
+    char pad2_[0x03];             // 0xad
+    int m_at_0xb0;                // 0xb0
     unsigned int m_level;         // 0xb4
     unsigned int m_flags;         // 0xb8
     int m_num_handles;            // 0xbc
@@ -62,13 +63,15 @@ class rglTexture : public rglResource
     unsigned int m_depth_stencil; // 0xe0
     unsigned int m_surface;       // 0xe4
     unsigned int m_cube;          // 0xe8
-    char pad4_[0x08];             // 0xec
+    int m_at_0xec;                // 0xec
+    char m_at_0xf0;               // 0xf0
     unsigned int m_type;          // 0xf4
     unsigned int m_cur_handle;    // 0xf8
     char pad5_[0x04];             // 0xfc
     unsigned long m_0x100;        // 0x100
     unsigned int m_at_0x108;      // 0x108 depth/stencil renderbuffer
     int m_0x10c;                  // 0x10c
+    int m_at_0x110;               // 0x110
 };
 
 #endif

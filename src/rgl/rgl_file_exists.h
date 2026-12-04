@@ -10,7 +10,7 @@
 #include <cstdio>
 #include <sys/stat.h>
 
-extern "C" _IO_FILE *fcaseopen(const char *name, const char *mode);
+_IO_FILE *fcaseopen(const char *name, const char *mode);
 
 inline bool rgl_file_exists(const char *name, bool check_stat)
 {

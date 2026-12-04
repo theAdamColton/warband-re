@@ -19,7 +19,7 @@
 #include "rgl_string.h"
 
 void rgl_error(const char *fmt, ...);
-extern "C" _IO_FILE *fcaseopen(const char *name, const char *mode);
+_IO_FILE *fcaseopen(const char *name, const char *mode);
 unsigned int rgl_file_size(struct _IO_FILE *file);
 
 class rglStream_manip; // manipulator tag, ignored by the stream operators

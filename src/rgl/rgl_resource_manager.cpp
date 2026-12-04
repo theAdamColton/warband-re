@@ -541,6 +541,72 @@ std::vector<rglMesh *> rglResource_manager::get_mesh_and_lods_with_name(rglStrin
     return result;
 }
 
+// WBRE_EQUIV _ZN19rglResource_manager25get_meshes_with_base_nameERK9rglString: register allocation differs (target keeps the return vector in r15 and c0/c1 in stack slots, ours uses r14b/r15b/rbp); branch structure, order and semantics identical
+std::vector<rglMesh *> rglResource_manager::get_meshes_with_base_name(rglString const &name)
+{
+    std::vector<rglMesh *> result;
+    rglString key(name);
+    if (module_ini_options.m_at_0x240)
+        key.convert_to_lowercase();
+    rglString suffix;
+    int length = key.length;
+    if (length < 2)
+    {
+        rgl_warning("Incorrect base name: %s", key.char_p());
+        return result;
+    }
+    char c0 = key[0];
+    char c1 = key[1];
+    int index = get_first_mesh_index_in_order(c0);
+    if ((size_t)index >= m_at_0x58.size())
+        return result;
+    bool found = false;
+    for (; (size_t)index < m_at_0x58.size(); ++index)
+    {
+        rglMesh *mesh = static_cast<rglMesh *>(m_at_0x58[index]);
+        if (mesh->m_name[0] != c0)
+            return result;
+        if (mesh->m_name[1] != c1)
+        {
+            if (found)
+                return result;
+            continue;
+        }
+        if (!mesh->m_name.begins_with(key))
+        {
+            if (found)
+                return result;
+            continue;
+        }
+        if (mesh->m_name.length == length || length + 4 >= mesh->m_name.length)
+        {
+            result.push_back(std::move(mesh));
+            found = true;
+            continue;
+        }
+        if (mesh->m_name[length + 1] != 'l' && mesh->m_name[length + 1] != 'L')
+        {
+            result.push_back(std::move(mesh));
+            found = true;
+            continue;
+        }
+        if (mesh->m_name[length + 2] != 'o' && mesh->m_name[length + 2] != 'O')
+        {
+            result.push_back(std::move(mesh));
+            found = true;
+            continue;
+        }
+        if (mesh->m_name[length + 3] != 'd' && mesh->m_name[length + 3] != 'D')
+        {
+            result.push_back(std::move(mesh));
+            found = true;
+            continue;
+        }
+        found = true;
+    }
+    return result;
+}
+
 rglMesh *rglResource_manager::get_mesh(rglString const &name)
 {
     rglMesh *mesh = search_mesh(name);
@@ -681,6 +747,104 @@ void *rglResource_manager::get_body(rglString const &name)
 void *rglResource_manager::get_skeleton_anim(rglString const &name)
 {
     return 0;
+}
+
+// WBRE_EQUIV _ZN19rglResource_manager25get_dynamic_image_textureERK9rglStringS2_i: body identical; only the vector loop comparison operand order and the compiler-generated EH landing-pad block order (delete[] vs rglString dtor) differ
+rglTexture *rglResource_manager::get_dynamic_image_texture(rglString const &name, rglString const &image_name,
+                                                           int flags)
+{
+    rglString full(image_name);
+    full.append(name);
+    rglTexture *texture;
+    _IO_FILE *file = fcaseopen(full.char_p(), "r");
+    if (!file)
+        texture = rgl_rm.get_texture(name, true);
+    else
+    {
+        fclose(file);
+        for (auto it = m_rt_textures.begin(); it != m_rt_textures.end(); ++it)
+        {
+            if ((*it)->m_name.same_as(full))
+                return *it;
+        }
+        directx_buffer_cs.leave(true);
+        directx_cs.enter(true);
+        directx_buffer_cs.enter(true);
+        rglTexture *tex = new rglTexture[1];
+        tex->m_loaded = 0;
+        tex->m_at_0xb0 = -1;
+        tex->m_level = 0;
+        tex->m_handles = 0;
+        tex->m_depth_stencil = 0xffffffff;
+        tex->m_surface = 0xffffffff;
+        tex->m_cube = 0xffffffff;
+        tex->m_num_handles = 0;
+        tex->m_at_0xc0 = 0x80;
+        tex->m_at_0xc4 = 0x80;
+        tex->m_at_0xd0 = 0;
+        tex->m_at_0xcc = 0;
+        tex->m_0x10c = 0;
+        tex->m_at_0x110 = -1;
+        tex->m_at_0xc8 = 0;
+        tex->m_at_0xd4 = 0;
+        tex->m_type = 0;
+        tex->m_cur_handle = 0;
+        tex->m_0x100 = 0;
+        tex->m_at_0xec = 0;
+        tex->m_flags = 0;
+        tex->m_at_0xf0 = 0;
+        m_special_chunks.push_back(tex);
+        tex->m_name = full;
+        tex->m_flags = flags;
+        {
+            rglString empty("");
+            tex->init_Imp(2, empty);
+        }
+        int flag = 0;
+        register_resource(tex, image_name, flag);
+        directx_cs.leave(true);
+        texture = tex;
+    }
+    return texture;
+}
+
+// WBRE_EQUIV _ZN19rglResource_manager31get_free_render_target_materialEii10_D3DFORMATi: identical test order and create path; only register allocation (target keeps this in rbp/begin in rbx, ours in rbx/r12 with a rotated loop) and the fmt spill differ
+rglMaterial *rglResource_manager::get_free_render_target_material(int w, int h, _D3DFORMAT fmt, int x)
+{
+    rglMaterial *result = 0;
+    std::vector<rglMaterial *>::iterator it = m_at_0x4c0.begin();
+    while (!result && it != m_at_0x4c0.end())
+    {
+        rglMaterial *m = *it;
+        rglTexture *tex = m->textures[0];
+        if (tex && tex->m_level == 1 && tex->m_at_0xc8 == x && m->f_a0 == 0 && tex->m_at_0xc0 == w &&
+            tex->m_at_0xc4 == h && tex->m_at_0xcc == fmt)
+        {
+            if (tex->m_loaded)
+            {
+                tex->restore();
+                m = *it;
+            }
+            m->f_a0 = 1;
+            result = m;
+        }
+        ++it;
+    }
+    if (result)
+        return result;
+    rglMaterial *m = new rglMaterial[1];
+    m->m_name = "";
+    m->m_at_0xb8 = "shadow_shader";
+    m->textures[0] = rgl_rm.get_free_render_target_texture(w, h, fmt, 1, x, (_D3DMULTISAMPLE_TYPE)0);
+    m->textures[0]->m_flags |= 0x20000000;
+    m_special_chunks.push_back(m);
+    m->index = m_rt_material_index;
+    m->f_a4 = -1;
+    int next = m_rt_material_index + 1;
+    m_rt_material_index = next > 1000 ? 1 : next;
+    m_at_0x4c0.push_back(m);
+    m->f_a0 = 1;
+    return m;
 }
 
 void rglResource_manager::update_material_shaders()

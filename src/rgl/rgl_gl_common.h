@@ -88,7 +88,7 @@ extern "C"
 }
 
 // Case-insensitive fopen (engine wrapper).
-extern "C" _IO_FILE *fcaseopen(const char *name, const char *mode);
+_IO_FILE *fcaseopen(const char *name, const char *mode);
 
 // Engine diagnostics.
 void rgl_warning(const char *fmt, ...);

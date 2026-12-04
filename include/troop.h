@@ -24,6 +24,56 @@ class Troop
 
     const rglString *get_plural_name() const;
 
+    // WBRE_EQUIV _ZNK5Troop32can_put_item_into_equipment_slotERK4ItemRKi: target calls Item::get_difficulty out of line, but in the standalone header TU GCC 5.4 inlines it; properties is also kept as a qword rather than reloaded as a byte
+    bool can_put_item_into_equipment_slot(const Item &item, const int &slot) const
+    {
+        const Item_kind &kind = item_kinds[item.item_id];
+        unsigned char type = kind.properties;
+        if (flags & 0x10)
+        {
+            int attr;
+            int skill;
+            item_kinds[item.item_id].get_relevant_char_property(attr, skill);
+            int level;
+            if (attr >= 0)
+                level = (&strength)[attr];
+            else if (skill >= 0)
+            {
+                level = get_skill_level(skill);
+                if (skills[skill].max_level < level)
+                    level = skills[skill].max_level;
+            }
+            else
+                level = 0;
+            if (level < item.get_difficulty())
+                return false;
+        }
+        if ((unsigned)slot < 4)
+        {
+            if ((unsigned char)(type - 5) <= 2 || type == 0x12)
+                return true;
+            if (type <= 0x11 && ((0x3071cULL >> type) & 1))
+                return true;
+            return false;
+        }
+        switch (slot)
+        {
+        case 4:
+            return type == 0xc;
+        case 5:
+            return type == 0xd;
+        case 6:
+            return type == 0xe;
+        case 7:
+            return type == 0xf;
+        case 8:
+            return type == 1;
+        case 9:
+            return type == 1 || (type == 0xb && ((kind.properties >> 19) & 1));
+        }
+        return false;
+    }
+
     // WBRE_EQUIV _ZNK5Troop9can_equipERK4Item: only register allocation differs (this/item in rbp/rbx and level/required in edx/ecx are swapped); identical code otherwise
     bool can_equip(const Item &item) const
     {
@@ -142,7 +192,8 @@ class Troop
     rglString f_a0;
     rglString f_138;
     rglString f_1d0;
-    char pad_268[0x290 - 0x268];
+    unsigned long long flags; // 0x268 (0x10: hero)
+    char pad_270[0x290 - 0x270];
     int strength;                 // 0x290
     int agility;                  // 0x294
     int f_298;                    // 0x298

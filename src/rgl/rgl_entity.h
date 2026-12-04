@@ -103,11 +103,19 @@ class rglMaterial : public rglResource
         return 3;
     }
 
+    virtual void read(rglIO_Stream &stream);
+    virtual void write(rglIO_Stream &stream);
+
     int index;          // 0x0ac
     unsigned int flags; // 0x0b0 bit 16: no sorting; bits 8..10: blend mode; bits 24..27: render order - 8
     char pad_b4[0xb8 - 0xb4];
-    rglString m_at_0xb8; // 0xb8
-    char pad_150[0x168 - 0x150];
+    rglString m_at_0xb8;     // 0xb8
+    float f_150;             // 0x150
+    float f_154;             // 0x154
+    float f_158;             // 0x158
+    char pad_15c[4];         // 0x15c
+    float f_160;             // 0x160
+    char pad_164[4];         // 0x164
     rglShader *shader;       // 0x168
     rglTexture *textures[5]; // 0x170 (null: unused slot)
     char pad_198[0x1a0 - 0x198];

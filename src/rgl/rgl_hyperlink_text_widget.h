@@ -3,8 +3,12 @@
 #ifndef WBRE_RGL_HYPERLINK_TEXT_WIDGET_H
 #define WBRE_RGL_HYPERLINK_TEXT_WIDGET_H
 
+#include <vector>
+
 #include "../../include/rgl_math.h"
 #include "../../include/rgl_window_manager.h"
+#include "rgl_check_box_widget.h"
+#include "rgl_resource_manager.h"
 #include "rgl_widget.h"
 
 class rglHyperlink_text_widget : public rglWidget_base
@@ -85,6 +89,46 @@ class rglHyperlink_text_widget : public rglWidget_base
         }
         if (rglWidget_base::handle_event(e))
             result = true;
+        return result;
+    }
+
+    virtual rglVec2 update_text()
+    {
+        if (!meshes[6])
+        {
+            rglMesh *mesh = new rglMesh();
+            mesh->material = rgl_rm.get_ui_font_material();
+            typedef void (*set_mesh_fn)(rglWidget_base *, rglWidget_mesh_kind, rglMesh *);
+            void **vtable = *reinterpret_cast<void ***>(this);
+            set_mesh_fn set_mesh = reinterpret_cast<set_mesh_fn>(vtable[0x120 / sizeof(void *)]);
+            set_mesh(this, (rglWidget_mesh_kind)6, mesh);
+        }
+        rglVec2 result;
+        if (m_font)
+        {
+            meshes[6]->clear();
+            result =
+                m_font->add_hypertext(text, text_position.y, text_size, *meshes[6], 0xff000000, 0xff0000ff,
+                                      0xffff0000, text_position.x, layout_size.x, (unsigned int)f_2dc, m_390,
+                                      *reinterpret_cast<std::vector<rglVec3> *>(&m_318),
+                                      *reinterpret_cast<std::vector<rglVec3> *>(&m_330),
+                                      *reinterpret_cast<std::vector<int> *>(&m_378),
+                                      *reinterpret_cast<std::vector<rglHyperlink_value_types> *>(&m_348),
+                                      *reinterpret_cast<std::vector<int> *>(&m_360));
+        }
+        else
+        {
+            meshes[6]->clear();
+            result = rgl_default_font->add_hypertext(
+                text, text_position.y, text_size, *meshes[6], 0xff000000, 0xff0000ff, 0xffff0000,
+                text_position.x, layout_size.x, (unsigned int)f_2dc, m_390,
+                *reinterpret_cast<std::vector<rglVec3> *>(&m_318),
+                *reinterpret_cast<std::vector<rglVec3> *>(&m_330),
+                *reinterpret_cast<std::vector<int> *>(&m_378),
+                *reinterpret_cast<std::vector<rglHyperlink_value_types> *>(&m_348),
+                *reinterpret_cast<std::vector<int> *>(&m_360));
+        }
+        set_text_color(0xffffffff);
         return result;
     }
 

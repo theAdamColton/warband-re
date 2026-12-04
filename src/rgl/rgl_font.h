@@ -3,10 +3,20 @@
 #ifndef WBRE_RGL_FONT_H
 #define WBRE_RGL_FONT_H
 
+#include <vector>
+
+#include "../../include/rgl_math.h"
 #include "rgl_string.h"
 #include "rgl_vec.h"
 
 class rglMesh;
+
+// Value kinds attached to hyperlink runs (only the type name matters for
+// rglFont::add_hypertext's signature).
+enum rglHyperlink_value_types
+{
+    RGL_HYPERLINK_VALUE_NONE = 0
+};
 
 // One character's metrics. 0x1c bytes: two corner pairs and three floats.
 struct rglFontGlyph
@@ -32,6 +42,13 @@ class rglFont
     void add_text(const rglString &text, const float &x, const float &size, rglMesh *mesh,
                   const unsigned int &color, const rglVec2 &pos, const rglVec2 &layout, unsigned int flags,
                   const float &opacity);
+
+    rglVec2 add_hypertext(const rglString &text, const float &y, const rglVec2 &size, rglMesh &mesh,
+                          const unsigned int &color_a, const unsigned int &color_b,
+                          const unsigned int &color_c, const float &text_x, const float &layout_x,
+                          unsigned int align, int link, std::vector<rglVec3> &vertices,
+                          std::vector<rglVec3> &corners, std::vector<int> &link_ids,
+                          std::vector<rglHyperlink_value_types> &value_types, std::vector<int> &extra);
 
     // Width in pixels of the text in [start, end), skipping tags and handling
     // <img=...> items.

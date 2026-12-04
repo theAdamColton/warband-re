@@ -71,6 +71,7 @@ class rglConfig
 {
   public:
     bool use_ondemand_textures() const;
+    void read(_IO_FILE *f);
     void write(_IO_FILE *f);
 
     char pad_0[0x14];
@@ -94,7 +95,12 @@ class rglConfig
     int m_0xd0; // 0xd0
     char pad_d4[0xe8 - 0xd4];
     int m_at_0xe8; // 0xe8
-    char pad_ec[0x150 - 0xec];
+    char pad_ec[0xf4 - 0xec];
+    int m_at_0xf4; // 0xf4
+    int m_at_0xf8; // 0xf8
+    char pad_fc[0x128 - 0xfc];
+    int m_at_0x128; // 0x128
+    char pad_12c[0x150 - 0x12c];
     int m_0x150; // 0x150
 };
 

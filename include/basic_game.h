@@ -79,6 +79,7 @@ class Basic_game
     bool is_valid_username(const rglString &name);
     bool is_valid_password(const rglString &name);
     FILE *open_personal_common_file(char *a, char *b);
+    FILE *_open_local_application_file(char *a, char *b);
 };
 
 extern Basic_game basic_game;

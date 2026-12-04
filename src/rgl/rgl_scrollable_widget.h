@@ -18,6 +18,10 @@ class rglTable_row : public rglContainer_widget
   public:
     virtual ~rglTable_row() {}
     void set_selected(bool const &selected);
+    void set_alternating_style(bool const &alternating);
+
+    char pad_3cc[0x3d0 - 0x3cc];
+    bool f_3d0; // 0x3d0
 };
 
 class rglScrollable_widget : public rglContainer_widget

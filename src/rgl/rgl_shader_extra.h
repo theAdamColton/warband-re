@@ -9,6 +9,16 @@
 
 class rglOpenGL_effect;
 
+void rgl_warning(const char *fmt, ...);
+
+inline void rglShader_stage::read(rglIO_Stream &stream)
+{
+    stream >> f_0;
+    stream >> f_4;
+    stream >> f_8;
+    stream >> f_c;
+}
+
 class rglSkeleton_model : public rglResource
 {
   public:
@@ -58,6 +68,34 @@ class rglHLSLTechnique : public rglResource
     int m_alpha_test_shadow;   // 0xc8
     char pad_cc[0x684 - 0xcc]; // arrays etc
 };
+
+inline void rglShader::read(rglIO_Stream &stream)
+{
+    rglString tmp;
+    stream >> m_name;
+    stream >> f_ac;
+    stream >> f_b4;
+    stream >> f_288;
+    stream >> f_b8;
+    if (f_370 > 3)
+        rgl_error("Number of elternatives exceeds %d for material %s.", 3, m_name.char_p());
+    for (int i = 0; i < f_b8; i++)
+        stream >> m_uniform_names[i];
+    stream >> f_370;
+    if (f_370 > 4)
+        rgl_error("Number of stages exceeds %d for material %s.", 4, m_name.char_p());
+    for (int i = 0; i < f_370; i++)
+        m_stages[i].read(stream);
+    if (f_ac & 0x2000)
+    {
+        if (f_ac & 0x80000000)
+        {
+            rgl_warning("Only non-skinned HLSL shaders could have rgl_shf_uses_instancing flag, it will be "
+                        "ignored!");
+            f_ac &= ~0x2000;
+        }
+    }
+}
 
 inline void rglShader::write(rglIO_Stream &stream)
 {

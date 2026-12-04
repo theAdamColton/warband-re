@@ -63,6 +63,8 @@ struct rglMesh_deform
 
 struct rglShader_stage
 {
+    void read(rglIO_Stream &stream);
+
     int f_0;
     unsigned int f_4;
     unsigned int f_8;

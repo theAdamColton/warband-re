@@ -1,10 +1,15 @@
 // Reconstructed rglOpenGL_effect diagnostic methods.
 
 #include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <iterator>
 #include <new>
+#include <string>
 
 #include "rgl_opengl_effect.h"
 #include "rgl_graphics_context.h"
+#include "rgl_gl_common.h"
 
 rglOpenGL_effect::rglOpenGL_effect(rglOpenGL_effect_type type)
 {
@@ -48,6 +53,25 @@ void rglOpenGL_effect::check_for_linking_errors(const char *vs_name, const char 
         }
         rgl_gc.delete_program(program);
     }
+}
+
+char *rglOpenGL_effect::load_glsl_from_file(const char *filename)
+{
+    char *data;
+    std::ifstream file(filename);
+    if (!file)
+    {
+        rgl_warning("Could not open file: %s\n", filename);
+        data = NULL;
+    }
+    else
+    {
+        std::string contents((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        data = new char[contents.size() + 1];
+        strcpy(data, contents.c_str());
+        file.close();
+    }
+    return data;
 }
 
 void rglOpenGL_effect::dump_glsl_to_file(const char *name, const char *data)

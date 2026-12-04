@@ -31,6 +31,7 @@ class rglOpenGL_effect
     void check_for_compile_errors(const char *name, unsigned int shader);
     void check_for_linking_errors(const char *vs_name, const char *fs_name, unsigned int program);
     void dump_glsl_to_file(const char *name, const char *data);
+    char *load_glsl_from_file(const char *filename);
     void Release();
     ~rglOpenGL_effect();
 

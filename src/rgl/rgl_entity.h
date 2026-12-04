@@ -394,6 +394,7 @@ class rglEntity
     virtual void change_frame_and_scale(rglMatrix_frame const &frame, const rglVec3 &scale);
 
     bool has_animated_texture() const;
+    void remove_meta_mesh(rglMeta_mesh *mesh);
 
     rglScene *m_scene; // 0x008
     int m_index;       // 0x010 within the scene

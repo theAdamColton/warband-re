@@ -45,6 +45,30 @@ class Terrain_flora_slot
     char pad_98[0xc0 - 0x98];
 };
 
+// One entry of the global flora-kind table; 0xb8 bytes.
+struct Flora_kind
+{
+    rglString name; // 0x000
+    union
+    {
+        unsigned long long flags; // 0x098
+        struct
+        {
+            unsigned char flag_98; // 0x098
+            unsigned char flag_99; // 0x099
+            unsigned char flag_9a; // 0x09a
+            unsigned char flag_9b; // 0x09b
+            char pad_9c[0xa0 - 0x9c];
+        };
+    };
+    int m_a0;                 // 0x0a0
+    char pad_a4[0xb0 - 0xa4]; // 0x0a4
+    void *m_b0;               // 0x0b0
+};
+
+extern Flora_kind *flora_kinds;
+extern int num_flora_kinds;
+
 class Terrain_generator
 {
   public:
@@ -53,6 +77,52 @@ class Terrain_generator
     // buffers, then the flora slots from 0xb58 down to 0x18.
     inline ~Terrain_generator() {}
 
+    // WBRE_EQUIV _ZN17Terrain_generator15get_fauna_matchERKiS1_S1_: GCC lays out the
+    // category==2/3 blocks and the first fauna test differently (target outlines the
+    // category==3 block and duplicates the fauna==2 test there)
+    float get_fauna_match(const int &flora_kind, const int &fauna_kind, const int &category)
+    {
+        const Flora_kind &kind = flora_kinds[flora_kind];
+        if (category == 0)
+        {
+            if (!(kind.flag_9a & 0x40))
+                return 0.0f;
+        }
+        else if (category == 1)
+        {
+            if (kind.flags & 0x480000)
+                return 0.0f;
+        }
+        else if (category == 2)
+        {
+            if (!(kind.flag_9a & 0x08))
+                return 0.0f;
+        }
+        else if (category == 3)
+        {
+            if (!(kind.flag_9b & 0x02))
+                return 0.0f;
+        }
+        if (fauna_kind == 2 && !(kind.flag_98 & 0x08))
+            return 0.0f;
+        if (fauna_kind == 10 && !(kind.flag_99 & 0x08))
+            return 0.0f;
+        if (fauna_kind == 4 && !(kind.flag_98 & 0x10))
+            return 0.0f;
+        if (fauna_kind == 12 && !(kind.flag_99 & 0x10))
+            return 0.0f;
+        if (fauna_kind == 5 && !(kind.flag_98 & 0x20))
+            return 0.0f;
+        if (fauna_kind == 13 && !(kind.flag_99 & 0x20))
+            return 0.0f;
+        if (fauna_kind == 3 && !(kind.flag_98 & 0x04))
+            return 0.0f;
+        if (fauna_kind == 11 && !(kind.flag_99 & 0x04))
+            return 0.0f;
+        if ((fauna_kind & 7) == 7 && !(kind.flag_98 & 0x04))
+            return 0.0f;
+        return 1.0f;
+    }
     char pad_0[0x18];                     // 0x00000
     Terrain_flora_slot m_18[15];          // 0x00018 flora name slots, ends 0xb58
     char pad_b58[0xf921b8 - 0xb58];       // 0x00b58

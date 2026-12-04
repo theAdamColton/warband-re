@@ -7,19 +7,65 @@
 #include "rgl_string.h"
 #include "rgl_render_context.h"
 #include "rgl_graphics_context.h"
+#include "rgl_texture.h"
 
 #include <vector>
 
-class rglTexture;
 class rglMesh;
 
 struct rglRender_postFX_Node
 {
     rglTexture *m_texture; // 0x00
-    char pad_8[8];
-    rglString m_name; // 0x10
-    char pad_a8[0xc0 - 0xa8];
+    int m_width;           // 0x08
+    int m_height;          // 0x0c
+    rglString m_name;      // 0x10
+    int m_at_0xa8;         // 0xa8
+    char pad_ac[0xc0 - 0xac];
     int m_at_0xc0; // 0xc0 reference count / frame counter
+    int m_at_0xc4; // 0xc4
+
+    char create(rglString const &name, int w, int h, _D3DFORMAT fmt, bool b, rglTexture *texture)
+    {
+        m_name = name;
+        m_at_0xa8 = 0;
+        if (m_texture)
+        {
+            rgl_rm.return_render_target_texture(m_texture);
+            m_texture = 0;
+        }
+        m_at_0xc4 = 0;
+        m_width = w;
+        m_height = h;
+        if (fmt != _D3DFMT_none)
+        {
+            rglTexture *rt = rgl_rm.get_free_render_target_texture(w, h, fmt, 1, b, D3DMULTISAMPLE_NONE);
+            m_texture = rt;
+            if (rt == 0)
+            {
+                rgl_error("cannot get postFX render target w:%d h:%d", w, h);
+                return 0;
+            }
+            rt->m_flags = 0x300000;
+            if (!rt->m_loaded)
+            {
+                rt->restore_Imp();
+                return m_texture ? (char)m_texture->m_loaded : 1;
+            }
+            return (char)rt->m_loaded;
+        }
+        if (texture)
+        {
+            char loaded = texture->m_loaded;
+            m_texture = texture;
+            return loaded;
+        }
+        if (m_texture)
+        {
+            rgl_rm.return_render_target_texture(m_texture);
+            m_texture = 0;
+        }
+        return 1;
+    }
 
     ~rglRender_postFX_Node()
     {

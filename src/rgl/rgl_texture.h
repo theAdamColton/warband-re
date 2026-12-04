@@ -12,6 +12,7 @@ class rglTexture : public rglResource
 {
     friend class rglResource_manager;
     friend class rglRenderer;
+    friend struct rglRender_postFX_Node;
 
   public:
     virtual ~rglTexture()

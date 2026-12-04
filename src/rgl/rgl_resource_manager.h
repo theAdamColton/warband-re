@@ -21,6 +21,7 @@ class rglIO_text_stream;
 class rglOpenGL_effect;
 class rglSkeleton_model;
 class rglShader;
+struct rglRender_postFX_Node;
 
 enum rglResource_type
 {
@@ -34,6 +35,8 @@ enum rglResource_type
 
 class rglResource_manager
 {
+    friend struct rglRender_postFX_Node;
+
   public:
     ~rglResource_manager();
     void add_full_loaded_texture(rglTexture *texture);

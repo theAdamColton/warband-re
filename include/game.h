@@ -733,7 +733,7 @@ class Game
     }
 
     // Attaches a new "map_legend" info mesh to a strategic entity.
-    // WBRE_EQUIV _ZN4Game13add_info_meshEP19rglStrategic_entity: same stores/branches/calls; GCC 5.4 spills the mesh pointer to the stack after the rglString call and reloads it for the field stores, and swaps which callee-saved register holds mesh vs entity (8 bytes longer)
+    // WBRE_WIP _ZN4Game13add_info_meshEP19rglStrategic_entity: same stores/branches/calls; GCC 5.4 spills the mesh pointer to the stack after the rglString call and reloads it for the field stores, and swaps which callee-saved register holds mesh vs entity (8 bytes longer) [demoted seed=0x132d06b4ccbcfcc1: insufficient coverage: only 1/16 target blocks executed]
     void add_info_mesh(rglStrategic_entity *entity)
     {
         rglMesh *mesh = new rglMesh();

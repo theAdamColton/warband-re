@@ -41,6 +41,9 @@
   "_ZN29rglVertical_scrollable_widget45update_board_size_and_position_using_childrenEv": [
     "0x57948b9e41d09605"
   ],
+  "_ZN4Game13add_info_meshEP19rglStrategic_entity": [
+    "0x132d06b4ccbcfcc1"
+  ],
   "_ZN5Agent12select_agentEjf": [
     "0x8f3c553f212855a"
   ],
@@ -73,6 +76,9 @@
   ],
   "_ZN7Mission44multiplayer_callback_write_missile_to_bufferEiR14Network_buffer": [
     "0xc47b4f89f55f1752"
+  ],
+  "_ZN7rglMesh22recompute_bounding_boxEv": [
+    "0x14c25f5a29d57fb"
   ],
   "_ZNK14Network_player27get_value_of_original_itemsEv": [
     "0xec308dc7623c934"

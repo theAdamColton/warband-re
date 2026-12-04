@@ -76,6 +76,66 @@ class Troop
             health = (float)max_health;
     }
 
+    // WBRE_EQUIV _ZN5Troop21raise_attribute_levelEii: register allocation and block layout differ; same clamping and health logic
+    void raise_attribute_level(int attribute, int amount)
+    {
+        int sign = 1;
+        if (amount < 0)
+        {
+            amount = -amount;
+            sign = -1;
+        }
+        if ((unsigned int)attribute > 3)
+            return;
+        if (amount == 0)
+            return;
+
+        int *attribute_ptr = &strength + attribute;
+        for (int i = 0; i != amount; i++)
+        {
+            int value = *attribute_ptr;
+            int next = value + sign;
+            if ((unsigned int)next >= 0x40)
+                continue;
+
+            if (attribute == 2)
+            {
+                f_2dc += sign;
+            }
+            else if (attribute == 0)
+            {
+                if (sign == 1)
+                    health += 1.0f;
+                else if (sign == -1)
+                    health -= 1.0f;
+            }
+            else
+            {
+                if (next > 100)
+                    next = 100;
+                if (next < 0)
+                    next = 0;
+                *attribute_ptr = next;
+                if (value < next && attribute == 1)
+                    health += 0.0f;
+            }
+
+            if (attribute == 2 || attribute == 0)
+            {
+                if (next > 100)
+                    next = 100;
+                if (next < 0)
+                    next = 0;
+                *attribute_ptr = next;
+            }
+
+            int max_health = strength + 0x23;
+            max_health += troop_min(get_skill_level(0x24), skills[0x24].max_level) * 2;
+            if (health > (float)max_health)
+                health = (float)max_health;
+        }
+    }
+
   private:
     char pad_0[8];
     rglString f_08;

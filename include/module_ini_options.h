@@ -11,8 +11,13 @@ class Module_ini_options
   public:
     ~Module_ini_options() {}
 
+    void reset_to_default();
+
     rglString m_0;
-    char pad_98[0x1b8 - 0x98];   // 0x98
+    int m_98;                    // 0x98 set once compatible module resources loaded
+    char pad_9c[0x124 - 0x9c];   // 0x9c
+    int m_124;                   // 0x124 number of entries in the ini file
+    char pad_128[0x1b8 - 0x128]; // 0x128
     int m_1b8;                   // 0x1b8 enables multiplayer sound events
     char pad_1bc[0x24c - 0x1bc]; // 0x1bc
     int m_24c;                   // 0x24c

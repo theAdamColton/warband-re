@@ -71,6 +71,45 @@ void finish_directx_calls_Imp()
     directx_thread_step(&done);
 }
 
+// --- finish_directx_calls / initialize_dx_effect ---
+
+void finish_directx_calls()
+{
+    using_call_vectors_cs.enter(true);
+    struct guard
+    {
+        ~guard()
+        {
+            using_call_vectors_cs.leave(true);
+        }
+    } g;
+    {
+        directx_thread_call call;
+        call.code = 0x17;
+        call.param = 0;
+        directx_calls.emplace_back(std::move(call));
+    }
+}
+
+int initialize_dx_effect()
+{
+    using_call_vectors_cs.enter(true);
+    struct guard
+    {
+        ~guard()
+        {
+            using_call_vectors_cs.leave(true);
+        }
+    } g;
+    {
+        directx_thread_call call;
+        call.code = 3;
+        call.param = 0;
+        directx_calls.emplace_back(std::move(call));
+    }
+    return 0;
+}
+
 // --- get_input_rt_from_node ---
 
 class rglTexture;

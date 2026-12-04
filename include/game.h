@@ -156,6 +156,34 @@ class Map_event : public rglSimple_game_object
     char pad_12c[0x130 - 0x12c];
 };
 
+// Inline copy of rglHash_vector::operator[] for the party table; the standalone
+// template instance is too large for GCC's inliner, but this one-call helper
+// is folded into Game::get_instance_no_by_party_id.
+static inline Party &get_party_ref(rglHash_vector<Party> &v, unsigned int id)
+{
+    if (id >= (unsigned)v.end_id)
+        rgl_error("Hash vector failed at index %d", id);
+    int index;
+    if (id <= 10006 && v.hash_table[id].id == id)
+        index = v.hash_table[id].index;
+    else
+    {
+        int h = id % 10007;
+        int tries = 0;
+        while (v.hash_table[h].id != id && tries < 1000)
+        {
+            h = (h + 79) % 10007;
+            tries++;
+        }
+        if (tries < 1000)
+            index = v.hash_table[h].index;
+        else
+            index = -1;
+    }
+    Party *const *chunks = v.items.chunks.data();
+    return chunks[index >> 4][index & 15];
+}
+
 class Game
 {
   public:
@@ -207,6 +235,16 @@ class Game
                     stack.cap = 0;
             }
         }
+    }
+
+    // A party-instance hash: combines the party id, the troop in one of its
+    // stacks, and two caller-supplied terms with fixed constants.
+    int get_instance_no_by_party_id(int party_id, int stack_no, int a, int b)
+    {
+        int hash = -0x1bf;
+        if (party_id >= 0)
+            hash = get_party_ref(parties, party_id).stacks[stack_no].troop * 0x1bf;
+        return party_id * 0x7bb7 + hash + a + b + 0x45db;
     }
 
     // A troop's level in a skill: the stored level, plus the game script's

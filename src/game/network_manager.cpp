@@ -344,6 +344,8 @@ class Network_manager
     void get_missile_stick_on_static_event(MPL_event &e, int const &param, rglMatrix_frame const &m);
     void get_missile_stick_on_shield_event(MPL_event &e, int const &a, int const &b,
                                            rglMatrix_frame const &m);
+    void get_missile_stick_on_mission_object_event(MPL_event &e, int const &a, int const &b,
+                                                   rglMatrix_frame const &m);
     void get_item_use_approve_event(MPL_event &e, int const &param);
     void get_stop_animation_event(MPL_event &e, int const &param);
     void get_pick_up_item_event(MPL_event &e, int const &param);
@@ -808,6 +810,27 @@ void Network_manager::get_missile_stick_on_shield_event(MPL_event &e, int const 
         buffer.append_int(a, g_c9c, g_c98);
         buffer.append_int(b, g_d64, g_d60);
         buffer.append_matrix_frame(m, g_c7c, g_c78, g_c74, g_c58, g_c54, g_c50);
+        e.append_buffer(buffer);
+    }
+    else
+    {
+        get_missile_make_invisible_event(e, a);
+    }
+}
+
+void Network_manager::get_missile_stick_on_mission_object_event(MPL_event &e, int const &a, int const &b,
+                                                                rglMatrix_frame const &m)
+{
+    bool near = fabsf(m.o.x) < 40.0f && fabsf(m.o.y) < 40.0f && fabsf(m.o.z) < 40.0f;
+    if (near)
+    {
+        e.type = 0xa;
+        Network_buffer buffer(0);
+        buffer.append_int(a, g_c9c, g_c98);
+        buffer.append_int(b, g_cec, g_ce8);
+        buffer.append_matrix_frame(m, *reinterpret_cast<int const *>(0x1434c70),
+                                   *reinterpret_cast<float const *>(0x1434c6c),
+                                   *reinterpret_cast<float const *>(0x1434c68), g_c58, g_c54, g_c50);
         e.append_buffer(buffer);
     }
     else

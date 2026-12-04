@@ -695,6 +695,7 @@ class Agent
     friend class Agent_group_class;
     friend class Mission;
     friend class Client_network;
+    friend class Network_player;
     friend void put_into_cache(const rglVec3 &pos, Agent_cache_record *cache, int &count, const Agent &agent);
     void set_next_action_client(const int &slot, const int &action);
     void set_item_id_aux(const int &slot, const int &item_id);
@@ -739,7 +740,7 @@ class Agent
     int horse_agent_no; // 0x0120 mount (riders)
     int rider_agent_no; // 0x0124 (horses)
   private:
-    char pad_128[0x12c - 0x128];      // 0x0128
+    int field_128;                    // 0x0128
     int stand_action;                 // 0x012c idle action when nothing is wielded
     char pad_130[0x134 - 0x130];      // 0x0130
     unsigned char integrate_flag;     // 0x0134 bit 0: integrate on next tick
@@ -835,20 +836,21 @@ class Agent
     int timer_type;                   // 0x0990 rgl_cur_msec index
     unsigned long class_change_msec;  // 0x0998 set_special_class time + 1500 s
     char pad_9a0[0x9a4 - 0x9a0];      // 0x09a0
-    Item item_slot[8];           // 0x09a4 4 weapon slots (cur_ammo bits 8..11: reload progress), then armour
-    char pad_9e4[0xa00 - 0x9e4]; // 0x09e4
-    int wielded[2];              // 0x0a00 item slot held in each hand (-1 none)
-    int wielded_mesh_slot[2];    // 0x0a08 slot whose weapon mesh is shown in each hand (-1 none)
-    int field_a10;               // 0x0a10 nonzero: the off hand holds nothing usable
-    int alternate_mode[4];       // 0x0a14 per slot: use the item's alternative (next) kind
-    int armor[3];                // 0x0a24 head, body, leg armour
-    float equipment_weight;      // 0x0a30 total weight carried
-    char pad_a34[0xa38 - 0xa34]; // 0x0a34
-    Agent_input_subobj *input;   // 0x0a38
-    char pad_a40[0xa44 - 0xa40]; // 0x0a40
-    rglVec3 move_target;         // 0x0a44 point the AI is moving to
-    rglVec3 formation_target;    // 0x0a54 group formation position (zeroed for a plain move target)
-    char pad_a64[0xa68 - 0xa64]; // 0x0a64
+    Item item_slot[10]; // 0x09a4 4 weapon slots (cur_ammo bits 8..11: reload progress), then armour
+    unsigned char item_slot_flag[10];   // 0x09f4 per-slot picked-up marker
+    char pad_9fe[0xa00 - 0x9fe];        // 0x09fe
+    int wielded[2];                     // 0x0a00 item slot held in each hand (-1 none)
+    int wielded_mesh_slot[2];           // 0x0a08 slot whose weapon mesh is shown in each hand (-1 none)
+    int field_a10;                      // 0x0a10 nonzero: the off hand holds nothing usable
+    int alternate_mode[4];              // 0x0a14 per slot: use the item's alternative (next) kind
+    int armor[3];                       // 0x0a24 head, body, leg armour
+    float equipment_weight;             // 0x0a30 total weight carried
+    char pad_a34[0xa38 - 0xa34];        // 0x0a34
+    Agent_input_subobj *input;          // 0x0a38
+    char pad_a40[0xa44 - 0xa40];        // 0x0a40
+    rglVec3 move_target;                // 0x0a44 point the AI is moving to
+    rglVec3 formation_target;           // 0x0a54 group formation position (zeroed for a plain move target)
+    char pad_a64[0xa68 - 0xa64];        // 0x0a64
     rglAI_mesh_face *move_target_face;  // 0x0a68 AI mesh face of move_target
     char pad_a70[0xa78 - 0xa70];        // 0x0a70
     int field_a78;                      // 0x0a78

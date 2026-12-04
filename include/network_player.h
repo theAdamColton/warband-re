@@ -35,6 +35,7 @@ class Network_player
     void add_event_to_send(MPL_event const &event);
     void add_event_to_send_include_semi_active(MPL_event const &event);
     bool item_is_default(int const &id) const;
+    int get_value_of_original_items() const;
     void reset();
     void reset_packet_data();
 
@@ -59,7 +60,9 @@ class Network_player
     void *field_f370;                                   // 0xf370
     char pad_f378[0xf380 - 0xf378];                     // 0xf378
     unsigned char field_f380;                           // 0xf380
-    char pad_f381[0xf398 - 0xf381];                     // 0xf381
+    char pad_f381[3];                                   // 0xf381
+    int field_f384;                                     // 0xf384 index into cur_mission->agents
+    char pad_f388[0xf398 - 0xf388];                     // 0xf388
     int team_chat_state;                                // 0xf398
     char pad_f39c[8];                                   // 0xf39c
     int bought_item_ids[9];                             // 0xf3a4

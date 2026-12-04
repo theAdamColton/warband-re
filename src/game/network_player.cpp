@@ -3,6 +3,12 @@
 
 #include "../../include/network_player.h"
 
+#include "../../include/agent.h"
+#include "../../include/item.h"
+#define WBRE_NO_MISSION_DELETE_OBJECT_DEF
+#include "../../include/mission.h"
+#undef WBRE_NO_MISSION_DELETE_OBJECT_DEF
+
 struct Multiplayer_data
 {
     char pad_0[0xf4];
@@ -75,4 +81,36 @@ void Network_player::reset_packet_data()
     field_f548 = 0;
     field_f4e0 = 0x8000000000000001ULL;
     field_f508 = 0;
+}
+
+// WBRE_EQUIV _ZNK14Network_player27get_value_of_original_itemsEv: register allocation and loop strength reduction only (target keeps the agent-chunk pointer live and spills the agent base; ours keeps the agent base live and indexes the slot array)
+int Network_player::get_value_of_original_items() const
+{
+    int value = 0;
+    int agent_no = field_f384;
+    const Agent &agent = cur_mission->agents[agent_no];
+    for (int i = 0; i < 8; i++)
+    {
+        const Item &item = agent.item_slot[i];
+        int item_id = item.item_id;
+        if (item_id >= 0 && agent.item_slot_flag[i] && !item_is_default(item.item_id))
+            value += item_kinds[item_id].value;
+    }
+
+    for (int i = 0; i < cur_mission->agents.num; i++)
+    {
+        if (!cur_mission->agents[i].valid)
+            continue;
+        const Agent &player_agent = cur_mission->agents[i];
+        if (player_agent.field_128 == agent_no && player_agent.status == 1)
+        {
+            if ((player_agent.horse_agent_no == i ||
+                 (cur_mission->agents.is_valid(i) &&
+                  !cur_mission->agents.is_valid(player_agent.horse_agent_no))) &&
+                agent.item_slot[8].item_id >= 0)
+                value += item_kinds[agent.item_slot[8].item_id].value;
+            break;
+        }
+    }
+    return value;
 }

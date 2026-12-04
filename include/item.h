@@ -42,7 +42,8 @@ struct Item_kind
 
     unsigned long long properties;   // 0xcb0 low byte: item type
     unsigned long long capabilities; // 0xcb8 bits 36..39: ranged reload kind
-    char pad_cc0[0xcd0 - 0xcc0];
+    int value;                       // 0xcc0 item value
+    char pad_cc4[0xcd0 - 0xcc4];
     int hit_points;     // 0xcd0
     int difficulty;     // 0xcd4
     int speed_rating;   // 0xcd8

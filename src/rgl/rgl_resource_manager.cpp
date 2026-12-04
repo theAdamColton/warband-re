@@ -28,6 +28,9 @@ extern Module_ini_options module_ini_options;
 // Forward declaration of the global HLSL mode flag.
 extern int rgl_HLSL_mode;
 
+// The current DirectX effect (HLSL techniques are restored against it).
+extern rglOpenGL_effect *g_pEffect;
+
 // 256-entry random lookup table used to spread texture degradation levels.
 extern unsigned char rgl_hash[256];
 
@@ -280,6 +283,40 @@ void rglResource_manager::update_meshes_ordered()
         m_mesh_index_in_order[i] = lo > 0 ? lo + 1 : 0;
     }
     m_at_0x470 = 1;
+}
+
+int rglResource_manager::init_resources(int type, rglString const &name, int const &index)
+{
+    if (index < 0)
+    {
+        for (auto it = m_rt_textures.begin(); it != m_rt_textures.end(); ++it)
+            (*it)->init(type, name);
+        init_shaders();
+        if (rgl_HLSL_mode != 0)
+        {
+            create_hlsl_techniques();
+            restore_hlsl_techniques_Imp(g_pEffect);
+        }
+        for (auto it = m_materials.begin(); it != m_materials.end(); ++it)
+            (*it)->shader = rgl_rm.get_working_shader((*it)->m_at_0xb8);
+        return 0;
+    }
+    m_rt_textures[index]->init(type, name);
+    if ((size_t)index != m_rt_textures.size() - 1)
+        return 0;
+    directx_buffer_cs.leave(true);
+    directx_cs.enter(true);
+    directx_buffer_cs.enter(true);
+    init_shaders();
+    if (rgl_HLSL_mode != 0)
+    {
+        create_hlsl_techniques();
+        restore_hlsl_techniques_Imp(g_pEffect);
+    }
+    directx_cs.leave(true);
+    for (auto it = m_materials.begin(); it != m_materials.end(); ++it)
+        (*it)->shader = rgl_rm.get_working_shader((*it)->m_at_0xb8);
+    return 0;
 }
 
 void rglResource_manager::init_shaders()

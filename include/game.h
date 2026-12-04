@@ -361,6 +361,11 @@ class Game
     // party_no; defined inline in game_party_template.h.
     void party_add_template(int party_no, int template_no, int param_3);
 
+    // Accumulates a party's member, wounded, prisoner and hero counts; walks
+    // the parties attached to it too. Defined inline in game_party_counts.h.
+    void get_total_counts_in_party_aux(int party_no, int &num_members, int &num_wounded, int &num_prisoners,
+                                       int &num_heroes);
+
     // A party-instance hash: combines the party id, the troop in one of its
     // stacks, and two caller-supplied terms with fixed constants.
     int get_instance_no_by_party_id(int party_id, int stack_no, int a, int b)

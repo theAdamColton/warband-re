@@ -15,6 +15,8 @@ class rglCombo_label_widget : public rglContainer_widget
 
     virtual void set_value_i(int v);
 
+    virtual bool handle_event(rglWindow_event e);
+
     virtual int get_type()
     {
         return 0xe;
@@ -55,9 +57,12 @@ class rglCombo_label_widget : public rglContainer_widget
     }
 
   private:
-    char pad_3cc[0x3e0 - 0x3cc];    // 0x3c8
+    char pad_3cc[0x3d0 - 0x3cc];    // 0x3c8
+    rglWidget_base *m_left;         // 0x3d0
+    rglWidget_base *m_right;        // 0x3d8
     rglWidget_base *m_label;        // 0x3e0
     std::vector<rglString> m_items; // 0x3e8
+    bool m_400;                     // 0x400
 };
 
 #endif

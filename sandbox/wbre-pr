@@ -21,14 +21,13 @@ submit)
     [ "$br" != master ] || { echo "wbre-pr: make a branch first (wbre-pr start <topic>)" >&2; exit 2; }
     git diff --quiet && git diff --cached --quiet || { echo "wbre-pr: uncommitted changes; commit them first" >&2; exit 2; }
     fetch
-    git merge-base --is-ancestor origin/master HEAD || {
-        echo "wbre-pr: master moved to $(git log -1 --format='%h %s' origin/master)" >&2
-        echo "         run: wbre-pr sync; uv run tools/gate.py; wbre-pr" >&2
+    [ "$(git rev-list --count origin/master..HEAD)" -gt 0 ] || {
+        echo "wbre-pr: no commits ahead of origin/master" >&2
         exit 2
     }
     git push -q -f forge "HEAD:refs/heads/pr/$SANDBOX/$(safe "$br")"
     echo "submitted pr/$SANDBOX/$(safe "$br") @ $(git rev-parse --short HEAD)"
-    echo "result: wbre-pr status   (the queue polls every few seconds; a gate run takes ~30 s)"
+    echo "result: wbre-pr status   (the queue batches PRs and handles conflicts onto master)"
     ;;
 status)
     f="/mergeq/${SANDBOX}__$(safe "${2:-$br}").txt"

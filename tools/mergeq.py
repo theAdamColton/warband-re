@@ -1,27 +1,24 @@
-"""Local merge queue: gate agent PRs from the sandbox forge, fast-forward master.
+"""Local merge queue: batch-gate agent PRs from the sandbox forge, fast-forward master.
 
 Agents in sandboxes (tools/sandbox.sh, `wbre-pr`) push branches to the forge
-bare repo as refs/heads/pr/<sandbox>/<branch>. This loop fetches them into the
-host repo (refs/wbre-pr/*) and, per new head, oldest first:
+bare repo as refs/heads/pr/<sandbox>/<branch>. Contributors verify their PR
+passes `gate.py` against their own base commit and fire-and-forget; this loop
+owns integration onto latest `master`:
 
-1. paths: the PR may touch only src/ and include/. Flags, lint rules, tools,
-   tests and docs are human-only. No file over 256 KiB.
-2. rebase onto master if needed (a conflict rejects the PR).
-3. in a persistent worktree (build/mergeq/wt): tools/gate.py (clang-format,
-   strict lint_src, every src/ function MATCHes; cached per file, so a
-   typical PR takes about a second).
-4. no regression: every function master reconstructs must still be there.
-5. fast-forward master. If master is checked out, uses `git merge --ff-only`,
-   which refuses if your uncommitted edits touch the same files; retried later.
-
-Nothing from a PR runs natively on the host: only src/ and include/ can
-change, and those are compiled (docker toolchain) and parsed, never executed.
-E2E on the game is not part of the gate.
+1. Fetch all pending `refs/wbre-pr/*` (oldest first, up to `--batch-size`).
+2. Check paths: only `src/` and `include/`, no file over 256 KiB.
+3. Stack PRs onto `master` in `build/mergeq/wt` via `git cherry-pick`:
+   - On a merge conflict inside `src/` or `include/`, invoke a 1-shot time-boxed
+     integrator agent (`pi`) to resolve the conflict and verify the conflicted files.
+4. Run `tools/gate.py` ONCE for the stacked batch (no regression on MATCH or EQUIV).
+   - If the batch passes, fast-forward `master` and mark all PRs PASS.
+   - If the batch fails, bisect to merge the good PRs and reject only the bad one(s).
+5. Run a time-boxed post-merge `equiv.py --audit --demote` once per merged batch.
 
 Results go to build/mergeq/status/<sandbox>__<branch>.txt, which sandboxes see
 as /mergeq (`wbre-pr status`).
 
-  uv run tools/mergeq.py [--once] [--interval SECONDS]
+  uv run tools/mergeq.py [--once] [--interval SECONDS] [--batch-size N]
 """
 
 from __future__ import annotations
@@ -45,6 +42,7 @@ STATE = Q / "state.json"
 FORGE = Path(os.environ.get("WBRE_SANDBOX_HOME", Path.home() / ".local/share/wbre-sandbox")) / "forge.git"
 ALLOWED = ("src/", "include/")
 MAX_FILE = 256 * 1024
+DEFAULT_INTEGRATOR_MODEL = "openrouter/deepseek/deepseek-v4.1-flash-1017"
 IDENT = {
     "GIT_COMMITTER_NAME": "wbre-mergeq",
     "GIT_COMMITTER_EMAIL": "mergeq@wbre.local",
@@ -70,7 +68,7 @@ def is_ancestor(a: str, b: str) -> bool:
 
 def load_state() -> dict:
     s = json.loads(STATE.read_text()) if STATE.exists() else {}
-    return {"done": {}, "blocked": {}, "master": "", "master_funcs": [], **s}
+    return {"done": {}, "blocked": {}, "master": "", "master_funcs": [], "master_equiv": [], **s}
 
 
 def check_paths(base: str, head: str) -> None:
@@ -91,6 +89,7 @@ def ensure_worktree() -> None:
 
 
 def checkout(rev: str) -> None:
+    git("cherry-pick", "--abort", cwd=WT, check=False)
     git("rebase", "--abort", cwd=WT, check=False)
     git("checkout", "-q", "-f", "--detach", rev, cwd=WT)
     git("clean", "-qfdx", "-e", ".venv", "-e", "build/", cwd=WT)
@@ -104,8 +103,8 @@ def _wt_env() -> dict[str, str]:
     return env
 
 
-def gate(log: list[str], base: str | None) -> tuple[bool, set[str]]:
-    """Run tools/gate.py in WT. Returns (passed, matched functions)."""
+def gate(log: list[str], base: str | None) -> tuple[bool, set[str], set[str]]:
+    """Run tools/gate.py in WT. Returns (passed, matched funcs, equiv funcs)."""
     out = Q / "gate.json"
     out.unlink(missing_ok=True)
     jobs = os.environ.get("WBRE_JOBS", "6")
@@ -114,9 +113,16 @@ def gate(log: list[str], base: str | None) -> tuple[bool, set[str]]:
     log += [f"$ {' '.join(cmd[3:5])}{' --base ' + base[:12] if base else ''}  (exit {r.returncode})"]
     log += [r.stdout.rstrip(), r.stderr.rstrip()]
     if not out.exists():
-        return False, set()
+        return False, set(), set()
     res = json.loads(out.read_text())
-    return r.returncode == 0 and res["ok"], set(res["funcs"])
+    return r.returncode == 0 and res["ok"], set(res["funcs"]), set(res.get("equiv", []))
+
+
+def regressions(st: dict, funcs: set[str], equiv: set[str]) -> list[str]:
+    """Lost MATCH or EQUIV symbols (upgrading EQUIV -> MATCH is allowed)."""
+    lost_m = set(st["master_funcs"]) - funcs
+    lost_e = set(st.get("master_equiv", [])) - (equiv | funcs)
+    return sorted(lost_m | lost_e)
 
 
 def write_status(name: str, verdict: str, head: str, log: list[str]) -> None:
@@ -140,25 +146,21 @@ def fast_forward(cand: str, master: str) -> bool:
 
 def refresh_master(st: dict) -> None:
     master = git("rev-parse", "refs/heads/master")
-    if st["master"] == master:
+    if st["master"] == master and "master_equiv" in st and (st["master_funcs"] or st["master_equiv"]):
         return
     print(f"master is {master[:12]}: computing its function set", flush=True)
     checkout(master)
     log: list[str] = []
-    ok, funcs = gate(log, None)
+    ok, funcs, equiv = gate(log, None)
     if not ok:
         print("warning: master itself fails the gate; every PR will fail until it is fixed", flush=True)
-    st["master"], st["master_funcs"] = master, sorted(funcs)
+    st["master"] = master
+    st["master_funcs"] = sorted(funcs)
+    st["master_equiv"] = sorted(equiv)
 
 
 def audit_equiv(st: dict, max_seconds: float = 10.0) -> None:
-    """Post-merge time-boxed random re-fuzz of WBRE_EQUIV functions on master.
-
-    Runs only on the merge queue (never in the agent inner loop). If a fresh random seed
-    exposes a bug in a previously accepted WBRE_EQUIV function, demotes it to WBRE_WIP,
-    pins the killer seed in config/equiv_seeds.json, and commits the demotion to master
-    provided the gate stays green.
-    """
+    """Post-merge time-boxed random re-fuzz of WBRE_EQUIV functions on master."""
     master = st["master"]
     out = Q / "equiv_audit.json"
     out.unlink(missing_ok=True)
@@ -200,7 +202,7 @@ def audit_equiv(st: dict, max_seconds: float = 10.0) -> None:
 
     print(f"equiv audit: demoting {len(demoted)} failing WBRE_EQUIV: {', '.join(demoted)}", flush=True)
     log: list[str] = []
-    ok, funcs = gate(log, master)
+    ok, funcs, equiv = gate(log, master)
     lost = sorted(set(st["master_funcs"]) - funcs)
     if not ok or lost:
         detail = "\n".join(log[-10:]).strip()
@@ -223,77 +225,229 @@ def audit_equiv(st: dict, max_seconds: float = 10.0) -> None:
     if fast_forward(demote_sha, master):
         st["master"] = demote_sha
         st["master_funcs"] = sorted(funcs)
+        st["master_equiv"] = sorted(equiv)
         print(f"equiv audit: committed demotion as {demote_sha[:12]}", flush=True)
     else:
         print("equiv audit: fast-forward blocked by host checkout edits; will retry next merge", flush=True)
         checkout(master)
 
 
-def process(name: str, head: str, st: dict) -> None:
-    master = st["master"]
-    blocked = st["blocked"].get(name)
-    if blocked and blocked[:2] == [head, master]:  # gate already passed; only the ff was refused
-        if fast_forward(blocked[2], master):
-            st["master"] = blocked[2]
-            st["master_funcs"] = blocked[3]
-            st["done"][name] = head
-            del st["blocked"][name]
-            write_status(name, f"PASS merged as {blocked[2][:12]} (after host checkout cleared)", head, [])
-        return
-    log: list[str] = []
+def resolve_conflict(
+    name: str,
+    conflicted: list[str],
+    log: list[str],
+    *,
+    model: str,
+    timeout: int,
+) -> bool:
+    """1-shot time-boxed integrator agent to resolve cherry-pick conflicts in WT."""
+    if not conflicted or any(not p.startswith(ALLOWED) for p in conflicted):
+        return False
+    files_str = " ".join(conflicted)
+    prompt = (
+        f"You are resolving a git cherry-pick conflict for PR `{name}` in `{WT}`.\n"
+        f"Conflicted file(s): {', '.join(conflicted)}\n\n"
+        "Rules:\n"
+        "1. Resolve ALL `<<<<<<<` / `=======` / `>>>>>>>` conflict markers in the conflicted file(s).\n"
+        "2. Keep BOTH sides' new methods, declarations, and struct fields.\n"
+        "3. If both sides added a struct field at the same offset with different names, keep HEAD's name "
+        "and update the incoming code to use HEAD's name.\n"
+        "4. Touch ONLY files under `src/` and `include/`. Do NOT run `git commit` or `git cherry-pick --continue`.\n"
+        f"5. Verify with `uv run tools/gate.py --fix {files_str}` (must print `gate: PASS`), then `git add {files_str}` and STOP."
+    )
+    print(f"  integrator: resolving {len(conflicted)} conflicted file(s) for {name}...", flush=True)
+    t0 = time.time()
     try:
-        if is_ancestor(head, master):
-            write_status(name, "MERGED (already in master)", head, [])
-            st["done"][name] = head
-            return
-        check_paths(master, head)
-        checkout(head)
-        if not is_ancestor(master, head):
-            r = subprocess.run(
-                ["git", "rebase", "-q", master],
-                cwd=WT,
-                capture_output=True,
-                text=True,
-                check=False,
-                env={**os.environ, **IDENT},
+        r = subprocess.run(
+            ["pi", "-p", "--no-extensions", "--model", model, "--thinking", "low", prompt],
+            cwd=WT,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+            env=_wt_env(),
+        )
+        tail = ((r.stdout or "") + "\n" + (r.stderr or "")).strip().splitlines()[-3:]
+        log.append(f"integrator ({time.time() - t0:.0f}s, rc={r.returncode}): {' | '.join(tail)[:200]}")
+    except (subprocess.TimeoutExpired, OSError) as e:
+        log.append(f"integrator failed: {e}")
+        return False
+
+    # Verify clean resolution strictly within ALLOWED paths
+    unmerged = git("diff", "--name-only", "--diff-filter=U", cwd=WT, check=False).splitlines()
+    if unmerged:
+        log.append(f"integrator left unmerged files: {unmerged}")
+        return False
+    changed = git("status", "--porcelain", cwd=WT, check=False).splitlines()
+    for line in changed:
+        path = line[3:].split(" -> ")[-1].strip()
+        if path and not path.startswith(ALLOWED):
+            log.append(f"integrator touched disallowed path: {path}")
+            return False
+    for p in conflicted:
+        fp = WT / p
+        if fp.exists() and ("<<<<<<<" in fp.read_text(errors="replace")):
+            log.append(f"integrator left conflict markers in {p}")
+            return False
+    git("add", "--", *conflicted, cwd=WT, check=False)
+    cont = subprocess.run(
+        ["git", "-c", "core.editor=true", "cherry-pick", "--continue"],
+        cwd=WT,
+        capture_output=True,
+        text=True,
+        check=False,
+        env={**os.environ, **IDENT},
+    )
+    if cont.returncode != 0:
+        log.append(f"cherry-pick --continue failed: {cont.stderr.strip()[:200]}")
+        return False
+    return True
+
+
+def apply_pr(
+    name: str,
+    head: str,
+    master: str,
+    log: list[str],
+    *,
+    integrator_model: str | None,
+    integrator_timeout: int,
+) -> bool:
+    """Cherry-pick PR `name` onto current WT HEAD. Returns False if already merged; raises Reject on failure."""
+    if is_ancestor(head, master):
+        return False
+    check_paths(master, head)
+    mb = git("merge-base", master, head)
+    if mb == head:
+        return False
+    r = subprocess.run(
+        ["git", "cherry-pick", f"{mb}..{head}"],
+        cwd=WT,
+        capture_output=True,
+        text=True,
+        check=False,
+        env={**os.environ, **IDENT},
+    )
+    if r.returncode != 0:
+        unmerged = git("diff", "--name-only", "--diff-filter=U", cwd=WT, check=False).splitlines()
+        resolved = False
+        if unmerged and integrator_model:
+            resolved = resolve_conflict(
+                name, unmerged, log, model=integrator_model, timeout=integrator_timeout
             )
-            if r.returncode:
-                raise Reject(
-                    f"does not rebase cleanly onto master {master[:12]}; run `wbre-pr sync`\n{r.stdout}{r.stderr}"
-                )
-        cand = git("rev-parse", "HEAD", cwd=WT)
-        check_paths(master, cand)
-        ok, funcs = gate(log, master)
-        if not ok:
-            raise Reject("checks failed (log below)")
-        lost = sorted(set(st["master_funcs"]) - funcs)
-        if lost:
-            raise Reject("regression: functions master reconstructs are gone:\n  " + "\n  ".join(lost))
+        if not resolved:
+            git("cherry-pick", "--abort", cwd=WT, check=False)
+            raise Reject(f"conflict cherry-picking onto {master[:12]}\n{r.stdout}{r.stderr}".strip())
+    cand = git("rev-parse", "HEAD", cwd=WT)
+    check_paths(master, cand)
+    return True
+
+
+def process_batch(
+    batch: list[tuple[str, str]],
+    st: dict,
+    *,
+    integrator_model: str | None,
+    integrator_timeout: int,
+) -> None:
+    """Stack up to N PRs, run ONE gate, and bisect only on failure."""
+    if not batch:
+        return
+    master = st["master"]
+    checkout(master)
+    applied: list[tuple[str, str, list[str]]] = []
+
+    for name, head in batch:
+        log: list[str] = []
+        try:
+            picked = apply_pr(
+                name,
+                head,
+                master,
+                log,
+                integrator_model=integrator_model,
+                integrator_timeout=integrator_timeout,
+            )
+            if not picked:
+                write_status(name, "MERGED (already in master)", head, [])
+                st["done"][name] = head
+                continue
+            applied.append((name, head, log))
+        except Reject as e:
+            st["done"][name] = head
+            write_status(name, f"FAIL {e}", head, log)
+
+    if not applied:
+        return
+
+    cand = git("rev-parse", "HEAD", cwd=WT)
+    gate_log: list[str] = []
+    ok, funcs, equiv = gate(gate_log, master)
+    lost = regressions(st, funcs, equiv)
+
+    if ok and not lost:
         if not fast_forward(cand, master):
-            st["blocked"][name] = [head, master, cand, sorted(funcs)]
+            for name, head, log in applied:
+                write_status(
+                    name,
+                    "BLOCKED gate passed, but the host checkout has local edits; retrying",
+                    head,
+                    log + gate_log,
+                )
+            return
+        added_m = len(funcs - set(st["master_funcs"]))
+        added_e = len(equiv - set(st.get("master_equiv", [])))
+        st["master"] = cand
+        st["master_funcs"] = sorted(funcs)
+        st["master_equiv"] = sorted(equiv)
+        batch_note = f" (batch of {len(applied)})" if len(applied) > 1 else ""
+        delta_parts = []
+        if added_m:
+            delta_parts.append(f"+{added_m} MATCH")
+        if added_e:
+            delta_parts.append(f"+{added_e} EQUIV")
+        delta = f", {', '.join(delta_parts)}" if delta_parts else ""
+        for name, head, log in applied:
+            st["done"][name] = head
             write_status(
                 name,
-                "BLOCKED gate passed, but the host checkout has local edits to these files; retrying",
+                f"PASS merged as {cand[:12]} ({len(funcs)} MATCH, {len(equiv)} EQUIV{delta}){batch_note}",
                 head,
-                log,
+                log + gate_log,
             )
-            return
-        added = len(funcs - set(st["master_funcs"]))
-        st["master"], st["master_funcs"] = cand, sorted(funcs)
-        st["done"][name] = head
-        write_status(
-            name,
-            f"PASS merged as {cand[:12]} ({len(funcs)} functions{f', +{added}' if added else ''})",
-            head,
-            log,
-        )
         audit_equiv(st)
-    except Reject as e:
+        return
+
+    # Failure path: if single PR, reject it; if batch > 1, bisect cleanly.
+    if len(applied) == 1:
+        name, head, log = applied[0]
+        reason = (
+            "regression: functions master reconstructs are gone:\n  " + "\n  ".join(lost)
+            if ok and lost
+            else "checks failed (log below)"
+        )
         st["done"][name] = head
-        write_status(name, f"FAIL {e}", head, log)
+        write_status(name, f"FAIL {reason}", head, log + gate_log)
+        return
+
+    print(
+        f"batch of {len(applied)} failed gate (ok={ok}, lost={len(lost)}); bisecting...",
+        flush=True,
+    )
+    mid = len(applied) // 2
+    left = [(n, h) for n, h, _ in applied[:mid]]
+    right = [(n, h) for n, h, _ in applied[mid:]]
+    process_batch(left, st, integrator_model=integrator_model, integrator_timeout=integrator_timeout)
+    process_batch(right, st, integrator_model=integrator_model, integrator_timeout=integrator_timeout)
 
 
-def tick(st: dict) -> None:
+def tick(
+    st: dict,
+    *,
+    batch_size: int = 6,
+    integrator_model: str | None = DEFAULT_INTEGRATOR_MODEL,
+    integrator_timeout: int = 90,
+) -> None:
     if not FORGE.exists():
         return
     git("fetch", "-q", "--prune", str(FORGE), "+refs/heads/pr/*:refs/wbre-pr/*")
@@ -306,8 +460,13 @@ def tick(st: dict) -> None:
         return
     ensure_worktree()
     refresh_master(st)
-    for name, head in pending:
-        process(name, head, st)
+    for i in range(0, len(pending), max(1, batch_size)):
+        process_batch(
+            pending[i : i + max(1, batch_size)],
+            st,
+            integrator_model=integrator_model,
+            integrator_timeout=integrator_timeout,
+        )
         STATE.write_text(json.dumps(st, indent=1))
 
 
@@ -315,13 +474,29 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--once", action="store_true", help="one pass, then exit")
     ap.add_argument("--interval", type=float, default=5.0)
+    ap.add_argument("--batch-size", type=int, default=6, help="max PRs stacked per gate run (default 6)")
+    ap.add_argument(
+        "--integrator-model",
+        default=DEFAULT_INTEGRATOR_MODEL,
+        help="pi --model for 1-shot conflict resolution (empty string disables)",
+    )
+    ap.add_argument(
+        "--integrator-timeout",
+        type=int,
+        default=90,
+        help="seconds allowed for 1-shot conflict resolution (default 90)",
+    )
     a = ap.parse_args(argv)
     Q.mkdir(parents=True, exist_ok=True)
     STATUS.mkdir(exist_ok=True)
     st = load_state()
-    print(f"merge queue: watching {FORGE} (pr/*), gating into {ROOT} master", flush=True)
+    model = a.integrator_model or None
+    print(
+        f"merge queue: watching {FORGE} (pr/*), batch={a.batch_size}, integrator={model or 'off'}",
+        flush=True,
+    )
     while True:
-        tick(st)
+        tick(st, batch_size=a.batch_size, integrator_model=model, integrator_timeout=a.integrator_timeout)
         STATE.write_text(json.dumps(st, indent=1))
         if a.once:
             return 0

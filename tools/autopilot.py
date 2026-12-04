@@ -38,6 +38,8 @@ DEFAULT_STATE = (
     Path("/work/autopilot_state.json") if Path("/work").exists() else ROOT / "build" / "autopilot_state.json"
 )
 DEFAULT_SESSIONS = Path("/work/pi-sessions") if Path("/work").exists() else ROOT / "build" / "pi-sessions"
+DEFAULT_LEASES = Path("/forge/leases") if Path("/forge").exists() else ROOT / "build" / "mergeq" / "leases"
+LEASE_TTL = 1200  # seconds (20 min > 900s batch timeout)
 
 
 def sh(
@@ -61,11 +63,127 @@ def load_state(path: Path) -> dict:
             d = json.loads(path.read_text())
             d.setdefault("skipped", {})
             d.setdefault("trunc_retries", {})
+            d.setdefault("in_flight", {})
             d.setdefault("stats", {"batches": 0, "merged_prs": 0, "added_funcs": 0})
             return d
         except (OSError, json.JSONDecodeError) as e:
             log(f"warning: resetting unreadable state {path}: {e}")
-    return {"skipped": {}, "trunc_retries": {}, "stats": {"batches": 0, "merged_prs": 0, "added_funcs": 0}}
+    return {
+        "skipped": {},
+        "trunc_retries": {},
+        "in_flight": {},
+        "stats": {"batches": 0, "merged_prs": 0, "added_funcs": 0},
+    }
+
+
+def _lease_path(lease_dir: Path, area: str, cls: str) -> Path:
+    key = re.sub(r"[^A-Za-z0-9._-]+", "_", f"{area}__{cls}")[:120]
+    return lease_dir / f"{key}.lock"
+
+
+def active_leased_classes(lease_dir: Path, worker: str) -> set[str]:
+    """Return `f"{area}:{cls}"` keys currently leased by other workers, pruning expired locks."""
+    if not lease_dir.is_dir():
+        return set()
+    now = time.time()
+    taken: set[str] = set()
+    for p in lease_dir.glob("*.lock"):
+        try:
+            info = json.loads(p.read_text())
+            if info.get("expires", 0) <= now:
+                p.unlink(missing_ok=True)
+                continue
+            if info.get("worker") != worker and info.get("key"):
+                taken.add(info["key"])
+        except (OSError, json.JSONDecodeError):
+            # Prune corrupt/stale files older than LEASE_TTL
+            try:
+                if now - p.stat().st_mtime > LEASE_TTL:
+                    p.unlink(missing_ok=True)
+            except OSError:
+                pass
+    return taken
+
+
+def acquire_lease(lease_dir: Path, area: str, cls: str, worker: str, ttl: int = LEASE_TTL) -> Path | None:
+    """Atomically claim a class lease lockfile; returns path on success or None if already taken."""
+    lease_dir.mkdir(parents=True, exist_ok=True)
+    p = _lease_path(lease_dir, area, cls)
+    payload = json.dumps({"worker": worker, "key": f"{area}:{cls}", "expires": time.time() + ttl}) + "\n"
+    for _ in range(2):
+        try:
+            fd = os.open(str(p), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+            with os.fdopen(fd, "w") as fh:
+                fh.write(payload)
+            return p
+        except FileExistsError:
+            try:
+                info = json.loads(p.read_text())
+                if info.get("expires", 0) <= time.time() or info.get("worker") == worker:
+                    p.unlink(missing_ok=True)
+                    continue
+            except (OSError, json.JSONDecodeError):
+                p.unlink(missing_ok=True)
+                continue
+            return None
+        except OSError:
+            return None
+    return None
+
+
+def release_lease(path: Path | None) -> None:
+    if path is not None:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def reconcile_in_flight(
+    st: dict, base_done: set[str], worker: str
+) -> tuple[set[str], int]:
+    """Check previously submitted fire-and-forget PRs against master and /mergeq status.
+
+    Returns (still_in_flight_syms, newly_merged_funcs_count).
+    """
+    in_flight: dict[str, dict] = st.get("in_flight", {})
+    now = time.time()
+    newly_merged = 0
+    still_syms: set[str] = set()
+    status_root = Path("/mergeq") if Path("/mergeq").is_dir() else ROOT / "build" / "mergeq" / "status"
+
+    for br in list(in_flight.keys()):
+        entry = in_flight[br]
+        syms = entry.get("syms", [])
+        tier = str(entry.get("tier", "0"))
+        submitted_at = float(entry.get("ts", 0))
+        safe_br = re.sub(r"[^A-Za-z0-9._-]", "-", br)
+        st_file = status_root / f"{worker}__{safe_br}.txt"
+        verdict = ""
+        if st_file.exists():
+            try:
+                verdict = st_file.read_text(errors="replace").splitlines()[0]
+            except (OSError, IndexError):
+                pass
+
+        if verdict.startswith(("PASS", "MERGED")) or (syms and all(s in base_done for s in syms)):
+            in_flight.pop(br, None)
+            st["stats"]["merged_prs"] += 1
+            st["stats"]["added_funcs"] += len(syms)
+            newly_merged += len(syms)
+            log(f"  mergeq confirmed PASS for {br} (+{len(syms)} funcs)")
+        elif verdict.startswith("FAIL"):
+            in_flight.pop(br, None)
+            tier_skips = set(st["skipped"].get(tier, []))
+            tier_skips.update(syms)
+            st["skipped"][tier] = sorted(tier_skips)
+            log(f"  mergeq reported FAIL for {br}: {verdict[:120]}")
+        elif now - submitted_at > 1800:
+            # Stale (>30 min with no status) — drop from in_flight so symbols aren't stuck forever.
+            in_flight.pop(br, None)
+        else:
+            still_syms.update(syms)
+    return still_syms, newly_merged
 
 
 def save_state(path: Path, st: dict) -> None:
@@ -202,10 +320,12 @@ def pick_batch(
     trunc_retries: dict[str, int] | None = None,
     batch_size: int | None,
     slot: tuple[int, int] | None,
+    leased: set[str] | None = None,
     prefer_existing: bool = True,
 ) -> tuple[int, str, str, list[dict], list[str]] | None:
     """Return (tier_max_size, area, cls, funcs, existing_files) or None if queue is empty."""
     retries = trunc_retries or {}
+    taken = leased or set()
     # Accumulate skips across all tiers so a function skipped at a lower tier is not
     # re-attempted on every higher tier until the user passes --reset-skips.
     all_skipped = {sym for syms in skipped_by_tier.values() for sym in syms}
@@ -223,6 +343,8 @@ def pick_batch(
             ar = inspect_fn.area_of(dem, u["symbol"])
             cl = inspect_fn.class_of(dem, u["symbol"])
             if not slot_matches(f"{ar}:{cl}", slot):
+                continue
+            if cl != "<free>" and f"{ar}:{cl}" in taken:
                 continue
             by_cls[(ar, cl)].append(u)
         if not by_cls:
@@ -482,7 +604,7 @@ def wait_for_mergeq(branch: str, timeout_s: int = 75) -> tuple[str, str]:
 
 
 def try_submit_pr(branch: str, commit_msg: str) -> tuple[bool, str]:
-    """Squash any wip checkpoints + uncommitted edits into one commit, sync, and push via `wbre-pr`."""
+    """Squash any wip checkpoints + uncommitted edits into one commit and push fire-and-forget via `wbre-pr`."""
     dirty = sh(["git", "status", "--porcelain", "--", "src", "include"]).stdout.strip()
     merge_base = sh(["git", "merge-base", "origin/master", "HEAD"]).stdout.strip()
     ahead = int(sh(["git", "rev-list", "--count", f"{merge_base}..HEAD"]).stdout.strip() or "0")
@@ -499,27 +621,11 @@ def try_submit_pr(branch: str, commit_msg: str) -> tuple[bool, str]:
     if r.returncode != 0:
         return False, f"git commit failed: {r.stderr.strip()}"
 
-    for attempt in range(3):
-        r = sh(["wbre-pr"])
-        if r.returncode == 0:
-            return True, r.stdout.strip().splitlines()[0]
-        err = (r.stderr + "\n" + r.stdout).strip()
-        if "master moved" in err and attempt < 2:
-            log("  master moved during batch; running wbre-pr sync + gate re-check...")
-            rs = sh(["wbre-pr", "sync"])
-            if rs.returncode != 0:
-                sh(["git", "rebase", "--abort"])
-                return False, f"rebase conflict on sync: {rs.stderr.strip()[:200]}"
-            ok, _, _, _, g_out = run_full_gate(fix=True)
-            if not ok:
-                return False, f"gate failed after sync: {g_out[-200:]}"
-            # If --fix formatted anything, amend
-            if sh(["git", "status", "--porcelain", "--", "src", "include"]).stdout.strip():
-                sh(["git", "add", "--", "src", "include"])
-                sh(["git", "commit", "--amend", "--no-edit"])
-            continue
-        return False, err[:300]
-    return False, "failed to submit after retries"
+    r = sh(["wbre-pr"])
+    if r.returncode == 0:
+        return True, r.stdout.strip().splitlines()[0]
+    err = (r.stderr + "\n" + r.stdout).strip()
+    return False, err[:300]
 
 
 def slugify(s: str) -> str:
@@ -576,6 +682,8 @@ def main(argv: list[str] | None = None) -> int:
         f"allow_equiv={a.allow_equiv} timeout={a.timeout}s slot={slot} ref={ref_root}"
     )
 
+    worker = os.environ.get("SANDBOX", f"host-{os.getpid()}")
+    lease_dir = DEFAULT_LEASES
     batches_this_run = 0
     added_this_run = 0
     while max_batches == 0 or batches_this_run < max_batches:
@@ -592,9 +700,15 @@ def main(argv: list[str] | None = None) -> int:
             time.sleep(30)
             continue
 
+        in_flight_syms, newly_merged = reconcile_in_flight(st, base_funcs | base_equiv | base_wip, worker)
+        if newly_merged:
+            added_this_run += newly_merged
+            save_state(a.state, st)
+
+        leased = active_leased_classes(lease_dir, worker) if not a.dry_run else set()
         choice = pick_batch(
             insp.units,
-            base_funcs | base_equiv,
+            base_funcs | base_equiv | in_flight_syms,
             base_wip,
             areas=areas,
             tiers=tiers,
@@ -603,7 +717,15 @@ def main(argv: list[str] | None = None) -> int:
             trunc_retries=st["trunc_retries"],
             batch_size=a.batch_size,
             slot=slot,
+            leased=leased,
         )
+        if choice is None and leased:
+            # All remaining classes are currently leased by other workers; wait briefly and re-check.
+            log(f"all remaining classes are leased by other workers ({len(leased)} active); sleeping 15s...")
+            if a.once or a.dry_run:
+                return 0
+            time.sleep(15)
+            continue
         if choice is None:
             log(
                 f"DONE: all tiers {tiers} in areas {sorted(areas)} drained! (master has {len(base_funcs)} MATCH)"
@@ -611,6 +733,22 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         tier, area, cls, funcs, existing_files = choice
+        lease_paths: list[Path] = []
+        if not a.dry_run and cls != "<free>":
+            # Claim lease for each class in the batch; if another worker raced us, retry next tick.
+            cls_names = cls.split("+")
+            raced = False
+            for cn in cls_names:
+                lp = acquire_lease(lease_dir, area, cn, worker)
+                if lp is None:
+                    raced = True
+                    break
+                lease_paths.append(lp)
+            if raced:
+                for lp in lease_paths:
+                    release_lease(lp)
+                time.sleep(1)
+                continue
         sizes = [u["size"] for u in funcs]
         log(
             f"batch #{st['stats']['batches'] + 1} [master {head}, {len(base_funcs)} MATCH]: "
@@ -651,6 +789,8 @@ def main(argv: list[str] | None = None) -> int:
 
         r_start = sh(["wbre-pr", "start", branch])
         if r_start.returncode != 0:
+            for lp in lease_paths:
+                release_lease(lp)
             log(f"ERROR: wbre-pr start {branch} failed: {r_start.stderr.strip()}")
             time.sleep(10)
             continue
@@ -699,9 +839,13 @@ def main(argv: list[str] | None = None) -> int:
         pre_st, pre_msg = ("", "") if dirty_now else wait_for_mergeq(branch, timeout_s=3)
         merged = False
         added = 0
+        submitted = False
+        submitted_syms: set[str] = set()
 
         if pre_st in ("PASS", "MERGED"):
             merged = True
+            submitted = True
+            submitted_syms = {u["symbol"] for u in funcs}
             m_plus = re.search(r"\+(\d+)", pre_msg)
             added = int(m_plus.group(1)) if m_plus else 0
             log(f"  MERGED (by pi): {pre_msg}")
@@ -840,18 +984,14 @@ def main(argv: list[str] | None = None) -> int:
                     local_desc = f"+{len(new_equivs)} EQUIV"
                 sub_ok, sub_msg = try_submit_pr(branch, pr_msg)
                 if sub_ok:
-                    log(f"  submitted {branch} ({local_desc}): {sub_msg}")
-                    mq_st, mq_msg = wait_for_mergeq(branch, timeout_s=75)
-                    if mq_st in ("PASS", "MERGED"):
-                        merged = True
-                        m_plus = re.search(r"\+(\d+)", mq_msg)
-                        added_m = int(m_plus.group(1)) if m_plus else len(new_matches)
-                        added = added_m + (len(new_equivs) if a.allow_equiv else 0)
-                        log(f"  MERGED: {mq_msg}")
-                    elif mq_st == "FAIL" and "does not rebase cleanly" not in mq_msg:
-                        log(f"  MERGED FAILED: {mq_msg}")
-                    else:
-                        log(f"  MERGED {mq_st}: {mq_msg}")
+                    submitted = True
+                    submitted_syms = new_matches | (new_equivs if a.allow_equiv else set())
+                    st["in_flight"][branch] = {
+                        "syms": sorted(submitted_syms),
+                        "tier": tier,
+                        "ts": time.time(),
+                    }
+                    log(f"  submitted {branch} ({local_desc}, fire-and-forget): {sub_msg}")
                 else:
                     log(f"  submit skipped/failed: {sub_msg}")
             else:
@@ -862,25 +1002,25 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 log(f"  no shippable result ({reason}); discarding batch edits")
 
-        # Refresh master to see exact remaining unmatched functions from this batch
-        reset_to_master()
-        _, after_funcs, after_equiv, after_wip, _ = run_full_gate(fix=False)
+        for lp in lease_paths:
+            release_lease(lp)
+
         still_unmatched = [
             u["symbol"]
             for u in funcs
-            if u["symbol"] not in after_funcs
-            and u["symbol"] not in after_equiv
-            and u["symbol"] not in after_wip
+            if u["symbol"] not in submitted_syms
+            and u["symbol"] not in base_funcs
+            and u["symbol"] not in base_equiv
+            and u["symbol"] not in base_wip
         ]
-        # Don't permanently skip untouched functions when a timed-out batch still merged
-        # partial progress (guaranteed to terminate because `merged` strictly shrinks the queue),
-        # or on a first output-token truncation (retry once with halved batch size).
+        # Don't permanently skip untouched functions when a timed-out batch still shipped
+        # partial progress, or on a first output-token truncation (retry once with halved batch size).
         tkeys = [f"{tier}:{area}:{c}" for c in (batch_classes or [cls])]
-        if timed_out and merged:
+        if timed_out and (merged or submitted):
             log(
-                f"  partial timeout merge (+{added}); leaving {len(still_unmatched)} remaining function(s) unskipped"
+                f"  partial timeout submit (+{len(submitted_syms)}); leaving {len(still_unmatched)} remaining function(s) unskipped"
             )
-        elif truncated and not merged and all(st["trunc_retries"].get(k, 0) == 0 for k in tkeys):
+        elif truncated and not (merged or submitted) and all(st["trunc_retries"].get(k, 0) == 0 for k in tkeys):
             for k in tkeys:
                 st["trunc_retries"][k] = 1
             log(
@@ -889,8 +1029,6 @@ def main(argv: list[str] | None = None) -> int:
         else:
             for k in tkeys:
                 st["trunc_retries"].pop(k, None)
-            # Mark every function in this batch that didn't match as skipped for this tier
-            # so we move cleanly through the entire queue without getting stuck in loops.
             tier_skips = set(st["skipped"].get(str(tier), []))
             tier_skips.update(still_unmatched)
             st["skipped"][str(tier)] = sorted(tier_skips)
@@ -906,8 +1044,8 @@ def main(argv: list[str] | None = None) -> int:
         elapsed_hr = max(1e-3, (time.time() - t_start) / 3600.0)
         log(
             f"  totals: batches={batches_this_run} merged_prs={st['stats']['merged_prs']} "
-            f"+{added_this_run} this run ({added_this_run / elapsed_hr:.1f} funcs/hr) | "
-            f"master={len(after_funcs)} MATCH | skipped_in_batch={len(still_unmatched)}/{len(funcs)}"
+            f"in_flight={len(st['in_flight'])} +{added_this_run} confirmed ({added_this_run / elapsed_hr:.1f} funcs/hr) | "
+            f"master={len(base_funcs)} MATCH | skipped_in_batch={len(still_unmatched)}/{len(funcs)}"
         )
 
     return 0

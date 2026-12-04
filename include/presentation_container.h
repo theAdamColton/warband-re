@@ -18,6 +18,7 @@ class Presentation_container
     void init(rglPopup *popup, int window_id, std::vector<Presentation_container *> *vec);
     int add_number_box_object(int a, int b);
     int add_combo_label_object();
+    int add_text_box_simple_object();
 
     void set_object_tooltip(int index, rglString &text)
     {

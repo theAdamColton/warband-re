@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "../../include/rgl_math.h"
+#include "../rgl/rgl_vec.h"
 
 class rglString
 {
@@ -323,6 +324,7 @@ class Network_manager
     void get_shoot_missile_event(MPL_event &e, int const &param);
     void get_delete_agent_event(MPL_event &e, int const &param);
     void get_horse_retreat_event(MPL_event &e, int const &param);
+    void get_set_horse_speed_event(MPL_event &e, rglVec2 const &param);
     void get_add_kick_event(MPL_event &e, int const &param);
     void get_request_server_info_event(MPL_event &e, int const &param);
     void get_request_to_join_denied_event(MPL_event &e, int const &param);
@@ -621,6 +623,21 @@ void Network_manager::get_notify_change_troop_event(MPL_event &e, int const &a, 
 int Network_buffer::get_event_size_in_bits(MPL_event const &event) const
 {
     return event.size_20c_ + 0x13;
+}
+
+// WBRE_EQUIV _ZN15Network_manager25get_set_horse_speed_eventER9MPL_eventRK7rglVec2: compiler codegen only (stack slot layout / frame size differ; serialized bits identical)
+void Network_manager::get_set_horse_speed_event(MPL_event &e, rglVec2 const &param)
+{
+    e.flag_21c_ = 2;
+    e.type = 0x18;
+    Network_buffer buffer;
+    unsigned int x = (unsigned int)((param.x + 5.0f) / 0.05f);
+    unsigned int y = (unsigned int)((param.y + 5.0f) / 0.05f);
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, x, 10);
+    buffer.num_bits_ += 10;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, y, 10);
+    buffer.num_bits_ += 10;
+    e.append_buffer(buffer);
 }
 
 void Network_manager::get_horse_retreat_event(MPL_event &e, int const &param)

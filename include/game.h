@@ -279,8 +279,41 @@ class Game
     bool run_game_script(int command, int a, int b);
     // Same, with six script parameters; defined inline in game_script.h.
     bool run_game_script_6_vals(int command, int a, int b, int c, int d, int e, int f);
-    // Removes a party from the campaign (by its id); defined out of line.
-    void detach_party(int id);
+    // Removes a party from its leader's follower list and clears its
+    // attachment in the campaign.
+    // WBRE_EQUIV _ZN4Game12detach_partyEi: the target inlines the
+    // rglHash_vector validity lookup and std::vector<int>::erase; standalone
+    // this TU keeps the lookup as an out-of-line static helper and the vector
+    // erase as a call, so only relocations and register allocation differ.
+    __attribute__((noinline)) void detach_party(int id)
+    {
+        Party &party = parties[id];
+        if ((unsigned)id < (unsigned)parties.end_id && parties.is_valid(id))
+        {
+            int parent = parties[id].f2a8;
+            if ((unsigned)parent < (unsigned)parties.end_id && parties.is_valid(parent))
+            {
+                bool done = false;
+                std::vector<int>::iterator dst = parties[parties[id].f2a8].attached_parties.begin();
+                do
+                {
+                    if (dst >= parties[parties[id].f2a8].attached_parties.end())
+                        break;
+                    if (*dst == id)
+                    {
+                        parties[parties[id].f2a8].attached_parties.erase(dst);
+                        done = true;
+                    }
+                    dst++;
+                } while (!done);
+                parties[parties[id].f2a8].flag_288 = 1;
+                parties[id].flag_2ac = 0;
+                parties[id].flag_288 = 1;
+                parties[id].f2a8 = -1;
+            }
+        }
+        (void)party;
+    }
     // The map quad under a position, or the containing one when the stored
     // quad is stale; defined out of line.
     rglQuad *get_quad_at_point(const rglVec2 &pos, rglQuad *quad);

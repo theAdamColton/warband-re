@@ -270,8 +270,14 @@ class rglWidget_base
     virtual void _vpad45() {}
     virtual float get_text_width() const;
     virtual void add_extra_text(const rglString &text, const rglVec2 &pos);
-    virtual void _vpad48() {}
-    virtual void _vpad49() {}
+    virtual void hide()
+    {
+        flags |= 1;
+    }
+    virtual void unhide()
+    {
+        flags &= ~1u;
+    }
     virtual void _vpad50() {}
     virtual void _vpad51() {}
     virtual int get_type()
@@ -292,16 +298,6 @@ class rglWidget_base
     void add_task(unsigned int v)
     {
         task |= v;
-    }
-
-    void hide()
-    {
-        flags |= 1;
-    }
-
-    void unhide()
-    {
-        flags &= ~1u;
     }
 
     void disable()

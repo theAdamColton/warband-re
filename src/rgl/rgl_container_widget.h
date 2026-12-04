@@ -23,29 +23,9 @@ class rglContainer_widget : public rglWidget_base
         m_children.clear();
     }
 
-    virtual void update_child(rglWidget_base *child)
-    {
-        float x = child->local_position.x + position.x;
-        float y = child->local_position.y + position.y;
-        child->position.x = x;
-        child->position.y = y;
-        child->update_children();
-        if (flags & 0x100)
-        {
-            for (int i = 0; i < 2; i++)
-            {
-                float a = child->local_position[i] + child->layout_size[i];
-                if (a > layout_size[i])
-                    layout_size[i] = a;
-                float b = child->local_position[i] + child->size_min[i];
-                if (b < size_min[i])
-                    size_min[i] = b;
-            }
-        }
-    }
-    // WBRE_EQUIV _ZN19rglContainer_widget15update_childrenEv: same loop, but with only this
-    // header in view GCC speculatively inlines update_child (the original saw derived overrides,
-    // e.g. rglScrollable_widget's, so the call stayed a plain virtual call)
+    // Defined at the end of rgl_scrollable_widget.h, so that GCC keeps the update_child() calls
+    // below plain virtual calls (the original TU had rglScrollable_widget's override in view).
+    virtual void update_child(rglWidget_base *child);
     virtual void update_children()
     {
         for (std::vector<rglWidget_base *>::iterator it = m_children.begin(); it != m_children.end(); ++it)

@@ -11,6 +11,8 @@
 
 #include "../../include/rgl_window_manager.h"
 
+class rglScrollbar_widget;
+
 class rglTable_row : public rglContainer_widget
 {
   public:
@@ -18,7 +20,7 @@ class rglTable_row : public rglContainer_widget
     void set_selected(bool const &selected);
 };
 
-class rglScrollable_widget : public rglWidget_base
+class rglScrollable_widget : public rglContainer_widget
 {
   public:
     virtual int get_type()
@@ -40,23 +42,16 @@ class rglScrollable_widget : public rglWidget_base
         child->update_children();
     }
 
-    void presentation_set_alpha(unsigned int alpha)
-    {
-        unsigned int a = alpha << 24;
-        rglWidget_base *child = f_830->m_children.front();
-        child->set_text_color((child->color & 0xffffff) | a);
-        f_830->m_children.front()->update_text();
-        f_820->meshes[0]->color = (meshes[0]->color & 0xffffff) | a;
-        f_820->meshes[4]->color = (meshes[4]->color & 0xffffff) | a;
-    }
+    void presentation_set_alpha(unsigned int alpha);
+    void update_sliders();
 
   public:
-    char pad_314[0x820 - 0x314];
-    rglWidget_base *f_820; // 0x820
-    char pad_828[2];
-    rglContainer_widget *f_830; // 0x830
-    float f_838;                // 0x838
-    float f_83c;                // 0x83c
+    char pad_3cc[0x818 - 0x3cc];
+    rglScrollbar_widget *f_818[2]; // 0x818
+    int f_828[2];                  // 0x828
+    rglContainer_widget *f_830;    // 0x830
+    float f_838;                   // 0x838
+    float f_83c;                   // 0x83c
 };
 
 class rglTable_widget : public rglContainer_widget
@@ -78,7 +73,7 @@ class rglTable_widget : public rglContainer_widget
     void scroll_up_down(int const &dy)
     {
         rglScrollable_widget *sw = f_3d0;
-        rglWidget_base *inner = sw->f_820;
+        rglWidget_base *inner = reinterpret_cast<rglWidget_base *>(sw->f_818[1]);
         char *p = (char *)inner;
         unsigned int axis = *(unsigned int *)(p + 0x6a8);
         float f6ac = *(float *)(p + 0x6ac);
@@ -110,6 +105,8 @@ class rglScrollbar_widget : public rglWidget_base
     {
         return 0xf;
     }
+
+    virtual void set_new_handle_length(float length);
 
     ~rglScrollbar_widget()
     {
@@ -174,5 +171,72 @@ class rglScrollbar_widget : public rglWidget_base
     int f_6b4;
     float f_6b8;
 };
+
+inline void rglScrollable_widget::presentation_set_alpha(unsigned int alpha)
+{
+    unsigned int a = alpha << 24;
+    rglWidget_base *child = f_830->m_children.front();
+    child->set_text_color((child->color & 0xffffff) | a);
+    f_830->m_children.front()->update_text();
+    f_818[1]->meshes[0]->color = (meshes[0]->color & 0xffffff) | a;
+    f_818[1]->meshes[4]->color = (meshes[4]->color & 0xffffff) | a;
+}
+
+// WBRE_EQUIV _ZN20rglScrollable_widget14update_slidersEv: identical code apart from the
+// speculative-devirtualization fallback of the final update_children() call: GCC makes it a
+// sibling call (add rsp/pops/jmp rdx) where the original keeps a plain call and a duplicated
+// epilogue (ours 435 bytes vs 436).
+inline void rglScrollable_widget::update_sliders()
+{
+    for (int i = 0; i < 2; i++)
+    {
+        f_828[i] = 0;
+        if (f_818[i] == nullptr)
+            continue;
+        f_818[i]->hide();
+        float range = f_830->layout_size[i] - f_830->size_min[i];
+        if (layout_size[i] < range && 1e-07f < range)
+        {
+            f_828[i] = 1;
+            f_818[i]->unhide();
+            if (f_828[i] != 0)
+                f_818[i]->set_new_handle_length(layout_size[i] / range);
+        }
+    }
+    rglContainer_widget *container = f_830;
+    rglWidget_base *parent = container->parent;
+    container->local_position.x = 0;
+    container->local_position.y = 0;
+    if (parent != nullptr)
+        parent->update_child(container);
+    else
+        container->position = container->local_position;
+    container->update_children();
+}
+
+// The body of rglContainer_widget::update_child lives here, not in rgl_container_widget.h: with
+// rglScrollable_widget's override in view GCC does not speculatively devirtualize the
+// update_child() call in rglContainer_widget::update_children/add_child, which is what the
+// original TU (which had both classes) did.
+inline void rglContainer_widget::update_child(rglWidget_base *child)
+{
+    float x = child->local_position.x + position.x;
+    float y = child->local_position.y + position.y;
+    child->position.x = x;
+    child->position.y = y;
+    child->update_children();
+    if (flags & 0x100)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            float a = child->local_position[i] + child->layout_size[i];
+            if (a > layout_size[i])
+                layout_size[i] = a;
+            float b = child->local_position[i] + child->size_min[i];
+            if (b < size_min[i])
+                size_min[i] = b;
+        }
+    }
+}
 
 #endif

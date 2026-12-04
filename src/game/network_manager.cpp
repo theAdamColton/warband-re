@@ -329,6 +329,7 @@ class Network_manager
     void get_add_jump_event(MPL_event &e, int const &param);
     void get_module_server_int(MPL_event &e, unsigned int const &a, int const &b);
     void get_module_client_int(MPL_event &e, unsigned int const &a, int const &b);
+    void get_module_client_message(MPL_event &e, unsigned int const &param);
     void get_module_client_2_int(MPL_event &e, unsigned int const &a, int const &b, int const &c);
     void get_particle_system_burst_event(MPL_event &e, int const &a, rglMatrix_frame const &m,
                                          float const &s);
@@ -959,5 +960,23 @@ void Network_manager::get_module_server_message(MPL_event &e, unsigned int const
     Network_buffer buffer;
     append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, param, 7);
     buffer.num_bits_ += 7;
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_module_client_message(MPL_event &e, unsigned int const &param)
+{
+    e.type = 6;
+    Network_buffer buffer;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, param, 7);
+    buffer.num_bits_ += 7;
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_viewing_presentation_event(MPL_event &e, unsigned int const &param)
+{
+    e.type = 0xf;
+    Network_buffer buffer;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, param, 1);
+    buffer.num_bits_ += 1;
     e.append_buffer(buffer);
 }

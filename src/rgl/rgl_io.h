@@ -545,7 +545,30 @@ class rglIO_text_stream : public rglIO_Stream
         return *this;
     }
     rglIO_text_stream &operator<<(long long const &);
-    rglIO_text_stream &operator<<(unsigned long long const &);
+    // WBRE_EQUIV _ZN17rglIO_text_streamlsERKy: identical structure; GCC assigns this to rbp and the argument to rbx (target swaps the two callee-saved registers)
+    rglIO_text_stream &operator<<(unsigned long long const &v)
+    {
+        int digits[32];
+        rglString s;
+        int n = 0;
+        unsigned long long u = v;
+        if (u == 0)
+        {
+            digits[0] = 0;
+            n = 1;
+        }
+        while (u > 0)
+        {
+            digits[n++] = (int)(u % 10);
+            u /= 10;
+        }
+        for (int i = 0; i < n; i++)
+            s.append((char)(digits[n - 1 - i] + '0'));
+        *this << s;
+        if (m_auto_flush)
+            flush();
+        return *this;
+    }
     rglIO_text_stream &operator<<(bool const &v)
     {
         if (v)

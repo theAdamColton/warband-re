@@ -451,7 +451,7 @@ rglEntity *rglScene::get_entity_with_index(int index) const
 // Level of detail forced by the editor (-1: none, -2: freeze).
 extern int edit_mode_lod_quality;
 
-inline unsigned int rgl_compare_meshes_to_abc(rglMesh const *a, rglMesh const *b)
+inline bool rgl_compare_meshes_to_abc(rglMesh const *a, rglMesh const *b)
 {
     return (unsigned int)strcmp(a->m_name.char_p(), b->m_name.char_p()) >> 31;
 }

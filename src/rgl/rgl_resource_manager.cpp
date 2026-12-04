@@ -1,5 +1,6 @@
 // Reconstructed rglResource_manager member functions.
 
+#include <algorithm>
 #include <cstddef>
 #include <ctype.h>
 #include <utility>
@@ -222,6 +223,36 @@ int rglResource_manager::get_texture_degradation_level(int level)
     }
 }
 
+// WBRE_EQUIV _ZN19rglResource_manager21update_meshes_orderedEv: register allocation differs (target keeps begin/end in rbx/r13 and size in r12; ours uses rbp/rbx and r13) cascading through the whole function; logic identical
+void rglResource_manager::update_meshes_ordered()
+{
+    m_at_0x58 = m_at_0x40;
+    if (module_ini_options.m_at_0x240)
+    {
+        for (size_t i = 0; i < m_at_0x58.size(); ++i)
+            static_cast<rglMesh *>(m_at_0x58[i])->m_name.convert_to_lowercase();
+    }
+    if (m_at_0x58.begin() != m_at_0x58.end())
+        std::sort(m_at_0x58.begin(), m_at_0x58.end(), rgl_compare_meshes_to_abc);
+    int max = (int)m_at_0x58.size() - 1;
+    for (int i = 0; i < 256; ++i)
+    {
+        int lo = 0;
+        int hi = max;
+        while (lo < hi - 1)
+        {
+            int mid = (lo + hi) >> 1;
+            char c = static_cast<rglMesh *>(m_at_0x58[mid])->m_name[0];
+            if (c < i)
+                lo = mid;
+            else
+                hi = mid;
+        }
+        m_mesh_index_in_order[i] = lo > 0 ? lo + 1 : 0;
+    }
+    m_at_0x470 = 1;
+}
+
 void rglResource_manager::init_shaders()
 {
     auto it = m_shader_objects.begin();
@@ -299,7 +330,7 @@ rglMesh *rglResource_manager::search_mesh(rglString const &name)
         key.convert_to_lowercase();
     if (!m_at_0x470)
     {
-        std::vector<void *>::iterator it = m_at_0x40.begin();
+        std::vector<rglMesh *>::iterator it = m_at_0x40.begin();
         while (it != m_at_0x40.end())
         {
             if (static_cast<rglMesh *>(*it)->m_name.same_as(key))

@@ -65,6 +65,7 @@ class rglResource_manager
     int get_first_mesh_index_in_order(char const &c);
     static int get_texture_degradation_level(int level);
     void init_shaders();
+    void update_meshes_ordered();
     void restore_hlsl_techniques_Imp(rglOpenGL_effect *effect);
     int delete_image_textures();
     rglTexture *get_technique(rglString const &name);
@@ -121,8 +122,8 @@ class rglResource_manager
     char pad_0[0x10];                                   // 0x00
     std::vector<rglString> m_at_0x10;                   // 0x10 (24 bytes, ends 0x28)
     std::vector<rglMeta_mesh *> m_meta_meshes;          // 0x28 (24 bytes, ends 0x40)
-    std::vector<void *> m_at_0x40;                      // 0x40 (24 bytes, ends 0x58)
-    std::vector<void *> m_at_0x58;                      // 0x58 (24 bytes, ends 0x70)
+    std::vector<rglMesh *> m_at_0x40;                   // 0x40 (24 bytes, ends 0x58)
+    std::vector<rglMesh *> m_at_0x58;                   // 0x58 (24 bytes, ends 0x70)
     int m_mesh_index_in_order[256];                     // 0x70
     unsigned char m_at_0x470;                           // 0x470 mesh list sorted flag
     char pad_471[0x478 - 0x471];                        // 0x471

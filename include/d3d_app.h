@@ -77,13 +77,13 @@ class CD3DApplication
     bool HandlePossibleSizeChange_Imp();
     bool ToggleFullscreen();
 
-  private:
+  protected:
     char _pad_08[4]; // 0x08
 
   public:
     int m_0c; // 0x0c
 
-  private:
+  protected:
     char _pad_10[1];           // 0x10
     bool m_bQuit;              // 0x11 set by SDL_QUIT
     float m_fMinFrameTime;     // 0x14 frame limiter

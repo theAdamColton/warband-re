@@ -20,6 +20,7 @@ class CMyD3DApplication : public CD3DApplication
     CMyD3DApplication();
     int FindBestFullscreenMode(bool, bool);
     bool OneTimeSceneInit();
+    bool FrameMove();
     bool Render();
     bool FinalCleanup();
     bool InvalidateDeviceObjects();

@@ -1,6 +1,7 @@
 // CMyD3DApplication: the game's D3D application subclass.
 #include "../../include/my_d3d_app.h"
 
+#include "../rgl/rgl_keys.h"
 #include "../rgl/rgl_renderer.h"
 #include "../rgl/rgl_graphics_context.h"
 #include "../rgl/rgl_resource_manager.h"
@@ -177,5 +178,54 @@ bool CMyD3DApplication::DeleteDeviceObjects()
         ctx->cleanup();
         ctx = (rglRender_context *)((char *)ctx + sizeof(rglRender_context));
     } while (ctx != end);
+    return false;
+}
+
+extern "C" void SteamAPI_RunCallbacks();
+extern unsigned char quit_application;
+void restore_animation_data();
+int initialize_dx_effect();
+
+// WBRE_EQUIV _ZN17CMyD3DApplication9FrameMoveEv: GCC 5.4 codegen only: this/temp held in rbx/rbp swapped and the two cold key[0x1d] check blocks laid out in the opposite order (same size/relocations otherwise)
+bool CMyD3DApplication::FrameMove()
+{
+    app.m_fElapsedTime = m_fElapsedTime;
+    app.FrameMove();
+
+    if (rgl_config.edit_mode != 0)
+    {
+        if (rgl_keys.clicked(0x21) && (rgl_keys.down[0x9d] || rgl_keys.down[0x1d]))
+        {
+            if (rgl_HLSL_mode)
+            {
+                initialize_dx_effect();
+                {
+                    int color = -1;
+                    rglString text("Effect file recompiled.");
+                    bool flag = false;
+                    rgl_window_manager.post_message_line(text, color, flag);
+                }
+                rgl_rm.restore_hlsl_techniques();
+            }
+            rgl_renderer.restore_hardcoded_fxs();
+        }
+    }
+    if (rgl_config.edit_mode != 0)
+    {
+        if (rgl_keys.clicked(0x32) && (rgl_keys.down[0x9d] || rgl_keys.down[0x1d]))
+        {
+            if (rgl_keys.down[0x36] || rgl_keys.down[0x2a])
+            {
+                restore_animation_data();
+                int color = -1;
+                rglString text("Animation data restored.");
+                bool flag = false;
+                rgl_window_manager.post_message_line(text, color, flag);
+            }
+        }
+    }
+    SteamAPI_RunCallbacks();
+    if (quit_application)
+        m_bQuit = true;
     return false;
 }

@@ -4,7 +4,9 @@
 class Application
 {
   public:
+    double m_fElapsedTime; // 0x00
     ~Application() {}
+    void FrameMove();
     void FinalCleanup();
     void OneTimeSceneInit();
     void load_language_csv_files();

@@ -4,6 +4,7 @@
 #include <ctime>
 #include <new>
 #include <pthread.h>
+#include <utility>
 #include <vector>
 
 #include "rgl_fmod.h"
@@ -82,9 +83,10 @@ class rglMusic_track
   public:
     void read(rglIO_Stream &stream, rglString const &name);
 
-    char pad_0[0x10];
+    unsigned char flags; // 0x00: bit 6 (0x40) selects the stream open mode
+    char pad_1[0xf];
     rglString name; // 0x10
-    char pad_a8[8]; // 0xa8
+    float m_a8;     // 0xa8: track start time (seconds)
 };
 
 class rglSound_manager
@@ -344,6 +346,30 @@ void rglSound_manager::play_sound(rglString const &name, rglSound_properties con
             break;
         }
     }
+}
+
+void rglSound_manager::start_track(int mood, int const &track_id)
+{
+    sound_ids[track_id] = mood;
+    rglMusic_track *track = music_tracks[sound_ids[track_id]];
+    if (track->flags & 0x40)
+    {
+        system->createSound(track->name.char_p(), 0x10082, 0, &channels[track_id]);
+    }
+    else
+    {
+        system->createSound(track->name.char_p(), 0x10080, 0, &channels[track_id]);
+    }
+    flags[track_id] = true;
+    ptrs[track_id] = 0;
+    track_flags2[track_id] = false;
+    music_tracks[sound_ids[track_id]]->m_a8 = (float)(long long)rgl_cur_msec[0] / 100000.0f;
+}
+
+void rglSound_manager::read_track(rglIO_Stream &stream, rglString const &name)
+{
+    music_tracks.push_back(new rglMusic_track());
+    music_tracks[music_tracks.size() - 1]->read(stream, name);
 }
 
 void rglSound_manager::play_sound(int id, rglSound_properties const &props)

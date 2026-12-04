@@ -68,6 +68,7 @@ struct CREATESOUNDEXINFO
 class Sound
 {
   public:
+    char pad_0[0x10]; // 0x00
     FMOD_RESULT setDefaults(float num_channels, float channel_spacing, float min_distance, int loop_count);
     FMOD_RESULT getDefaults(float *num_channels, float *channel_spacing, float *min_distance,
                             int *loop_count);
@@ -75,11 +76,6 @@ class Sound
     FMOD_RESULT set3DMinMaxDistance(float min, float max);
     FMOD_RESULT getOpenState(FMOD_OPENSTATE *state, unsigned int *percent, bool *queue, bool *disk);
     FMOD_RESULT release();
-
-  private:
-    void *m_0;      // 0x00
-    void *m_8;      // 0x08
-    rglString m_10; // 0x10
 };
 
 class System

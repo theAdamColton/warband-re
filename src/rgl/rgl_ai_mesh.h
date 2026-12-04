@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <math.h>
 #include <vector>
 
 #include "rgl_io.h"
@@ -74,14 +75,22 @@ class rglAI_mesh_vertex
     char pad_1c[4];
 };
 
+class rglAI_mesh_face;
+
 class rglAI_mesh_edge
 {
   public:
     rglAI_mesh_edge *next; // 0x00
     rglAI_mesh_vertex *a;  // 0x08
     rglAI_mesh_vertex *b;  // 0x10
-    char pad_18[0x48 - 0x18];
-    int index; // 0x48
+    rglAI_mesh_face *f_18; // 0x18
+    rglAI_mesh_face *f_20; // 0x20
+    int f_28;              // 0x28 edge state
+    char pad_2c[0x48 - 0x2c];
+    int index;  // 0x48
+    float f_4c; // 0x4c midpoint x
+    float f_50; // 0x50 midpoint y
+    float f_54; // 0x54 midpoint z
 };
 
 class rglAI_mesh_face
@@ -90,7 +99,10 @@ class rglAI_mesh_face
     rglAI_mesh_edge *edges[4]; // 0x00
     rglAI_mesh_face *next;     // 0x20
     int f_28;                  // 0x28 visit stamp
-    char pad_2c[0x44 - 0x2c];
+    char pad_2c[0x38 - 0x2c];
+    float f_38;                     // 0x38 centre x
+    float f_3c;                     // 0x3c centre y
+    float f_40;                     // 0x40 centre z
     float f_44;                     // 0x44 plane normal x
     float f_48;                     // 0x48 plane normal y
     float f_4c;                     // 0x4c plane normal z
@@ -174,6 +186,81 @@ class rglAI_mesh
         }
         else
             m_0 += 3;
+    }
+
+    // WBRE_EQUIV _ZN10rglAI_mesh25recompute_face_neighboursEv: centre loop keeps faces head live in rbx across all passes and schedules the per-axis stores after the adds; same operations, different register allocation/scheduling
+    void recompute_face_neighbours()
+    {
+        rglAI_mesh_face *face;
+        rglAI_mesh_edge *edge;
+        for (face = m_faces.head; face; face = face->next)
+        {
+            face->f_38 = 0.0f;
+            face->f_3c = 0.0f;
+            face->f_40 = 0.0f;
+            for (int i = 0; i < face->vertex_count; i++)
+            {
+                rglAI_mesh_vertex *vertex = face->vertices[i];
+                face->f_38 += vertex->f_8;
+                face->f_3c += vertex->f_c;
+                face->f_40 += vertex->f_10;
+                edge = face->edges[i];
+                face->neighbours[i] = 0;
+                if (edge->f_28 == 2)
+                {
+                    if (edge->f_18 == face)
+                        face->neighbours[i] = edge->f_20;
+                    else if (edge->f_20 == face)
+                        face->neighbours[i] = edge->f_18;
+                }
+            }
+            float inv = 1.0f / (float)face->vertex_count;
+            face->f_38 *= inv;
+            face->f_3c *= inv;
+            face->f_40 *= inv;
+        }
+
+        for (edge = m_edges.head; edge; edge = edge->next)
+        {
+            rglAI_mesh_vertex *a = edge->a;
+            rglAI_mesh_vertex *b = edge->b;
+            edge->f_54 = (a->f_10 + b->f_10) * 0.5f;
+            edge->f_50 = (a->f_c + b->f_c) * 0.5f;
+            edge->f_4c = (a->f_8 + b->f_8) * 0.5f;
+        }
+
+        for (face = m_faces.head; face; face = face->next)
+        {
+            rglAI_mesh_vertex *v2 = face->vertices[2];
+            rglAI_mesh_vertex *v0 = face->vertices[0];
+            rglAI_mesh_vertex *v1 = face->vertices[1];
+            float z2 = v2->f_10 - v0->f_10;
+            float z1 = v1->f_10 - v0->f_10;
+            float y1 = v1->f_c - v0->f_c;
+            float y2 = v2->f_c - v0->f_c;
+            float x2 = v2->f_8 - v0->f_8;
+            float x1 = v1->f_8 - v0->f_8;
+            float nz = y2 * x1 - x2 * y1;
+            float nx = y1 * z2 - z1 * y2;
+            float ny = x2 * z1 - x1 * z2;
+            face->f_4c = nz;
+            face->f_44 = nx;
+            face->f_48 = ny;
+            float length = sqrtf(ny * ny + nx * nx + nz * nz);
+            if (length > 1e-10f)
+            {
+                float inv = 1.0f / length;
+                face->f_44 *= inv;
+                face->f_4c *= inv;
+                face->f_48 *= inv;
+            }
+            else
+            {
+                face->f_44 = 0.0f;
+                face->f_48 = 1.0f;
+                face->f_4c = 0.0f;
+            }
+        }
     }
 
   private:

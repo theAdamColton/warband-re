@@ -544,7 +544,41 @@ class rglIO_text_stream : public rglIO_Stream
             flush();
         return *this;
     }
-    rglIO_text_stream &operator<<(long long const &);
+    // WBRE_EQUIV _ZN17rglIO_text_streamlsERKx: same digit logic; GCC chooses this=r13/value=rbx instead of target this=rbx/value=rbp and lays the zero case out once rather than tail-duplicated
+    rglIO_text_stream &operator<<(long long const &v)
+    {
+        int digits[32];
+        rglString s;
+        int n = 0;
+        unsigned long long u = (unsigned long long)v;
+        bool neg = false;
+        if (v < 0)
+        {
+            u = -u;
+            neg = true;
+        }
+        if (u == 0)
+        {
+            digits[0] = 0;
+            n = 1;
+        }
+        else
+        {
+            while (u > 0)
+            {
+                digits[n++] = (int)(u % 10);
+                u /= 10;
+            }
+        }
+        if (neg)
+            s.append('-');
+        for (int i = 0; i < n; i++)
+            s.append((char)(digits[n - 1 - i] + '0'));
+        *this << s;
+        if (m_auto_flush)
+            flush();
+        return *this;
+    }
     // WBRE_EQUIV _ZN17rglIO_text_streamlsERKy: identical structure; GCC assigns this to rbp and the argument to rbx (target swaps the two callee-saved registers)
     rglIO_text_stream &operator<<(unsigned long long const &v)
     {

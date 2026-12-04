@@ -310,6 +310,7 @@ class Network_manager
     void get_notify_change_team_event(MPL_event &e, int const &a, int const &b);
     void get_notify_change_troop_event(MPL_event &e, int const &a, int const &b);
     void get_team_data_event(MPL_event &e, int const &team);
+    void get_server_settings_event(MPL_event &e, int const &a, int const &b, int const &c);
 
     void get_change_gold_event(MPL_event &e, unsigned int const &param);
     void get_viewing_presentation_event(MPL_event &e, unsigned int const &param);
@@ -845,6 +846,22 @@ void Network_manager::get_make_voice_event(MPL_event &e, int const &a, int const
     buffer.append_int(c, g_ce4, g_cdc);
     buffer.append_vec3(v, g_cd8, g_cd4, g_cd0);
     buffer.append_float(f, g_ccc, g_cc8, g_cc4);
+    e.append_buffer(buffer);
+}
+
+// WBRE_EQUIV _ZN15Network_manager25get_server_settings_eventER9MPL_eventRKiS3_S3_: compiler codegen only (store scheduling of local initialisers around Network_buffer construction; slots and behaviour identical)
+void Network_manager::get_server_settings_event(MPL_event &e, int const &a, int const &b, int const &c)
+{
+    e.type = 1;
+    Network_buffer buffer;
+    {
+        unsigned int value = a;
+        unsigned int bits = 1;
+        append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, bits);
+    }
+    buffer.num_bits_ += 1;
+    buffer.append_uint(b, 2, 0);
+    buffer.append_uint(c, 3, 0);
     e.append_buffer(buffer);
 }
 

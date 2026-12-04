@@ -7,6 +7,10 @@
 #include "../rgl/rgl_resource_manager.h"
 #include "../../include/rgl_window_manager.h"
 #include "../rgl/rgl_opengl_effect.h"
+#include "../rgl/rgl_io.h"
+#include "../../include/language_manager.h"
+
+#include <math.h>
 
 bool directx_thread_step_inner(void *);
 void process_all_directx_calls(bool &);
@@ -30,6 +34,44 @@ CMyD3DApplication::CMyD3DApplication()
 CMyD3DApplication application;
 
 void CMyD3DApplication::launch_game() {}
+
+// WBRE_EQUIV _ZN17CMyD3DApplication18update_screen_infoEv: same statements; GCC lays the two message
+// blocks out cold (the early-return epilogue is the fallthrough) instead of the target's inline show path
+// and shared tail, giving 491 vs 478 bytes
+void CMyD3DApplication::update_screen_info()
+{
+    bool widescreen = rgl_window_manager.m_4ea0;
+    if (widescreen && !(widescreen = rgl_window_manager.m_4ea1))
+        widescreen = rgl_window_manager.m_feb8 <= 0.5f;
+
+    rgl_window_manager.m_c38 = rgl_config.m_at_0xf4;
+    rgl_window_manager.m_client_height = rgl_config.m_at_0xf8;
+
+    float ratio = sqrtf((float)rgl_config.m_at_0xf8 / (float)rgl_config.m_at_0xf4);
+    rgl_window_manager.m_c44 = ratio;
+    rgl_window_manager.m_c40 = 1.0f / ratio;
+    rgl_window_manager.m_feb8 =
+        ((float)rgl_window_manager.m_client_height / (float)rgl_window_manager.m_c38) / 0.75f;
+
+    const rglString *label;
+    if (rgl_window_manager.m_4ea0 && (rgl_window_manager.m_4ea1 || rgl_window_manager.m_feb8 <= 0.5f))
+    {
+        if (widescreen)
+            return;
+        label = &language_manager.get_text(rglString("ui_widescreen_mode_on"));
+    }
+    else
+    {
+        if (!widescreen)
+            return;
+        label = &language_manager.get_text(rglString("ui_widescreen_mode_off"));
+    }
+
+    int color = -1;
+    bool flag = false;
+    rgl_window_manager.post_message_line(*label, color, flag);
+    rgl_log << "\n" << *label << "\n";
+}
 
 bool CMyD3DApplication::InvalidateDeviceObjects()
 {

@@ -94,13 +94,14 @@ struct rglWindow_manager
     char pad_28[0x26c - 0x28];
     int m_26c; // 0x26c
     char pad_270[0xc00 - 0x270];
-    float m_c00;         // 0xc00
-    rglTimer m_c08;      // 0xc08
-    rglTimer m_c18;      // 0xc18
-    rglTimer m_c28;      // 0xc28
-    int m_c38;           // 0xc38
-    int m_client_height; // 0xc3c
-    char pad_c40[0xc48 - 0xc40];
+    float m_c00;                        // 0xc00
+    rglTimer m_c08;                     // 0xc08
+    rglTimer m_c18;                     // 0xc18
+    rglTimer m_c28;                     // 0xc28
+    int m_c38;                          // 0xc38
+    int m_client_height;                // 0xc3c
+    float m_c40;                        // 0xc40
+    float m_c44;                        // 0xc44
     bool m_mouse_visible;               // 0xc48
     bool m_c49;                         // 0xc49
     rglMeta_mesh *m_c50;                // 0xc50

@@ -74,34 +74,183 @@ class rglConfig
     void read(_IO_FILE *f);
     void write(_IO_FILE *f);
 
-    char pad_0[0x14];
-    float m_at_0x14; // 0x14
-    char pad_18[0x1c - 0x18];
-    int invert_mouse_y; // 0x1c
-    char pad_20[0x78 - 0x20];
+    void set_default_variables()
+    {
+        m_at_0xa4 = 1;
+        m_at_0xb4 = 0;
+        m_0xac = 1;
+        m_at_0xb0 = 1;
+        m_at_0xb8 = 0x3c;
+        m_at_0xa8 = 0x32;
+        m_at_0xe0 = 1;
+        m_at_0x08 = 1;
+        m_at_0xe8 = 0;
+        m_at_0xe4 = 0;
+        edit_mode = 0;
+        m_at_0xc8 = 0;
+        m_at_0xcc = 0;
+        m_0xd0 = 0;
+        m_at_0xd4 = 1;
+        m_at_0xec = 0;
+        m_at_0xdc = 0;
+        m_at_0xf0 = 0xf;
+        m_at_0xd8 = 1;
+        m_at_0xbc = 0;
+        m_at_0xf4 = 0x500;
+        m_at_0xf8 = 0x2d0;
+        m_at_0xfc = 0x20;
+        m_at_0x100 = 1;
+        m_at_0x104 = 0;
+        m_at_0x108 = 0;
+        m_at_0x10c = 1;
+        m_at_0x11c = 0;
+        m_at_0x110 = 1;
+        m_at_0x114 = 1;
+        m_at_0x118 = 1;
+        m_at_0x120 = 2;
+        m_at_0x124 = 0;
+        m_at_0x128 = 0;
+        m_at_0x12c = 0;
+        m_at_0x18 = 0.5f;
+        m_at_0x130 = 100.0f;
+        m_at_0x134 = 0;
+        m_at_0x138 = 0;
+        m_at_0x13c = 0;
+        m_at_0x140 = 0x10;
+        m_at_0x144 = 0;
+        invert_mouse_y = 0;
+        m_at_0x10 = 0.4f;
+        m_at_0x14 = 1.0f;
+        m_at_0x48 = 2;
+        m_at_0x4c = 2;
+        m_at_0x50 = 2;
+        m_at_0x54 = 0;
+        m_at_0x58 = 0;
+        m_at_0x5c = 1;
+        m_at_0x6c = 1;
+        m_at_0x70 = 0;
+        m_at_0x74 = 2;
+        m_at_0x84 = 0.3422f;
+        m_at_0x60 = 1;
+        m_at_0x64 = 1;
+        m_at_0x68 = 1;
+        m_at_0x0c = 0;
+        m_at_0x20 = 1;
+        m_at_0x24 = 1;
+        m_at_0x28 = 1;
+        m_at_0x2c = 1;
+        m_at_0x30 = 1;
+        m_at_0x34 = 1;
+        m_at_0x94 = 0.5f;
+        m_at_0x00 = 3;
+        m_at_0x40 = 0x14;
+        m_at_0x98 = 0.5f;
+        m_at_0x04 = 3;
+        m_at_0x44 = 5;
+        m_at_0x38 = 0x32;
+        m_at_0xa0 = 0;
+        control_attack_direction = 2;
+        m_at_0x7c = 0;
+        lance_difficulty = 0;
+        mouse_sensitivity = 1.5f;
+        m_at_0x3c = 1;
+        m_at_0x88 = 1;
+        m_at_0x8c = 2;
+        m_at_0x90 = 2.2f;
+        m_at_0x14c = 1;
+        m_0x150 = 1;
+        m_at_0x154 = 0;
+        m_at_0x148 = 0;
+        m_at_0x158 = 1;
+    }
+
+    int m_at_0x00;                // 0x00
+    int m_at_0x04;                // 0x04
+    int m_at_0x08;                // 0x08
+    int m_at_0x0c;                // 0x0c
+    float m_at_0x10;              // 0x10
+    float m_at_0x14;              // 0x14
+    float m_at_0x18;              // 0x18
+    int invert_mouse_y;           // 0x1c
+    int m_at_0x20;                // 0x20
+    int m_at_0x24;                // 0x24
+    int m_at_0x28;                // 0x28
+    int m_at_0x2c;                // 0x2c
+    int m_at_0x30;                // 0x30
+    int m_at_0x34;                // 0x34
+    int m_at_0x38;                // 0x38
+    int m_at_0x3c;                // 0x3c
+    int m_at_0x40;                // 0x40
+    int m_at_0x44;                // 0x44
+    int m_at_0x48;                // 0x48
+    int m_at_0x4c;                // 0x4c
+    int m_at_0x50;                // 0x50
+    int m_at_0x54;                // 0x54
+    int m_at_0x58;                // 0x58
+    int m_at_0x5c;                // 0x5c
+    int m_at_0x60;                // 0x60
+    int m_at_0x64;                // 0x64
+    int m_at_0x68;                // 0x68
+    int m_at_0x6c;                // 0x6c
+    int m_at_0x70;                // 0x70
+    int m_at_0x74;                // 0x74
     int control_attack_direction; // 0x78 0 auto, 1 mouse, 2 mouse (reversed), 3 keys
-    char pad_7c[0x80 - 0x7c];
-    int lance_difficulty; // 0x80 options-window difficulty setting (0: easiest)
-    float m_at_0x84;      // 0x84
-    char pad_88[0x9c - 0x88];
-    float mouse_sensitivity; // 0x9c
-    char pad_a0[0xa8 - 0xa0];
-    int m_at_0xa8; // 0xa8 texture detail level
-    int m_0xac;    // 0xac on-demand textures override (non-zero forces true)
-    int m_at_0xb0; // 0xb0 non-zero: guard resource loads with texture_load_critical_section
-    char pad_b4[0xc4 - 0xb4];
-    int edit_mode; // 0xc4
-    char pad_c8[0x08];
-    int m_0xd0; // 0xd0
-    char pad_d4[0xe8 - 0xd4];
-    int m_at_0xe8; // 0xe8
-    char pad_ec[0xf4 - 0xec];
-    int m_at_0xf4; // 0xf4
-    int m_at_0xf8; // 0xf8
-    char pad_fc[0x128 - 0xfc];
-    int m_at_0x128; // 0x128
-    char pad_12c[0x150 - 0x12c];
-    int m_0x150; // 0x150
+    int m_at_0x7c;                // 0x7c
+    int lance_difficulty;         // 0x80 options-window difficulty setting (0: easiest)
+    float m_at_0x84;              // 0x84
+    int m_at_0x88;                // 0x88
+    int m_at_0x8c;                // 0x8c
+    float m_at_0x90;              // 0x90
+    float m_at_0x94;              // 0x94
+    float m_at_0x98;              // 0x98
+    float mouse_sensitivity;      // 0x9c
+    int m_at_0xa0;                // 0xa0
+    int m_at_0xa4;                // 0xa4
+    int m_at_0xa8;                // 0xa8 texture detail level
+    int m_0xac;                   // 0xac on-demand textures override (non-zero forces true)
+    int m_at_0xb0;                // 0xb0 non-zero: guard resource loads with texture_load_critical_section
+    int m_at_0xb4;                // 0xb4
+    int m_at_0xb8;                // 0xb8
+    int m_at_0xbc;                // 0xbc
+    int m_at_0xc0;                // 0xc0
+    int edit_mode;                // 0xc4
+    int m_at_0xc8;                // 0xc8
+    int m_at_0xcc;                // 0xcc
+    int m_0xd0;                   // 0xd0
+    int m_at_0xd4;                // 0xd4
+    int m_at_0xd8;                // 0xd8
+    int m_at_0xdc;                // 0xdc
+    int m_at_0xe0;                // 0xe0
+    int m_at_0xe4;                // 0xe4
+    int m_at_0xe8;                // 0xe8
+    int m_at_0xec;                // 0xec
+    int m_at_0xf0;                // 0xf0
+    int m_at_0xf4;                // 0xf4
+    int m_at_0xf8;                // 0xf8
+    int m_at_0xfc;                // 0xfc
+    int m_at_0x100;               // 0x100
+    int m_at_0x104;               // 0x104
+    int m_at_0x108;               // 0x108
+    int m_at_0x10c;               // 0x10c
+    int m_at_0x110;               // 0x110
+    int m_at_0x114;               // 0x114
+    int m_at_0x118;               // 0x118
+    int m_at_0x11c;               // 0x11c
+    int m_at_0x120;               // 0x120
+    int m_at_0x124;               // 0x124
+    int m_at_0x128;               // 0x128
+    int m_at_0x12c;               // 0x12c
+    float m_at_0x130;             // 0x130
+    int m_at_0x134;               // 0x134
+    int m_at_0x138;               // 0x138
+    int m_at_0x13c;               // 0x13c
+    int m_at_0x140;               // 0x140
+    int m_at_0x144;               // 0x144
+    int m_at_0x148;               // 0x148
+    int m_at_0x14c;               // 0x14c
+    int m_0x150;                  // 0x150
+    int m_at_0x154;               // 0x154
+    int m_at_0x158;               // 0x158
 };
 
 extern "C"

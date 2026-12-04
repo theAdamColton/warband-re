@@ -44,3 +44,94 @@ bool rglPhysicsManager::check_world_frozen(int index)
     }
     return *(int *)((char *)m_ragdolls.data() + index * sizeof(rglPhysicsRagdoll) + 4) == 2;
 }
+
+typedef float rgl_vec4f __attribute__((vector_size(16)));
+typedef int rgl_ivec4 __attribute__((vector_size(16)));
+
+// Sum of the squares of the x/y/z components of a 3-float vector (the 4th
+// lane is ignored), computed with SSE lane shuffles.
+static float squared_speed(const float *v)
+{
+    rgl_vec4f sq = *(const rgl_vec4f *)v * *(const rgl_vec4f *)v;
+    rgl_vec4f s = __builtin_shuffle(sq, (rgl_ivec4){0, 0, 0, 0}) +
+                  __builtin_shuffle(sq, (rgl_ivec4){1, 1, 1, 1}) +
+                  __builtin_shuffle(sq, (rgl_ivec4){2, 2, 2, 2});
+    return s[0];
+}
+
+// WBRE_EQUIV _ZN17rglPhysicsManager13check_ragdollEi: only codegen differs (bodies in rsi vs target rdi, projector block placed inline vs target cold block after the epilogue; 260 vs 262 bytes from jump encodings)
+void rglPhysicsManager::check_ragdoll(int index)
+{
+    char *ragdoll = (char *)m_ragdolls.data() + (long)index * sizeof(rglPhysicsRagdoll);
+    char *system = *(char **)(ragdoll + 8);
+    if (!system)
+        return;
+    char **bodies = (char **)*(char **)(ragdoll + 0x10);
+    char **end = (char **)*(char **)(ragdoll + 0x18);
+    long count = ((char *)end - (char *)bodies) >> 3;
+    if (!count)
+        return;
+    long i = 0;
+    do
+    {
+        char *body = bodies[i];
+        if (body)
+        {
+            if (squared_speed((const float *)(body + 0x230)) > 900.0f ||
+                squared_speed((const float *)(body + 0x240)) > 81.0f)
+            {
+                hkpConstraintProjector projector;
+                projector.setPreset(hkpConstraintProjector::preset_2);
+                projector.project(
+                    *(const hkArray<hkpConstraintInstance *, hkContainerHeapAllocator> *)(system + 0x20), 0,
+                    0.0f);
+                break;
+            }
+        }
+        i++;
+    } while (i != count);
+}
+
+typedef unsigned short rgl_u16;
+typedef unsigned int rgl_u32;
+
+// WBRE_EQUIV _ZN17rglPhysicsManager9end_worldEi: same logic; codegen differs (GCC 5 sinks the refcount CAS block
+// out of line and inverts the flag branch, uses r12 vs target rbp for the ragdoll offset, an extra cmp for the
+// __sync_val_compare_and_swap result, and __sync retry flags vs the target's direct cmpxchg ZF use)
+void rglPhysicsManager::end_world(int index)
+{
+    if (!m_ragdolls[index].system)
+        return;
+    ((hkpWorld *)f_30)->removePhysicsSystem((const hkpPhysicsSystem *)m_ragdolls[index].system);
+    char *system = (char *)m_ragdolls[index].system;
+    // Release the reference the ragdoll holds on its physics system: the low
+    // 16-bit count atomically, only while the high half is set; the releasing
+    // vcall runs when the count hits zero.
+    if (*(rgl_u16 *)(system + 0xa))
+    {
+        rgl_u32 *count = (rgl_u32 *)(system + 8);
+        rgl_u32 cur;
+        rgl_u32 next;
+        do
+        {
+            cur = *count;
+            next = (cur & 0xffff0000u) | ((cur - 1) & 0xffffu);
+        } while (__sync_val_compare_and_swap(count, cur, next) != cur);
+        if (((cur - 1) & 0xffffu) == 0)
+        {
+            typedef void (*release_fn)(void *);
+            ((release_fn *)system)[4](system);
+        }
+    }
+    m_ragdolls[index].system = 0;
+    for (size_t i = 0; i < m_ragdolls[index].bodies.size(); i++)
+    {
+        if (f_30)
+            ((hkpWorld *)f_30)->removeEntity(m_ragdolls[index].bodies[i]);
+        m_ragdolls[index].bodies[i] = 0;
+    }
+    m_ragdolls[index].bodies.clear();
+    m_ragdolls[index].state = 0;
+    m_ragdolls[index].constraints.clear();
+    f_18 -= 1;
+}

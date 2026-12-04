@@ -10,11 +10,40 @@
 
 class rglBody_part;
 class hkpCharacterProxy;
+class hkpRigidBody;
+class hkpConstraintInstance;
+class hkpPhysicsSystem;
+class hkContainerHeapAllocator;
+
+template <class T, class A> class hkArray
+{
+};
+
+class hkpConstraintProjector
+{
+  public:
+    enum Preset
+    {
+        preset_2 = 2,
+    };
+
+    void setPreset(Preset preset);
+    void project(const hkArray<hkpConstraintInstance *, hkContainerHeapAllocator> &constraints,
+                 hkpRigidBody *body, float bias) const;
+    char pad_[72]; // 0x00
+};
 
 class hkpEntity
 {
   public:
     bool isActive() const;
+};
+
+class hkpWorld
+{
+  public:
+    void removeEntity(hkpEntity *entity);
+    void removePhysicsSystem(const hkpPhysicsSystem *system);
 };
 
 struct rglPhysicsRagdoll
@@ -23,7 +52,7 @@ struct rglPhysicsRagdoll
     int state;                       // 0x04
     void *system;                    // 0x08
     std::vector<void *> constraints; // 0x10
-    std::vector<void *> bodies;      // 0x28
+    std::vector<hkpEntity *> bodies; // 0x28
     char pad_40[0x8];
 };
 
@@ -51,6 +80,8 @@ class rglPhysicsManager
     void create_tree_collision_end();
     void start_havok();
     bool check_world_frozen(int index);
+    void check_ragdoll(int index);
+    void end_world(int index);
     void *find_entity_with_data(const rglBody_part *body_part);
     void set_entity_filter_with_body_flags(void *entity, int flags);
     void set_character_position(hkpCharacterProxy *proxy, rglVec3 pos, bool b);

@@ -279,10 +279,11 @@ class rglMeta_mesh
     int m_deform_state;    // 0x0c 0: inactive, 1: play once, 2: loop
     float m_deform_start;  // 0x10
     char pad_14[0x48 - 0x14];
-    rglMesh_lod lods[5]; // 0x48 meshes of each level of detail
-    int num_lods;        // 0xc0
-    int cur_lod;         // 0xc4
-    char pad_c8[0x108 - 0xc8];
+    rglMesh_lod lods[5];   // 0x48 meshes of each level of detail
+    int num_lods;          // 0xc0
+    int cur_lod;           // 0xc4
+    rglMatrix_frame frame; // 0xc8
+
     int paintable; // 0x108 nonzero: accepts sprayed colour (blood)
     char pad_10c[0x110 - 0x10c];
     rglString name; // 0x110

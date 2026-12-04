@@ -9,6 +9,10 @@
 
 #include <math.h>
 
+#include <algorithm>
+
+extern template class std::vector<rglMeta_mesh *>;
+
 inline float rglVec3::normalize()
 {
     float len = sqrtf(x * x + y * y + z * z);
@@ -87,4 +91,34 @@ inline void rglSkeleton::setup_frames()
             frames_valid = true;
         }
     }
+}
+
+// Moves `mesh` from wherever it is attached to bone `bone`, giving it `frame`.
+// WBRE_EQUIV _ZN11rglSkeleton23reloc_meta_mesh_to_boneERKiP12rglMeta_meshRK15rglMatrix_frame: same calls/removal/copy, but the mesh argument is spilled instead of kept in rbx and the frame reference lands in r15 instead of r14 (register allocation only)
+inline void rglSkeleton::reloc_meta_mesh_to_bone(int const &bone, rglMeta_mesh *mesh,
+                                                 rglMatrix_frame const &frame)
+{
+    rglMeta_mesh *const local = mesh;
+    if (local)
+    {
+        std::vector<rglMeta_mesh *>::iterator new_end =
+            std::remove(meta_meshes.begin(), meta_meshes.end(), local);
+        if (new_end != meta_meshes.end())
+            meta_meshes.erase(new_end, meta_meshes.end());
+        else
+        {
+            for (int i = 0; i < num_bones; i++)
+            {
+                std::vector<rglMeta_mesh *> &v = bones[i].meta_meshes;
+                std::vector<rglMeta_mesh *>::iterator bone_end = std::remove(v.begin(), v.end(), local);
+                if (bone_end != v.end())
+                {
+                    v.erase(bone_end, v.end());
+                    break;
+                }
+            }
+        }
+    }
+    local->frame = frame;
+    bones[bone].meta_meshes.push_back(local);
 }

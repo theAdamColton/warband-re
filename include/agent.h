@@ -112,6 +112,7 @@ struct rglSkeleton
 
     void setup_frames();
     void setup_frames_dynamic();
+    void reloc_meta_mesh_to_bone(int const &bone, rglMeta_mesh *mesh, rglMatrix_frame const &frame);
     static void deform_mesh_Imp(rglSkeleton *skel, rglMesh *mesh);
     void deform_mesh(rglMesh *mesh, bool flag);
 };

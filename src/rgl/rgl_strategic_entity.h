@@ -114,7 +114,97 @@ class rglStrategic_entity : public rglEntity
             }
         }
     }
-    virtual void set_factor_alpha_for_all_meshes(const unsigned int &factor);
+    // WBRE_EQUIV _ZN19rglStrategic_entity31set_factor_alpha_for_all_meshesERKj: final loop test emits cmp operands swapped (semantically identical)
+    virtual void set_factor_alpha_for_all_meshes(const unsigned int &factor)
+    {
+        for (std::vector<rglMesh *>::iterator it = meshes.begin(); it < meshes.end(); ++it)
+        {
+            rglMesh *mesh = *it;
+            mesh->color &= 0xffffff;
+            mesh->color |= factor;
+            if ((mesh->material->flags & 0x700) == 0x700)
+                mesh->sorting_key_valid = false;
+        }
+        for (std::vector<rglMeta_mesh *>::iterator it = meta_meshes.begin(); it < meta_meshes.end(); ++it)
+        {
+            rglMeta_mesh *meta = *it;
+            for (int i = 0; i < meta->num_lods; i++)
+            {
+                std::vector<rglMesh *> &lod_meshes = meta->lods[i].meshes;
+                for (std::vector<rglMesh *>::iterator mit = lod_meshes.begin(); mit < lod_meshes.end(); ++mit)
+                {
+                    rglMesh *mesh = *mit;
+                    mesh->color &= 0xffffff;
+                    mesh->color |= factor;
+                    if ((mesh->material->flags & 0x700) == 0x700)
+                        mesh->sorting_key_valid = false;
+                }
+            }
+        }
+        rglSkeleton *skeleton = (rglSkeleton *)body;
+        if (skeleton)
+        {
+            for (std::vector<rglMesh *>::iterator it = skeleton->meshes.begin(); it < skeleton->meshes.end();
+                 ++it)
+            {
+                rglMesh *mesh = *it;
+                mesh->color &= 0xffffff;
+                mesh->color |= factor;
+                if ((mesh->material->flags & 0x700) == 0x700)
+                    mesh->sorting_key_valid = false;
+            }
+            for (std::vector<rglMeta_mesh *>::iterator it = skeleton->meta_meshes.begin();
+                 it < skeleton->meta_meshes.end(); ++it)
+            {
+                rglMeta_mesh *meta = *it;
+                for (int i = 0; i < meta->num_lods; i++)
+                {
+                    std::vector<rglMesh *> &lod_meshes = meta->lods[i].meshes;
+                    for (std::vector<rglMesh *>::iterator mit = lod_meshes.begin(); mit < lod_meshes.end();
+                         ++mit)
+                    {
+                        rglMesh *mesh = *mit;
+                        mesh->color &= 0xffffff;
+                        mesh->color |= factor;
+                        if ((mesh->material->flags & 0x700) == 0x700)
+                            mesh->sorting_key_valid = false;
+                    }
+                }
+            }
+            for (int i = 0; i < skeleton->num_bones; i++)
+            {
+                unsigned int f = factor;
+                rglBone *bone = &skeleton->bones[i];
+                for (std::vector<rglMesh *>::iterator it = bone->meshes_1f0.begin();
+                     it < bone->meshes_1f0.end(); ++it)
+                {
+                    rglMesh *mesh = *it;
+                    mesh->color &= 0xffffff;
+                    mesh->color |= f;
+                    if ((mesh->material->flags & 0x700) == 0x700)
+                        mesh->sorting_key_valid = false;
+                }
+                for (std::vector<rglMeta_mesh *>::iterator it = bone->meta_meshes.begin();
+                     it < bone->meta_meshes.end(); ++it)
+                {
+                    rglMeta_mesh *meta = *it;
+                    for (int j = 0; j < meta->num_lods; j++)
+                    {
+                        std::vector<rglMesh *> &lod_meshes = meta->lods[j].meshes;
+                        for (std::vector<rglMesh *>::iterator mit = lod_meshes.begin();
+                             mit < lod_meshes.end(); ++mit)
+                        {
+                            rglMesh *mesh = *mit;
+                            mesh->color &= 0xffffff;
+                            mesh->color |= f;
+                            if ((mesh->material->flags & 0x700) == 0x700)
+                                mesh->sorting_key_valid = false;
+                        }
+                    }
+                }
+            }
+        }
+    }
     virtual void add_particle_system(rglParticle_system *ps)
     {
         m_particle_systems.push_back(ps);

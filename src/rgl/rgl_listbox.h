@@ -78,7 +78,7 @@ class rglListbox : public rglContainer_widget
     virtual void remove_item(const int &index);
 
   private:
-    char pad_3c8[0x3d8 - 0x3c8];
+    char pad_3cc[0x3d8 - 0x3cc];
     std::vector<rglString> items; // 0x3d8
     rglMesh *child_meshes[13];    // 0x3f0
     char pad_458[0x45c - 0x458];

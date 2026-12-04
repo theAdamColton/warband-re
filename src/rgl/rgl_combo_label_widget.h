@@ -41,7 +41,7 @@ class rglCombo_label_widget : public rglContainer_widget
     }
 
   private:
-    char pad_3c8[0x3e0 - 0x3c8];    // 0x3c8
+    char pad_3cc[0x3e0 - 0x3cc];    // 0x3c8
     rglWidget_base *m_label;        // 0x3e0
     std::vector<rglString> m_items; // 0x3e8
 };

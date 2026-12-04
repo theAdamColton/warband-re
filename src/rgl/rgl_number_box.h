@@ -26,7 +26,7 @@ class rglNumber_box : public rglContainer_widget
     virtual bool get_event(rglWindow_event e);
     virtual bool handle_event(rglWindow_event e);
 
-    char pad_3c8[0x3d0 - 0x3c8];
+    char pad_3cc[0x3d0 - 0x3cc];
     rglWidget_base *m_widget; // 0x3d0
 };
 

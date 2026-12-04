@@ -25,7 +25,7 @@ class rglCheck_box_widget : public rglContainer_widget
     }
 
   private:
-    char pad_3c8[0x3d8 - 0x3c8];
+    char pad_3cc[0x3d8 - 0x3cc];
     rglWidget_base *m_child; // 0x3d8
 };
 

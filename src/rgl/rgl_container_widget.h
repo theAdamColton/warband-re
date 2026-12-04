@@ -90,9 +90,52 @@ class rglContainer_widget : public rglWidget_base
     virtual void remove_child(rglWidget_base *child, const bool &flag);
     virtual bool is_over_widget(const rglWidget_base *child, const rglVec2 &pos);
 
+    // WBRE_EQUIV _ZN19rglContainer_widget6renderEP17rglRender_contextRfRK7rglVec2S5_: same logic;
+    // GCC swaps the callee-saved registers holding a and time, schedules the child-render
+    // max into the loop body differently, and lays the loop-exit store block out before rather
+    // than after the child-call block (438 vs 436 bytes).
+    virtual void render(rglRender_context *ctx, float &time, const rglVec2 &a, const rglVec2 &b)
+    {
+        if (flags & 1)
+            return;
+        time += f_3c8;
+        rglWidget_base::render(ctx, time, a, b);
+        float result = time;
+        rglVec2 amin = a;
+        rglVec2 bmax = b;
+        for (int i = 0; i < 2; i++)
+        {
+            float p = position[i];
+            float v = p + size_min[i];
+            if (amin[i] < v)
+                amin[i] = v;
+            float w = p + layout_size[i];
+            if (w < bmax[i])
+                bmax[i] = w;
+        }
+        for (std::vector<rglWidget_base *>::iterator it = m_children.begin(); it != m_children.end(); ++it)
+        {
+            rglWidget_base *child = *it;
+            if (child->position.x + child->size_min.x > b.x)
+                continue;
+            if (child->position.y + child->size_min.y > b.y)
+                continue;
+            if (a.x > child->position.x + child->layout_size.x)
+                continue;
+            if (a.y > child->position.y + child->layout_size.y)
+                continue;
+            float t = time;
+            child->render(ctx, t, amin, bmax);
+            if (t > result)
+                result = t;
+        }
+        time = result;
+    }
+
     char pad_314[0x318 - 0x314];
     rglString m_318;                          // 0x318
     std::vector<rglWidget_base *> m_children; // 0x3b0
+    float f_3c8;                              // 0x3c8
 };
 
 #endif

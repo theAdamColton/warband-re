@@ -97,7 +97,7 @@ class rglTable_widget : public rglContainer_widget
     }
 
   private:
-    char pad_3c8[0x3d0 - 0x3c8];
+    char pad_3cc[0x3d0 - 0x3cc];
     rglScrollable_widget *f_3d0; // 0x3d0
     char pad_3d8[0x1770 - 0x3d8];
     std::vector<rglTable_row *> f_1770; // 0x1770

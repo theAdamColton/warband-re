@@ -31,7 +31,7 @@ class rglTab_widget : public rglContainer_widget
     }
 
   private:
-    char pad_3c8[0x3d8 - 0x3c8];
+    char pad_3cc[0x3d8 - 0x3cc];
     std::vector<rglTab_control_widget *> m_items; // 0x3d8
     int m_selected_index;                         // 0x3f0
     int m_index;                                  // 0x3f4

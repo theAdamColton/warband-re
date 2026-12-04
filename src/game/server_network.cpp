@@ -5,6 +5,7 @@
 #include "../../include/mission.h"
 #include "../../include/rgl_math.h"
 #include <cstring>
+#include <vector>
 
 class MPL_event
 {
@@ -66,8 +67,17 @@ class Network_manager
     int f2c;
     int f30;
     int f34;
+    char pad_38[0x60 - 0x38];
+    rglCritical_section crit_; // 0x60
+    char pad_90[0x110 - 0x98];
+    std::vector<int> ban_player_nos; // 0x110
+    std::vector<float> ban_times;    // 0x128
 };
 extern Network_manager network_manager;
+
+extern std::vector<long long> ban_player_ids;
+extern std::vector<bool> ban_player_bits;
+extern unsigned long rgl_cur_msec[5];
 
 struct Multiplayer_data
 {
@@ -89,6 +99,8 @@ class Server_network
     void reset();
     void add_auth_code(const int &code);
     bool is_auth_code_valid(const int &code);
+    void add_player_to_ban_list(const unsigned long long &player_id, const int &player_no,
+                                const rglString &reason, const bool &permanent, const int &duration);
     void broadcast_event_to_players_on_map(const MPL_event &event);
     void broadcast_event_to_players_on_map_with_distance(const MPL_event &event, rglMatrix_frame frame,
                                                          const float &distance);
@@ -169,6 +181,33 @@ bool Server_network::is_auth_code_valid(const int &code)
             return false;
     }
     return true;
+}
+
+void Server_network::add_player_to_ban_list(const unsigned long long &player_id, const int &player_no,
+                                            const rglString &reason, const bool &permanent,
+                                            const int &duration)
+{
+    (void)reason;
+    (void)permanent;
+    (void)duration;
+    {
+        struct Lock
+        {
+            rglCritical_section &cs_;
+            Lock(rglCritical_section &c) : cs_(c)
+            {
+                c.enter(true);
+            }
+            ~Lock()
+            {
+                cs_.leave(true);
+            }
+        } lock(network_manager.crit_);
+        ban_player_ids.push_back(player_id);
+        ban_player_bits.push_back(true);
+    }
+    network_manager.ban_player_nos.push_back(player_no);
+    network_manager.ban_times.push_back((float)(long long)rgl_cur_msec[0] / 100000.0f + 3600.0f);
 }
 
 void Server_network::broadcast_event_to_players_on_map(const MPL_event &event)

@@ -9,14 +9,17 @@
 // One sentence in the conversation; 0x328 bytes.
 struct Conversation_sentence
 {
-    char pad_0[0x98]; // 0x000
-    rglString m_98;   // 0x098
-    int flags;        // 0x130
-    char pad_134[0x1e0 - 0x134];
-    Statement_block block; // 0x1e0 (0xa8 bytes)
-    char pad_288[0x320 - 0x288];
-    int m_320; // 0x320
-    char pad_324[0x328 - 0x324];
+    rglString m_0;         // 0x000
+    rglString m_98;        // 0x098
+    int flags;             // 0x130
+    char pad_134[4];       // 0x134
+    char *m_138;           // 0x138
+    char pad_140[8];       // 0x140
+    rglString m_148;       // 0x148
+    Statement_block block; // 0x1e0
+    rglString m_288;       // 0x288
+    int m_320;             // 0x320
+    char pad_324[4];       // 0x324
 };
 
 // One sentence option; 0xa8 bytes.
@@ -24,8 +27,8 @@ struct Sentence_option
 {
     int flags;      // 0x00
     int f04;        // 0x04
-    rglString text; // 0x08 (0x98 bytes)
-    char pad_a0[0xa8 - 0xa0];
+    char pad_08[8]; // 0x08
+    rglString text; // 0x10
 };
 
 class Conversation_manager
@@ -45,43 +48,40 @@ class Conversation_manager
     void process_partner_sentence()
     {
         int count;
-        get_sentence_options(&partner_option, 1, count, false);
+        get_sentence_options(partner_options, 1, count, false);
         while (count > 0)
         {
-            int idx = partner_option.flags;
+            int idx = partner_options[0].flags;
             if (sentences[idx].flags & 0x40000)
             {
-                process_sentence(partner_option);
-                get_sentence_options(&partner_option, 1, count, false);
+                process_sentence(partner_options[0]);
+                get_sentence_options(partner_options, 1, count, false);
             }
             else
             {
-                process_sentence(partner_option);
+                process_sentence(partner_options[0]);
                 break;
             }
         }
     }
-    ~Conversation_manager();
+    // WBRE_WIP _ZN20Conversation_managerD1Ev: codegen differs (empty body vs full member destruction)
+    // WBRE_WIP _ZN20Conversation_managerD2Ev: codegen differs (empty body vs full member destruction)
+    ~Conversation_manager() {}
 
   private:
     char pad_0[0x08];
-    Conversation_sentence *sentences; // 0x08
-    int window_type;                  // 0x10
-    int non_utterer_id;               // 0x14
-    int field_18;                     // 0x18
-    int field_1c;                     // 0x1c
-    int f20;                          // 0x20
-    int current_sentence;             // 0x24
-    int f28;                          // 0x28
-    int options_count;                // 0x2c
-    int current_option;               // 0x30
-    char pad_34[0x38 - 0x34];
-    Sentence_option options[1]; // 0x38
-    char pad_e0[0x2a030 - 0xe0];
-    Sentence_option partner_option; // 0x2a030
-    char pad_2a0da[0x5402e - 0x2a0da];
-    int pad_5402e; // 4 bytes to 0x54030
-    bool f_54030;  // 0x54030
+    Conversation_sentence *sentences;      // 0x08
+    int window_type;                       // 0x10
+    int non_utterer_id;                    // 0x14
+    int field_18;                          // 0x18
+    int field_1c;                          // 0x1c
+    int f20;                               // 0x20
+    int current_sentence;                  // 0x24
+    int f28;                               // 0x28
+    int options_count;                     // 0x2c
+    char options_data[0x2a030 - 0x30];     // 0x30
+    Sentence_option partner_options[1024]; // 0x2a030
+    bool f_54030;                          // 0x54030
     char pad_54031[0x54038 - 0x54031];
     rglString m_54038; // 0x54038
 };

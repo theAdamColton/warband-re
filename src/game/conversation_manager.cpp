@@ -28,12 +28,12 @@ void Conversation_manager::play_voiceover_if_available() {}
 
 int Conversation_manager::get_sentence_option_flags(int param)
 {
-    return options[param].flags;
+    return *(int *)((char *)options_data + 8 + param * sizeof(Sentence_option));
 }
 
 rglString Conversation_manager::get_sentence_option_text(int param)
 {
-    return options[param].text;
+    return ((Sentence_option *)options_data)[param].text;
 }
 
 int Conversation_manager::get_non_utterer_id()
@@ -82,11 +82,11 @@ void Conversation_manager::process_sentence(Sentence_option const &option)
 
 void Conversation_manager::get_player_sentence_options(int &count)
 {
-    get_sentence_options((Sentence_option *)&current_option, 0x400, count, true);
-    while (count > 0 && (sentences[current_option].flags & 0x40000))
+    get_sentence_options((Sentence_option *)options_data, 0x400, count, true);
+    while (count > 0 && (sentences[*(int *)options_data].flags & 0x40000))
     {
-        process_sentence(*(Sentence_option *)&current_option);
-        get_sentence_options((Sentence_option *)&current_option, 0x400, count, true);
+        process_sentence(*(Sentence_option *)options_data);
+        get_sentence_options((Sentence_option *)options_data, 0x400, count, true);
     }
     options_count = count;
 }

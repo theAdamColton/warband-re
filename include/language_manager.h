@@ -11,6 +11,8 @@
 class Language_Manager
 {
   public:
+    ~Language_Manager();
+
     enum
     {
         NUM_BUCKETS = 3571
@@ -26,7 +28,10 @@ class Language_Manager
     std::vector<rglString> texts[NUM_BUCKETS];  // 0x14ec8
     std::vector<rglString> f29d90[NUM_BUCKETS]; // 0x29d90
     rglString not_found;                        // 0x3ec58
+    rglString m_3ecf0;                          // 0x3ecf0
 };
+
+inline Language_Manager::~Language_Manager() = default;
 
 extern Language_Manager language_manager;
 

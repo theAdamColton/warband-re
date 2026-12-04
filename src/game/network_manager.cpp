@@ -207,6 +207,8 @@ struct Mission
 {
     void multiplayer_callback_write_agent_to_buffer(int agent, Network_buffer &buf);
     void multiplayer_callback_write_missile_to_buffer(int missile, Network_buffer &buf);
+    void multiplayer_callback_write_mission_object_to_buffer(int object, Network_buffer &buf,
+                                                             bool const &flag);
 };
 extern Mission *cur_mission;
 extern void append_bits_from_uint32_to_buffer(unsigned int *inline_, int &bit_state,
@@ -350,6 +352,8 @@ class Network_manager
     void get_add_blow_knock_back_event(MPL_event &e, rglVec3 const &param);
     void get_create_new_agent_event(MPL_event &e, int const &param);
     void get_create_new_missile_event(MPL_event &e, int const &param);
+    void get_create_new_mission_object_event(MPL_event &e, int const &a, int const &b, int const &c,
+                                             bool const &d);
     void get_change_rider_agent_id_event(MPL_event &e, int const &a, int const &b);
     void get_change_horse_agent_id_event(MPL_event &e, int const &a, int const &b, int const &c, int const &d,
                                          int const &f);
@@ -678,6 +682,26 @@ void Network_manager::get_create_new_missile_event(MPL_event &e, int const &para
     Network_buffer buffer(0);
     buffer.append_int(param, g_c9c, g_c98);
     cur_mission->multiplayer_callback_write_missile_to_buffer(param, buffer);
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_create_new_mission_object_event(MPL_event &e, int const &a, int const &b,
+                                                          int const &c, bool const &d)
+{
+    e.type = 7;
+    Network_buffer buffer(0);
+    buffer.append_int(a, g_cec, g_ce8);
+    buffer.append_int(c, g_d64, g_d60);
+    if (b < 0)
+    {
+        buffer.append_uint(0, 1, 0);
+    }
+    else
+    {
+        buffer.append_uint(1, 1, 0);
+        buffer.append_uint((unsigned int)b, g_cec, g_ce8);
+    }
+    cur_mission->multiplayer_callback_write_mission_object_to_buffer(a, buffer, d);
     e.append_buffer(buffer);
 }
 

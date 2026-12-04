@@ -107,6 +107,26 @@ class rglMaterial : public rglResource
     virtual void read(rglIO_Stream &stream);
     virtual void write(rglIO_Stream &stream);
 
+    rglMaterial()
+    {
+        index = 0;
+        flags = 0;
+        f_198 = -1;
+        f_19c = -1;
+        f_1a0 = 0;
+        textures[0] = 0;
+        textures[1] = 0;
+        textures[2] = 0;
+        textures[3] = 0;
+        textures[4] = 0;
+        shader = 0;
+        f_1a8 = 0;
+        f_150 = 0.0f;
+        f_154 = 0.0f;
+        f_158 = 0.0f;
+        f_160 = 1.0f;
+    }
+
     int index;          // 0x0ac
     unsigned int flags; // 0x0b0 bit 16: no sorting; bits 8..10: blend mode; bits 24..27: render order - 8
     char pad_b4[0xb8 - 0xb4];
@@ -119,8 +139,10 @@ class rglMaterial : public rglResource
     char pad_164[4];         // 0x164
     rglShader *shader;       // 0x168
     rglTexture *textures[5]; // 0x170 (null: unused slot)
-    char pad_198[0x1a0 - 0x198];
-    int f_1a0; // 0x1a0
+    int f_198;               // 0x198 (-1 in ctor)
+    int f_19c;               // 0x19c (-1 in ctor)
+    int f_1a0;               // 0x1a0
+    void *f_1a8;             // 0x1a8 (total size 0x1b0)
 
     bool has_animated_texture() const
     {

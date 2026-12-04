@@ -86,6 +86,8 @@ class rglResource_manager
   public:
     rglMaterial *get_material(rglString const &name);
     rglMaterial *get_material_for_mesh(rglString const &material_name, rglString const &mesh_name);
+    rglMaterial *get_dynamic_material(rglString const &name, rglString const &shader_name,
+                                      unsigned int flags);
     rglMesh *search_mesh(rglString const &name);
     rglMesh *get_mesh(rglString const &name);
     std::vector<rglMesh *> get_mesh_and_lods_with_name(rglString const &name);
@@ -128,6 +130,7 @@ class rglResource_manager
   private:
     void update_material_shaders();
     void process_stream(rglString const &name, int flag, bool b);
+    void register_resource(rglResource *resource, rglString const &name, int const &index);
     rglTexture *get_free_render_target_texture(int w, int h, _D3DFORMAT fmt, int a, int b,
                                                _D3DMULTISAMPLE_TYPE ms);
 

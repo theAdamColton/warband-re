@@ -367,6 +367,34 @@ rglMaterial *rglResource_manager::get_material(rglString const &name)
     return m_materials[0];
 }
 
+rglMaterial *rglResource_manager::get_dynamic_material(rglString const &name, rglString const &shader_name,
+                                                       unsigned int flags)
+{
+    std::vector<rglMaterial *>::iterator it = m_materials.begin();
+    while (it != m_materials.end())
+    {
+        if ((*it)->m_name.same_as(name))
+            return *it;
+        ++it;
+    }
+    rglMaterial *m = new rglMaterial[1];
+    m_special_chunks.push_back(m);
+    m->m_name = name;
+    m->flags = flags;
+    m->m_at_0xb8 = shader_name;
+    for (int i = 0; i < 5; i++)
+        m->textures[i] = 0;
+    m->f_150 = 1.0f;
+    m->f_154 = 1.0f;
+    m->f_158 = 1.0f;
+    m->f_160 = 1.0f;
+    m->shader = rgl_rm.get_working_shader(m->m_at_0xb8);
+    int flag = 0;
+    rglString reg_name("dynamic_material");
+    register_resource(m, reg_name, flag);
+    return m;
+}
+
 rglMaterial *rglResource_manager::get_material_for_mesh(rglString const &material_name,
                                                         rglString const &mesh_name)
 {

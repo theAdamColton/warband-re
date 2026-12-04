@@ -23,7 +23,8 @@ enum rglWindow_event
 
 enum rglWidget_mesh_kind
 {
-    RGL_WIDGET_MESH_0 = 0
+    RGL_WIDGET_MESH_0 = 0,
+    RGL_WIDGET_MESH_4 = 4
 };
 
 class rglWidget_base

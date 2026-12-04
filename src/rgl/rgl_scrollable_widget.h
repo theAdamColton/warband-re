@@ -107,7 +107,38 @@ class rglScrollbar_widget : public rglWidget_base
         return 0xf;
     }
 
-    virtual void set_new_handle_length(float length);
+    // WBRE_EQUIV _ZN19rglScrollbar_widget21set_new_handle_lengthEf: instruction scheduling only; GCC cleans the two pushed call arguments before the shared f_6ac arithmetic in each branch instead of once at the start of the common tail (target 417B, ours 425B). Values and calls identical.
+    virtual void set_new_handle_length(float length)
+    {
+        if (1e-6f < __builtin_fabsf(f_6b0 - length))
+        {
+            unsigned int axis = f_6a8;
+            f_6b0 = length;
+            float handle = length * ((float *)&layout_size)[axis];
+            f_6ac = handle;
+            float pad;
+            if (axis == 0)
+            {
+                float dim = layout_size.y;
+                pad = f_314 * dim;
+                handle = set_mesh_with_begin_mid_end_horizontal(RGL_WIDGET_MESH_4, f_4e0, f_578, f_610,
+                                                                rglVec2{pad, pad},
+                                                                rglVec2{handle - pad, dim - pad});
+            }
+            else
+            {
+                float dim = layout_size.x;
+                pad = f_314 * dim;
+                handle =
+                    set_mesh_with_begin_mid_end_vertical(RGL_WIDGET_MESH_4, f_610, f_578, f_4e0,
+                                                         rglVec2{pad, pad}, rglVec2{dim - pad, handle - pad});
+            }
+            f_6ac = pad + pad + handle;
+            rglMesh *mesh = meshes[4];
+            mesh->render_order = 0x87;
+            mesh->sorting_key_valid = false;
+        }
+    }
 
     ~rglScrollbar_widget()
     {
@@ -181,6 +212,7 @@ class rglScrollbar_widget : public rglWidget_base
     // focus_obtained: not yet matching (register allocation differs)
 
   private:
+    float f_314;
     rglString f_318;
     rglString f_3b0;
     rglString f_448;
@@ -189,7 +221,7 @@ class rglScrollbar_widget : public rglWidget_base
     rglString f_610;
     unsigned int f_6a8;
     float f_6ac;
-    char pad_6b0[4];
+    float f_6b0;
     int f_6b4;
     float f_6b8;
 };

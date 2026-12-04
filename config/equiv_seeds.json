@@ -17,6 +17,9 @@
   "_ZN16rglManifold_body8box_min_Ev": [
     "0xbe8ca5592afe4383"
   ],
+  "_ZN16rglStable_vectorI17Fading_out_entityE7add_newEv": [
+    "0xe717666786bd8260"
+  ],
   "_ZN17rglPhysicsManager13check_ragdollEi": [
     "0x39589d33bfa27b5"
   ],
@@ -29,6 +32,12 @@
   "_ZN19Mission_object_kindD2Ev": [
     "0xd49df92e7f7b5917"
   ],
+  "_ZN22Presentation_container37add_mesh_object_with_tableau_materialEiii": [
+    "0x5e780126cb0d813a"
+  ],
+  "_ZN23Banner_selection_window5checkEf": [
+    "0x1c40ce7778e79a49"
+  ],
   "_ZN29rglVertical_scrollable_widget45update_board_size_and_position_using_childrenEv": [
     "0x57948b9e41d09605"
   ],
@@ -38,6 +47,9 @@
   "_ZN5Agent15add_agent_offerERKiRKf": [
     "0x5fdcf9058c56df91"
   ],
+  "_ZN5Agent18get_horse_to_mountEv": [
+    "0xd5f87bea094295f3"
+  ],
   "_ZN5Agent19become_knocked_downERKi": [
     "0x90e9df4b4597572a"
   ],
@@ -46,6 +58,15 @@
   ],
   "_ZN5Agent24add_blood_to_body_meshesERK7rglVec3f": [
     "0x2a4fdfc9eebb396c"
+  ],
+  "_ZN5Agent27ragdoll_recursive_add_forceERK7rglVec3RKiS4_": [
+    "0x83ed3dcdbae2ae12"
+  ],
+  "_ZN5Party19add_particle_systemEi": [
+    "0x1e7c8fa764fb26e2"
+  ],
+  "_ZN7Mission21get_mission_cam_colorEv": [
+    "0x73083fd4d6d3c7d3"
   ],
   "_ZN7Mission23calculate_region_countsEPf": [
     "0x8b35bd3ec3649eb3"
@@ -58,5 +79,8 @@
   ],
   "_ZNK17rglComposite_body4copyEv": [
     "0xd1e6fa1edd6b1f94"
+  ],
+  "_ZNK5Agent19get_immediate_enemyEv": [
+    "0x5350038321ba2b07"
   ]
 }

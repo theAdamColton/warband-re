@@ -36,7 +36,7 @@ class Banner_selection_window : public Game_window
         create_window();
     }
 
-    // WBRE_EQUIV _ZN23Banner_selection_window5checkEf: the original keeps three separate
+    // WBRE_WIP _ZN23Banner_selection_window5checkEf: the original keeps three separate [demoted seed=0x1c40ce7778e79a49: run #37 (m8:0x40fde28=ptr): stop mismatch: target=ret vs ours=fault:0x7]
     // function epilogues (elapsed guard, init path, set_active_window path); GCC tail-merges
     // ours into one shared epilogue, which only changes block layout.
     void check(float dt)

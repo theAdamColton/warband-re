@@ -565,7 +565,7 @@ class Mission
         }
     }
 
-    // WBRE_EQUIV _ZN7Mission21get_mission_cam_colorEv: channel-blend register allocation and instruction scheduling differ; identical logic
+    // WBRE_WIP _ZN7Mission21get_mission_cam_colorEv: channel-blend register allocation and instruction scheduling differ; identical logic [demoted seed=0x73083fd4d6d3c7d3: run #9 (float): return (i32) differs: target=0x0 vs ours=0x8a000000]
     unsigned int get_mission_cam_color()
     {
         if (!(cam_color_duration > 0.0f))

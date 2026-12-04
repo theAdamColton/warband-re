@@ -46,7 +46,7 @@ class Presentation_container
     int add_mesh_object(int mesh_id);
     int add_image_button_object(int mesh_id, int highlight_mesh_id);
 
-    // WBRE_EQUIV _ZN22Presentation_container37add_mesh_object_with_tableau_materialEiii: identical calls,
+    // WBRE_WIP _ZN22Presentation_container37add_mesh_object_with_tableau_materialEiii: identical calls, [demoted seed=0x5e780126cb0d813a: insufficient coverage: only 1/24 target blocks executed]
     // values and side effects (same set_text_flags devirtualised store + update_text, get_mesh_via_copy /
     // get_tableau_material / set_material / set_raw_mesh / add_child / emplace_back sequence); only codegen
     // differs: the target keeps the mesh in r12 (hot path) / r14 (cold path), lays the mesh_id < 0 branch out

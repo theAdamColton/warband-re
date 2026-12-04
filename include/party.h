@@ -92,7 +92,7 @@ class Party : public rglGame_object
         return removed;
     }
 
-    // WBRE_EQUIV _ZN5Party19add_particle_systemEi: target inlines emplace_back and calls the rvalue _M_emplace_back_aux<int> slow path; gate's -fkeep-inline-functions keeps the const& instantiation
+    // WBRE_WIP _ZN5Party19add_particle_systemEi: target inlines emplace_back and calls the rvalue _M_emplace_back_aux<int> slow path; gate's -fkeep-inline-functions keeps the const& instantiation [demoted seed=0x1e7c8fa764fb26e2: run #39 (cret#2=1): written pages differ: target_only=[] ours_only=['0x7cb80000']]
     void add_particle_system(int tag)
     {
         if (map_entity)

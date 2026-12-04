@@ -191,7 +191,7 @@ void Agent::set_special_class(const int &cls)
 // The live non-horse, non-friendly agent we are most likely engaging: rated
 // by how directly we look at it (2D, plus 0.5, capped at 1.2) times its
 // closeness 1/(dist + 0.5) (capped at 1); -1 if none rates above 0.07.
-// WBRE_EQUIV _ZNK5Agent19get_immediate_enemyEv: register allocation and loop layout differ
+// WBRE_WIP _ZNK5Agent19get_immediate_enemyEv: register allocation and loop layout differ [demoted seed=0x5350038321ba2b07: run #40 (m4:0x3000000c=-1): stop mismatch: target=pages vs ours=fault:0x7]
 int Agent::get_immediate_enemy() const
 {
     int best = -1;
@@ -600,7 +600,7 @@ rglAI_mesh_face *Agent::get_ai_face()
     }
     return found;
 }
-// WBRE_EQUIV _ZN5Agent18get_horse_to_mountEv: same search and scoring; register allocation and loop layout differ from the original
+// WBRE_WIP _ZN5Agent18get_horse_to_mountEv: same search and scoring; register allocation and loop layout differ from the original [demoted seed=0xd5f87bea094295f3: run #78 (mvec:0x40f5b40): stop mismatch: target=fault:0x8 vs ours=pages]
 // The free, living horse the agent is facing most and can ride (riding
 // skill at least the horse's difficulty), weighted by closeness; -1 if no
 // horse scores above 0.5.

@@ -147,7 +147,8 @@ struct rglSkeleton
     char pad_4[0x8 - 0x4];
     rglBone *bones;                // 0x08
     rglSkeleton_model_data *model; // 0x10
-    char pad_18[0x58 - 0x18];
+    char pad_18[0x40 - 0x18];
+    std::vector<rglMesh *> meshes;           // 0x40 meshes attached to the whole skeleton
     std::vector<rglMeta_mesh *> meta_meshes; // 0x58 meshes attached to the whole skeleton
     rglSkeleton_pose *pose;                  // 0x70
     char pad_78[0x8c - 0x78];
@@ -317,6 +318,7 @@ class Agent
     void check_for_sprinting();
     void throw_kick();
     void update_cur_weapon_offset_for_lancer();
+    void clear_meshes();
     void add_blood_to_body_meshes(const rglVec3 &pos, float amount);
     void reset_sword_motion_blur();
     void check_update_weapons();

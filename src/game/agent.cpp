@@ -12,6 +12,7 @@
 #include "../../include/rgl_random.h"
 #include "../rgl/rgl_capsule.h"
 #include "../rgl/rgl_entity.h"
+#include "../rgl/rgl_mesh_lod.h"
 #include "../rgl/rgl_physics_manager.h"
 #include "../rgl/rgl_scene.h"
 #include "../rgl/rgl_scene_ai_face.h"
@@ -5570,4 +5571,39 @@ rglAI_mesh_face *Agent::get_ai_face()
         }
     }
     return found;
+}
+
+// Deletes every mesh and meta mesh attached to the agent's skeleton (per bone
+// and on the skeleton itself) and forgets the item entities.
+// WBRE_EQUIV _ZN5Agent12clear_meshesEv: same loops and deletes; the inlined ~rglMeta_mesh allocates registers and spills the bone index differently
+void Agent::clear_meshes()
+{
+    rglSkeleton *skel = input->skeleton;
+    for (int i = 0; i < skel->num_bones; i++)
+    {
+        std::vector<rglMesh *> &v = skel->bones[i].meshes_1f0;
+        for (std::vector<rglMesh *>::iterator it = v.begin(); it != v.end(); ++it)
+            if (*it)
+                delete *it;
+        v.resize(0);
+    }
+    for (std::vector<rglMesh *>::iterator it = skel->meshes.begin(); it < skel->meshes.end(); ++it)
+        if (*it)
+            delete *it;
+    skel->meshes.resize(0);
+    for (int i = 0; i < skel->num_bones; i++)
+    {
+        std::vector<rglMeta_mesh *> &v = skel->bones[i].meta_meshes;
+        for (std::vector<rglMeta_mesh *>::iterator it = v.begin(); it < v.end(); ++it)
+            if (*it)
+                delete *it;
+        v.resize(0);
+    }
+    for (std::vector<rglMeta_mesh *>::iterator it = skel->meta_meshes.begin(); it < skel->meta_meshes.end();
+         ++it)
+        if (*it)
+            delete *it;
+    skel->meta_meshes.resize(0);
+    for (int i = 0; i < 28; i++)
+        entity_ptrs[i] = 0;
 }

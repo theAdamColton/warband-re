@@ -16,6 +16,7 @@
 #include "../src/rgl/rgl_entity.h"
 #include "../src/rgl/rgl_particle_system.h"
 #include "../src/rgl/rgl_fmod.h"
+#include "../src/rgl/rgl_light.h"
 
 // One entry of the shared `actions` table; 0x148 bytes. The fields the
 // reconstructed code reads sit at 0xa5 (a behaviour flag) and 0x144 (the
@@ -69,8 +70,56 @@ struct rglSkeleton_pose
 };
 struct rglBone
 {
-    virtual void add_particle_system(rglParticle_system *ps);
-    virtual void add_light(rglLight *light);
+    // WBRE_EQUIV _ZN7rglBone19add_particle_systemEP18rglParticle_system: same inlined
+    // push_back slow-path call, but the target duplicates the fast path with distinct
+    // register/history per copy and lays the empty-return blocks between them (block
+    // placement and register allocation only)
+    virtual void add_particle_system(rglParticle_system *ps)
+    {
+        if (meshes_1f0.size() != 0)
+        {
+            meshes_1f0[0]->v_238.push_back(ps);
+            return;
+        }
+        if (meta_meshes.size() != 0)
+        {
+            std::vector<rglMesh *> &meshes = meta_meshes[0]->lods[0].meshes;
+            if (meshes.size() != 0)
+            {
+                meshes[0]->v_238.push_back(ps);
+                return;
+            }
+        }
+    }
+
+    // WBRE_EQUIV _ZN7rglBone9add_lightEP8rglLight: identical blocks, but the target keeps the
+    // delete-light block out of line at the function end with the opposite branch polarities
+    // (block placement is a compiler layout choice)
+    virtual void add_light(rglLight *light)
+    {
+        rglMesh *mesh;
+        if (meshes_1f0.size() != 0)
+            mesh = meshes_1f0[0];
+        else if (meta_meshes.size() == 0)
+        {
+            delete light;
+            return;
+        }
+        else
+        {
+            std::vector<rglMesh *> &meshes = meta_meshes[0]->lods[0].meshes;
+            if (meshes.size() == 0)
+            {
+                delete light;
+                return;
+            }
+            mesh = meshes[0];
+        }
+        rglLight *old = mesh->f_250;
+        if (old)
+            delete old;
+        mesh->f_250 = light;
+    }
     // WBRE_EQUIV _ZN7rglBone26get_particle_system_by_tagEPiPbi: loop-initialisation scheduling only; the target hoists the second loop's i=0 above its size computation, ours computes the count first (same result)
     virtual void get_particle_system_by_tag(int *result, bool *flag, int tag)
     {

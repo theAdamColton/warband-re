@@ -1054,3 +1054,14 @@ void Network_manager::get_request_scene_event(MPL_event &e, int const &a, int co
     buffer.num_bits_ += 16;
     e.append_buffer(buffer);
 }
+
+void Network_manager::get_delete_mission_object_event(MPL_event &e, int const &param)
+{
+    e.type = 0x11;
+    Network_buffer buffer;
+    unsigned int bits = 14;
+    unsigned int value = (unsigned int)param;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, bits);
+    buffer.num_bits_ += 14;
+    e.append_buffer(buffer);
+}

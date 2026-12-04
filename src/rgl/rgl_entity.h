@@ -172,6 +172,7 @@ class rglMesh : public rglResource
     virtual void update_sorting_key();
 
     void set_base_mesh(rglMesh *m);
+    void set_material(rglMaterial *m);
     void check_deform_to_time();
     void ensure_local();
     void set_mesh_render_state() const;
@@ -257,6 +258,46 @@ class rglMesh : public rglResource
         return false;
     }
 };
+
+static inline int rgl_face_data_id(unsigned int flags)
+{
+    if (!(flags & 0x20000000))
+        return 0;
+    if ((int)flags < 0)
+        return (flags & 0x40000000) ? 3 : 2;
+    return (flags >> 30) & 1;
+}
+
+// WBRE_EQUIV _ZN7rglMesh12set_materialEP11rglMaterial: same refcount, material and face-data-id update; GCC hoists the face-id computation blocks out of line, keeps the old top-bit value in ecx and re-derives the new one in the signed branch instead of caching it (291 vs 342 bytes)
+inline void rglMesh::set_material(rglMaterial *m)
+{
+    if (material == m)
+        return;
+
+    if (material)
+    {
+        material->f_1a0--;
+        if (!m)
+        {
+            material = 0;
+            sorting_key_valid = false;
+            return;
+        }
+
+        int old_face_data = rgl_face_data_id(material->shader->f_ac);
+        int new_face_data = rgl_face_data_id(m->shader->f_ac);
+        if (old_face_data != new_face_data)
+        {
+            face_data_id = new_face_data;
+            f_2cc = true;
+        }
+    }
+
+    material = m;
+    sorting_key_valid = false;
+    if (m)
+        m->f_1a0++;
+}
 
 // A level-of-detail mesh group; owns its meshes (destructor in rgl_mesh_lod.h).
 class rglMesh_lod

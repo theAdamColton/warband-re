@@ -160,7 +160,10 @@ struct rglBone
     std::vector<rglMesh *> meshes_1f0;       // 0x1f0 meshes attached to the bone
     std::vector<rglMeta_mesh *> meta_meshes; // 0x208 meshes attached to the bone
     int parent;                              // 0x220 parent bone index, -1 for the root
-    char pad_224[0x248 - 0x224];
+    int num_children;                        // 0x224 number of child bones
+    int *children;                           // 0x228 child bone indices
+    char pad_230[0x240 - 0x230];             // 0x230
+    hkpEntity *entity;                       // 0x240 physics body of the bone
 };
 
 // Collision capsule of a skeleton bone, in the bone's frame (0x28 bytes).
@@ -177,7 +180,8 @@ struct rglSkeleton_model_bone
 {
     char pad_0[0x90];
     rglString m_name; // 0x90 bone name
-    char pad_128[0x178 - 0x128];
+    float field_128;  // 0x128 ragdoll force scale (half the bone radius)
+    char pad_12c[0x178 - 0x12c];
     std::vector<rglBone_capsule *> v_178;    // 0x178
     std::vector<rglBone_capsule *> v_190;    // 0x190
     std::vector<rglBone_capsule *> capsules; // 0x1a8 collision capsules
@@ -268,6 +272,7 @@ struct Attack_rec
     int can_crush;            // 0x1c nonzero: a strong enough blow breaks through the parry
 };
 
+class hkpEntity;
 class rglBody_part;
 class rglCapsule;
 class rglAI_mesh_face;
@@ -325,6 +330,7 @@ class Agent
     void set_stand_action();
     void fix_movement_flags_for_allies_nearby();
     void become_knocked_down(const int &killer_agent_no);
+    void ragdoll_recursive_add_force(const rglVec3 &force, const int &bone, const int &prev);
     void handle_combat_actions_melee_client(const float &dt);
     void set_human_ride_animation();
     void get_attack_action(const int &hand, const int &dir, int &ready_action, int &release_action) const;

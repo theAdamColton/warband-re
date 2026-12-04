@@ -37,6 +37,7 @@ class hkpEntity
 {
   public:
     bool isActive() const;
+    void activate();
 };
 
 class hkpWorld

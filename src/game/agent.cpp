@@ -4339,6 +4339,47 @@ class hkpCharacterProxy
     void setPosition(const hkVector4f &pos);
 };
 
+class hkpKeyframedRigidMotion
+{
+  public:
+    void applyForce(float dt, const hkVector4f &force);
+};
+
+// WBRE_EQUIV _ZN5Agent27ragdoll_recursive_add_forceERK7rglVec3RKiS4_: identical force propagation, clamp and random recursion; GCC register allocation, temp stack slots, dt clamp (maxss vs select) and loop layout differ
+void Agent::ragdoll_recursive_add_force(const rglVec3 &force, const int &bone, const int &prev)
+{
+    rglSkeleton *skeleton = input->skeleton;
+    rglBone &b = skeleton->bones[bone];
+    if (b.entity)
+    {
+        float scale = skeleton->model->bones[bone].field_128 * 0.5f;
+        if (scale < 10.0f)
+        {
+            if (scale < 1.0f)
+                scale = 1.0f;
+        }
+        else
+            scale = 10.0f;
+        rglVec3 f = force * scale;
+        f.w = 0;
+        hkVector4f hk = get_hk_vec(f);
+        float dt = 0.025f;
+        if (!(dt > rgl_dt[2]))
+            dt = rgl_dt[2];
+        b.entity->activate();
+        ((hkpKeyframedRigidMotion *)((char *)b.entity + 0x150))->applyForce(dt, hk);
+    }
+    for (int i = 0; i < b.num_children; i++)
+    {
+        int &child = b.children[i];
+        float scale = (float)(vc_rand() % 15817) / 15817.0f * 0.3f + 0.4f;
+        rglVec3 f = force * scale;
+        f.w = 0;
+        if (child != bone)
+            ragdoll_recursive_add_force(f, child, bone);
+    }
+}
+
 // WBRE_EQUIV _ZN5Agent22copy_params_from_horseEv: identical copies and physics update; GCC schedules the independent field_64/facing/face_angle copies in a different order
 void Agent::copy_params_from_horse()
 {

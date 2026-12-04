@@ -797,8 +797,17 @@ class Game
     rglString trace_script_name;       // 0x194f8
     int trace_flags;                   // 0x19590 low half of a traced script run's trace argument
     char pad_19594[0x19634 - 0x19594]; // 0x19594
-    int m_19634;                       // 0x19634
-    char pad_19638[0x197f0 - 0x19638]; // 0x19638
+    int m_19634;                       // 0x19634 map-editor active flag
+    char pad_19638[0x1963c - 0x19638]; // 0x19638
+    int m_1963c;                       // 0x1963c map-editor realtime flag
+    char pad_19640[0x19660 - 0x19640]; // 0x19640
+    int m_19660;                       // 0x19660 editor list top (-1 when none)
+    int m_19664;                       // 0x19664 editor list selection (-1 when none)
+    int m_19668;                       // 0x19668 editor selection mirror (-1 when none)
+    int m_1966c;                       // 0x1966c editor selection mirror (-1 when none)
+    char pad_19670[0x197ac - 0x19670]; // 0x19670
+    int m_197ac;                       // 0x197ac unsaved editor changes pending
+    char pad_197b0[0x197f0 - 0x197b0]; // 0x197b0
     int m_197f0;                       // 0x197f0
     char pad_197f4[0x198ac - 0x197f4]; // 0x197f4
     int field_198ac;                   // 0x198ac

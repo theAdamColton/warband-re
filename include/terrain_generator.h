@@ -163,6 +163,8 @@ class Terrain_generator
     // buffers, then the flora slots from 0xb58 down to 0x18.
     inline ~Terrain_generator() {}
 
+    void transfer_to_havok(); // defined elsewhere; declared for callers
+
     // WBRE_EQUIV _ZN17Terrain_generator15get_fauna_matchERKiS1_S1_: GCC lays out the
     // category==2/3 blocks and the first fauna test differently (target outlines the
     // category==3 block and duplicates the fauna==2 test there)

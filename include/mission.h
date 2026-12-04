@@ -189,11 +189,19 @@ class Mission
     float water_level;                                       // 0xd7a0
     char pad_d7a4[0xd7a9 - 0xd7a4];                          // 0xd7a4
     bool no_agent_sounds;                                    // 0xd7a9 agents make no step sounds
-    char pad_d7aa[0xd8cc - 0xd7aa];                          // 0xd7aa
+    char pad_d7aa[0xd848 - 0xd7aa];                          // 0xd7aa
+    rglEntity *edit_cursor;                                  // 0xd848 map-editor selection cursor entity
+    char pad_d850[0xd860 - 0xd850];                          // 0xd850
+    rglEntity *edit_sel_marker;                              // 0xd860 map-editor selection marker entity
+    char pad_d868[0xd870 - 0xd868];                          // 0xd868
+    rglEntity *edit_object;                                  // 0xd870 map-editor object entity
+    char pad_d878[0xd8cc - 0xd878];                          // 0xd878
     int weather_mode;                                        // 0xd8cc 1: agents move 10% slower
     char pad_d8d0[0xd990 - 0xd8d0];                          // 0xd8d0
     rglStable_vector<Mission_object> mission_objects;        // 0xd990
-    char pad_d9c8[0xdad8 - 0xd9c8];                          // 0xd9c8
+    char pad_d9c8[0xdac8 - 0xd9c8];                          // 0xd9c8
+    rglEntity *edit_marker_entity;                           // 0xdac8
+    char pad_dad0[0xdad8 - 0xdad0];                          // 0xdad0
     rglEntity *edit_entity;                                  // 0xdad8 edit-mode marker entity
     char pad_dae0[0xdb94 - 0xdae0];                          // 0xdae0
     unsigned int cam_color_source;                           // 0xdb94

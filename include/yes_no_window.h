@@ -27,7 +27,8 @@ class Yes_no_window : public Game_window
         rgl_window_manager.m_4e99 = 1;
     }
 
-    void setup_simple_question(rglString const &a, rglString const &b, rglString const &c, int *d)
+    __attribute__((noinline)) void setup_simple_question(rglString const &a, rglString const &b,
+                                                         rglString const &c, int *d)
     {
         str_318.clear();
         m_20 = a;

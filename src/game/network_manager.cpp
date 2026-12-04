@@ -1065,3 +1065,25 @@ void Network_manager::get_delete_mission_object_event(MPL_event &e, int const &p
     buffer.num_bits_ += 14;
     e.append_buffer(buffer);
 }
+
+void Network_manager::get_missile_make_invisible_event(MPL_event &e, int const &param)
+{
+    e.type = 0xc;
+    Network_buffer buffer;
+    unsigned int bits = 10;
+    unsigned int value = (unsigned int)param;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, bits);
+    buffer.num_bits_ += 10;
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_item_use_approve_event(MPL_event &e, int const &param)
+{
+    e.type = 0x2a;
+    Network_buffer buffer;
+    unsigned int bits = 14;
+    unsigned int value = (unsigned int)param;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, bits);
+    buffer.num_bits_ += 14;
+    e.append_buffer(buffer);
+}

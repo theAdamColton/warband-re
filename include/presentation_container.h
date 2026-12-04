@@ -63,6 +63,22 @@ class Presentation_container
         }
     }
 
+    void set_object_hilight_alpha(int index, unsigned int alpha)
+    {
+        if (m_0[index]->get_type() == 0 || m_0[index]->get_type() == 1 || m_0[index]->get_type() == 10 ||
+            m_0[index]->get_type() == 5 || m_0[index]->get_type() == 6 || m_0[index]->get_type() == 7)
+        {
+            rglWidget_base *widget = m_0[index];
+            // Same raw-vtable dispatch as set_object_hilight_color: slot 0x188 is the setter and the
+            // alpha byte replaces the top byte of the colour while the rgb part is kept.
+            typedef void (*set_hilight_fn)(rglWidget_base *, unsigned int const &);
+            set_hilight_fn fn = ((set_hilight_fn *)(*(void ***)widget))[0x188 / sizeof(void *)];
+            unsigned int c = (alpha << 24) | (widget->highlight_color & 0xffffff);
+            fn(widget, c);
+            m_0[index]->update_text();
+        }
+    }
+
     void set_object_boundaries(int index, int a, int b)
     {
         if (m_0[index]->get_type() != 2 && m_0[index]->get_type() != 3)

@@ -23,6 +23,7 @@ class Mission_object
 {
   public:
     void prune_after_secs(const float &secs);
+    void make_sound(bool flag, int sound, int priority);
 
     virtual ~Mission_object()
     {
@@ -31,7 +32,8 @@ class Mission_object
     }
 
     int valid;                   // 0x008 slot in use (rglStable_vector)
-    char pad_c[0x1b4 - 0x0c];    // 0x00c
+    int m_00c;                   // 0x00c id sent with the make-sound network event
+    char pad_10[0x1b4 - 0x10];   // 0x010
     int meta_type;               // 0x1b4 mission object type (scene prop = 0)
     int sub_kind_no;             // 0x1b8 scene prop kind
     char pad_1bc[0x1c0 - 0x1bc]; // 0x1bc
@@ -44,7 +46,9 @@ class Mission_object
     int prune_timer_type;        // 0x288 rgl_cur_msec index
     long prune_msec;             // 0x290
     void *m_298;                 // 0x298
-    char pad_2a0[0x2b8 - 0x2a0]; // 0x2a0
+    char pad_2a0[0x2b0 - 0x2a0]; // 0x2a0
+    int m_2b0;                   // 0x2b0 sound handle; reset to -1 while the entity exists
+    char pad_2b4[0x2b8 - 0x2b4]; // 0x2b4
 };
 
 // Orders given to one group (troop class) of a team; 0x10c0 bytes.

@@ -91,6 +91,88 @@ void Party::set_move_mode_formation(const int &party_no)
     }
 }
 
+// Hash lookup half of rglHash_vector<Party>::is_valid (the id bound is
+// checked by the caller). Kept out of line, as the original was, so callers
+// keep their real call sites.
+static __attribute__((noinline)) int party_is_valid(rglHash_vector<Party> &parties, unsigned int id)
+{
+    int h;
+    if (id <= 10006 && parties.hash_table[id].id == id)
+        h = id;
+    else
+    {
+        h = id % 10007;
+        int tries = 0;
+        while (parties.hash_table[h].id != id && tries < 1000)
+        {
+            h = (h + 79) % 10007;
+            tries++;
+        }
+        if (tries == 1000)
+            return 0;
+    }
+    int index = parties.hash_table[h].index;
+    if (index < 0)
+        return 0;
+    return parties.items[index].valid == 1;
+}
+
+// Follow the current AI behaviour: head to a map event, a stored point, or
+// another party; mark the move point stale when the target quad changed.
+// WBRE_EQUIV _ZN5Party15update_behaviorEv: codegen only; GCC keeps is_valid's
+// hash lookup as a separate local helper whose tail returns differ (184 vs
+// 187 bytes), and allocates registers / schedules the three operator[] calls
+// differently from the target
+void Party::update_behavior()
+{
+    int mode = behavior;
+    if (mode == 9)
+    {
+        unsigned int event_no = behavior_target;
+        Map_event *event = cur_game->events[event_no >> 4] + (event_no & 0xf);
+        move_quad = event->quad;
+        move_point = event->pos;
+        move_mode = 1;
+        if (move_quad->field_8 == move_point_kind)
+            goto done;
+    }
+    else if (mode == 6)
+    {
+        set_move_mode_point(behavior_point);
+        goto done;
+    }
+    else if (mode == 4 || mode == 1)
+    {
+        int party_no = behavior_target;
+        if (party_no >= 0 && (unsigned)party_no < (unsigned)cur_game->parties.end_id &&
+            party_is_valid(cur_game->parties, party_no))
+        {
+            if (!(cur_game->parties[party_no].flags & 0x400))
+            {
+                set_move_mode_party(behavior_target);
+                goto done;
+            }
+            move_quad = cur_game->parties[party_no].cur_quad;
+            move_point = *(const rglVec2 *)&cur_game->parties[party_no].map_pos_x;
+            move_mode = 1;
+            if (move_quad->field_8 == move_point_kind)
+                goto done;
+        }
+        else
+        {
+            goto done;
+        }
+    }
+    else
+    {
+        goto done;
+    }
+    move_point_reset = 0;
+    move_point_valid = 1;
+done:
+    field_31c = 0;
+}
+
 float Party::get_visibility() const
 {
     if (visibility == -1)

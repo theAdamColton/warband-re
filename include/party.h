@@ -56,7 +56,9 @@ class Party : public rglGame_object
     void set_move_mode_point(const rglVec2 &p);
     void set_move_mode_point(const rglVec2 &p, rglQuad *q);
     void set_move_mode_formation(const int &party_no);
+    void set_move_mode_party(const int &party_no);
     void raise_stack_to_non_prisoner(int stack);
+    void update_behavior();
 
     // Index of the stack holding the given troop and prisoner kind, or the
     // party size (append position) when none does. With require_space, only
@@ -190,7 +192,14 @@ class Party : public rglGame_object
     std::vector<int> attached_parties; // 0x0290
     int f2a8;                          // 0x02a8
     char flag_2ac;                     // 0x02ac
-    char pad_2ad[0x5360 - 0x2ad];      // 0x02ad..0x5360
+    char pad_2ad[0x300 - 0x2ad];       // 0x02ad..0x0300
+    int behavior;                      // 0x0300 AI behaviour selector
+    int behavior_target;               // 0x0304 target party / map-event id
+    char pad_308[0x30c - 0x308];       // 0x0308..0x030c
+    rglVec2 behavior_point;            // 0x030c move-to point
+    char pad_314[0x31c - 0x314];       // 0x0314..0x031c
+    int field_31c;                     // 0x031c cleared after every update
+    char pad_320[0x5360 - 0x320];      // 0x0320..0x5360
     rglQuad *cur_quad;                 // 0x5360 map quad the party is on
     char pad_5368[0x5370 - 0x5368];    // 0x5368..0x5370
     int move_point_reset;              // 0x5370

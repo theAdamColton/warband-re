@@ -78,9 +78,15 @@ class Map_event
     void terminate();
 
   private:
-    char pad_8[0x18 - 0x8]; // 0x08
-    rglString m_18;         // 0x18
-    char pad_b0[0x130 - 0xb0];
+    char pad_8[0x18 - 0x8];   // 0x08
+    rglString m_18;           // 0x18
+    char pad_b0[0xb8 - 0xb0]; // 0xb0
+  public:
+    rglVec2 pos;              // 0xb8 map position
+    char pad_c0[0xe0 - 0xc0]; // 0xc0
+    rglQuad *quad;            // 0xe0 map quad
+  private:
+    char pad_e8[0x130 - 0xe8];
 };
 
 class Game

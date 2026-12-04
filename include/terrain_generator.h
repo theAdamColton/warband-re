@@ -95,6 +95,29 @@ extern Flora_kind *flora_kinds;
 extern int num_flora_kinds;
 extern int rgl_disable_moveable_flag_optimization;
 
+// Index of the flora kind named `name`, or 0 when no kind matches. A valid
+// `hint` index is checked first.
+// WBRE_EQUIV _Z22get_flora_kind_by_nameRK9rglStringi: same logic and block
+// layout except the loop-exit compare: the do-while bottom test encodes as
+// cmp i,num/jge here vs the target's cmp num,i/jle, and the entry guard test
+// sits one block earlier in the target.
+inline int get_flora_kind_by_name(const rglString &name, int hint)
+{
+    if (hint >= 0 && hint < num_flora_kinds && flora_kinds[hint].name.same_as(name))
+        return hint;
+    int i = 0;
+    if (num_flora_kinds > 0)
+    {
+        do
+        {
+            if (flora_kinds[i].name.same_as(name))
+                return i;
+            i++;
+        } while (i < num_flora_kinds);
+    }
+    return 0;
+}
+
 class Terrain_generator
 {
   public:

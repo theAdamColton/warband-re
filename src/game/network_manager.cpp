@@ -392,6 +392,8 @@ class Network_manager
     void get_module_client_2_int(MPL_event &e, unsigned int const &a, int const &b, int const &c);
     void get_module_client_3_int(MPL_event &e, unsigned int const &a, int const &b, int const &c,
                                  int const &d);
+    void get_module_client_4_int(MPL_event &e, unsigned int const &a, int const &b, int const &c,
+                                 int const &d, int const &f);
     void get_particle_system_burst_event(MPL_event &e, int const &a, rglMatrix_frame const &m,
                                          float const &s);
     void get_change_graphics_options_event(MPL_event &e, unsigned int const &a, unsigned int const &b);
@@ -1065,6 +1067,20 @@ void Network_manager::get_module_client_3_int(MPL_event &e, unsigned int const &
     buffer.append_int(b, 32, 0);
     buffer.append_int(c, 32, 0);
     buffer.append_int(d, 32, 0);
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_module_client_4_int(MPL_event &e, unsigned int const &a, int const &b, int const &c,
+                                              int const &d, int const &f)
+{
+    e.type = 0xa;
+    Network_buffer buffer(0);
+    buffer.f6_ = 0;
+    buffer.append_uint(a, 7, 0);
+    buffer.append_int(b, 32, 0);
+    buffer.append_int(c, 32, 0);
+    buffer.append_int(d, 32, 0);
+    buffer.append_int(f, 32, 0);
     e.append_buffer(buffer);
 }
 

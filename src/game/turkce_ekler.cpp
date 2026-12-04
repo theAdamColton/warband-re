@@ -55,3 +55,29 @@ rglString TurkceEkler::ekle_iyelik2_tekil(const rglString &s)
         return "in";
     return i_ + "n";
 }
+
+static void ekle_hal_ince(rglString &out, const rglString &s)
+{
+    rglString ek = TurkceEkler::harfSertlesmesiOlur(s) ? "te" : "de";
+    out.append(ek);
+}
+
+static void ekle_hal_kalin(rglString &out, const rglString &s)
+{
+    rglString ek = TurkceEkler::harfSertlesmesiOlur(s) ? "ta" : "da";
+    out.append(ek);
+}
+
+rglString TurkceEkler::eklehal_de(const rglString &s)
+{
+    rglString harf = sonHarf(s);
+    rglString unlu = sonUnlu(s);
+    rglString out = "";
+    if (harfUnluInce(harf))
+        out = "n";
+    if (harfUnluInce(unlu))
+        ekle_hal_ince(out, s);
+    else
+        ekle_hal_kalin(out, s);
+    return out;
+}

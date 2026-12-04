@@ -91,6 +91,53 @@ class Presentation_container
         }
     }
 
+    void set_object_value(int index, int value)
+    {
+        if (m_0[index]->get_type() == 2 || m_0[index]->get_type() == 3)
+        {
+            rglWidget_base *widget = m_0[index];
+            typedef void (*set_value_f_fn)(rglWidget_base *, float);
+            set_value_f_fn fn = ((set_value_f_fn *)(*(void ***)widget))[0x98 / sizeof(void *)];
+            fn(widget, (float)value);
+            char *p = (char *)m_0[index];
+            float cur = *(float *)(p + 0x304);
+            float lo = *(float *)(p + 0x308);
+            float hi = *(float *)(p + 0x30c);
+            if (cur < lo)
+                *(float *)(p + 0x304) = lo;
+            else if (cur > hi)
+                *(float *)(p + 0x304) = hi;
+            return;
+        }
+        if (m_0[index]->get_type() == 5 || m_0[index]->get_type() == 0xb || m_0[index]->get_type() == 0xc ||
+            m_0[index]->get_type() == 0xe)
+        {
+            char *p = (char *)m_0[index];
+            int lo = *(int *)(p + 0x2fc);
+            if (value < lo)
+                value = lo;
+            else
+            {
+                int hi = *(int *)(p + 0x300);
+                if (value > hi)
+                    value = hi;
+            }
+            m_0[index]->set_value_i(value);
+            return;
+        }
+        if (m_0[index]->get_type() == 1 || m_0[index]->get_type() == 0xa || m_0[index]->get_type() == 9)
+        {
+            char *p = (char *)m_0[index];
+            if (*(int *)(p + 0x31c) != 1)
+                return;
+            value = value > 2 ? 2 : value;
+            value = value < 0 ? 0 : value;
+            m_0[index]->set_value_i(value);
+            p = (char *)m_0[index];
+            *(bool *)(p + 0x318) = value != 0;
+        }
+    }
+
     void set_object_boundaries(int index, int a, int b)
     {
         if (m_0[index]->get_type() != 2 && m_0[index]->get_type() != 3)

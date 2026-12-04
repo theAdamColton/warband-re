@@ -9,6 +9,7 @@
 #define WBRE_RGL_SHADOWMAP_H
 
 #include "rgl_render_context.h"
+#include "rgl_scene.h"
 
 class rglScene;
 
@@ -18,6 +19,16 @@ class rglShadowmap
     inline ~rglShadowmap()
     {
         m_rc.m_flag = 1;
+    }
+
+    // World-space shadow coordinates: center of the scene's bounding box, that
+    // center in the shadow frame's parent space, and the box extents.
+    // WBRE_EQUIV _ZN12rglShadowmap19setup_shadow_coordsEv: same center/size/frame math (identical values and offsets); differs only in SSE instruction scheduling of the independent z/y loads+muls (target loads min.z into xmm0 first, ours min.y first)
+    inline void setup_shadow_coords()
+    {
+        m_scene->bb_center = (m_scene->bb_min + m_scene->bb_max) * 0.5f;
+        m_scene->bb_center_parent = m_scene->shadow_frame.transform_to_parent(m_scene->bb_center);
+        m_scene->bb_size = m_scene->bb_max - m_scene->bb_min;
     }
 
   private:

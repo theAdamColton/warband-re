@@ -7,11 +7,12 @@
 
 #include <vector>
 
+#include "../../include/rgl_math.h"
+
 class rglEntity;
 class rglParticle_system;
 class rglLight;
 class rglMesh;
-struct rglVec3;
 struct rglQuad;
 class rglBody_part;
 
@@ -50,7 +51,18 @@ class rglScene
     char pad_12c[0x140 - 0x12c];                 // 0x12c
     std::vector<rglLight *> m_lights;            // 0x140
     std::vector<rglMesh *> m_meshes;             // 0x158
-    char pad_170[0x3d0 - 0x170];                 // 0x170
+    char pad_170[0x2d0 - 0x170];                 // 0x170
+
+  public:
+    rglVec3 bb_min;               // 0x2d0
+    rglVec3 bb_max;               // 0x2e0
+    rglVec3 bb_size;              // 0x2f0
+    rglVec3 bb_center;            // 0x300
+    rglVec3 bb_center_parent;     // 0x310
+    rglMatrix_frame shadow_frame; // 0x320
+
+  private:
+    char pad_360[0x3d0 - 0x360]; // 0x360
 
   public:
     std::vector<rglParticle_system *> m_particle_systems; // 0x3d0

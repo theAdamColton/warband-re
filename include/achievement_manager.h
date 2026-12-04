@@ -86,7 +86,7 @@ class Achievement_manager
     int get_achievement_stat(int a);
     void set_achievement_stat(int a, int b);
     int get_achievement_stat(int a, int b);
-    void set_achievement_stat(int a, int b, int c);
+    bool set_achievement_stat(int a, int b, int c);
 
     void unlock_achievement(int a, bool b);
     void unlock_achievement(int a);
@@ -99,7 +99,7 @@ class Achievement_manager
     void OnUserStatsReceived(UserStatsReceived_t *r);
     int get_sum_of_bool_array(int a);
     ~Achievement_manager();
-    void set_achievement_stat_of_bool_array(int a, int b, int c);
+    bool set_achievement_stat_of_bool_array(int a, int b, int c);
     void check_combinational_achievements();
     void store_stats();
 

@@ -4,6 +4,8 @@
 
 #include "rgl_resource.h"
 
+class rglBody_part;
+
 class rglPhysics_object
 {
   public:
@@ -13,6 +15,7 @@ class rglPhysics_object
 class rglBody : public rglResource
 {
   public:
+    rglBody_part *create_entity_body_instance();
     virtual ~rglBody()
     {
         if (m_body)

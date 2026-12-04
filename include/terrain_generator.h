@@ -6,6 +6,10 @@
 
 #include <cstddef>
 
+#include "../src/rgl/rgl_body.h"
+#include "../src/rgl/rgl_body_part.h"
+#include "../src/rgl/rgl_gl_common.h"
+#include "../src/rgl/rgl_scene.h"
 #include "../src/rgl/rgl_string.h"
 
 // A heap pointer freed (when non-null) by its owner's destruction.
@@ -66,8 +70,30 @@ struct Flora_kind
     void *m_b0;               // 0x0b0
 };
 
+// One flora instance in a Placed_flora_set; 0xb8 bytes.
+struct Placed_flora
+{
+    int m_kind;               // 0x00
+    char pad_04[0x14 - 0x04]; // 0x04
+    rglMatrix_frame m_frame;  // 0x14
+    rglVec3 m_scale;          // 0x54
+    int m_rand;               // 0x64
+    char pad_68[0xb8 - 0x68]; // 0x68
+};
+
+// A lazily allocated array of placed flora instances.
+struct Placed_flora_set
+{
+    int m_count;              // 0x00
+    char pad_04[0x08 - 0x04]; // 0x04
+    Placed_flora *m_data;     // 0x08
+    int m_capacity;           // 0x10
+    int m_at_0x14;            // 0x14
+};
+
 extern Flora_kind *flora_kinds;
 extern int num_flora_kinds;
+extern int rgl_disable_moveable_flag_optimization;
 
 class Terrain_generator
 {
@@ -123,9 +149,43 @@ class Terrain_generator
             return 0.0f;
         return 1.0f;
     }
+
+    // WBRE_EQUIV _ZN17Terrain_generator16add_flora_bodiesER16Placed_flora_setRKb: GCC assigns the base and element pointers to the opposite callee-saved registers (rbx/rbp) and lays out the lazy-array allocation tail differently; semantics identical.
+    void add_flora_bodies(Placed_flora_set &set, const bool &shade)
+    {
+        for (int i = 0; i < set.m_count; ++i)
+        {
+            if (set.m_data == 0)
+                set.m_data = new Placed_flora[set.m_capacity];
+            Placed_flora *flora = &set.m_data[i];
+            Flora_kind &kind = flora_kinds[flora->m_kind];
+            int rand = flora->m_rand % kind.m_a0;
+            flora->m_rand = rand;
+            rglBody *body =
+                *reinterpret_cast<rglBody **>(reinterpret_cast<char *>(kind.m_b0) + (long)rand * 0xd0 + 0xa0);
+            if (shade && body != 0)
+            {
+                rglBody_part *part = body->create_entity_body_instance();
+                part->scale_body(flora->m_scale);
+                part->set_frame(flora->m_frame);
+                if ((kind.flag_9a & 0x20) == 0)
+                {
+                    bool update = false;
+                    int flags = 0x200;
+                    part->add_flags(flags, update);
+                }
+                bool flag = true;
+                if (rgl_config.edit_mode == 0 && rgl_disable_moveable_flag_optimization == 0)
+                    flag = (part->flags & 0x840000) != 0;
+                m_scene->add_body(part, flora->m_frame, flag);
+            }
+        }
+    }
     char pad_0[0x18];                     // 0x00000
     Terrain_flora_slot m_18[15];          // 0x00018 flora name slots, ends 0xb58
-    char pad_b58[0xf921b8 - 0xb58];       // 0x00b58
+    char pad_b58[0xf921a8 - 0xb58];       // 0x00b58
+    rglScene *m_scene;                    // 0xf921a8
+    char pad_f921b0[0xf921b8 - 0xf921b0]; // 0xf921b0
     Terrain_counted_ptr m_f921b8;         // 0xf921b8
     char pad_f921c8[0xf925d0 - 0xf921c8]; // 0xf921c8
     Terrain_counted_ptr m_f925d0;         // 0xf925d0

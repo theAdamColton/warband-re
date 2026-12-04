@@ -186,7 +186,7 @@ def audit_equiv(st: dict, max_seconds: float = 10.0) -> None:
     )
     if not out.exists():
         if r.returncode:
-            print(f"equiv audit error: {r.stderr.strip()[:200]}", flush=True)
+            print(f"equiv audit error:\n{r.stderr.strip()[-500:]}", flush=True)
         return
     rep = json.loads(out.read_text())
     demoted: list[str] = rep.get("demoted", [])

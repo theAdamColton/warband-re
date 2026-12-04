@@ -151,3 +151,20 @@ rglString TurkceEkler::eklehal_de(const rglString &s)
         ekle_hal_kalin(out, s);
     return out;
 }
+
+// WBRE_EQUIV _ZN11TurkceEkler16harfUnluYuvarlakERK9rglString: GCC block ordering differs (the shared `return true` cleanup block is laid out inline before the two-character check instead of out-of-line after it), though the control flow and result are identical.
+bool TurkceEkler::harfUnluYuvarlak(const rglString &s)
+{
+    rglString yuvarlak[2] = {"o", "u"};
+    int len = s.length;
+    rglString last = s.get_substring(len - 1, len);
+    bool result;
+    if (last.same_as(yuvarlak[0]) || last.same_as(yuvarlak[1]))
+        result = true;
+    else
+    {
+        rglString last2 = s.get_substring(len - 2, len);
+        result = last2.same_as(o_) || last2.same_as(u_);
+    }
+    return result;
+}

@@ -439,3 +439,5 @@ rglSkeleton_model *rglResource_manager::get_skeleton_model(rglString const &name
 {
     return 0;
 }
+
+rglResource_manager::~rglResource_manager() {}

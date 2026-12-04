@@ -35,6 +35,7 @@ enum rglResource_type
 class rglResource_manager
 {
   public:
+    ~rglResource_manager();
     void add_full_loaded_texture(rglTexture *texture);
     void return_render_target_texture(rglTexture *texture);
     void return_depth_stencil_surface(rglTexture *texture);
@@ -117,9 +118,11 @@ class rglResource_manager
     rglTexture *get_free_render_target_texture(int w, int h, _D3DFORMAT fmt, int a, int b,
                                                _D3DMULTISAMPLE_TYPE ms);
 
-    char pad_0[0x28];                                   // 0x00
+    char pad_0[0x10];                                   // 0x00
+    std::vector<rglString> m_at_0x10;                   // 0x10 (24 bytes, ends 0x28)
     std::vector<rglMeta_mesh *> m_meta_meshes;          // 0x28 (24 bytes, ends 0x40)
-    char pad_40[0x70 - 0x40];                           // 0x40
+    std::vector<void *> m_at_0x40;                      // 0x40 (24 bytes, ends 0x58)
+    std::vector<void *> m_at_0x58;                      // 0x58 (24 bytes, ends 0x70)
     int m_mesh_index_in_order[256];                     // 0x70
     char pad_470[0x478 - 0x470];                        // 0x470
     std::vector<rglTexture *> m_rt_textures;            // 0x478 (24 bytes, ends 0x490)
@@ -132,7 +135,7 @@ class rglResource_manager
     std::vector<void *> m_skeleton_anims;               // 0x520 (24 bytes, ends 0x538)
     std::vector<rglTexture *> m_ondemand_textures;      // 0x538 (24 bytes, ends 0x550)
     std::list<rglResource *> m_special_chunks;          // 0x550 (24 bytes, ends 0x568)
-    char pad_568[0x580 - 0x568];                        // 0x568
+    std::vector<void *> m_at_0x568;                     // 0x568 (24 bytes, ends 0x580)
     void *m_at_0x580;                                   // 0x580
     void *m_at_0x588;                                   // 0x588
     rglMaterial *m_default_material;                    // 0x590
@@ -147,9 +150,12 @@ class rglResource_manager
     rglMesh *m_fallback_mesh;                           // 0x5d8 ("battle_track")
     char pad_5e0[0x610 - 0x5e0];                        // 0x5e0
     rglString m_at_0x610;                               // 0x610
-    char pad_6a8[0x748 - 0x6a8];                        // 0x6a8
+    rglString m_at_0x6a8;                               // 0x6a8 (0x98 bytes, ends 0x740)
+    char pad_740[0x748 - 0x740];                        // 0x740
     std::vector<rglTexture *> m_core_textures;          // 0x748 (24 bytes, ends 0x760)
-    std::vector<rglTexture *> m_full_loaded_textures;   // 0x760
+    std::vector<rglTexture *> m_full_loaded_textures;   // 0x760 (24 bytes, ends 0x778)
+    std::vector<void *> m_at_0x778;                     // 0x778 (24 bytes, ends 0x790)
+    std::vector<void *> m_at_0x790;                     // 0x790
 };
 
 // The global resource manager; cleanup() returns textures to it.

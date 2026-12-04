@@ -2,6 +2,8 @@
 #ifndef WBRE_RGL_CAPSULE_H
 #define WBRE_RGL_CAPSULE_H
 
+#include <cmath>
+
 #include "rgl_body_part.h"
 #include "rgl_io.h"
 
@@ -84,7 +86,21 @@ class rglCapsule : public rglBody_part
         return r;
     }
 
+    virtual rglVec3 *box_max();
+
     virtual rglVec3 box_max_();
+
+    virtual void scale_body(const rglVec3 &s)
+    {
+        world_a.x *= s.x;
+        world_a.y *= s.y;
+        world_a.z *= s.z;
+        world_b.x *= s.x;
+        world_b.y *= s.y;
+        world_b.z *= s.z;
+        radius *= fabsf(s.x);
+        refresh_min_max();
+    }
 
     rglVec3 local_a; // 0x050 segment ends in the body's own frame
     rglVec3 local_b; // 0x060
@@ -92,5 +108,23 @@ class rglCapsule : public rglBody_part
     rglVec3 world_b; // 0x080
     float radius;    // 0x090
 };
+
+// WBRE_EQUIV _ZN10rglCapsule7box_maxEv: GCC 5.4 uses thin devirtualization (null-check) + movss stores instead of target's fat devirtualization (address-compare) + stack frame/canary + movq packed stores; 41-byte codegen difference
+inline rglVec3 *rglCapsule::box_max()
+{
+    m_box_max = box_max_();
+    return &m_box_max;
+}
+
+// WBRE_EQUIV _ZN10rglCapsule8box_max_Ev: GCC 5.4 register allocator assigns z→xmm3/radius→xmm1 instead of z→xmm1/radius→xmm3 (5-byte diff in register allocation only)
+inline rglVec3 rglCapsule::box_max_()
+{
+    rglVec3 r;
+    r.y = (local_a.y > local_b.y ? local_a.y : local_b.y) + radius;
+    r.x = (local_a.x > local_b.x ? local_a.x : local_b.x) + radius;
+    r.z = (local_a.z > local_b.z ? local_a.z : local_b.z) + radius;
+    r.w = 0.0f;
+    return r;
+}
 
 #endif

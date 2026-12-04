@@ -2155,7 +2155,7 @@ def audit_repo(
     tgt = compare.Target(t_path, u_path)
     syms_idx = SymIndex(tgt, wbre_config.DATA)
     gxx = str(wbre_config.ROOT / "tools" / "bin" / "wbre-g++")
-    n_jobs = jobs or min(8, os.cpu_count() or 4)
+    n_jobs = jobs or min(6, os.cpu_count() or 4)
 
     work_dir = root / "build" / f"equiv_audit_{os.getpid()}"
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -2186,57 +2186,61 @@ def audit_repo(
         return p, syms_list, obj if r.returncode == 0 else None
 
     try:
+        # Compile and fuzz in small waves so compilation never starves fuzzing as the number of
+        # WBRE_EQUIV files grows (O(wave_size) compile overhead before the first function is checked).
+        wave_size = min(n_jobs, 6)
         with ThreadPoolExecutor(max_workers=n_jobs) as ex:
-            compiled = list(ex.map(_compile_one, by_file))
+            for i in range(0, len(by_file), wave_size):
+                if time.perf_counter() >= deadline:
+                    break
+                compiled = list(ex.map(_compile_one, by_file[i : i + wave_size]))
+                tasks: list[tuple[Path, compare.ObjFile, str, int, int]] = []
+                for p, syms_list, obj_path in compiled:
+                    if obj_path is None:
+                        continue
+                    of = compare.ObjFile(obj_path)
+                    for sym in syms_list:
+                        loc = tgt.locate(sym)
+                        if loc is not None:
+                            tasks.append((p, of, sym, loc[0], loc[1]))
+                secrets.SystemRandom().shuffle(tasks)
 
-        # Build flat list of (path, obj, sym, ea, sz) and shuffle for fair time-boxed coverage
-        tasks: list[tuple[Path, compare.ObjFile, str, int, int]] = []
-        for p, syms_list, obj_path in compiled:
-            if obj_path is None:
-                continue
-            of = compare.ObjFile(obj_path)
-            for sym in syms_list:
-                loc = tgt.locate(sym)
-                if loc is not None:
-                    tasks.append((p, of, sym, loc[0], loc[1]))
-        secrets.SystemRandom().shuffle(tasks)
-
-        for p, of, sym, ea, sz in tasks:
-            if time.perf_counter() >= deadline:
-                break
-            try:
-                fn = of.func(sym)
-            except KeyError:
-                continue
-            rem_ms = max(50.0, min(budget_ms, (deadline - time.perf_counter()) * 1000.0))
-            res = check_equiv(
-                fn,
-                tgt,
-                ea,
-                sz,
-                syms=syms_idx,
-                runs=runs,
-                budget_ms=rem_ms,
-                seed_base=None,
-                seeds_file=seeds_path,
-            )
-            checked += 1
-            if res.status == "EQUIV":
-                passed += 1
-            else:
-                prob = res.problems[0] if res.problems else res.status
-                failed.append(
-                    {
-                        "file": p.relative_to(root).as_posix(),
-                        "symbol": sym,
-                        "status": res.status,
-                        "seed": f"{res.seed_base:#x}",
-                        "problem": prob,
-                    }
-                )
-                if demote and res.status == "DIFF" and demote_equiv_marker(p, sym, res.seed_base, prob):
-                    record_regression_seed(sym, res.seed_base, seeds_path)
-                    demoted.append(sym)
+                for p, of, sym, ea, sz in tasks:
+                    if time.perf_counter() >= deadline:
+                        break
+                    try:
+                        fn = of.func(sym)
+                    except KeyError:
+                        continue
+                    rem_ms = max(50.0, min(budget_ms, (deadline - time.perf_counter()) * 1000.0))
+                    res = check_equiv(
+                        fn,
+                        tgt,
+                        ea,
+                        sz,
+                        syms=syms_idx,
+                        runs=runs,
+                        budget_ms=rem_ms,
+                        seed_base=None,
+                        seeds_file=seeds_path,
+                    )
+                    checked += 1
+                    if res.status == "EQUIV":
+                        passed += 1
+                    else:
+                        prob = res.problems[0] if res.problems else res.status
+                        failed.append(
+                            {
+                                "file": p.relative_to(root).as_posix(),
+                                "symbol": sym,
+                                "status": res.status,
+                                "seed": f"{res.seed_base:#x}",
+                                "problem": prob,
+                            }
+                        )
+                        if demote and res.status == "DIFF" and demote_equiv_marker(p, sym, res.seed_base, prob):
+                            record_regression_seed(sym, res.seed_base, seeds_path)
+                            demoted.append(sym)
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
 

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <ctype.h>
+#include <math.h>
 #include <utility>
 
 #include "rgl_gl_common.h"
@@ -224,6 +225,34 @@ int rglResource_manager::get_texture_degradation_level(int level)
 }
 
 // WBRE_EQUIV _ZN19rglResource_manager21update_meshes_orderedEv: register allocation differs (target keeps begin/end in rbx/r13 and size in r12; ours uses rbp/rbx and r13) cascading through the whole function; logic identical
+// WBRE_EQUIV _ZN19rglResource_manager36remove_gamma_from_mesh_vertex_colorsEv: packing order matches (B,A,G,R) but GCC materialises each channel mask/inversion differently (cmova on the shifted value vs mov mask+cmovbe) and rotates the outer iterator loop; semantics identical
+void rglResource_manager::remove_gamma_from_mesh_vertex_colors()
+{
+    if (rgl_HLSL_mode == 0)
+        return;
+    for (auto it = m_at_0x40.begin(); it != m_at_0x40.end(); ++it)
+    {
+        rglMesh *mesh = static_cast<rglMesh *>(*it);
+        if ((mesh->f_158 & 0x1000000) != 0 || !mesh->has_own_faces)
+            continue;
+        int count = (int)mesh->face_corners.size();
+        for (int i = 0; i < count; ++i)
+        {
+            unsigned int color = mesh->face_corners[i].u0;
+            float b = powf((float)((color >> 16) & 0xff) / 255.0f, 2.2f);
+            float g = powf((float)((color >> 8) & 0xff) / 255.0f, 2.2f);
+            float r = powf((float)(color & 0xff) / 255.0f, 2.2f);
+            unsigned int a = (unsigned int)(((float)(color >> 24) / 255.0f) * 256.0f);
+            mesh->face_corners[i].u0 = mesh->face_corners[i].u2 =
+                ((unsigned int)(b * 256.0f) > 254 ? 0xff0000 : (unsigned int)(b * 256.0f) << 16) |
+                (a > 254 ? 0xff000000 : a << 24) |
+                ((unsigned int)(g * 256.0f) > 254 ? 0xff00 : (unsigned int)(g * 256.0f) << 8) |
+                ((unsigned int)(r * 256.0f) > 254 ? 0xff : (unsigned int)(r * 256.0f));
+        }
+        mesh->f_158 |= 0x1000000;
+    }
+}
+
 void rglResource_manager::update_meshes_ordered()
 {
     m_at_0x58 = m_at_0x40;

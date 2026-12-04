@@ -66,6 +66,7 @@ class rglResource_manager
     static int get_texture_degradation_level(int level);
     void init_shaders();
     void update_meshes_ordered();
+    void remove_gamma_from_mesh_vertex_colors();
     void restore_hlsl_techniques_Imp(rglOpenGL_effect *effect);
     int delete_image_textures();
     rglTexture *get_technique(rglString const &name);

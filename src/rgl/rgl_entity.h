@@ -29,7 +29,7 @@ struct rglCorner
     rglVec2 uv;        // 0x30
     short s;           // 0x38
     unsigned int u0;   // 0x3c
-    char pad_40[4];    // 0x40
+    unsigned int u2;   // 0x40
     unsigned int u1;   // 0x44
 }; // 0x48
 

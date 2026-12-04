@@ -3,6 +3,9 @@
 #ifndef WBRE_PRESENTATION_CONTAINER_H
 #define WBRE_PRESENTATION_CONTAINER_H
 
+#include <vector>
+
+#include "../src/rgl/rgl_popup.h"
 #include "../src/rgl/rgl_scrollable_widget.h"
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_widget.h"
@@ -11,7 +14,7 @@ class Presentation_container
 {
   public:
     void tick(float const &dt);
-    void init(void *popup, int window_id, void *vec);
+    void init(rglPopup *popup, int window_id, std::vector<Presentation_container *> *vec);
 
     void set_object_tooltip(int index, rglString &text)
     {

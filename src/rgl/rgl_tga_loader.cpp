@@ -45,6 +45,44 @@ int rglTGA_loader::LoadRawData()
     return 1;
 }
 
+// WBRE_EQUIV _ZN13rglTGA_loader14LoadTgaRLEDataEv: register allocation and instruction scheduling differ (pixel-size division, induction variable width); semantics identical
+int rglTGA_loader::LoadTgaRLEData()
+{
+    const unsigned char *p = header;
+    short offset = *p + 0x12;
+    if (p[1] == 1)
+        offset = *p + 0x312;
+    p += offset;
+    short pixelSize = bpp / 8;
+    if (data != NULL)
+        delete[] data;
+    data = new unsigned char[size];
+    unsigned int pos = 0;
+    while (pos < size)
+    {
+        unsigned char pkt = *p;
+        if (pkt & 0x80)
+        {
+            p++;
+            int count = (pkt & 0x7f) + 1;
+            for (int i = 0; i < count; i++)
+                memcpy(data + pos + i * pixelSize, p, pixelSize);
+            p += pixelSize;
+            pos += count * pixelSize;
+        }
+        else
+        {
+            p++;
+            int count = pkt + 1;
+            for (int i = 0; i < count; i++)
+                memcpy(data + pos + i * pixelSize, p + i * pixelSize, pixelSize);
+            p += count * pixelSize;
+            pos += count * pixelSize;
+        }
+    }
+    return 1;
+}
+
 void rglTGA_loader::BGRtoRGB()
 {
     unsigned char *p = data;

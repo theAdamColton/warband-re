@@ -13,6 +13,7 @@ class rglTGA_loader
 
     int ReadHeader();
     int LoadRawData();
+    int LoadTgaRLEData();
     int LoadTgaPalette();
     void FlipImg();
     void BGRtoRGB();

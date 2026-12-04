@@ -16,6 +16,7 @@
 
 class rglScene;
 class rglAI_mesh_face;
+class Missile;
 
 // A scene-prop instance placed in the mission; 0x2b8 bytes.
 class Mission_object
@@ -335,6 +336,8 @@ class Mission
     int get_riding_order_from_group_class(const int &team_no, const int &group_class);
     int get_use_only_blunt_weapons_order_from_group_class(const int &team_no, const int &group_class);
     bool check_defend_dir_blocks_attack_dir(const int &defend_dir, const int &attack_dir) const;
+    bool check_attack_crush_trough_block(const int &victim_no, const int &attacker_no, const Item &item,
+                                         Missile *missile, Blow &blow, Attack_rec &attack);
 
     bool is_enemy(const int &a, const int &b) const;
     int get_hold_fire_order_from_group_class(const int &team_no, const int &group_class);

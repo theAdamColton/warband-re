@@ -51,6 +51,8 @@ struct Module_ini_options
 {
     char pad_0[0x184];
     int use_fire_orders; // 0x184 fire orders replace hold-fire orders
+    char pad_188[0x234 - 0x188];
+    float m_234; // 0x234 crush-through damage ratio threshold
 };
 extern Module_ini_options module_ini_options;
 
@@ -346,4 +348,52 @@ void Mission::calculate_region_counts(float *counts)
             face++;
         } while (face < end);
     }
+}
+
+// Whether an incoming blow is strong enough to crush through the weapon the
+// attacker holds up to block it.
+// WBRE_EQUIV _ZN7Mission31check_attack_crush_trough_blockERKiS1_RK4ItemP7MissileR4BlowR10Attack_rec: GCC folds the target's redundant `type != 7` branch into the type 3/4 test and picks the opposite branch polarity for the damage doubling and fallback item tests; identical logic
+bool Mission::check_attack_crush_trough_block(const int &victim_no, const int &attacker_no, const Item &item,
+                                              Missile *missile, Blow &blow, Attack_rec &attack)
+{
+    float strength = blow.damage * 0.02f;
+    float mult = 2.0f;
+    if (blow.damage_type != 0)
+        mult = 3.0f;
+    strength *= mult;
+    if (blow.item_kind >= 0)
+    {
+        const Item_kind &k = item_kinds[blow.item_kind];
+        int type = k.properties & 0xff;
+        if ((unsigned)(type - 3) < 2)
+            strength += strength;
+        if (!(k.properties & 0x100000000ull))
+            strength = 0.0f;
+        strength = strength * ((k.weight + 4.0f) / 5.0f);
+    }
+    if (attack.speed > 1.25f)
+        strength *= 1.3f;
+    if (attack.dir == 0)
+        strength *= 0.5f;
+    Agent &attacker = agents[(unsigned)attacker_no];
+    int w = attacker.get_weapon_item(1).item_id;
+    float resist;
+    if (w < 0)
+    {
+        w = attacker.get_weapon_item(0).item_id;
+        if (w < 0)
+        {
+            resist = 1.0f;
+            goto divide;
+        }
+    }
+    {
+        const Item_kind &k = item_kinds[w];
+        int type = k.properties & 0xff;
+        resist = k.weight * 0.2f + 5.0f;
+        if (type == 3 || type == 4)
+            resist *= 1.2f;
+    }
+divide:
+    return strength / resist > module_ini_options.m_234;
 }

@@ -15,6 +15,10 @@
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_timer.h"
 #include "missile.h"
+#include "troop.h"
+
+// Engine-wide bit table: entry n holds 1 << n (0x19dc740, 64 entries).
+extern unsigned long long _rgl_two_to_the_power_table[64];
 
 class rglScene;
 class rglAI_mesh_face;
@@ -417,6 +421,81 @@ class Mission
 
     void add_new_player_animation_record(int, const int &, const int &);
     void calculate_region_counts(float *counts);
+
+    // WBRE_EQUIV _ZN7Mission13get_equipmentEiiiiPibRb: target calls Troop::can_put_item_into_equipment_slot out of line, but in the standalone header TU GCC 5.4 inlines it (~400B larger); identical control flow and logic
+    // Returns the packed (item id | amount << 32) that the given troop would
+    // carry in `slot`: when `slot_mask` has the slot's bit (or the slot is the
+    // companion-horse slot and the troop's current mount is a companion item),
+    // picks the first equippable candidate from `item_ids` (optionally clearing
+    // it) and reports its quantity; otherwise reports the troop's current
+    // equipment pair for the slot and sets `found`.
+    static long long get_equipment(int troop_no, int slot, int slot_mask, int num_items, int *item_ids,
+                                   bool clear_item, bool &found)
+    {
+        found = false;
+        unsigned int slot_bit = (unsigned int)_rgl_two_to_the_power_table[slot];
+        if (!(slot_mask & slot_bit))
+        {
+            bool collect = false;
+            if ((slot_mask & 0x200) != 0 && (slot_bit & 0x10) != 0)
+            {
+                int cur_id = cur_game->troop_kinds[troop_no].f_1008[slot].item_id;
+                collect = cur_id >= 0 && ((item_kinds[cur_id].properties >> 31) & 1) != 0;
+            }
+            if (!collect)
+            {
+                Troop_kind &tk = cur_game->troop_kinds[troop_no];
+                found = true;
+                return (unsigned int)tk.f_1008[slot].item_id |
+                       ((long long)(unsigned int)tk.f_1008[slot].amount << 32);
+            }
+        }
+        int result = -1;
+        unsigned int amount = 0;
+        if (num_items > 0)
+        {
+            Troop &troop = (Troop &)cur_game->troop_kinds[troop_no];
+            int i = 0;
+            do
+            {
+                int id = item_ids[i];
+                Item item;
+                item.cur_ammo = 0;
+                item.item_id = id;
+                if (id < 0 || !troop.can_put_item_into_equipment_slot(item, slot))
+                {
+                    result = -1;
+                }
+                else
+                {
+                    result = id;
+                    amount = 0;
+                    if (id > 0)
+                    {
+                        const Item_kind &kind = item_kinds[id];
+                        unsigned int type = (unsigned char)kind.properties;
+                        if (((type - 5) & 0xfffffffb) > 1 && (type - 0x10) > 2 && type <= 0x13 &&
+                            ((0x80082u >> type) & 1) != 0)
+                        {
+                            int hit_points = kind.hit_points;
+                            if (hit_points == 0)
+                            {
+                                if (type == 1)
+                                    hit_points = 100;
+                            }
+                            else if (hit_points < 1)
+                                hit_points = 1;
+                            amount = (unsigned int)hit_points;
+                        }
+                    }
+                    if (clear_item)
+                        item_ids[i] = -1;
+                }
+                i++;
+            } while (i < num_items && result == -1);
+        }
+        return (unsigned int)result | ((long long)amount << 32);
+    }
 
     // Id of the agent playing the given troop (the last valid match, -1 none).
     int get_agent_id_of_troop(int troop)

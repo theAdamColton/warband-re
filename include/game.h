@@ -51,7 +51,13 @@ struct Troop_kind
     int troop_class;              // 0x2ec default group class
     char pad_2f0[0x5f0 - 0x2f0];
     unsigned int gold; // 0x5f0
-    char pad_5f4[0x1070 - 0x5f4];
+    char pad_5f4[0x1008 - 0x5f4];
+    struct
+    {
+        int item_id; // 0x1008 item currently in this equipment slot (-1 none)
+        int amount;  // 0x100c quantity-like value of the item in this slot
+    } f_1008[10];    // 0x1008..0x1058 the ten equipment slots
+    char pad_1058[0x1070 - 0x1058];
 };
 
 // A skill kind; 0x1e0 bytes.

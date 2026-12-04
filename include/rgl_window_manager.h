@@ -22,6 +22,20 @@ struct rglWindow_manager
     // Add a line to the on-screen message log.
     void post_message_line(const rglString &text, const int &color, const bool &flag);
     void post_qued_msg_line(const rglString &text, int color);
+    // WBRE_EQUIV _ZN17rglWindow_manager16pop_msg_line_queEv: same source; GCC codegen differs (no push rbp / lea rbp base, sub rsp 0xb0 vs 0xb8, loop rotated so the empty-queue path skips the rglString dtor call instead of jumping past it)
+    void pop_msg_line_que()
+    {
+        rglString line;
+        while (m_ff50)
+        {
+            line = m_ff58[m_ff54];
+            bool flag = false;
+            int color = m_11258[m_ff54];
+            m_ff50--;
+            m_ff54 = (m_ff54 + 1) % 32;
+            post_message_line(line, color, flag);
+        }
+    }
     void play_click_sound();
     void dispatch_message(int event);
     void set_mouse_visible(bool visible);

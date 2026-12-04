@@ -3,7 +3,48 @@
 #ifndef WBRE_RGL_AI_MESH_H
 #define WBRE_RGL_AI_MESH_H
 
+#include <algorithm>
+#include <cstddef>
+#include <vector>
+
 #include "rgl_io.h"
+
+// Priority-queue entries of the AI path finder; compared by cost only.
+struct rglAIque_element
+{
+    float f_0;
+    int f_4;
+    bool operator<(const rglAIque_element &other) const
+    {
+        return f_0 < other.f_0;
+    }
+};
+struct rglAIque_element2
+{
+    float f_0;
+    int f_4;
+    bool operator<(const rglAIque_element2 &other) const
+    {
+        return f_0 < other.f_0;
+    }
+};
+
+// The heap queues are kept as raw pointers so the class destructor stays a
+// plain two-free function; the heap operations cast the fields to a vector view.
+typedef std::vector<rglAIque_element> rglAIque_vector;
+typedef std::vector<rglAIque_element2> rglAIque_vector2;
+
+typedef unsigned char rglAIque_element_pool[48];
+typedef unsigned char rglAIque_element2_pool[48];
+typedef unsigned char rglAI_mesh_vertex_pool[48];
+typedef unsigned char rglAI_mesh_edge_pool[48];
+typedef unsigned char rglAI_mesh_face_pool[48];
+
+extern rglAIque_element_pool rglAIque_element_pool_0;
+extern rglAIque_element2_pool rglAIque_element2_pool_0;
+extern rglAI_mesh_vertex_pool rglAI_mesh_vertex_pool_0;
+extern rglAI_mesh_edge_pool rglAI_mesh_edge_pool_0;
+extern rglAI_mesh_face_pool rglAI_mesh_face_pool_0;
 
 class rglAI_mesh_vertex
 {
@@ -70,6 +111,9 @@ template <class T> struct rglAI_mesh_list
     int count;  // 0x18
 };
 
+// The constructor is not reconstructed yet: it stores the three static
+// list-pool addresses (target 0x40fd8b8/0x40fd8e0/0x40fd908), unnamed statics
+// in the stripped target that no .o relocation can name or match.
 class rglAI_mesh
 {
   public:
@@ -119,14 +163,25 @@ class rglAI_mesh
     }
 
   private:
-    char pad_0[8];
-    void *m_at_8;
-    char pad_10[0x28 - 0x10];
-    void *m_at_28;
-    char pad_30[0x48 - 0x30];
+    int m_0;       // 0x00 path scratch id
+    void *m_at_8;  // 0x08 open-heap queue _M_start
+    void *m_at_10; // 0x10 open-heap queue _M_finish
+    void *m_at_18; // 0x18 open-heap queue _M_end_of_storage
+    char pad_20[0x28 - 0x20];
+    void *m_at_28; // 0x28 closed-heap queue _M_start
+    void *m_at_30; // 0x30 closed-heap queue _M_finish
+    void *m_at_38; // 0x38 closed-heap queue _M_end_of_storage
+    char pad_40[0x48 - 0x40];
     rglAI_mesh_list<rglAI_mesh_vertex> m_vertices; // 0x48
     rglAI_mesh_list<rglAI_mesh_edge> m_edges;      // 0x68
     rglAI_mesh_list<rglAI_mesh_face> m_faces;      // 0x88
+    int m_face_count;                              // 0xa8
+    void *m_at_b0;                                 // 0xb0
+    char pad_b8[0xd0 - 0xb8];
+    float m_scale_x; // 0xd0
+    float m_scale_y; // 0xd4
+    float m_scale_z; // 0xd8
+    int m_lod;       // 0xdc
 };
 
 #endif

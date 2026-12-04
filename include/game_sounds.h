@@ -35,10 +35,20 @@ struct rglSound_properties
     int m_24;   // 0x24
 };
 
+// One sound code entry (char) paired with the corresponding sound id (int).
+struct sound_code
+{
+    unsigned char code; // 0x00
+    char pad_[3];       // 0x01
+};
+
 struct sound_entry
 {
-    rglString m_string;        // 0x00
-    char pad_98[0x1a0 - 0x98]; // 0x98
+    rglString m_string;       // 0x00
+    char pad_98[0x9c - 0x98]; // 0x98
+    int m_sounds[32];         // 0x9c sound ids
+    sound_code m_codes[32];   // 0x11c sound codes
+    int m_num_codes;          // 0x19c
 };
 
 class Game_sounds

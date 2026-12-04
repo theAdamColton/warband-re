@@ -82,3 +82,81 @@ void Game_sounds::play_sound_code(int code, rglSound_properties *props, const in
             *props->m_0 = -1;
     }
 }
+
+class rglSound
+{
+  public:
+    void play_sound(rglSound_properties *props) const;
+};
+
+class rglSound_manager
+{
+  public:
+    rglSound *get_sound(int const &id);
+};
+
+extern rglSound_manager rgl_sound_manager;
+extern unsigned int vc_rand_seed;
+
+// WBRE_EQUIV _ZN11Game_sounds13play_sound_noEiP19rglSound_propertiesRKi: same logic; GCC merges/orders the count and random-selection loops differently, giving a different register allocation and loop rotation
+void Game_sounds::play_sound_no(int sound_id, rglSound_properties *props, const int &id)
+{
+    if (props->m_0)
+        *props->m_0 = -1;
+
+    if (rgl_config.m_at_0xe8 == 0 && rgl_config.m_at_0x14 > 0.02f && sound_id >= 0 && sound_id < m_0)
+    {
+        sound_entry *entry = &m_8[sound_id];
+        int count = entry->m_num_codes;
+        if (count >= 1)
+        {
+            int index;
+            if (id > 0)
+            {
+                int num_matches = 0;
+                for (int i = 0; i < count; i++)
+                {
+                    unsigned char code = entry->m_codes[i].code;
+                    if (code == 0 || code == id)
+                        num_matches++;
+                }
+
+                if (num_matches <= 1)
+                {
+                    index = 0;
+                }
+                else
+                {
+                    vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+                    int k = (int)((vc_rand_seed >> 16) & 0x7fff) % num_matches;
+                    for (int i = 0; i < count; i++)
+                    {
+                        unsigned char code = entry->m_codes[i].code;
+                        if ((code == 0 || code == id) && k-- == 0)
+                        {
+                            k = i;
+                            break;
+                        }
+                    }
+                    index = k;
+                }
+            }
+            else
+            {
+                if (count <= 1)
+                {
+                    index = 0;
+                }
+                else
+                {
+                    vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+                    index = (int)((vc_rand_seed >> 16) & 0x7fff) % count;
+                }
+            }
+
+            int sound_no = entry->m_sounds[index];
+            props->m_8 = sound_no;
+            rgl_sound_manager.get_sound(sound_no)->play_sound(props);
+        }
+    }
+}

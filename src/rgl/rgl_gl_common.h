@@ -70,7 +70,9 @@ class rglConfig
     bool use_ondemand_textures() const;
     void write(_IO_FILE *f);
 
-    char pad_0[0x1c];
+    char pad_0[0x14];
+    float m_at_0x14; // 0x14
+    char pad_18[0x1c - 0x18];
     int invert_mouse_y; // 0x1c
     char pad_20[0x78 - 0x20];
     int control_attack_direction; // 0x78 0 auto, 1 mouse, 2 mouse (reversed), 3 keys

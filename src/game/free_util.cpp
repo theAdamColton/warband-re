@@ -19,6 +19,12 @@ extern int casepath(const char *src, char *dst);
 
 static unsigned char kbhit_initialized; // 0x44de560
 
+// Base64 alphabet; a TU-local std::string at 0x44de580 in the target, used by
+// base64_encode/base64_decode. Its dynamic initializer is the second
+// _M_construct call site in this TU, so GCC emits the shared out-of-line
+// copy that DeleteDirectory calls (0xebafc0).
+static std::string base64_alphabet("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/");
+
 void SAFE_RELEASE_Imp(void **);
 void DXUtil_Trace(char *, ...);
 void get_directories(std::string &, std::vector<std::string> &);
@@ -60,6 +66,29 @@ bool path_is_directory(const char *path)
     }
     closedir(dir);
     return false;
+}
+
+int DeleteDirectory(const std::string &path, bool)
+{
+    char buf[0x200] = {};
+    DIR *dir = opendir(path.c_str());
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != nullptr)
+    {
+        sprintf(buf, "%s/%s", path.c_str(), entry->d_name);
+        if (path_is_directory(buf))
+        {
+            std::string sub(buf);
+            DeleteDirectory(sub, true);
+        }
+        else
+        {
+            unlink(buf);
+        }
+    }
+    closedir(dir);
+    rmdir(path.c_str());
+    return 0;
 }
 
 void casechdir(const char *path)

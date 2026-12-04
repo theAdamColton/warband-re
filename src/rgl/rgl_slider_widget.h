@@ -40,6 +40,36 @@ class rglFill_slider_widget : public rglSlider_widget
     {
         return 3;
     }
+
+    virtual void update_handle()
+    {
+        if (meshes[3] && f_334 == value_f)
+            return;
+        if (meshes[3])
+            delete meshes[3];
+        if (m_handle_mesh)
+        {
+            meshes[3] = m_handle_mesh->create_copy();
+            float sf[4];
+            *(rglVec3 *)sf = m_scale;
+            unsigned int axis = f_314;
+            float inv = 1.0f / layout_size.x;
+            float t = (value_f - f_308) / (f_30c - f_308);
+            sf[axis] *= f_318 * inv + t * (1.0f - 2.0f * inv * f_318);
+            meshes[3]->scale_vertices(*(rglVec3 *)sf, false, 1.0f);
+            meshes[3]->color = (meshes[3]->color & 0xffffff) | f_348;
+            f_318 = 0.008f * m_scale.x * 0.642f * 4.0f;
+        }
+        f_334 = value_f;
+    }
+
+  private:
+    char pad_324[0x328 - 0x324];
+    rglMesh *m_handle_mesh; // 0x328
+    char pad_330[0x334 - 0x330];
+    float f_334;        // 0x334
+    rglVec3 m_scale;    // 0x338
+    unsigned int f_348; // 0x348
 };
 
 #endif

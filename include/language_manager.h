@@ -11,6 +11,7 @@
 class Language_Manager
 {
   public:
+    Language_Manager();
     ~Language_Manager();
 
     enum
@@ -29,7 +30,23 @@ class Language_Manager
     std::vector<rglString> f29d90[NUM_BUCKETS]; // 0x29d90
     rglString not_found;                        // 0x3ec58
     rglString m_3ecf0;                          // 0x3ecf0
+    bool m_3ed88;                               // 0x3ed88
 };
+
+// WBRE_EQUIV _ZN16Language_ManagerC1Ev: same stores/loops as target, only GCC RA and loop alignment differ (ours keeps one induction var, target rematerialises bases from the stack)
+// WBRE_EQUIV _ZN16Language_ManagerC2Ev: same as C1 (shared constructor body)
+inline Language_Manager::Language_Manager()
+{
+    int i;
+    for (i = 0; i < NUM_BUCKETS; i++)
+    {
+        texts[i].clear();
+        ids[i].clear();
+        f29d90[i].clear();
+    }
+    m_3ed88 = false;
+    not_found = "STR NOT FOUND";
+}
 
 inline Language_Manager::~Language_Manager() = default;
 

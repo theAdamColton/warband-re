@@ -32,6 +32,20 @@ class rglWidget_base
   public:
     rglWidget_base() __attribute__((noinline))
     {
+        init();
+    }
+
+  protected:
+    struct no_init
+    {
+    };
+    rglWidget_base(no_init) __attribute__((always_inline))
+    {
+        init();
+    }
+
+    void init() __attribute__((always_inline))
+    {
         f_198 = true;
         position.x = 0;
         position.y = 0;
@@ -90,6 +104,8 @@ class rglWidget_base
         tooltip_state = 0;
         f_310 = 0;
     }
+
+  public:
     virtual ~rglWidget_base();
 
     void start_color_animation(float duration, unsigned int target_color)

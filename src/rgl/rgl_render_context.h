@@ -81,6 +81,7 @@ class rglRender_context
     friend class rglRenderer;
 
   public:
+    rglRender_context() noexcept;
     ~rglRender_context();
     void cleanup();
     void pre_process_for_textures(bool const &b);
@@ -92,17 +93,17 @@ class rglRender_context
     rglTexture *m_rt_0x18; // 0x18
 
   private:
-    void *m_at_0x20;         // 0x20
-    char pad1_[0x10];        // 0x28
-    rglTexture *m_rt_0x38;   // 0x38
-    rglTexture *m_rt_0x40;   // 0x40
-    rglTexture *m_rt_0x48;   // 0x48
-    int m_at_0x50;           // 0x50
-    char pad2_[0x0c];        // 0x54
-    unsigned char m_at_0x60; // 0x60
+    void *m_at_0x20;       // 0x20
+    char pad1_[0x10];      // 0x28
+    rglTexture *m_rt_0x38; // 0x38
+    rglTexture *m_rt_0x40; // 0x40
+    rglTexture *m_rt_0x48; // 0x48
+    int m_at_0x50;         // 0x50
+    char pad2_[0x0c];      // 0x54
 
   public:
-    unsigned char m_flag; // 0x61
+    unsigned char m_at_0x60; // 0x60
+    unsigned char m_flag;    // 0x61
 
   private:
     char pad3_[0x06];             // 0x62
@@ -138,9 +139,27 @@ class rglRender_context
   private:
     char pad5b_[0x08];        // 0x1d8
     unsigned char m_at_0x1e0; // 0x1e0
-    char pad5c_[0x3c];        // 0x1e1
-    unsigned char m_at_0x21d; // 0x21d
-    char pad5d_[0x0a];        // 0x21e
+    char pad5c_[0x07];        // 0x1e1
+  public:
+    unsigned char m_at_0x1e8; // 0x1e8
+    unsigned char m_at_0x1e9; // 0x1e9
+    unsigned char m_at_0x1ea; // 0x1ea
+  private:
+    char pad5c2_[0x31]; // 0x1eb
+  public:
+    union
+    {
+        int m_at_0x21c; // 0x21c
+        struct
+        {
+            unsigned char pad_21c;
+            unsigned char m_at_0x21d; // 0x21d
+            char pad_21e[2];
+        };
+    };
+
+  private:
+    char pad5d_[0x08];        // 0x220
     void **m_at_0x228;        // 0x228 (light array begin)
     void **m_at_0x230;        // 0x230 (light array end)
     char pad6a_[0x08];        // 0x238

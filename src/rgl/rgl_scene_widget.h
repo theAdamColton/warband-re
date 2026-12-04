@@ -23,6 +23,18 @@ static inline int rgl_round_half_down(float f)
 class rglScene_widget : public rglWidget_base
 {
   public:
+    rglScene_widget() : rglWidget_base(no_init())
+    {
+        m_context.m_at_0x1ea = 1;
+        position.x = 0;
+        position.y = 0;
+        layout_size.x = 1.0f;
+        layout_size.y = 0.75f;
+        m_context.m_at_0x21c = 0x200;
+        m_context.m_at_0x60 = 1;
+        m_at_0x640 = false;
+    }
+
     virtual ~rglScene_widget() {}
     virtual void tick(float dt) {}
 

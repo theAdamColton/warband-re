@@ -5,6 +5,7 @@
 
 #include <vector>
 
+#include "basic_game.h"
 #include "../src/rgl/rgl_popup.h"
 #include "../src/rgl/rgl_scrollable_widget.h"
 #include "../src/rgl/rgl_string.h"
@@ -41,6 +42,26 @@ class Presentation_container
             m_38->add_child(m_0[index]);
         else
             ((rglScrollable_widget *)m_0[overlay])->f_830->add_child(m_0[index]);
+    }
+
+    void set_object_boundaries(int index, int a, int b)
+    {
+        if (m_0[index]->get_type() != 2 && m_0[index]->get_type() != 3)
+            return;
+        char *p = (char *)m_0[index];
+        float scale = (float)basic_game.fixed_point_multiplier;
+        float va = (float)a / scale;
+        float vb = (float)b / scale;
+        float cur = *(float *)(p + 0x304);
+        *(float *)(p + 0x308) = va;
+        *(float *)(p + 0x30c) = vb;
+        if (cur < va)
+        {
+            *(float *)(p + 0x304) = va;
+            return;
+        }
+        if (cur > vb)
+            *(float *)(p + 0x304) = vb;
     }
 
     rglWidget_base **m_0;      // 0x00

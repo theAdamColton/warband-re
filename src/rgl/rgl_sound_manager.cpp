@@ -63,7 +63,16 @@ class rglSound
   public:
     float get_volume() const;
     float get_frequency() const;
+    float get_priority() const;
     int get_num_sample_points() const;
+
+    int id;                // 0x00
+    int flags;             // 0x04
+    float duration;        // 0x08
+    char pad_c[4];         // 0x0c
+    char pad_10[0x98];     // 0x10
+    float frequency;       // 0xa8
+    int num_sample_points; // 0xac
 };
 
 extern unsigned int vc_rand_seed;
@@ -103,6 +112,7 @@ class rglSound_manager
     void start_track(int mood, int const &track_id);
     void play_sound(int id, rglSound_properties const &props);
     void play_sound(rglString const &name, rglSound_properties const &props);
+    void check_streams();
     void read_track(rglIO_Stream &stream, rglString const &name);
     void load_sound(rglString const &name, bool stream);
     static FMOD_RESULT channel_callback(FMOD_CHANNEL *channel, FMOD_CHANNEL_CALLBACKTYPE type, void *userdata,
@@ -114,7 +124,7 @@ class rglSound_manager
 
     struct track_defaults
     {
-        void *m_0 = 0;
+        int *m_0 = 0;
         int m_8 = -1;
         int m_c = 0;
         int m_10 = 0;
@@ -387,6 +397,61 @@ void rglSound_manager::set_channel_properties_and_play(FMOD::Channel *channel,
     channel->setUserData(props.m_0);
     channel->setCallback(channel_callback);
     channel->setPaused(false);
+}
+
+void rglSound_manager::check_streams()
+{
+    for (int i = 0; i < 100; i++)
+    {
+        if (m_1038[i] == 0)
+            continue;
+        FMOD_OPENSTATE state;
+        ((FMOD::Sound *)m_1038[i])->getOpenState(&state, 0, 0, 0);
+        if (state != FMOD_OPENSTATE_READY)
+            continue;
+        FMOD::Channel *channel = 0;
+        if (system->playSound(-1, (FMOD::Sound *)m_1038[i], true, &channel) != 0 || channel == 0)
+        {
+            if (track_elements[i].m_0)
+                *track_elements[i].m_0 = -1;
+            ((FMOD::Sound *)m_1038[i])->release();
+        }
+        else
+        {
+            if (track_elements[i].m_0)
+            {
+                int index;
+                channel->getIndex(&index);
+                *track_elements[i].m_0 = index;
+            }
+            unsigned int length;
+            ((FMOD::Sound *)m_1038[i])->getLength(&length, 1);
+            int sound_id = track_elements[i].m_8;
+            float spacing;
+            float min_dist;
+            int loop;
+            ((FMOD::Sound *)m_1038[i])
+                ->getDefaults(&((rglSound *)sounds[sound_id])->frequency, &spacing, &min_dist, &loop);
+            ((FMOD::Sound *)m_1038[i])
+                ->setDefaults(((rglSound *)sounds[sound_id])->frequency, spacing, min_dist,
+                              (int)(((rglSound *)sounds[sound_id])->get_priority() * 250.0f));
+            unsigned int num_samples;
+            ((FMOD::Sound *)m_1038[i])->getLength(&num_samples, 2);
+            ((rglSound *)sounds[sound_id])->num_sample_points = num_samples;
+            ((rglSound *)sounds[sound_id])->duration =
+                (float)num_samples / ((rglSound *)sounds[sound_id])->frequency;
+            set_channel_properties_and_play(channel, *(rglSound_properties const *)&track_elements[i]);
+        }
+        m_1038[i] = 0;
+        track_elements[i].m_0 = 0;
+        track_elements[i].m_8 = -1;
+        track_elements[i].m_c = 0;
+        track_elements[i].m_10 = 0;
+        track_elements[i].m_14 = 0;
+        track_elements[i].m_18 = 0;
+        track_elements[i].m_20 = 1.0f;
+        track_elements[i].m_24 = 0;
+    }
 }
 
 void rglSound_manager::reset()

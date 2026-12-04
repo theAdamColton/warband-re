@@ -204,7 +204,51 @@ class Terrain_generator
             }
         }
     }
-    char pad_0[0x18];                     // 0x00000
+    // Parse up to six big-endian 32-bit words out of a hex key string,
+    // taking eight characters at a time from the end of the string.
+    // WBRE_EQUIV _ZN17Terrain_generator7set_keyERK9rglString: GCC assigns the key
+    // reference to r15 instead of rbx and spills the running position at a
+    // different stack slot (frame 0x158 vs 0x168); same logic and block layout.
+    inline void set_key(const rglString &key)
+    {
+        m_keys[0] = 0;
+        m_keys[1] = 0;
+        m_keys[2] = 0;
+        m_keys[3] = 0;
+        m_keys[4] = 0;
+        m_keys[5] = 0;
+        int pos = key.get_length();
+        rglString sub;
+        int start = 0;
+        if (key[0] == '0' && (key[1] == 'x' || key[1] == 'X'))
+            start = 2;
+        int n = 0;
+        while (start < pos && n <= 5)
+        {
+            int begin = pos - 8;
+            if (start > begin)
+                begin = start;
+            sub = key.get_substring(begin, pos);
+            int value = 0;
+            for (int i = 0; i < sub.get_length(); ++i)
+            {
+                char c = sub[i];
+                if (c >= '0' && c <= '9')
+                    value = value * 16 + (c - '0');
+                else if (c >= 'a' && c <= 'f')
+                    value = value * 16 + (c - 'a' + 10);
+                else if (c >= 'A' && c <= 'F')
+                    value = value * 16 + (c - 'A' + 10);
+                else
+                    value *= 16;
+            }
+            m_keys[n] = value;
+            ++n;
+            pos -= 8;
+        }
+    }
+
+    int m_keys[6];                        // 0x00000
     Terrain_flora_slot m_18[15];          // 0x00018 flora name slots, ends 0xb58
     char pad_b58[0xf921a8 - 0xb58];       // 0x00b58
     rglScene *m_scene;                    // 0xf921a8

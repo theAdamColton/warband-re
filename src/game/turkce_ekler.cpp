@@ -260,3 +260,27 @@ rglString TurkceEkler::ilkHarf(const rglString &s)
     }
     return s.get_substring(0, 1);
 }
+
+bool TurkceEkler::harfSertlesmesiOlur(const rglString &s)
+{
+    rglString sertHarfler[6] = {"p", "t", "k", "s", "h", "f"};
+    int len = s.length;
+    rglString last = s.get_substring(len - 1, len);
+    bool result = false;
+    rglString *p = sertHarfler;
+    do
+    {
+        result = last.same_as(*p);
+        if (result)
+            break;
+        ++p;
+    } while (p != sertHarfler + 6);
+    if (!result)
+    {
+        rglString last2 = s.get_substring(len - 2, len);
+        result = last2.same_as(c_);
+        if (!result)
+            result = last2.same_as(s_);
+    }
+    return result;
+}

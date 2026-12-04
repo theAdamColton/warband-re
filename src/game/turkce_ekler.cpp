@@ -85,6 +85,28 @@ rglString TurkceEkler::ekle_sahis2_cogul(const rglString &s)
     return rglString("s") + sesli + "n" + sesli + "z";
 }
 
+rglString TurkceEkler::sonHarf(const rglString &s)
+{
+    int len = s.length;
+    if (len > 1)
+    {
+        rglString son = s.get_substring(len - 2, len);
+        if (son.same_as(c_))
+            return c_;
+        if (son.same_as(g_))
+            return g_;
+        if (son.same_as(i_))
+            return i_;
+        if (son.same_as(o_))
+            return o_;
+        if (son.same_as(s_))
+            return s_;
+        if (son.same_as(u_))
+            return u_;
+    }
+    return s.get_substring(len - 1, len);
+}
+
 rglString TurkceEkler::sonUnlu(const rglString &s)
 {
     if (s == "")

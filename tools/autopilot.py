@@ -213,13 +213,17 @@ def reset_to_master() -> str:
     return sh(["git", "rev-parse", "--short", "HEAD"], check=True).stdout.strip()
 
 
-def run_full_gate(fix: bool = False) -> tuple[bool, set[str], set[str], set[str], str]:
+def run_full_gate(
+    fix: bool = False, files: list[str] | None = None
+) -> tuple[bool, set[str], set[str], set[str], str]:
     with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tf:
         out = Path(tf.name)
     try:
         cmd = ["uv", "run", "-q", "tools/gate.py", "--json", str(out)]
         if fix:
             cmd.append("--fix")
+        if files:
+            cmd.extend(files)
         r = sh(cmd)
         if out.exists() and out.stat().st_size > 0:
             d = json.loads(out.read_text())
@@ -233,6 +237,40 @@ def run_full_gate(fix: bool = False) -> tuple[bool, set[str], set[str], set[str]
         return False, set(), set(), set(), (r.stdout + "\n" + r.stderr).strip()
     finally:
         out.unlink(missing_ok=True)
+
+
+def changed_cxx_files(merge_base: str) -> list[str]:
+    """Return all modified or untracked src/ and include/ files relative to merge_base."""
+    a = sh(["git", "diff", "--name-only", merge_base, "--", "src", "include"]).stdout.splitlines()
+    b = sh(["git", "ls-files", "--others", "--exclude-standard", "--", "src", "include"]).stdout.splitlines()
+    out = sorted({p.strip() for p in a + b if p.strip() and (ROOT / p.strip()).is_file()})
+    return out
+
+
+def run_changed_gate(
+    merge_base: str, fix: bool = True
+) -> tuple[bool, set[str], set[str], set[str], str]:
+    """Fast worker-side gate on only the files modified/added since merge_base."""
+    files = changed_cxx_files(merge_base)
+    if not files:
+        return True, set(), set(), set(), ""
+    return run_full_gate(fix=fix, files=files)
+
+
+def load_master_snapshot() -> tuple[bool, set[str], set[str], set[str], str]:
+    """Read mergeq's published _master.json snapshot (0.5ms) instead of gating master in every worker."""
+    for p in (Path("/mergeq/_master.json"), ROOT / "build" / "mergeq" / "status" / "_master.json"):
+        if p.exists():
+            try:
+                d = json.loads(p.read_text())
+                funcs = set(d.get("funcs", []))
+                eq = set(d.get("equiv", []))
+                wip = set(d.get("wip", []))
+                if funcs or eq:
+                    return True, funcs, eq, wip, ""
+            except (OSError, ValueError):
+                pass
+    return run_full_gate(fix=False)
 
 
 def find_mb_ref() -> Path | None:
@@ -322,6 +360,7 @@ def pick_batch(
     slot: tuple[int, int] | None,
     leased: set[str] | None = None,
     prefer_existing: bool = True,
+    allow_equiv: bool = False,
 ) -> tuple[int, str, str, list[dict], list[str]] | None:
     """Return (tier_max_size, area, cls, funcs, existing_files) or None if queue is empty."""
     retries = trunc_retries or {}
@@ -351,7 +390,12 @@ def pick_batch(
             continue
 
         # Adaptive batch size by tier if not explicitly overridden
-        bsz = batch_size or (10 if max_sz <= 60 else (6 if max_sz <= 150 else (2 if max_sz <= 300 else 1)))
+        if batch_size:
+            bsz = batch_size
+        elif allow_equiv:
+            bsz = 10 if max_sz <= 60 else (8 if max_sz <= 150 else (6 if max_sz <= 300 else (4 if max_sz <= 1200 else 2)))
+        else:
+            bsz = 10 if max_sz <= 60 else (6 if max_sz <= 150 else (2 if max_sz <= 300 else 1))
 
         scored = []
         for (ar, cl), fns in by_cls.items():
@@ -456,15 +500,16 @@ def build_prompt(
     vt_block = f"\n## Class Vtable(s)\n{vtable_section}\n" if vtable_section else ""
     if allow_equiv:
         rule4 = (
-            "4. **3-STRIKE RULE + `WBRE_EQUIV` FALLBACK (critical):** Always aim for exact byte `MATCH` first "
-            "(up to **3** edit-gate iterations). If after 3 tries the function is semantically complete and ONLY "
-            "differs in compiler codegen (register allocation, instruction scheduling, stack canary/frame layout, "
-            "branch polarity, cmov vs branch, or inlining), mark it directly above the definition with "
-            "`// WBRE_EQUIV <mangled_sym>: <concise compiler-diff reason>` and run `uv run tools/gate.py --fix <changed_files>` "
-            "to verify behavioral equivalence via Unicorn. **NEVER re-run `gate.py`/`equiv.py` hoping for a lucky seed** "
-            "and **NEVER hack code to game the fuzzer** (the merge queue re-fuzzes `WBRE_EQUIV` with fresh random seeds "
-            "and auto-demotes flaky ones). If `EQUIV` reports `DIFF`, fix the real semantic bug shown (at most 2 tries), "
-            "otherwise remove the body and move on."
+            "4. **EQUIV-FIRST RULE (critical for speed):** Our goal is behavioral equivalence (`MATCH` or `WBRE_EQUIV`). "
+            "Write clean, faithful C++ matching the disassembly (exact calls, field offsets, types, branches, edge cases) "
+            "and run `uv run tools/gate.py --fix <changed_files>`. If it already `MATCH`es, move immediately to the next "
+            "function! If it `MISMATCH`es ONLY due to compiler codegen (register allocation, instruction scheduling, frame "
+            "layout, branch polarity, cmov vs branch, or inlining) and you verified the logic is identical, **immediately "
+            "add `// WBRE_EQUIV <mangled_sym>: <concise reason>`** above the definition on your very next turn and run "
+            "`uv run tools/gate.py --fix <changed_files>` (5 random Unicorn fuzz trials). Do NOT burn turns chasing exact "
+            "byte-MATCH register allocation! **NEVER re-run `gate.py`/`equiv.py` hoping for a lucky seed** and **NEVER hack "
+            "code to game the fuzzer**. If `EQUIV` reports `DIFF`, fix the real semantic bug (at most 2 tries), otherwise "
+            "remove the body and move on."
         )
         ckpt_label = "`MATCH` or `EQUIV`"
     else:
@@ -489,7 +534,7 @@ def build_prompt(
 {rule4}
 5. **No `WBRE_WIP`** unless a function is needed by a matching caller in the same TU and is ~99% done. Default for non-matching functions: leave declared-only / omitted.
 6. **Need to inspect a callee, vtable, or another symbol?** Run `uv run tools/inspect_fn.py <name_or_0xaddr> --limit 3` or `uv run tools/inspect_fn.py --vtable <Class>` — do NOT write ad-hoc python/objdump/sqlite3 scripts.
-7. **Ship early & clean (CRITICAL):** The driver **DISCARDS uncommitted edits** if full `uv run tools/gate.py --fix` exits non-zero for **ANY** symbol (including compiler-generated side-effect `D1`/`D2` destructors). Before stopping, revert/remove every non-matching definition (or mark an unavoidable side-effect symbol with `// WBRE_WIP <mangled_sym>: <reason>`) and verify full `uv run tools/gate.py --fix` prints `gate: PASS` (exit 0). Then STOP immediately and print a 2-line summary (matched/equiv list, skipped list). Do NOT run `wbre-pr` or `wbre-pr sync` — the driver automatically squashes checkpoints, syncs onto latest master, and submits your PR.
+7. **Ship early & clean (CRITICAL):** The driver **DISCARDS uncommitted edits** if `uv run tools/gate.py --fix <changed_files>` exits non-zero for **ANY** symbol (including compiler-generated side-effect `D1`/`D2` destructors). Before stopping, revert/remove every non-matching definition (or mark an unavoidable side-effect symbol with `// WBRE_WIP <mangled_sym>: <reason>`) and verify `uv run tools/gate.py --fix <changed_files>` prints `gate: PASS` (exit 0) — do NOT run full-repo `gate.py` without file arguments (the merge queue handles full transitive verification). Then STOP immediately and print a 2-line summary (matched/equiv list, skipped list). Do NOT run `wbre-pr` or `wbre-pr sync` — the driver automatically squashes checkpoints and submits your PR.
 {vt_block}
 ## Ground-Truth Function Packet (annotated disassembly + Ghidra reading aid)
 {packet}
@@ -558,9 +603,9 @@ def recover_last_clean_checkpoint(
         if step > 0:
             sh(["git", "reset", "--hard", "HEAD~1"])
             sh(["git", "clean", "-fd", "--", "src", "include"])
-        ok, new_f, new_eq, _, err = run_full_gate(fix=True)
+        ok, new_f, new_eq, _, err = run_changed_gate(merge_base, fix=True)
         has_progress = bool(new_f - base_funcs) or (allow_equiv and bool(new_eq - base_equiv))
-        if ok and has_progress and not gate_regressions(base_funcs, base_equiv, new_f, new_eq):
+        if ok and has_progress:
             n_m = len(new_f - base_funcs)
             n_e = len(new_eq - base_equiv)
             log(
@@ -692,7 +737,7 @@ def main(argv: list[str] | None = None) -> int:
             if a.dry_run
             else reset_to_master()
         )
-        ok, base_funcs, base_equiv, base_wip, g_out = run_full_gate(fix=False)
+        ok, base_funcs, base_equiv, base_wip, g_out = load_master_snapshot()
         if not ok:
             log(f"ERROR: master {head} fails gate; sleeping 30s before retry...\n{g_out[-400:]}")
             if a.once or a.dry_run:
@@ -718,6 +763,7 @@ def main(argv: list[str] | None = None) -> int:
             batch_size=a.batch_size,
             slot=slot,
             leased=leased,
+            allow_equiv=a.allow_equiv,
         )
         if choice is None and leased:
             # All remaining classes are currently leased by other workers; wait briefly and re-check.
@@ -850,19 +896,19 @@ def main(argv: list[str] | None = None) -> int:
             added = int(m_plus.group(1)) if m_plus else 0
             log(f"  MERGED (by pi): {pre_msg}")
         else:
-            # Verify full gate locally (with --fix to clean any clang-format slips)
-            g_ok, new_funcs, new_equiv, _, g_err = run_full_gate(fix=True)
+            # Verify only changed files locally (with --fix); mergeq handles full transitive gate.
+            merge_base = sh(["git", "merge-base", "origin/master", "HEAD"]).stdout.strip()
+            g_ok, new_funcs, new_equiv, _, g_err = run_changed_gate(merge_base, fix=True)
             new_matches = new_funcs - base_funcs
             new_equivs = new_equiv - base_equiv
             has_progress = bool(new_matches) or (a.allow_equiv and bool(new_equivs))
-            regressions = gate_regressions(base_funcs, base_equiv, new_funcs, new_equiv)
-            merge_base = sh(["git", "merge-base", "origin/master", "HEAD"]).stdout.strip()
+            regressions: set[str] = set()
             ckpt_count = int(sh(["git", "rev-list", "--count", f"{merge_base}..HEAD"]).stdout.strip() or "0")
 
             # Fast path on timeout: if pi already checkpointed clean commits and dirty work
             # has no visible new progress (e.g. broke compile on next function), immediately
             # roll back dirty edits to the last clean checkpoint instead of discarding everything.
-            if (not g_ok or regressions) and timed_out and ckpt_count > 0 and not has_progress:
+            if not g_ok and timed_out and ckpt_count > 0 and not has_progress:
                 rec = recover_last_clean_checkpoint(
                     merge_base, base_funcs, base_equiv, allow_equiv=a.allow_equiv
                 )
@@ -871,7 +917,6 @@ def main(argv: list[str] | None = None) -> int:
                     new_matches = new_funcs - base_funcs
                     new_equivs = new_equiv - base_equiv
                     has_progress = bool(new_matches) or (a.allow_equiv and bool(new_equivs))
-                    regressions = gate_regressions(base_funcs, base_equiv, new_funcs, new_equiv)
 
             # 1-shot auto-salvage: if gate failed (or regressed), resume once to drop ONLY the
             # broken/incomplete edits when we have evidence of completed work:
@@ -916,7 +961,7 @@ def main(argv: list[str] | None = None) -> int:
                     "Remove/revert ONLY the incomplete or failing definition(s) (or undo the edit causing regressions; "
                     "do NOT try to match anything new now). If a compiler-generated side-effect destructor (D1/D2) "
                     "is failing, either remove the destructor body or mark it `// WBRE_WIP <mangled_sym>: <reason>`. "
-                    "Verify full `uv run tools/gate.py --fix` prints `gate: PASS` (exit 0), then STOP immediately."
+                    "Verify `uv run tools/gate.py --fix <changed_files>` prints `gate: PASS` (exit 0), then STOP immediately."
                 )
                 log(
                     f"  salvage: {'timeout ' if timed_out else ''}gate FAIL "
@@ -953,15 +998,14 @@ def main(argv: list[str] | None = None) -> int:
                     )
                 except subprocess.TimeoutExpired:
                     log(f"  salvage timed out after {min(120, a.timeout)}s")
-                g_ok, new_funcs, new_equiv, _, g_err = run_full_gate(fix=True)
+                g_ok, new_funcs, new_equiv, _, g_err = run_changed_gate(merge_base, fix=True)
                 new_matches = new_funcs - base_funcs
                 new_equivs = new_equiv - base_equiv
                 has_progress = bool(new_matches) or (a.allow_equiv and bool(new_equivs))
-                regressions = gate_regressions(base_funcs, base_equiv, new_funcs, new_equiv)
 
             # Final safety net: if gate still fails after salvage (or salvage didn't run),
             # fall back to the last clean checkpoint commit if pi made any.
-            if (not g_ok or regressions) and ckpt_count > 0:
+            if not g_ok and ckpt_count > 0:
                 rec = recover_last_clean_checkpoint(
                     merge_base, base_funcs, base_equiv, allow_equiv=a.allow_equiv
                 )
@@ -970,7 +1014,6 @@ def main(argv: list[str] | None = None) -> int:
                     new_matches = new_funcs - base_funcs
                     new_equivs = new_equiv - base_equiv
                     has_progress = bool(new_matches) or (a.allow_equiv and bool(new_equivs))
-                    regressions = gate_regressions(base_funcs, base_equiv, new_funcs, new_equiv)
 
             if g_ok and has_progress and not regressions:
                 if new_matches and a.allow_equiv and new_equivs:

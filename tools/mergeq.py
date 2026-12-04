@@ -157,9 +157,34 @@ def fast_forward(cand: str, master: str) -> bool:
     return r.returncode == 0
 
 
+def write_master_snapshot(st: dict) -> None:
+    """Publish master's verified function sets to STATUS/_master.json so sandboxes skip master gate."""
+    STATUS.mkdir(parents=True, exist_ok=True)
+    wip: list[str] = []
+    gj = Q / "gate.json"
+    if gj.exists():
+        try:
+            wip = sorted(json.loads(gj.read_text()).get("wip", []))
+        except (OSError, ValueError):
+            pass
+    if wip:
+        st["master_wip"] = wip
+    payload = {
+        "master": st.get("master", ""),
+        "funcs": st.get("master_funcs", []),
+        "equiv": st.get("master_equiv", []),
+        "wip": st.get("master_wip", []),
+    }
+    tmp = STATUS / "_master.json.tmp"
+    tmp.write_text(json.dumps(payload))
+    tmp.replace(STATUS / "_master.json")
+
+
 def refresh_master(st: dict) -> None:
     master = git("rev-parse", "refs/heads/master")
     if st["master"] == master and "master_equiv" in st and (st["master_funcs"] or st["master_equiv"]):
+        if not (STATUS / "_master.json").exists():
+            write_master_snapshot(st)
         return
     print(f"master is {master[:12]}: computing its function set", flush=True)
     checkout(master)
@@ -170,6 +195,7 @@ def refresh_master(st: dict) -> None:
     st["master"] = master
     st["master_funcs"] = sorted(funcs)
     st["master_equiv"] = sorted(equiv)
+    write_master_snapshot(st)
 
 
 def audit_equiv(st: dict, max_seconds: float = 10.0) -> None:
@@ -239,6 +265,7 @@ def audit_equiv(st: dict, max_seconds: float = 10.0) -> None:
         st["master"] = demote_sha
         st["master_funcs"] = sorted(funcs)
         st["master_equiv"] = sorted(equiv)
+        write_master_snapshot(st)
         print(f"equiv audit: committed demotion as {demote_sha[:12]}", flush=True)
     else:
         print("equiv audit: fast-forward blocked by host checkout edits; will retry next merge", flush=True)
@@ -304,6 +331,7 @@ def demote_master_flakes(st: dict, gate_log: list[str], touched: set[str]) -> bo
         st["master"] = demote_sha
         st["master_funcs"] = sorted(funcs)
         st["master_equiv"] = sorted(equiv)
+        write_master_snapshot(st)
         print(f"master flake: committed demotion as {demote_sha[:12]}; will retry PR(s)", flush=True)
         return True
     print("master flake: fast-forward blocked by host checkout edits", flush=True)
@@ -492,6 +520,7 @@ def process_batch(
         st["master"] = cand
         st["master_funcs"] = sorted(funcs)
         st["master_equiv"] = sorted(equiv)
+        write_master_snapshot(st)
         batch_note = f" (batch of {len(applied)})" if len(applied) > 1 else ""
         delta_parts = []
         if added_m:

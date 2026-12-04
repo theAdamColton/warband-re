@@ -663,3 +663,40 @@ int rglString::get_int_value()
         value = -value;
     return value;
 }
+
+// WBRE_EQUIV _ZN9rglString10next_tokenEPcRi: compiler codegen only - the whitespace-skip loop's entry length/cursor compare and the operator[] assert compare have swapped operands (cmp cursor,length/jge + cmp length,cursor/jbe vs the target's cmp length,cursor/jle + cmp cursor,length/jae)
+void rglString::next_token(char *out, int &count)
+{
+    count = 0;
+    while (cursor < length && is_white_space((*this)[cursor]))
+        cursor++;
+    if (cursor >= length)
+    {
+        out[0] = 0;
+        return;
+    }
+    if ((*this)[cursor] == '"')
+    {
+        cursor++;
+        while (cursor < length && (*this)[cursor] != '"' && count < 0x2000)
+        {
+            out[count] = (*this)[cursor];
+            count++;
+            cursor++;
+        }
+        cursor++;
+    }
+    else
+    {
+        while (cursor < length && (unsigned char)(*this)[cursor] > ' ' && count < 0x2000)
+        {
+            out[count] = (*this)[cursor];
+            count++;
+            cursor++;
+        }
+    }
+    int n = count;
+    if (n >= 0x1fff)
+        n = 0x1fff;
+    out[n] = 0;
+}

@@ -265,6 +265,48 @@ int Mission::get_use_only_blunt_weapons_order_from_group_class(const int &team_n
     return result;
 }
 
+// WBRE_EQUIV _ZN7Mission26set_use_only_melee_weaponsERKiS1_: loop bound is re-read from agents.num in the target (r8d reloaded after get_class) where GCC keeps it in a different register, changing the scan/skip layout (422 vs 419 bytes); identical search and field updates
+void Mission::set_use_only_melee_weapons(const int &team_no, const int &group_class)
+{
+    Group_orders *g = *(Group_orders **)((char *)this + ((long)team_no + 0x537) * 32 + 16);
+    g[group_class].field_c = 0;
+    if (basic_game.mode == 1)
+        return;
+    int i = 0;
+    while (i < agents.num && !agents[i].valid)
+        i++;
+    for (; i < agents.num;)
+    {
+        Agent &agent = agents[i];
+        if (agent.status == 1)
+        {
+            unsigned int cls = (unsigned)agent.group_no_client;
+            if (basic_game.mode == 0)
+            {
+                if (cls > 7)
+                    cls = 7;
+            }
+            else if (cls > 0xfa)
+                cls = 0xfa;
+            if (team_no == cls)
+            {
+                if (agent.get_class() == group_class)
+                {
+                    if (agent.no != cur_mission->player_agent_no && agent.controller == 1)
+                    {
+                        agent.weapon_mode = 0;
+                        agent.weapon_mode_dirty = true;
+                        agent.ai_state_timer = 0.0f;
+                    }
+                }
+            }
+        }
+        i++;
+        while (i < agents.num && !agents[i].valid)
+            i++;
+    }
+}
+
 // WBRE_EQUIV _ZNK7Mission34check_defend_dir_blocks_attack_dirERKiS1_: register allocation differs (ecx/eax vs target eax/edx), block order differs
 bool Mission::check_defend_dir_blocks_attack_dir(const int &defend_dir, const int &attack_dir) const
 {

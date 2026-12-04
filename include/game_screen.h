@@ -5,6 +5,7 @@
 #define WBRE_GAME_SCREEN_H
 
 #include <deque>
+#include <utility>
 
 #include "game_window.h"
 #include "rgl_window_manager.h"
@@ -14,6 +15,14 @@ extern void *cur_presentation_container;
 class Game_screen
 {
   public:
+    Game_screen(std::deque<int> windows) : m_100(std::move(windows)) {}
+
+    Game_screen() : Game_screen(std::deque<int>())
+    {
+        for (int i = 0; i < 0x100 / sizeof(Game_window *); ++i)
+            m_windows[i] = 0;
+    }
+
     ~Game_screen() {}
 
     void set_active_window(int window_id);

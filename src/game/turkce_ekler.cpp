@@ -56,6 +56,23 @@ rglString TurkceEkler::ekle_iyelik2_tekil(const rglString &s)
     return i_ + "n";
 }
 
+rglString TurkceEkler::ekle_sahis2_tekil(const rglString &s)
+{
+    rglString sesli = iyelikEkiSeslisiStr(s);
+    return rglString("s") + sesli + "m";
+}
+
+rglString TurkceEkler::sonUnlu(const rglString &s)
+{
+    if (s == "")
+        return "";
+    rglString last = sonHarf(s);
+    if (harfUnlu(last))
+        return last;
+    rglString rest = s.get_substring(0, s.length - last.length);
+    return sonUnlu(rest);
+}
+
 static void ekle_hal_ince(rglString &out, const rglString &s)
 {
     rglString ek = TurkceEkler::harfSertlesmesiOlur(s) ? "te" : "de";

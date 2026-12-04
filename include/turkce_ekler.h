@@ -22,6 +22,7 @@ class TurkceEkler
     static rglString iyelikEkiSeslisiStr(const rglString &s);
     static bool harfSertlesmesiOlur(const rglString &s);
     static rglString ekle_sahis3_tekil(const rglString &s);
+    static rglString ekle_sahis2_tekil(const rglString &s);
     static rglString ekle_iyelik1_tekil(const rglString &s);
     static rglString ekle_iyelik2_tekil(const rglString &s);
     static rglString eklehal_de(const rglString &s);

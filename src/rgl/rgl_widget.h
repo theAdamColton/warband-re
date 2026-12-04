@@ -246,8 +246,13 @@ class rglWidget_base
         mesh->rescale_mesh_2d_repeat_x(a, b, 0.0f, 0);
         set_raw_mesh(kind, mesh);
     }
-    virtual void _vpad35() {}
-    virtual void _vpad36() {}
+    virtual float set_mesh_with_begin_mid_end_vertical(rglWidget_mesh_kind kind, const rglString &begin,
+                                                       const rglString &mid, const rglString &end,
+                                                       const rglVec2 &a, const rglVec2 &b);
+    virtual float set_mesh_with_begin_mid_end_horizontal(const rglWidget_mesh_kind &kind,
+                                                         const rglString &begin, const rglString &mid,
+                                                         const rglString &end, const rglVec2 &a,
+                                                         const rglVec2 &b);
     virtual void _vpad37() {}
     virtual bool handle_event(rglWindow_event e);
     virtual void handle_tasks();

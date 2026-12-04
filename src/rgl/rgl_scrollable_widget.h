@@ -157,6 +157,27 @@ class rglScrollbar_widget : public rglWidget_base
         rglWidget_base::render(ctx, time, a, b);
     }
 
+    virtual void set_size(const rglVec2 &s) override
+    {
+        layout_size = s;
+        if (parent != nullptr)
+            parent->update_child(this);
+        if (meshes[0] != nullptr)
+        {
+            delete meshes[0];
+            meshes[0] = nullptr;
+        }
+        if (f_6a8 == 0)
+            layout_size.x = set_mesh_with_begin_mid_end_horizontal(
+                static_cast<const rglWidget_mesh_kind &>(RGL_WIDGET_MESH_0), f_318, f_3b0, f_448,
+                rglVec2{0, 0}, rglVec2{layout_size.x, layout_size.y});
+        else
+            layout_size.y = set_mesh_with_begin_mid_end_vertical(
+                RGL_WIDGET_MESH_0, f_448, f_3b0, f_318, rglVec2{0, 0}, rglVec2{layout_size.x, layout_size.y});
+        meshes[0]->render_order = 0x87;
+        meshes[0]->sorting_key_valid = false;
+    }
+
     // focus_obtained: not yet matching (register allocation differs)
 
   private:

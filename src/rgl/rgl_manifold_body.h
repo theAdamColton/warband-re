@@ -84,7 +84,7 @@ class rglManifold_body : public rglBody_part
         return r;
     }
 
-    // WBRE_EQUIV _ZN16rglManifold_body8box_max_Ev: GCC 5.4 emits maxss via temp reg (movss+maxss+movaps) instead of maxss with memory operand; differs in SSE register allocation for const load (xmm2 vs xmm0) and empty-check pattern (cmp vs sub/sar/test)
+    // WBRE_WIP _ZN16rglManifold_body8box_max_Ev: GCC 5.4 emits maxss via temp reg (movss+maxss+movaps) instead of maxss with memory operand; differs in SSE register allocation for const load (xmm2 vs xmm0) and empty-check pattern (cmp vs sub/sar/test) [demoted seed=0x74297fcb67ba0523: run #19 (small): stop mismatch: target=ret vs ours=steps]
     virtual rglVec3 box_max_()
     {
         float mx = -1000000.0f;

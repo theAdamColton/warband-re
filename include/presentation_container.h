@@ -16,6 +16,8 @@
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_widget.h"
 
+extern template void std::vector<rglWidget_base *>::emplace_back<rglWidget_base *>(rglWidget_base *&&);
+
 class Game_mesh_manager
 {
   public:
@@ -23,6 +25,15 @@ class Game_mesh_manager
 };
 
 extern Game_mesh_manager game_mesh_manager;
+
+class rglMaterial;
+class Tableau_manager
+{
+  public:
+    rglMesh *create_tableau_mesh(int const &, int const &);
+    rglMaterial *get_tableau_material(int const &, int const &);
+};
+extern Tableau_manager tableau_manager;
 
 class Presentation_container
 {
@@ -34,6 +45,44 @@ class Presentation_container
     int add_text_box_simple_object();
     int add_mesh_object(int mesh_id);
     int add_image_button_object(int mesh_id, int highlight_mesh_id);
+
+    // WBRE_EQUIV _ZN22Presentation_container37add_mesh_object_with_tableau_materialEiii: identical calls,
+    // values and side effects (same set_text_flags devirtualised store + update_text, get_mesh_via_copy /
+    // get_tableau_material / set_material / set_raw_mesh / add_child / emplace_back sequence); only codegen
+    // differs: the target keeps the mesh in r12 (hot path) / r14 (cold path), lays the mesh_id < 0 branch out
+    // as a cold tail block and pads the block alignment, while our GCC merges both paths through r12 and
+    // needs one fewer callee-saved register (register allocation / basic-block layout only).
+    int add_mesh_object_with_tableau_material(int mesh_id, int a, int b)
+    {
+        rglWidget_base *widget = new rglImage_widget();
+        rglVec2 position = {0.0f, 0.0f};
+        widget->set_position(position);
+
+        unsigned int text_flags = (m_1c & 0x8000) ? 0x200 : 0x300;
+        widget->set_text_flags(text_flags);
+
+        rglMesh *mesh;
+        if (mesh_id < 0)
+            mesh = tableau_manager.create_tableau_mesh(a, b);
+        else
+        {
+            mesh = game_mesh_manager.get_mesh_via_copy(mesh_id);
+            rglMaterial *material = tableau_manager.get_tableau_material(a, b);
+            mesh->set_material(material);
+        }
+        widget->set_raw_mesh(RGL_WIDGET_MESH_0, mesh);
+        widget->calculate_size_from_meshes();
+
+        rglContainer_widget *container = m_40 < 0 ? m_38 : ((rglScrollable_widget *)m_0[m_40])->f_830;
+        typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+        add_child_fn add_child = ((add_child_fn *)(*(void ***)container))[0x1e8 / sizeof(void *)];
+        add_child(container, widget);
+
+        std::vector<rglWidget_base *> &objects = *reinterpret_cast<std::vector<rglWidget_base *> *>(this);
+        rglWidget_base *object = widget;
+        objects.emplace_back(std::move(object));
+        return (int)objects.size() - 1;
+    }
 
     // WBRE_WIP _ZN22Presentation_container15add_object_itemEiRK9rglString: the target's inlined [demoted: flaky insufficient coverage 1/27]
     // rglCombo_button::add_item uses the vector's const& emplace_back_aux while the standalone

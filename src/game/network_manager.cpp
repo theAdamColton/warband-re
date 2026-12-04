@@ -9,6 +9,7 @@
 // append_* methods are what the out-of-line getters emit around the calls.
 
 #include <pthread.h>
+#include <cmath>
 #include <cstring>
 #include <vector>
 
@@ -242,6 +243,9 @@ extern float g_c5c;
 extern int g_c58;
 extern float g_c54;
 extern float g_c50;
+extern int g_c7c;
+extern float g_c78;
+extern float g_c74;
 extern float g_c30;
 extern float g_c34;
 extern int g_ce0;
@@ -338,6 +342,8 @@ class Network_manager
     void get_delete_mission_object_event(MPL_event &e, int const &param);
     void get_missile_make_invisible_event(MPL_event &e, int const &param);
     void get_missile_stick_on_static_event(MPL_event &e, int const &param, rglMatrix_frame const &m);
+    void get_missile_stick_on_shield_event(MPL_event &e, int const &a, int const &b,
+                                           rglMatrix_frame const &m);
     void get_item_use_approve_event(MPL_event &e, int const &param);
     void get_stop_animation_event(MPL_event &e, int const &param);
     void get_pick_up_item_event(MPL_event &e, int const &param);
@@ -788,6 +794,25 @@ void Network_manager::get_missile_stick_on_static_event(MPL_event &e, int const 
     else
     {
         get_missile_make_invisible_event(e, param);
+    }
+}
+
+void Network_manager::get_missile_stick_on_shield_event(MPL_event &e, int const &a, int const &b,
+                                                        rglMatrix_frame const &m)
+{
+    bool in_range = fabsf(m.o.x) < 10.0f && fabsf(m.o.y) < 10.0f && fabsf(m.o.z) < 10.0f;
+    if (in_range)
+    {
+        e.type = 0xb;
+        Network_buffer buffer(0);
+        buffer.append_int(a, g_c9c, g_c98);
+        buffer.append_int(b, g_d64, g_d60);
+        buffer.append_matrix_frame(m, g_c7c, g_c78, g_c74, g_c58, g_c54, g_c50);
+        e.append_buffer(buffer);
+    }
+    else
+    {
+        get_missile_make_invisible_event(e, a);
     }
 }
 

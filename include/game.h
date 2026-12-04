@@ -362,6 +362,43 @@ class Game
         }
     }
 
+    // Adds count troops of the given kind to a party and returns how many
+    // troops that party gained. Newly created members of the main party get a
+    // fresh random appearance seed in the per-member table.
+    // WBRE_EQUIV _ZN4Game19add_troops_to_partyEiiib: codegen only; GCC 5.4 here puts this/param_1 in r15/r14 (target r14/r15) and orders the last<0 clamp after the first<last compare
+    int add_troops_to_party(int param_1, int param_2, int param_3, bool param_4)
+    {
+        int old = count_troops_in_party(param_2, param_1, param_4);
+        int pos = get_party_ref(parties, param_1).add_member(param_2, param_3, param_4, 0, false);
+        if (param_1 == main_party && (unsigned)pos < 0x20)
+        {
+            int cur = parties[param_1].stacks[pos].cur;
+            int first = cur - param_3;
+            if (first < 0)
+                first = 0;
+            int last = cur;
+            if (last > 0x1f)
+                last = 0x1f;
+            if (last < 0)
+                last = 0;
+            if (first <= 0x1f && first < last)
+            {
+                int *row = member_seeds[pos];
+                unsigned int seed = vc_rand_seed;
+                for (int i = first; i < last; i++)
+                {
+                    seed = seed * 0x343fd + 0x269ec3;
+                    row[i] = (seed >> 16) & 0x7fff;
+                }
+                vc_rand_seed = seed;
+            }
+        }
+        return count_troops_in_party(param_2, param_1, param_4) - old;
+    }
+
+    // Counts the troops of the given kind in a party; defined out of line.
+    int count_troops_in_party(int troop, int party_no, bool kind);
+
     // Adds the six template stacks of party template template_no to the party
     // party_no; defined inline in game_party_template.h.
     void party_add_template(int party_no, int template_no, int param_3);
@@ -630,7 +667,9 @@ class Game
     Site *sites; // 0x14208
     char pad_14210[0x14218 - 0x14210];
     Quest *quests; // 0x14218 base of the 0xda0-stride quest table
-    char pad_14220[0x194f4 - 0x14220];
+    char pad_14220[0x164e8 - 0x14220];
+    int member_seeds[32][32]; // 0x164e8 random appearance seed per party-stack member
+    char pad_174e8[0x194f4 - 0x174e8];
     int trace_scripts;                 // 0x194f4 log runs of the script named trace_script_name
     rglString trace_script_name;       // 0x194f8
     int trace_flags;                   // 0x19590 low half of a traced script run's trace argument

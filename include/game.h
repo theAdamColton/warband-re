@@ -81,8 +81,9 @@ struct Troop_kind
     }
 
     char pad_0[0x268];
-    unsigned long long flags; // 0x268 troop flags (0x10 hero)
-    char pad_270[0x288 - 0x270];
+    unsigned long long flags;    // 0x268 troop flags (0x10 hero)
+    unsigned long long flags_hi; // 0x270 (only the 0x10 bit is read; 0x278 must stay zero in codegen)
+    char pad_278[0x288 - 0x278];
     int upgrade_troop; // 0x288 nonzero: the troop can upgrade
     char pad_28c[0x290 - 0x28c];
     int strength;                 // 0x290
@@ -230,6 +231,35 @@ class Game
         return result;
     }
 
+    // Give xp to the player's troop, then split xp / heroes among the main
+    // party's hero stacks (one non-hero stack is skipped).
+    // WBRE_EQUIV _ZN4Game16add_xp_as_rewardEi: same basic-block structure; GCC 5.4 allocates registers differently (r13/r14 for the Party, pre-bumps the reward loop counter before idiv) - pure codegen diff
+    void add_xp_as_reward(int xp)
+    {
+        add_xp_to_troop(player_troop, xp);
+        Party &party = parties[main_party];
+        int n = party.num_stacks;
+        if (n > 0 && (party.stacks[0].flags & 1) == 0)
+        {
+            int i = 0;
+            do
+                i++;
+            while (i < n && (party.stacks[i].flags & 1) == 0);
+            n = i;
+            if (n > 1)
+            {
+                int heroes = 0;
+                for (i = 1; i < n; i++)
+                    if (troop_kinds[party.stacks[i].troop].flags & 0x10)
+                        heroes++;
+                if (heroes != 0)
+                    for (i = 1; i < n; i++)
+                        if (troop_kinds[party.stacks[i].troop].flags & 0x10)
+                            add_xp_to_troop(party.stacks[i].troop, xp / heroes);
+            }
+        }
+    }
+
     // Gold amount as display text.
     rglString get_money_string(int amount);
 
@@ -271,6 +301,10 @@ class Game
         int level = troop.level;
         return (int)((float)(level * level / 20 + 25) * 5.0f + 2.0f);
     }
+
+    // Declared elsewhere (inline in a header we do not include here): the
+    // full experience award of a call to add_xp_to_troop.
+    void add_xp_to_troop(int troop_no, int xp);
 
     // Take gold from a troop (never below zero); the player is told what was lost.
     void remove_gold_from_troop(int amount, int troop_no)

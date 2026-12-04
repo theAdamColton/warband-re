@@ -106,6 +106,31 @@ class Party : public rglGame_object
         return num_stacks;
     }
 
+    // Remove stack index, shifting the following stacks down and shrinking the
+    // stack vector back to at least 32 slots. Returns the removed stack. The
+    // optional grid (a 32x32 int matrix) has its rows shifted the same way.
+    Party_stack remove_stack(int index, int (*grid)[32][32])
+    {
+        Party_stack removed = stacks[index];
+        int last = num_stacks - 1;
+        for (int i = index; i < last; i++)
+            stacks[i] = stacks[i + 1];
+        stacks[last].troop = -1;
+        stacks[last].cur = 0;
+        stacks.resize(last >= 0x20 ? last : 0x20);
+        num_stacks = last;
+        flag_288 = 1;
+        if (grid && index < 0x1f)
+        {
+            for (int i = index; i < num_stacks && i < 0x1f; i++)
+            {
+                for (int j = 0; j < 32; j++)
+                    (*grid)[i][j] = (*grid)[i + 1][j];
+            }
+        }
+        return removed;
+    }
+
     // WBRE_EQUIV _ZN5Party19add_particle_systemEi: target inlines emplace_back and calls the rvalue _M_emplace_back_aux<int> slow path; gate's -fkeep-inline-functions keeps the const& instantiation
     void add_particle_system(int tag)
     {
@@ -156,9 +181,8 @@ class Party : public rglGame_object
     int f234;                          // 0x0234
     char pad_238[0x258 - 0x238];       // 0x0238..0x0258
     unsigned long long flags;          // 0x0258 party flags (0x100 terminated, 0x400 kept when empty)
-    Party_stack *stacks;               // 0x0260 heap array of num_stacks entries
-    char pad_268[0x278 - 0x268];       // 0x0268..0x0278
-    int num_stacks;                    // 0x0278
+    std::vector<Party_stack> stacks;   // 0x0260 stack storage (>= 32 entries)
+    int num_stacks;                    // 0x0278 number of used stacks
     char pad_27c[0x284 - 0x27c];       // 0x027c..0x0284
     float speed;                       // 0x0284
     char flag_288;                     // 0x0288

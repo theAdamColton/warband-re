@@ -82,6 +82,16 @@ inline rglVec3 rglMatrix_frame::transform_to_parent(const rglVec3 &p) const
     return r;
 }
 
+inline rglVec3 rglMatrix_frame::transform_to_local(const rglVec3 &p) const
+{
+    rglVec3 d = p - o;
+    rglVec3 r;
+    r.z = rot_u.x * d.x + rot_u.y * d.y + rot_u.z * d.z;
+    r.y = rot_f.x * d.x + rot_f.y * d.y + rot_f.z * d.z;
+    r.x = rot_s.x * d.x + rot_s.y * d.y + rot_s.z * d.z;
+    return r;
+}
+
 inline rglMatrix_frame rglMatrix_frame::transform_to_parent(const rglMatrix_frame &c) const
 {
     rglMatrix_frame r;

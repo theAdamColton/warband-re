@@ -868,7 +868,26 @@ class rglOutput_binary_file_stream_auto_flush : public rglIO_binary_stream
         return *this;
     }
 
-    rglOutput_binary_file_stream_auto_flush &operator<<(char const *);
+    rglOutput_binary_file_stream_auto_flush &operator<<(char const *s)
+    {
+        if (open)
+        {
+            int n = strlen(s);
+            int i = 0;
+            while (i < n)
+            {
+                m_bytes_written += (unsigned char)s[i];
+                i++;
+            }
+            m_bytes_written += (unsigned char)n;
+            m_bytes_written += (unsigned char)(n >> 24);
+            m_bytes_written += (unsigned char)(n >> 8);
+            m_bytes_written += (unsigned char)((n << 8) >> 24);
+            fwrite(&n, 4, 1, m_file);
+            fwrite(s, 1, n, m_file);
+        }
+        return *this;
+    }
 
     rglOutput_binary_file_stream_auto_flush &operator<<(rglString const &s)
     {

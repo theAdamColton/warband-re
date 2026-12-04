@@ -121,6 +121,8 @@ struct rglMatrix_frame : rglMat3
     rglMatrix_frame transform_to_parent(const rglMatrix_frame &child) const;
     // A point given relative to this frame, in parent coordinates.
     rglVec3 transform_to_parent(const rglVec3 &p) const;
+    // A point in parent coordinates, relative to this frame.
+    rglVec3 transform_to_local(const rglVec3 &p) const;
 
     // Unit axes at the origin.
     void identity()

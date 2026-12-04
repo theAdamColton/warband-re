@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../src/rgl/rgl_entity.h"
 #include "../src/rgl/rgl_string.h"
 #include "language_manager.h"
 
@@ -53,6 +54,7 @@ struct Item_kind
     void *meta_mesh_ptrs[16];      // 0x230 (16 * 8 = 0x80, ends 0x2b0)
 
     Item_kind();
+    ~Item_kind();
 
     // 16 inline entries, each 0xa0 bytes: rglString(0x98) + u64 flags(8)
     struct
@@ -118,6 +120,81 @@ inline Item_kind::Item_kind()
     field_d04 = 100;
     field_208 = 0;
     __builtin_memset(meta_mesh_ptrs, 0, sizeof(meta_mesh_ptrs));
+}
+
+// Releases one cached meta mesh: clears every LOD (deleting only the meshes
+// this meta mesh owns), destroys the name and the LOD vectors, then deletes
+// the meta mesh itself.
+static inline void item_kind_release_meta_mesh(rglMeta_mesh *mesh)
+{
+    for (int l = 0; l < mesh->num_lods; l++)
+    {
+        std::vector<rglMesh *> &meshes = mesh->lods[l].meshes;
+        size_t j = 0;
+        while (j < meshes.size())
+        {
+            if (meshes[j] && !meshes[j]->is_shared)
+                delete meshes[j];
+            meshes[j] = 0;
+            j++;
+        }
+        meshes.clear();
+    }
+    mesh->name.~rglString();
+    rglMesh_lod *lod = mesh->lods + 5;
+    while (lod != mesh->lods)
+    {
+        lod--;
+        std::vector<rglMesh *> &meshes = lod->meshes;
+        for (size_t j = 0; j < meshes.size(); j++)
+        {
+            if (meshes[j])
+            {
+                delete meshes[j];
+                meshes[j] = 0;
+            }
+        }
+        if (meshes.data())
+            ::operator delete(meshes.data());
+    }
+    ::operator delete(mesh);
+}
+
+// WBRE_EQUIV _ZN9Item_kindD2Ev: see D1
+// WBRE_EQUIV _ZN9Item_kindD1Ev: identical release loops (cached meta meshes,
+// field_d18 entry array, meta_mesh_entries, members); only GCC register
+// allocation (r12-r15 assignments) and loop padding/operand order differ
+// (558 vs 576 bytes)
+inline Item_kind::~Item_kind()
+{
+    for (int i = 0; i < 16; i++)
+    {
+        if (meta_mesh_ptrs[i])
+        {
+            item_kind_release_meta_mesh((rglMeta_mesh *)meta_mesh_ptrs[i]);
+            meta_mesh_ptrs[i] = 0;
+        }
+    }
+    if (field_d18)
+    {
+        char *base = (char *)field_d18;
+        char *end = base + ((long *)base)[-1] * 0xc0;
+        if (end != base)
+        {
+            char *p = end;
+            do
+            {
+                p -= 0xc0;
+                char *owned = *(char **)(p + 8);
+                if (owned)
+                    ::operator delete[](owned);
+                ((rglString *)(p + 0x18))->~rglString();
+            } while (field_d18 != p);
+        }
+        ::operator delete[](base - 8);
+    }
+    // meta_mesh_entries, field_210, name, untranslated_name and key are
+    // destroyed implicitly (reverse declaration order).
 }
 
 // One entry of the global item-modifier table; 0x138 bytes. `name` holds the

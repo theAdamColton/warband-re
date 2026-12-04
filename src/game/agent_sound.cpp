@@ -2,7 +2,9 @@
 
 #include "../../include/agent.h"
 #include "../../include/item.h"
+#include "../../include/face_generator.h"
 #include "../../include/mission.h"
+#include "../../include/mission_template.h"
 #include "../../include/rgl_random.h"
 
 // Eye height: 1.5 m scaled; a riding human adds most of the mount's height.
@@ -151,4 +153,58 @@ void Agent::make_voice_sound(const bool &flag, const int &sound, bool alt_channe
     }
     bool positional = true;
     play_sound(flag, alt_channel ? 2 : 1, positional, sound, sound, input->frame.o, pitch);
+}
+
+// Switch to ai_state 12 (cheering) when the template allows it, the battle has
+// started, and some hostile team has a positive count in team_counts.
+void Agent::check_cheer()
+{
+    if ((mission_templates[cur_mission->mission_template_no].flags & 2) && cur_mission->battle_started)
+    {
+        for (int i = 0; i < 8; i++)
+        {
+            if (cur_mission->team_relations[team][i] == -1 &&
+                (cur_mission->team_counts[i].count_1 > 0 || cur_mission->team_counts[i].count_0 > 0))
+            {
+                ai_state = 12;
+                ai_substate = 0;
+                return;
+            }
+        }
+    }
+}
+
+// Play the agent's skin-specific sound for the given voice type, if any.
+void Agent::make_voice(const bool &flag, const int &voice)
+{
+    if (skin_no < face_gen.num_skins)
+    {
+        int sound = face_gen.skins[skin_no].voices[voice];
+        if (sound >= 0)
+            make_voice_sound(flag, sound, false);
+    }
+}
+
+// FMOD channel callback for agent voices (the channel's user data is the
+// agent number): forgets the channel when its sound ends.
+// WBRE_EQUIV _ZN5Agent14voice_callbackEP12FMOD_CHANNEL25FMOD_CHANNEL_CALLBACKTYPEPvS3_: register allocation differs
+FMOD_RESULT Agent::voice_callback(FMOD_CHANNEL *channel, FMOD_CHANNEL_CALLBACKTYPE type, void *ud1, void *ud2)
+{
+    void *user_data;
+    ((FMOD::Channel *)channel)->getUserData(&user_data);
+    int agent_no = (int)(long)user_data;
+    if (cur_mission && agent_no >= 0 && agent_no < cur_mission->agents.num_allocated)
+    {
+        Agent &agent = cur_mission->agents[agent_no];
+        if (agent.valid)
+        {
+            int index;
+            ((FMOD::Channel *)channel)->getIndex(&index);
+            if (agent.voice_channel_a == index && type == 0)
+                agent.voice_channel_a = -1;
+            if (agent.voice_channel_b == index && type == 0)
+                agent.voice_channel_b = -1;
+        }
+    }
+    return 0;
 }

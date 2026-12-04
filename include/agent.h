@@ -321,6 +321,7 @@ class Agent
     void clear_meshes();
     bool can_use_item(int instance_no);
     int get_horse_to_mount();
+    void set_ammo(const int &item_id, const int &amount);
     void add_blood_to_body_meshes(const rglVec3 &pos, float amount);
     void reset_sword_motion_blur();
     void check_update_weapons();

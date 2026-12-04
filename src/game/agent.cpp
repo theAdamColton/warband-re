@@ -1503,34 +1503,42 @@ int Agent::get_immediate_enemy() const
 {
     int best = -1;
     float best_rating = 0.07f;
-    for (int i = cur_mission->agents.first(); i < cur_mission->agents.num; cur_mission->agents.next(i))
+    Mission *m = cur_mission;
+    int i = 0;
+    while (i < m->agents.num && !m->agents[i].valid)
+        i++;
+    if (i >= m->agents.num)
+        return -1;
+    for (; i < cur_mission->agents.num;)
     {
-        if (i == no)
-            continue;
         const Agent &other = cur_mission->agents[i];
-        if (other.status != 1 || other.type == 1 || is_friend(other))
-            continue;
-        rglVec3 d = other.position - position;
-        float dist = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
-        if (dist > 1e-10f)
+        if (i != no && other.status == 1 && other.type != 1 && !is_friend(other))
         {
-            d.x *= 1.0f / dist;
-            d.y *= 1.0f / dist;
+            rglVec3 d = other.position - position;
+            float dist = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
+            if (dist > 1e-10f)
+            {
+                d.x *= 1.0f / dist;
+                d.y *= 1.0f / dist;
+            }
+            else
+            {
+                d.x = 0.0f;
+                d.y = 1.0f;
+            }
+            float facing = d.x * look_dir.x + d.y * look_dir.y + 0.5f;
+            facing = facing < 0.0f ? 0.0f : (facing > 1.2f ? 1.2f : facing);
+            float closeness = 1.0f / (dist + 0.5f);
+            closeness = closeness < 0.0f ? 0.0f : (closeness > 1.0f ? 1.0f : closeness);
+            if (facing * closeness > best_rating)
+            {
+                best_rating = facing * closeness;
+                best = i;
+            }
         }
-        else
-        {
-            d.x = 0.0f;
-            d.y = 1.0f;
-        }
-        float facing = d.x * look_dir.x + d.y * look_dir.y + 0.5f;
-        facing = facing < 0.0f ? 0.0f : (facing > 1.2f ? 1.2f : facing);
-        float closeness = 1.0f / (dist + 0.5f);
-        closeness = closeness < 0.0f ? 0.0f : (closeness > 1.0f ? 1.0f : closeness);
-        if (facing * closeness > best_rating)
-        {
-            best_rating = facing * closeness;
-            best = i;
-        }
+        i++;
+        while (i < cur_mission->agents.num && !cur_mission->agents[i].valid)
+            i++;
     }
     return best;
 }
@@ -2871,6 +2879,29 @@ void Agent::tick_ai(const float &dt)
         tick_ai_detail(this, &dt);
     else
         field_8bfc = 0;
+}
+
+// WBRE_EQUIV _ZN5Agent8set_ammoERKiS1_: same totals and refills; the inlined max_ammo/refill/max_hitpoints copies are laid out differently from the original
+// Refills or empties the weapon slots holding the given ammo item until the
+// agent carries `amount` of it in total.
+void Agent::set_ammo(const int &item_id, const int &amount)
+{
+    int total = 0;
+    for (int i = 0; i < 4; i++)
+        if (item_slot[i].item_id == item_id)
+            total += item_slot[i].max_ammo() - (item_slot[i].cur_ammo & 0xff);
+    for (int i = 0; i < 4; i++)
+    {
+        if (amount == total)
+            return;
+        if (item_slot[i].item_id == item_id)
+        {
+            int need = amount - total;
+            total -= item_slot[i].max_ammo() - (item_slot[i].cur_ammo & 0xff);
+            item_slot[i].refill(need);
+            total += item_slot[i].max_ammo() - (item_slot[i].cur_ammo & 0xff);
+        }
+    }
 }
 
 bool Agent::is_defend_action(int const &action) const

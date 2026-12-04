@@ -1,7 +1,8 @@
 // Reconstructed Party methods (campaign-map party). See include/party.h for the
 // class layout.
 
-#include "../../include/game.h" // Party, rglQuad, Party_stack, Troop_kind, Map_event, cur_game
+#include "../../include/game.h"                // Party, rglQuad, Party_stack, Troop_kind, Map_event, cur_game
+#include "../../include/game_party_template.h" // Game::party_add_template
 #include "../../include/basic_game.h"
 #include "../../include/map_scene.h"
 #include "../rgl/rgl_entity.h"

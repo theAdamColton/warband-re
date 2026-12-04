@@ -130,16 +130,16 @@ class Site_entry
 // whose header slot is rewritten when their buffers are set) and the scene map.
 struct Site : public rglSimple_game_object
 {
-    char pad_0[0x28];
-    rglString f_28; // 0x28 name of the scene entry
-    char pad_2c[0xc0 - 0x2c];
-    rglString f_c0;     // 0xc0
-    unsigned int flags; // 0x158 bit 0: indoors
+    char pad_0[0x28 - sizeof(rglSimple_game_object)]; // base vptr ends at 0x08
+    rglString f_28;                                   // 0x28 name of the scene entry
+    rglString f_c0;                                   // 0xc0
+    unsigned int flags;                               // 0x158 bit 0: indoors
     char pad_15c[0x160 - 0x15c];
     rglString f_160; // 0x160
     rglString f_1f8; // 0x1f8
+    char pad_290[0x2a8 - 0x290];
     rglString f_2a8; // 0x2a8
-    char pad_2b0[0x3d0 - 0x2b0];
+    char pad_340[0x3d0 - 0x340];
     Site_entry **scene_entries;     // 0x3d0 begin/end/capacity of the entry vector
     Site_entry **scene_entries_end; // 0x3d8
     Site_entry **scene_entries_cap; // 0x3e0
@@ -322,6 +322,10 @@ class Game
             }
         }
     }
+
+    // Adds the six template stacks of party template template_no to the party
+    // party_no; defined inline in game_party_template.h.
+    void party_add_template(int party_no, int template_no, int param_3);
 
     // A party-instance hash: combines the party id, the troop in one of its
     // stacks, and two caller-supplied terms with fixed constants.

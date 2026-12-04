@@ -48,11 +48,18 @@ class rglAI_mesh_face
   public:
     rglAI_mesh_edge *edges[4]; // 0x00
     rglAI_mesh_face *next;     // 0x20
-    char pad_28[0x50 - 0x28];
+    int f_28;                  // 0x28 visit stamp
+    char pad_2c[0x44 - 0x2c];
+    float f_44;                     // 0x44 plane normal x
+    float f_48;                     // 0x48 plane normal y
+    float f_4c;                     // 0x4c plane normal z
     rglAI_mesh_vertex *vertices[4]; // 0x50
     int vertex_count;               // 0x70
-    char pad_74[0xa0 - 0x74];
-    int f_a0; // 0xa0
+    char pad_74[0x78 - 0x74];
+    rglAI_mesh_face *neighbours[4]; // 0x78
+    char pad_98[0xa0 - 0x98];
+    int f_a0;  // 0xa0
+    bool f_a4; // 0xa4
 };
 
 template <class T> struct rglAI_mesh_list

@@ -15,6 +15,7 @@ class rglLight;
 class rglMesh;
 struct rglQuad;
 class rglBody_part;
+class rglAI_mesh_face;
 
 class rglScene
 {
@@ -25,6 +26,11 @@ class rglScene
     void do_remove(unsigned int index);
     // Entity with scene index index: the first static one, else the last dynamic one (null if none).
     inline rglEntity *get_entity_with_index(int index) const;
+    // Depth-limited walk over the neighbours of face, keeping the nearest face
+    // whose polygon contains pos (at most 1.5 above it).
+    void get_neighbour_ai_mesh_face_for_position_aux(const rglVec3 &pos, const rglAI_mesh_face *face,
+                                                     const int &max_depth, int depth,
+                                                     rglAI_mesh_face *&result, float &distance) const;
     void get_ground_height_at(const rglVec3 &pos, float &height, rglQuad *&quad) const;
     // Nonzero when nothing blocks the segment from a to b within max_dist; the blocking body goes to *blocker.
     int check_point_can_see_point(const rglVec3 &a, const rglVec3 &b, float max_dist, rglBody_part **blocker);
@@ -48,7 +54,8 @@ class rglScene
     std::vector<rglEntity *> m_entities;         // 0xf8
     std::vector<rglEntity *> m_visible_entities; // 0x110
     int m_entity_count;                          // 0x128
-    char pad_12c[0x140 - 0x12c];                 // 0x12c
+    char pad_12c[0x138 - 0x12c];                 // 0x12c
+    int *m_ai_mesh_stamp;                        // 0x138
     std::vector<rglLight *> m_lights;            // 0x140
     std::vector<rglMesh *> m_meshes;             // 0x158
     char pad_170[0x2d0 - 0x170];                 // 0x170

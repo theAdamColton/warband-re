@@ -1109,3 +1109,23 @@ void Network_manager::get_pick_up_item_event(MPL_event &e, int const &param)
     buffer.num_bits_ += 14;
     e.append_buffer(buffer);
 }
+
+void Network_manager::get_shoot_missile_event(MPL_event &e, int const &param)
+{
+    e.type = 4;
+    Network_buffer buffer;
+    unsigned int value = (unsigned int)param;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, 10);
+    buffer.num_bits_ += 10;
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_delete_agent_event(MPL_event &e, int const &param)
+{
+    e.type = 0x12;
+    Network_buffer buffer;
+    unsigned int value = (unsigned int)param + 1;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, 10);
+    buffer.num_bits_ += 10;
+    e.append_buffer(buffer);
+}

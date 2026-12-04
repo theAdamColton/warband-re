@@ -60,6 +60,51 @@ inline void read_bits_from_buffer_to_uint32(unsigned int const *buffer, int &pos
     pos += bits;
 }
 
+// Reads `bits` bits out of the byte stream `src` (starting at bit position
+// pos, which advances) and writes them into the bit stream `dst`, starting at
+// bit 0. When sign_bits runs past bits and the last bit written is set, the
+// bits above are filled with ones.
+// WBRE_EQUIV _Z21read_bits_from_bufferPKhRiPvRKiS4_: identical algorithm; GCC 5.4 needs one more callee
+// register (r15) for the mask shift, reloads pos through a scratch instead of reusing the count register
+// and picks the opposite branch polarity on the two loop conditions (register/scheduling only).
+inline void read_bits_from_buffer(unsigned char const *src, int &pos, void *dst, int const &bits,
+                                  int const &sign_bits)
+{
+    int read = 0;
+    int byte = 10000;
+    if (bits > 0)
+    {
+        do
+        {
+            int count = 8 - (pos & 7);
+            int avail = 8 - (read & 7);
+            if (count > avail)
+                count = avail;
+            if (count > bits - read)
+                count = bits - read;
+            byte = read >> 3;
+            unsigned int mask = basic_game.bit_masks[(unsigned int)count];
+            unsigned int s = (src[pos >> 3] & (mask << (pos & 7))) >> (pos & 7);
+            unsigned char *d = ((unsigned char *)dst) + byte;
+            *d = (~(unsigned char)(mask << (read & 7)) & *d) | (unsigned char)(s << (read & 7));
+            pos += count;
+            read += count;
+        } while (read < bits);
+    }
+    if (read < sign_bits && (((unsigned char *)dst)[byte] >> ((read - 1) & 7)) != 0)
+    {
+        do
+        {
+            int count = 8 - (read & 7);
+            if (count > sign_bits - read)
+                count = sign_bits - read;
+            ((unsigned char *)dst)[read >> 3] |=
+                (unsigned char)(basic_game.bit_masks[(unsigned int)count] << (read & 7));
+            read += count;
+        } while (read < sign_bits);
+    }
+}
+
 class Network_buffer;
 static __attribute__((noinline)) void network_buffer_ensure_capacity(Network_buffer &buffer,
                                                                      int const &needed);

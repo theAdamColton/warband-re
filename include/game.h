@@ -7,6 +7,7 @@
 
 #include "../src/rgl/rgl_game_object.h"
 #include "../src/rgl/rgl_string.h"
+#include "../src/rgl/rgl_io.h"
 #include "../src/rgl/rgl_snprintf.h"
 #include "achievement_manager.h"
 
@@ -20,6 +21,8 @@
 #include "rgl_window_manager.h"
 
 #include <math.h>
+
+#include <deque>
 
 #include <vector>
 
@@ -106,14 +109,95 @@ struct Troop_kind
     char pad_1058[0x1070 - 0x1058];
 };
 
-// A battle / map event; 0x130 bytes.
-// A scene (site); 0x8328 bytes.
-struct Site
+// The stream header a Site writes into the head of each of its two scene
+// buffers: the header slot of a scene byte stream (rglIO_Stream's own).
+static const unsigned long k_site_stream_header = 0x141bc48UL;
+
+typedef rglString rglString_alias __attribute__((__may_alias__));
+
+// One element of Site::scene_entries; 0x2b8 bytes, released through its
+// virtual destructor (a scene object) when the site is torn down.
+class Site_entry
 {
-    char pad_0[0x158];
-    unsigned int flags; // 0x158 bit 0: indoors
-    char pad_15c[0x8328 - 0x15c];
+  public:
+    void *vptr; // 0x00
+    char pad_8[0x2b8 - 0x8];
 };
+
+// A scene (site); 0x8328 bytes. The tail holds the scene streams (byte streams
+// whose header slot is rewritten when their buffers are set) and the scene map.
+struct Site : public rglSimple_game_object
+{
+    char pad_0[0x28];
+    rglString f_28; // 0x28 name of the scene entry
+    char pad_2c[0xc0 - 0x2c];
+    rglString f_c0;     // 0xc0
+    unsigned int flags; // 0x158 bit 0: indoors
+    char pad_15c[0x160 - 0x15c];
+    rglString f_160; // 0x160
+    rglString f_1f8; // 0x1f8
+    rglString f_2a8; // 0x2a8
+    char pad_2b0[0x3d0 - 0x2b0];
+    Site_entry **scene_entries;     // 0x3d0 begin/end/capacity of the entry vector
+    Site_entry **scene_entries_end; // 0x3d8
+    Site_entry **scene_entries_cap; // 0x3e0
+    char pad_3e8[0x8328 - 0x3e8];   // 0x3e8 the scene map and the scene streams
+
+    // WBRE_WIP _ZN4SiteD1Ev: base-subobject destructor, same body as ~Site
+    // WBRE_WIP _ZN4SiteD2Ev: complete-object destructor, same body as ~Site
+    // WBRE_EQUIV _ZN4SiteD0Ev: deleting dtor; this TU has no rglString/deque dtor
+    //   definitions inlined, so the stream-buffer and rglString releases go out
+    //   of line and the frame differs; the released objects and order match
+    virtual ~Site()
+    {
+        char *b = reinterpret_cast<char *>(this);
+        rglString *s = reinterpret_cast<rglString *>(b + 0x8290);
+        s->~rglString();
+        unsigned long owned = *reinterpret_cast<unsigned long *>(b + 0x8278);
+        if (owned)
+            ::operator delete(reinterpret_cast<void *>(owned));
+        s = reinterpret_cast<rglString *>(b + 0x81e0);
+        s->~rglString();
+        *reinterpret_cast<unsigned long *>(b + 0x8130) = k_site_stream_header;
+        s = reinterpret_cast<rglString *>(b + 0x8138);
+        s->~rglString();
+        s = reinterpret_cast<rglString *>(b + 0x8098);
+        s->~rglString();
+        *reinterpret_cast<unsigned long *>(b + 0x7fe8) = k_site_stream_header;
+        s = reinterpret_cast<rglString *>(b + 0x7ff0);
+        s->~rglString();
+        char *end = b + 0x7fe8;
+        char *p = end;
+        while (p != b + 0x3e8)
+        {
+            p -= 0xf8;
+            reinterpret_cast<std::deque<int> *>(p + 0xa0)->~deque<int>();
+            reinterpret_cast<std::deque<int> *>(p + 0x50)->~deque<int>();
+            reinterpret_cast<std::deque<int> *>(p)->~deque<int>();
+        }
+        char *q = *reinterpret_cast<char **>(b + 0x3d8);
+        char *e = *reinterpret_cast<char **>(b + 0x3d0);
+        while (e != q)
+        {
+            e -= 0x2b8;
+            ::operator delete(*reinterpret_cast<void **>(e));
+        }
+        ::operator delete(reinterpret_cast<void *>(e));
+        f_2a8.~rglString();
+        f_1f8.~rglString();
+        f_160.~rglString();
+        f_c0.~rglString();
+        f_28.~rglString();
+    }
+
+  private:
+};
+
+// Emission anchor: the site destructor is the reconstructed one for Site.
+static inline void site_destroy(Site *site)
+{
+    site->~Site();
+}
 
 class Map_event : public rglSimple_game_object
 {

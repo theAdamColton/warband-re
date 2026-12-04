@@ -42,7 +42,7 @@ STATE = Q / "state.json"
 FORGE = Path(os.environ.get("WBRE_SANDBOX_HOME", Path.home() / ".local/share/wbre-sandbox")) / "forge.git"
 ALLOWED = ("src/", "include/")
 MAX_FILE = 256 * 1024
-DEFAULT_INTEGRATOR_MODEL = "openrouter/deepseek/deepseek-v4.1-flash-1017"
+DEFAULT_INTEGRATOR_MODEL = "local/qwen4-35b-a3b"
 IDENT = {
     "GIT_COMMITTER_NAME": "wbre-mergeq",
     "GIT_COMMITTER_EMAIL": "mergeq@wbre.local",

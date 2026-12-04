@@ -24,14 +24,35 @@ struct rglMatrix_frame;
 
 // One entry of the global item-data table; 0xd28 bytes. Named fields sit at
 // their absolute offsets; the rest is opaque padding.
+// Small owned pointer range used by Item_kind; the destructor frees `begin`.
+struct Item_kind_mesh_list
+{
+    void *begin;    // 0x210
+    void *end;      // 0x218
+    void *capacity; // 0x220
+
+    Item_kind_mesh_list() : begin(0), end(0), capacity(0) {}
+    ~Item_kind_mesh_list()
+    {
+        if (begin)
+            ::operator delete(begin);
+    }
+};
+
 struct Item_kind
 {
     rglString key;               // 0x000
     rglString untranslated_name; // 0x098
     rglString name;              // 0x130 (0x98 bytes, ends 0x1c8)
-    char pad_1c8[0x22c - 0x1c8];
-    int modifier_count;       // 0x22c
-    void *meta_mesh_ptrs[16]; // 0x230 (16 * 8 = 0x80, ends 0x2b0)
+    char pad_1c8[0x208 - 0x1c8];
+    int field_208; // 0x208
+    char pad_20c[0x210 - 0x20c];
+    Item_kind_mesh_list field_210; // 0x210 (0x18 bytes)
+    float field_228;               // 0x228
+    int modifier_count;            // 0x22c
+    void *meta_mesh_ptrs[16];      // 0x230 (16 * 8 = 0x80, ends 0x2b0)
+
+    Item_kind();
 
     // 16 inline entries, each 0xa0 bytes: rglString(0x98) + u64 flags(8)
     struct
@@ -43,7 +64,9 @@ struct Item_kind
     unsigned long long properties;   // 0xcb0 low byte: item type
     unsigned long long capabilities; // 0xcb8 bits 36..39: ranged reload kind
     int value;                       // 0xcc0 item value
-    char pad_cc4[0xcd0 - 0xcc4];
+    char pad_cc4[4];
+    unsigned long long field_cc8; // 0xcc8
+    char pad_cd0[0xcd0 - 0xcd0];
     int hit_points;     // 0xcd0
     int difficulty;     // 0xcd4
     int speed_rating;   // 0xcd8
@@ -60,7 +83,15 @@ struct Item_kind
         int swing_damage;           // 0xcf8 low byte: damage, bits 8-9: damage type
     };
     int thrust_damage; // 0xcfc low byte: damage, bits 8-9: damage type (0 cut, 1 pierce, 2 blunt)
-    char pad_c[0xd28 - 0xd00];
+    float field_d00;   // 0xd00
+    int field_d04;     // 0xd04
+    float field_d08;   // 0xd08
+    char pad_d0c[4];
+    int field_d10; // 0xd10
+    char pad_d14[4];
+    void *field_d18; // 0xd18
+    int field_d20;   // 0xd20
+    char pad_d24[0xd28 - 0xd24];
 
     void get_relevant_char_property(int &a, int &b);
     void *get_meta_mesh_for_modifier(int kind);
@@ -70,6 +101,24 @@ struct Item_kind
     int get_default_ammo_item_id() const;
     rglMatrix_frame get_weapon_frame() const;
 };
+
+inline Item_kind::Item_kind()
+{
+    field_d10 = 0;
+    field_d18 = 0;
+    field_d20 = 0;
+    field_228 = 1.0f;
+    properties = 0;
+    field_210.end = field_210.begin;
+    value = 10;
+    field_cc8 = 0;
+    modifier_count = 0;
+    field_d00 = 1.0f;
+    field_d08 = 1.0f;
+    field_d04 = 100;
+    field_208 = 0;
+    __builtin_memset(meta_mesh_ptrs, 0, sizeof(meta_mesh_ptrs));
+}
 
 // One entry of the global item-modifier table; 0x138 bytes. `name` holds the
 // translated format string (usually "<modifier> %s"); `untranslated_name` is

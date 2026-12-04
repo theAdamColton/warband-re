@@ -10,7 +10,10 @@ class MBNetPeer
     void add_to_send_queue(Network_buffer const &buf);
     void add_to_receive_queue(Network_buffer const &buf);
 
-    char pad_head_[0x78b8];
+    char pad_head_[0x10];
+    Network_buffer send_queue_[20];    // 0x10
+    int send_count_;                   // 0x78b0
+    int pad_send_;                     // 0x78b4
     Network_buffer receive_queue_[20]; // 0x78b8
     int receive_count_;                // 0xf158
     char pad_[0x1328];
@@ -20,6 +23,30 @@ class MBNetPeer
     short s2_;
     char pad_end_[0xf02];
 };
+
+// WBRE_EQUIV _ZN9MBNetPeer17add_to_send_queueERK14Network_buffer: logic identical; only the
+// capacity loop init (mov edi,0x2ee0) is hoisted before the bounds test instead of into the
+// grow path, shifting the cold block by 2 bytes.
+void MBNetPeer::add_to_send_queue(Network_buffer const &buf)
+{
+    int bytes = (buf.num_bits_ >> 3) + ((buf.num_bits_ & 7) != 0);
+    unsigned char *src = buf.ptr_;
+    Network_buffer &slot = send_queue_[send_count_];
+    slot.f0_ = 0;
+    slot.capacity_bits_ = 0x2ee0;
+    slot.heap_ = 0;
+    slot.ptr_ = slot.inline_;
+    slot.write_bit_ = 0;
+    slot.num_bits_ = 0;
+    slot.f6_ = 0;
+    if (src)
+    {
+        slot.ensure_capacity(bytes * 8);
+        slot.num_bits_ = bytes * 8;
+        memcpy(slot.ptr_, src, bytes);
+    }
+    send_count_++;
+}
 
 // WBRE_EQUIV _ZN9MBNetPeer20add_to_receive_queueERK14Network_buffer: logic identical; only
 // codegen differs (num_bits kept in ecx instead of edx, guard-return block laid out at the

@@ -62,6 +62,7 @@ class CD3DApplication
     virtual ~CD3DApplication() {}
 
     int Render3DEnvironment();
+    int Reset3DEnvironment();
     void Cleanup3DEnvironment();
     void Initialize3DEnvironment();
     bool Initialize3DEnvironment_Imp();

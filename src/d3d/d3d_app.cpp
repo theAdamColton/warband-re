@@ -2,6 +2,9 @@
 #include "../../include/d3d_app.h"
 #include "../../include/rgl_window_manager.h"
 #include "../../include/basic_game.h"
+#include "../../include/game_screen.h"
+#include "../../include/game_window.h"
+#include "../rgl/rgl_resource_manager.h"
 #include "../rgl/rgl_io.h"
 #include "../rgl/rgl_keys.h"
 #include "../rgl/rgl_graphics_context.h"
@@ -51,6 +54,7 @@ enum TIMER_COMMAND
 double DXUtil_Timer(TIMER_COMMAND);
 void DXUtil_Timer_Init();
 void finish_directx_calls();
+void set_rgl_need_to_reset_device(bool);
 
 namespace neosmart
 {
@@ -368,6 +372,38 @@ void CD3DApplication::Pause(bool bPause)
 
     if (dwAppPausedCount == 0 && m_bFrameMoving)
         DXUtil_Timer(TIMER_START);
+}
+
+// WBRE_EQUIV _ZN15CD3DApplication18Reset3DEnvironmentEv: GCC speculatively devirtualizes Game_window::mouse_visible (target calls through vtable); otherwise identical
+int CD3DApplication::Reset3DEnvironment()
+{
+    directx_cs.enter(true);
+    rgl_rm.garbage_collect_render_target_textures(true);
+    if (b_22)
+    {
+        b_22 = false;
+        InvalidateDeviceObjects_Imp();
+    }
+    finish_directx_calls();
+    timespec ts;
+    ts.tv_sec = 0;
+    ts.tv_nsec = 500000000;
+    nanosleep(&ts, 0);
+    if (game_screen.active_windows().size() != 0)
+        rgl_window_manager.set_mouse_visible(
+            game_screen.window(game_screen.active_windows().back())->mouse_visible());
+    int hr = RestoreDeviceObjects_Imp();
+    finish_directx_calls();
+    b_22 = true;
+    if (!m_bFrameMoving)
+    {
+        m_bSingleStep = true;
+        DXUtil_Timer(TIMER_START);
+        DXUtil_Timer(TIMER_STOP);
+    }
+    set_rgl_need_to_reset_device(false);
+    directx_cs.leave(true);
+    return hr;
 }
 
 void CD3DApplication::Cleanup3DEnvironment()

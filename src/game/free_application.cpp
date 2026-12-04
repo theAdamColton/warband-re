@@ -2,6 +2,15 @@
 
 #include <vector>
 
+#include "../../include/d3d_font.h"
+
+struct application_layout
+{
+    char pad[0x100];
+    CD3DFont *m_100;
+};
+extern application_layout application;
+
 enum _D3DFORMAT
 {
     _D3DFMT_none = 0
@@ -27,6 +36,13 @@ void application_change_object_selection(int);
 void application_save_new_screenshot();
 bool application_is_resolution_supported(int, int, int, bool, bool);
 int application_take_screenshot_Imp(const char *, _D3DXIMAGE_FILEFORMAT);
+
+// --- application_draw_text ---
+
+void application_draw_text(float x, float y, unsigned int color, const char *text)
+{
+    application.m_100->DrawText(x, y, color, rglString(text), 0);
+}
 
 void application_change_object_selection(int) {}
 

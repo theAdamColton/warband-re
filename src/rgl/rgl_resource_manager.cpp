@@ -455,6 +455,19 @@ int rglResource_manager::init_image_textures()
     return 0;
 }
 
+// WBRE_EQUIV _ZN19rglResource_manager13add_techniqueERK9rglString: target inlines the std::vector grow path (_M_emplace_back_aux); ours calls it out of line and spills the local for the stack protector
+void *rglResource_manager::add_technique(rglString const &name)
+{
+    rglTexture *technique = get_technique(name);
+    if (technique)
+        return technique;
+    technique = (rglTexture *)new rglHLSLTechnique[1];
+    technique->m_name = name;
+    m_special_chunks.push_back(technique);
+    m_ondemand_textures.push_back(technique);
+    return technique;
+}
+
 void rglResource_manager::validate_core_textures(rglString const &name)
 {
     int i = 0;

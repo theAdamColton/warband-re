@@ -5,6 +5,9 @@
   "_ZN16Inventory_window11update_goldEi": [
     "0x9e42bd446a91e98"
   ],
+  "_ZN19Achievement_manager20set_achievement_statEiii": [
+    "0x40834def9a3ad168"
+  ],
   "_ZN19Mission_object_kindD1Ev": [
     "0x811611b87d06bdc1"
   ],

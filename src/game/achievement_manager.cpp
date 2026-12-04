@@ -65,7 +65,7 @@ void Achievement_manager::set_achievement_stat(int a, int b)
     set_achievement_stat(a, 0, b);
 }
 
-// WBRE_EQUIV _ZN19Achievement_manager20set_achievement_statEiii: bounds-check branch polarity/block layout differ; same flag, size, range, config and store path
+// WBRE_WIP _ZN19Achievement_manager20set_achievement_statEiii: bounds-check branch polarity/block layout differ; same flag, size, range, config and store path [demoted seed=0x40834def9a3ad168: run #40 (ptr): return (i32) differs: target=0x0 vs ours=0x80]
 bool Achievement_manager::set_achievement_stat(int a, int b, int c)
 {
     if (!m_flag)

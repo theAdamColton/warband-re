@@ -33,6 +33,7 @@ class Presentation_container
     int add_combo_label_object();
     int add_text_box_simple_object();
     int add_mesh_object(int mesh_id);
+    int add_image_button_object(int mesh_id, int highlight_mesh_id);
 
     // WBRE_EQUIV _ZN22Presentation_container15add_object_itemEiRK9rglString: the target's inlined
     // rglCombo_button::add_item uses the vector's const& emplace_back_aux while the standalone

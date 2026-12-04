@@ -7,6 +7,7 @@
 #include "../../include/game_script.h"
 #include "../../include/item.h"
 #include "../../include/mission.h"
+#include "../../include/mission_template.h"
 #include "../../include/mob_kind.h"
 #include "../../include/rgl_random.h"
 #include "../rgl/rgl_capsule.h"
@@ -51,36 +52,6 @@ struct Module_ini_options
     int ai_decide_direction_according_to_damage; // 0x28c
 };
 extern Module_ini_options module_ini_options;
-
-// Mission template trigger; 0x190 bytes. status: 0 armed, 1 waiting for
-// its delay, 2 waiting to re-arm.
-struct Mission_trigger
-{
-    float check_interval;         // 0x000 negative: an event trigger id
-    float delay;                  // 0x004 seconds
-    float rearm_interval;         // 0x008 seconds
-    int status;                   // 0x00c
-    Statement_block conditions;   // 0x010
-    Statement_block consequences; // 0x0b8
-    int check_timer_type;         // 0x160 rgl_cur_msec index
-    unsigned long check_msec;     // 0x168
-    int delay_timer_type;         // 0x170 rgl_cur_msec index
-    unsigned long delay_msec;     // 0x178
-    int rearm_timer_type;         // 0x180 rgl_cur_msec index
-    unsigned long rearm_msec;     // 0x188
-};
-
-// Mission template table entry; 0x208 bytes.
-struct Mission_template
-{
-    char pad_0[0x130];
-    unsigned int flags; // 0x130 bit 1: agents may cheer
-    char pad_134[0x1f0 - 0x134];
-    int num_triggers;          // 0x1f0
-    Mission_trigger *triggers; // 0x1f8
-    char pad_200[0x208 - 0x200];
-};
-extern Mission_template *mission_templates;
 
 // Inlined into the agent loops here as in mission.cpp; other files call the
 // out-of-line copy.
@@ -2566,6 +2537,8 @@ class Agent_group
   public:
     void set_class_leader_agent_id(const int &class_idx, const int &agent_id);
     void listen_none(const int &agent_no);
+    void listen_all(const int &agent_no, const bool &flag);
+    void filter_class(const int &agent_no, const int &class_idx, const bool &flag);
     bool is_valid_group();
 
     int field_0;                            // 0x00 group id
@@ -2607,6 +2580,61 @@ void Agent_group::listen_none(const int &agent_no)
     {
         if (agent_no == classes[i].leader_agent_no)
             set_class_leader_agent_id(i, -1);
+    }
+}
+
+// WBRE_WIP _ZN11Agent_group10listen_allERKiRKb: out of batch; reconstructed from disasm, codegen unverified
+// Like listen_none, but picks a new leader for every class led by agent_no (or all
+// classes when not a server), using is_new_leader_better to rank candidates.
+void Agent_group::listen_all(const int &agent_no, const bool &flag)
+{
+    if (basic_game.mode)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            if (classes[i].is_new_leader_better(agent_no))
+                set_class_leader_agent_id(i, agent_no);
+        }
+        return;
+    }
+    for (int i = 0; i < 8; i++)
+    {
+        if (classes[i].is_new_leader_better(agent_no))
+            set_class_leader_agent_id(i, agent_no);
+    }
+    if (!flag)
+    {
+        for (int i = 0; i < (int)classes.size(); i++)
+        {
+            if (classes[i].leader_agent_no == agent_no)
+                set_class_leader_agent_id(i, -1);
+        }
+    }
+}
+
+// Reassigns the leadership of class class_idx after agent_no interacts with it.
+// class_idx < 9: the class must exist; if the flag is clear the agent no longer
+// leads anything (listen_none), then the class keeps the agent as leader when
+// is_new_leader_better. class_idx >= 9: -1 clears, otherwise listen_all.
+void Agent_group::filter_class(const int &agent_no, const int &class_idx, const bool &flag)
+{
+    if ((unsigned)class_idx < 9)
+    {
+        int cls = class_idx;
+        if (!flag)
+        {
+            listen_none(agent_no);
+            cls = class_idx;
+        }
+        if (classes[cls].is_new_leader_better(agent_no))
+            set_class_leader_agent_id(class_idx, agent_no);
+    }
+    else if (class_idx < 0)
+        listen_none(agent_no);
+    else
+    {
+        bool b = false;
+        listen_all(agent_no, b);
     }
 }
 

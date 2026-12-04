@@ -117,7 +117,8 @@ class Statement_block
   public:
     ~Statement_block()
     {
-        delete[] operations;
+        if (operations)
+            delete[] operations;
     }
     void read(rglIO_Stream &stream);
     // Resolve the block structure (each operation's end_op_no) once.

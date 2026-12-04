@@ -63,6 +63,7 @@ inline void read_bits_from_buffer_to_uint32(unsigned int const *buffer, int &pos
 class Network_buffer;
 static __attribute__((noinline)) void network_buffer_ensure_capacity(Network_buffer &buffer,
                                                                      int const &needed);
+void append_bits_to_buffer(unsigned char *buffer, int &pos, void const *data, int bits);
 
 class Network_buffer
 {
@@ -117,22 +118,47 @@ class Network_buffer
         num_bits_ += bits;
     }
 
-    void append_uint16(unsigned short const &value, int const &bits, int const &offset)
+    // Writes a length-prefixed string: the whole string when it is shorter
+    // than max_length, otherwise max_length - 1 characters of it.
+    // WBRE_EQUIV _ZN14Network_buffer13append_stringERK9rglStringRKi: branch polarity only
+    // (the capacity/needed test is emitted as cmp reg,mem; jg instead of cmp mem,reg; jl)
+    void append_string(rglString const &s, int const &max_length)
     {
-        ensure_capacity(num_bits_ + bits);
-        unsigned int nbits = bits;
-        if (offset != 0)
+        if (s.get_length() < max_length)
         {
-            unsigned int v = value - offset;
-            append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, v, nbits);
+            int sixteen;
+            int needed;
+            unsigned short length = (unsigned short)s.get_length();
+            needed = 0;
+            sixteen = 16;
+            append_uint16(length, sixteen, needed);
+            int bits = s.get_length() * 8;
+            needed = num_bits_ + bits;
+            if (capacity_bits_ < needed)
+                network_buffer_ensure_capacity(*this, needed);
+            append_bits_to_buffer(ptr_, write_bit_, s.char_p(), bits);
+            num_bits_ += bits;
         }
         else
         {
-            unsigned int v = value;
-            append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, v, nbits);
+            rglString sub = s.get_substring(0, max_length - 1);
+            int sixteen;
+            int needed;
+            unsigned short length = (unsigned short)sub.get_length();
+            needed = 0;
+            sixteen = 16;
+            append_uint16(length, sixteen, needed);
+            int bits = sub.get_length() * 8;
+            needed = num_bits_ + bits;
+            if (needed > capacity_bits_)
+                network_buffer_ensure_capacity(*this, needed);
+            append_bits_to_buffer(ptr_, write_bit_, sub.char_p(), bits);
+            num_bits_ += bits;
         }
-        num_bits_ += bits;
     }
+
+    __attribute__((noinline)) void append_uint16(unsigned short const &value, int const &bits,
+                                                 int const &offset);
 
     // WBRE_EQUIV _ZN14Network_buffer13append_uint64ERKyRKi: compiler codegen only (register
     // allocation differs: value/mask/ptr kept in different callee-saved registers, plus
@@ -326,10 +352,43 @@ class Network_buffer
     void *f6_;                    // 0x600
 };
 
+inline void Network_buffer::append_uint16(unsigned short const &value, int const &bits, int const &offset)
+{
+    ensure_capacity(num_bits_ + bits);
+    unsigned int nbits = bits;
+    if (offset != 0)
+    {
+        unsigned int v = value - offset;
+        append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, v, nbits);
+    }
+    else
+    {
+        unsigned int v = value;
+        append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, v, nbits);
+    }
+    num_bits_ += bits;
+}
+
+// Grows the storage (doubling) until it holds needed bits; called out of line
+// on the cold path of the appenders.
 static __attribute__((noinline)) void network_buffer_ensure_capacity(Network_buffer &buffer,
                                                                      int const &needed)
 {
-    buffer.ensure_capacity(needed);
+    int capacity = buffer.capacity_bits_;
+    while (needed > capacity)
+    {
+        capacity += capacity;
+        buffer.capacity_bits_ = capacity;
+    }
+    unsigned char *p = new unsigned char[capacity >> 3];
+    int bytes = buffer.num_bits_ >> 3;
+    if (buffer.num_bits_ & 7)
+        bytes++;
+    memcpy(p, buffer.ptr_, bytes);
+    if (buffer.heap_)
+        operator delete(buffer.heap_);
+    buffer.heap_ = p;
+    buffer.ptr_ = p;
 }
 
 #endif

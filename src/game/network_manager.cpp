@@ -17,11 +17,12 @@
 #include "../../include/rgl_math.h"
 #include "../rgl/rgl_vec.h"
 
-class rglString
+class alignas(8) rglString
 {
   public:
     rglString();
     rglString(char const *s);
+    rglString(rglString const &s);
     rglString &operator=(rglString const &s);
     ~rglString();
     void append(int const &value);
@@ -340,6 +341,7 @@ class Network_manager
     void ensure_server_table_size(unsigned int size);
     void reset_network();
     void ensure_server_player_agent_data_size(int const &player, int const &size);
+    void ensure_server_player_table_size(int const &player, int const &table, int const &size);
     void ensure_client_table_size(int const &table, int const &size);
 
     void get_clear_scene_event(MPL_event &e);
@@ -551,6 +553,37 @@ void Network_manager::ensure_server_player_agent_data_size(int const &player, in
         Server_player_agent_data data;
         agents.push_back(std::move(data));
     }
+}
+
+struct Server_player_data_cell
+{
+    int f0;
+    int f4;
+    char f8;
+    rglString string; // 0x10
+    long long f_a8;
+    int f_b0;
+    long long f_b8;
+    int f_c0;
+
+    Server_player_data_cell() : f0(0), f4(0), f8(0), f_a8(0), f_b0(0), f_b8(0), f_c0(0) {}
+};
+
+struct Player_server_table_slot
+{
+    char pad_0[0xf488];
+    std::vector<Server_player_data_cell> tables[2]; // 0xf488, 0xf4a0
+    char pad_f4b8[0x103c8 - 0xf4b8];
+};
+
+// WBRE_EQUIV _ZN15Network_manager31ensure_server_player_table_sizeERKiS1_S1_: identical loop, vector
+// address arithmetic, cell layout/default values and push_back; remaining diff is scheduler choosing
+// direct zero stores for the destination cell vs copying the zero fields from the temporary.
+void Network_manager::ensure_server_player_table_size(int const &player, int const &table, int const &size)
+{
+    Player_server_table_slot &slot = reinterpret_cast<Player_server_table_slot *>(&multiplayer_data)[player];
+    while (slot.tables[table].size() < (size_t)size)
+        slot.tables[table].push_back(Server_player_data_cell());
 }
 
 // WBRE_EQUIV _ZN15Network_manager24ensure_server_table_sizeERKiS1_: identical structure, calls and cell

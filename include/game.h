@@ -122,6 +122,8 @@ class Game
     // basic_game's scratch register, which the caller reads back. Declared,
     // defined out of line elsewhere.
     bool run_game_script(int command, int a, int b);
+    // Same, with six script parameters; defined inline in game_script.h.
+    bool run_game_script_6_vals(int command, int a, int b, int c, int d, int e, int f);
     // Removes a party from the campaign (by its id); defined out of line.
     void detach_party(int id);
     // The map quad under a position, or the containing one when the stored
@@ -192,7 +194,24 @@ class Game
     rglString get_money_string(int amount);
 
     // Picks a random troop from the upgrade chain of the given troop.
-    int get_random_troop(int troop_no, bool unused);
+    // WBRE_EQUIV _ZN4Game16get_random_troopEib: target keeps the random value in eax and the pick in edx with cmovg ecx,edx; GCC 5.4 here accumulates the LCG in edx and flips the cmov operands (pure register-allocation diff)
+    int get_random_troop(int troop_no, bool unused)
+    {
+        int troops[34];
+        troops[0] = troop_no;
+        int count = 0;
+        int upgrade = troop_kinds[troop_no].upgrade_troop;
+        while (upgrade != 0)
+        {
+            troops[++count] = upgrade;
+            upgrade = troop_kinds[upgrade].upgrade_troop;
+        }
+        int max = troop_kinds[player_troop].level / 3 + 1;
+        int pick = max > 1 ? vc_rand() % max + 1 : 1;
+        if (count > pick)
+            count = pick;
+        return troops[count];
+    }
 
     // Join cost: script answers if it sets one, otherwise level^2/20+25 scaled by 5x+2
     // (heroes cost a flat 2). The result is the low 32 bits of basic_game.scratch.

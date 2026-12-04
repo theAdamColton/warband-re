@@ -35,4 +35,24 @@ inline bool Game::run_game_script(int command, int a, int b)
         0x200000, 0, num_params, params, trace);
 }
 
+// Same, but passing six script parameters to the hook's script.
+inline bool Game::run_game_script_6_vals(int command, int a, int b, int c, int d, int e, int f)
+{
+    long long params[16];
+    params[0] = a;
+    params[1] = b;
+    params[2] = c;
+    params[3] = d;
+    params[4] = e;
+    params[5] = f;
+    int trace = trace_scripts && script_manager.scripts[command].name.same_as(trace_script_name)
+                    ? (command << 16) | trace_flags
+                    : -1;
+    int num_params = 6;
+    if (script_manager.game_scripts[command] < 0)
+        return false;
+    return script_manager.scripts[script_manager.game_scripts[command]].statement_block.run_aux(
+        0x200000, 0, num_params, params, trace);
+}
+
 #endif

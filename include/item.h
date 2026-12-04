@@ -14,6 +14,8 @@
 #define WBRE_ITEM_H
 
 #include <math.h>
+#include <stdio.h>
+#include <string.h>
 
 #include "../src/rgl/rgl_string.h"
 #include "language_manager.h"
@@ -24,8 +26,9 @@ struct rglMatrix_frame;
 // their absolute offsets; the rest is opaque padding.
 struct Item_kind
 {
-    char pad_a[0x130]; // 0x000..0x130
-    rglString name;    // 0x130 (0x98 bytes, ends 0x1c8)
+    rglString key;               // 0x000
+    rglString untranslated_name; // 0x098
+    rglString name;              // 0x130 (0x98 bytes, ends 0x1c8)
     char pad_1c8[0x22c - 0x1c8];
     int modifier_count;       // 0x22c
     void *meta_mesh_ptrs[16]; // 0x230 (16 * 8 = 0x80, ends 0x2b0)
@@ -66,8 +69,19 @@ struct Item_kind
     int get_default_ammo_item_id() const;
 };
 
+// One entry of the global item-modifier table; 0x138 bytes. `name` holds the
+// translated format string (usually "<modifier> %s"); `untranslated_name` is
+// the fallback.
+struct Item_modifier
+{
+    rglString untranslated_name; // 0x000
+    rglString name;              // 0x098
+    char pad_130[0x138 - 0x130]; // 0x130
+};
+
 extern Item_kind *item_kinds;
 extern int num_item_kinds;
+extern Item_modifier item_modifiers[];
 
 class Item
 {
@@ -99,6 +113,7 @@ class Item
     int get_extra_meta_mesh(unsigned long long const &m) const;
     void refill(int new_value);
     void increase_spent_ammo(int n);
+    void get_name(char *out) const;
 
     int item_id; // 0x0
     union
@@ -113,6 +128,33 @@ class Item
         };
     };
 };
+
+// Fills `out` (0x80 bytes) with the translated item name, optionally prefixed
+// with the translated modifier name. An invalid item yields an error marker.
+inline void Item::get_name(char *out) const
+{
+    if (item_id < 0)
+    {
+        strcpy(out, "ERROR: INVALID ITEM");
+        return;
+    }
+    int modifier = kind;
+    const Item_kind &item = item_kinds[item_id];
+    const rglString *name = language_manager.get_data_text(item.name);
+    rglString text(name != 0 ? *name : item.untranslated_name);
+    text.replace_underscores_with_spaces();
+    if (modifier != 0)
+    {
+        char *base = text.char_p();
+        const Item_modifier &mod = item_modifiers[modifier];
+        const rglString *modifier_name = language_manager.get_data_text(mod.name);
+        if (modifier_name == 0)
+            modifier_name = &mod.untranslated_name;
+        snprintf(out, 0x80, modifier_name->char_p(), base);
+    }
+    else
+        snprintf(out, 0x80, "%s", text.char_p());
+}
 
 // Tail-calls Item_kind::get_meta_mesh_for_modifier with the modifier (kind).
 inline void *Item::get_meta_mesh() const

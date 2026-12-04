@@ -5,6 +5,8 @@
 #include <dirent.h>
 #include <stdio.h>
 #include <string>
+#include <string.h>
+#include <strings.h>
 #include <sys/ioctl.h>
 #include <termios.h>
 #include <unistd.h>
@@ -15,7 +17,6 @@
 extern "C" unsigned int SDL_GetTicks();
 
 extern int script_error_flag; // 0x44df094
-extern int casepath(const char *src, char *dst);
 
 static unsigned char kbhit_initialized; // 0x44de560
 
@@ -133,6 +134,70 @@ int DeleteDirectory(const std::string &path, bool)
     closedir(dir);
     rmdir(path.c_str());
     return 0;
+}
+
+// WBRE_EQUIV _Z8casepathPKcPc: same source/logic; GCC assigns the token to rbp and DIR* to rbx (target uses rbx/rbp) and schedules the dest update slightly differently
+int casepath(const char *src, char *dst)
+{
+    char buf[0x800];
+    char *p = buf;
+    strcpy(buf, src);
+    char *name;
+    DIR *dir;
+    size_t len;
+    if (buf[0] == '/')
+    {
+        len = 0;
+        dir = opendir("/");
+        p++;
+    }
+    else
+    {
+        len = 1;
+        dir = opendir(".");
+        dst[0] = '.';
+        dst[1] = '\0';
+    }
+    for (;;)
+    {
+        name = strsep(&p, "/");
+        if (name == nullptr)
+        {
+            if (dir)
+                closedir(dir);
+            return 1;
+        }
+        if (dir == nullptr)
+            return 0;
+        dst[len] = '/';
+        len++;
+        char *dest = dst + len;
+        *dest = '\0';
+        struct dirent *entry;
+        while ((entry = readdir(dir)) != nullptr)
+        {
+            if (strcasecmp(name, entry->d_name) == 0)
+            {
+                strcpy(dest, entry->d_name);
+                len += strlen(entry->d_name);
+                closedir(dir);
+                dir = opendir(dst);
+                break;
+            }
+        }
+        if (entry == nullptr)
+        {
+            strcpy(dest, name);
+            if (strsep(&p, "/") == nullptr)
+            {
+                if (dir)
+                    closedir(dir);
+                return 1;
+            }
+            closedir(dir);
+            return 0;
+        }
+    }
 }
 
 void casechdir(const char *path)

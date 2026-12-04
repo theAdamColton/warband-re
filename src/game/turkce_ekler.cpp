@@ -62,6 +62,12 @@ rglString TurkceEkler::ekle_sahis2_tekil(const rglString &s)
     return rglString("s") + sesli + "m";
 }
 
+rglString TurkceEkler::ekle_sahis2_cogul(const rglString &s)
+{
+    rglString sesli = iyelikEkiSeslisiStr(s);
+    return rglString("s") + sesli + "n" + sesli + "z";
+}
+
 rglString TurkceEkler::sonUnlu(const rglString &s)
 {
     if (s == "")

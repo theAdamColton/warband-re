@@ -1087,3 +1087,25 @@ void Network_manager::get_item_use_approve_event(MPL_event &e, int const &param)
     buffer.num_bits_ += 14;
     e.append_buffer(buffer);
 }
+
+void Network_manager::get_stop_animation_event(MPL_event &e, int const &param)
+{
+    e.type = 0x2d;
+    Network_buffer buffer;
+    unsigned int bits = 14;
+    unsigned int value = (unsigned int)param;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, bits);
+    buffer.num_bits_ += 14;
+    e.append_buffer(buffer);
+}
+
+void Network_manager::get_pick_up_item_event(MPL_event &e, int const &param)
+{
+    e.type = 2;
+    Network_buffer buffer;
+    unsigned int bits = 14;
+    unsigned int value = (unsigned int)param;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, bits);
+    buffer.num_bits_ += 14;
+    e.append_buffer(buffer);
+}

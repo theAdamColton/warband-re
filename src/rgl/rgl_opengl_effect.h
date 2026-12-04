@@ -8,6 +8,8 @@
 #ifndef WBRE_RGL_OPENGL_EFFECT_H
 #define WBRE_RGL_OPENGL_EFFECT_H
 
+#include "../../include/rgl_math.h"
+
 #include <map>
 #include <string>
 #include <vector>
@@ -34,6 +36,12 @@ class rglOpenGL_effect
     char *load_glsl_from_file(const char *filename);
     void Release();
     ~rglOpenGL_effect();
+
+    // Script shader parameters (defined elsewhere; only called from here).
+    void SetScriptShaderParam(char const *name, int value);
+    void SetScriptShaderParam(char const *name, float value);
+    void SetScriptShaderParam(char const *name, rglMatrix_frame *matrix);
+    void SetScriptShaderParam(char const *name, rglVec3 const &vec);
 
   private:
     void load_techniques_xml(rglOpenGL_effect_type type);

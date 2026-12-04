@@ -17,6 +17,7 @@ class Presentation_container
     void tick(float const &dt);
     void init(rglPopup *popup, int window_id, std::vector<Presentation_container *> *vec);
     int add_number_box_object(int a, int b);
+    int add_combo_label_object();
 
     void set_object_tooltip(int index, rglString &text)
     {
@@ -43,6 +44,23 @@ class Presentation_container
             m_38->add_child(m_0[index]);
         else
             ((rglScrollable_widget *)m_0[overlay])->f_830->add_child(m_0[index]);
+    }
+
+    void set_object_hilight_color(int index, unsigned int color)
+    {
+        if (m_0[index]->get_type() == 0 || m_0[index]->get_type() == 1 || m_0[index]->get_type() == 10 ||
+            m_0[index]->get_type() == 5 || m_0[index]->get_type() == 6 || m_0[index]->get_type() == 7)
+        {
+            rglWidget_base *widget = m_0[index];
+            // The target dispatches virtual slot 0x188 (rglWidget_base::set_highlight_text_color(unsigned
+            // int const&)); our header keeps that setter non-virtual (vtable placeholder _vpad42), so
+            // dispatch through the raw vtable slot instead.
+            typedef void (*set_hilight_fn)(rglWidget_base *, unsigned int const &);
+            set_hilight_fn fn = ((set_hilight_fn *)(*(void ***)widget))[0x188 / sizeof(void *)];
+            unsigned int c = color | (widget->color & 0xff000000);
+            fn(widget, c);
+            m_0[index]->update_text();
+        }
     }
 
     void set_object_boundaries(int index, int a, int b)

@@ -1,0 +1,78 @@
+// Application methods.
+
+#include "../../include/application.h"
+
+#include "../rgl/rgl_string.h"
+
+#include <cstdio>
+
+// Only the interface of rglIni_file is needed here so the constructor, read
+// and destructor stay out of line as in the original translation unit.
+class rglIni_file
+{
+  public:
+    rglIni_file();
+    ~rglIni_file() {}
+    void read(_IO_FILE *file);
+
+    struct Entry
+    {
+        rglString key;
+        rglString value;
+    } entries[0x1000];
+    int count;
+};
+
+extern rglIni_file game_variables_ini;
+extern rglString selected_module_name;
+extern int rgl_give_performance_warnings;
+
+void append_module_dir_path(rglString &dir);
+void rgl_warning(const char *fmt, ...);
+_IO_FILE *fcaseopen(const char *name, const char *mode);
+
+// WBRE_EQUIV _ZN11Application19load_game_variablesEv: identical calls, branches and merge order; GCC places the two scoped rglString slots 0x10 lower (frame 0x148 vs 0x158), shifting every stack displacement.
+void Application::load_game_variables()
+{
+    {
+        rglString path("");
+        append_module_dir_path(path);
+        path.append(rglString("game_variables.txt"));
+        FILE *file = fcaseopen(path.char_p(), "r");
+        if (file)
+        {
+            game_variables_ini.read(file);
+            fclose(file);
+        }
+    }
+    if (selected_module_name != "Native")
+    {
+        rglString path("");
+        path.append(rglString("Modules/Native/game_variables.txt"));
+        FILE *file = fcaseopen(path.char_p(), "r");
+        if (file)
+        {
+            rglIni_file *ini = new rglIni_file();
+            ini->read(file);
+            for (int i = 0; i < ini->count; i++)
+            {
+                for (int j = 0; j < game_variables_ini.count; j++)
+                {
+                    if (game_variables_ini.entries[j].key.same_as(ini->entries[i].key))
+                        goto next_entry;
+                }
+                game_variables_ini.entries[game_variables_ini.count].key = ini->entries[i].key;
+                game_variables_ini.entries[game_variables_ini.count].value = ini->entries[i].value;
+                game_variables_ini.count++;
+            next_entry:;
+            }
+            fclose(file);
+            delete ini;
+        }
+        else if (rgl_give_performance_warnings)
+        {
+            rgl_warning("Default game_variables.txt cannot be loaded, make sure you have Native module "
+                        "installed or set all game variables!");
+        }
+    }
+}

@@ -23,6 +23,7 @@ class Troop
     }
 
     const rglString *get_plural_name() const;
+    void set_age(float age);
 
     // WBRE_EQUIV _ZNK5Troop32can_put_item_into_equipment_slotERK4ItemRKi: target calls Item::get_difficulty out of line, but in the standalone header TU GCC 5.4 inlines it; properties is also kept as a qword rather than reloaded as a byte
     bool can_put_item_into_equipment_slot(const Item &item, const int &slot) const
@@ -99,6 +100,43 @@ class Troop
         return (skill_levels[skill / 8] >> (skill % 8 * 4)) & 0xf;
     }
 
+    int inv_count() const
+    {
+        if (!(flags & 0x10))
+            return 0x5a;
+        int level = get_skill_level(12);
+        int max = skills[12].max_level;
+        if (level > max)
+            level = max;
+        switch (level)
+        {
+        case 0:
+            return 0x1e;
+        case 1:
+            return 0x24;
+        case 2:
+            return 0x2a;
+        case 3:
+            return 0x30;
+        case 4:
+            return 0x36;
+        case 5:
+            return 0x3c;
+        case 6:
+            return 0x42;
+        case 7:
+            return 0x48;
+        case 8:
+            return 0x4e;
+        case 9:
+            return 0x54;
+        case 10:
+            return 0x60;
+        default:
+            return 0x60;
+        }
+    }
+
     void set_skill_level(int skill, int level)
     {
         if (level < 0)
@@ -124,6 +162,82 @@ class Troop
         max_health += troop_min(get_skill_level(0x24), skills[0x24].max_level) * 2;
         if (health > (float)max_health)
             health = (float)max_health;
+    }
+
+    // WBRE_EQUIV _ZN5Troop14sort_inventoryEv: same compaction, selection and bubble sort; GCC keeps the slot count in a stack spill and reloads it where the target used a register copy
+    void sort_inventory()
+    {
+        int count = inv_count();
+
+        int used = 0;
+        while (inv[used].item_id != -1)
+        {
+            ++used;
+            if (used == count)
+                break;
+        }
+
+        int i = used + 1;
+        if (i < count)
+        {
+            do
+            {
+                while (inv[i].item_id == -1)
+                {
+                    ++i;
+                    if (i == count)
+                        goto compacted;
+                }
+                inv[used] = inv[i];
+                inv[i].item_id = -1;
+                ++used;
+                ++i;
+            } while (i < count);
+        }
+    compacted:
+
+        if (used > 1)
+        {
+            int last = used - 1;
+            for (int k = 0; k != last; ++k)
+            {
+                int best = k;
+                int j = k + 1;
+                while (j != used)
+                {
+                    if (inv[j].item_id > inv[best].item_id)
+                        best = j;
+                    else if (inv[j].item_id == inv[best].item_id)
+                    {
+                        int kind_j = inv[j].item_id < 0 ? 0 : inv[j].kind;
+                        int kind_b = inv[best].item_id < 0 ? 0 : inv[best].kind;
+                        float price_j = item_modifiers[kind_j].price;
+                        float price_b = item_modifiers[kind_b].price;
+                        if (price_j > price_b)
+                            best = j;
+                    }
+                    ++j;
+                }
+                Item tmp = inv[k];
+                inv[k] = inv[best];
+                inv[best] = tmp;
+            }
+        }
+
+        for (int pass = 0; pass != count; ++pass)
+        {
+            for (int k = 0; k + 1 < count; ++k)
+            {
+                int value_i = item_sort_value(inv[k]);
+                int value_n = item_sort_value(inv[k + 1]);
+                if (value_i < value_n || (value_i == value_n && inv[k].item_id > inv[k + 1].item_id))
+                {
+                    Item tmp = inv[k];
+                    inv[k] = inv[k + 1];
+                    inv[k + 1] = tmp;
+                }
+            }
+        }
     }
 
     // WBRE_EQUIV _ZN5Troop21raise_attribute_levelEii: register allocation and block layout differ; same clamping and health logic
@@ -209,7 +323,11 @@ class Troop
     int f_2e4;                    // 0x2e4
     int level;                    // 0x2e8
     int troop_class;              // 0x2ec
-    char pad_2f0[0x680 - 0x2f0];
+    Item inv[96];                 // 0x2f0..0x5f0 the troop's inventory
+    unsigned int gold;            // 0x5f0
+    char pad_5f4[0x600 - 0x5f4];
+    unsigned long long face_keys[4]; // 0x600 packed face code
+    char pad_620[0x680 - 0x620];
     rglString f_680[16];
     char pad_1000[0x1058 - 0x1000];
     void *f_1058;

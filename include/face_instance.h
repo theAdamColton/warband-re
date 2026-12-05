@@ -97,7 +97,12 @@ class Face_instance
     int num_faces; // 0x168
     char pad_16c[0x1c8 - 0x16c];
     std::vector<Face_constraint> constraints; // 0x1c8
-    char pad_1e0[0x428 - 0x1e0];
+    int n_beard;                              // 0x1e0 number of beard variants
+    char pad_1e4[0x3e8 - 0x1e4];
+    int n_hair;     // 0x3e8 number of hair variants
+    int n_face_tex; // 0x3ec number of face textures
+    int n_hair_tex; // 0x3f0 number of hair textures
+    char pad_3f4[0x428 - 0x3f4];
     tex_buf_entry *textures; // 0x428 base of 0x150-stride texture buffer table
     char pad_430[0x440 - 0x430];
     int voices[14]; // 0x440 sound per voice type, -1 if none

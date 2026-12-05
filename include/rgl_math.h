@@ -255,6 +255,8 @@ struct rglMatrix_frame : rglMat3
     rglVec3 transform_to_local(const rglVec3 &p) const;
     // A frame given in parent coordinates, relative to this frame.
     rglMatrix_frame transform_to_local(const rglMatrix_frame &c) const;
+    // Full 4x4 (row) matrix product of this frame with c.
+    rglMatrix_frame operator*(const rglMatrix_frame &c) const;
 
     // Unit axes at the origin.
     void identity()

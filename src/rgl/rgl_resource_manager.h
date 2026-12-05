@@ -14,6 +14,7 @@
 class rglResource;
 class rglTexture;
 class rglMesh;
+class rglMesh_lod;
 class rglMaterial;
 class rglMeta_mesh;
 class rglString;
@@ -75,6 +76,8 @@ class rglResource_manager
     void update_shader_quality_Imp();
     int update_resources_on_file(rglString const &name, int const &flag);
     rglMeta_mesh *create_meta_mesh_copy(rglString const &name, bool b);
+    rglMeta_mesh *create_meta_mesh_copy_with_lods(rglString const &name, rglMesh_lod *lods, int num_lods,
+                                                  bool b);
     rglMeta_mesh *get_reference_meta_mesh(rglString const &name);
     rglMesh *get_sphere_mesh();
     rglTexture *get_free_depth_stencil_surface(int w, int h, _D3DFORMAT fmt, _D3DMULTISAMPLE_TYPE ms);

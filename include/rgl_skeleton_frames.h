@@ -169,6 +169,65 @@ inline rglMatrix_frame rglMatrix_frame::transform_to_parent(const rglMatrix_fram
     return r;
 }
 
+// WBRE_EQUIV _ZNK15rglMatrix_framemlERKS_: same 4x4 row product, same local-read order and element
+// term order; GCC allocates the 32 spilled inputs to different stack slots/registers (1264 vs 1262 bytes)
+inline rglMatrix_frame rglMatrix_frame::operator*(const rglMatrix_frame &c) const
+{
+    const float *a = &rot_s.x;
+    const float *b = &c.rot_s.x;
+    rglMatrix_frame r;
+    float *out = &r.rot_s.x;
+    float f1 = a[12];
+    float f2 = a[13];
+    float f3 = a[14];
+    float f4 = a[15];
+    float f5 = b[15];
+    float f6 = b[3];
+    float f7 = b[7];
+    float f8 = b[11];
+    float f9 = b[5];
+    float f10 = b[9];
+    float f11 = b[13];
+    float f12 = b[2];
+    float f13 = b[6];
+    float f14 = b[10];
+    float f15 = b[14];
+    float f16 = b[1];
+    float f17 = b[0];
+    float f18 = a[0];
+    float f19 = a[1];
+    float f20 = b[4];
+    float f21 = b[8];
+    float f22 = a[2];
+    float f23 = b[12];
+    float f24 = a[3];
+    float f25 = a[8];
+    float f26 = a[9];
+    float f27 = a[10];
+    float f28 = a[11];
+    float f29 = a[4];
+    float f30 = a[5];
+    float f31 = a[6];
+    float f32 = a[7];
+    out[0] = f23 * f24 + f18 * f17 + f19 * f20 + f21 * f22;
+    out[1] = f11 * f24 + f16 * f18 + f9 * f19 + f10 * f22;
+    out[2] = f15 * f24 + f12 * f18 + f13 * f19 + f14 * f22;
+    out[3] = f18 * f6 + f19 * f7 + f22 * f8 + f24 * f5;
+    out[4] = f23 * f32 + f29 * f17 + f30 * f20 + f21 * f31;
+    out[5] = f11 * f32 + f16 * f29 + f9 * f30 + f10 * f31;
+    out[6] = f15 * f32 + f12 * f29 + f13 * f30 + f14 * f31;
+    out[7] = f29 * f6 + f30 * f7 + f31 * f8 + f32 * f5;
+    out[8] = f23 * f28 + f25 * f17 + f26 * f20 + f21 * f27;
+    out[9] = f11 * f28 + f16 * f25 + f9 * f26 + f10 * f27;
+    out[10] = f15 * f28 + f12 * f25 + f13 * f26 + f14 * f27;
+    out[11] = f25 * f6 + f26 * f7 + f27 * f8 + f28 * f5;
+    out[12] = f17 * f1 + f20 * f2 + f21 * f3 + f23 * f4;
+    out[13] = f16 * f1 + f9 * f2 + f10 * f3 + f11 * f4;
+    out[14] = f13 * f2 + f12 * f1 + f14 * f3 + f15 * f4;
+    out[15] = f7 * f2 + f6 * f1 + f8 * f3 + f5 * f4;
+    return r;
+}
+
 // WBRE_EQUIV _ZNK15rglMatrix_frame18transform_to_localERKS_: identical origin/axis dot products and stores, but GCC schedules the origin and the three result rows in a different order and allocates registers differently (685 vs 700 bytes)
 inline rglMatrix_frame rglMatrix_frame::transform_to_local(const rglMatrix_frame &c) const
 {

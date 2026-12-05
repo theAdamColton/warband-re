@@ -29,6 +29,7 @@ class Missile
     float missile_length();
     rglVec3 get_movement_dir() const;
     rglVec3 get_velocity_vec() const;
+    rglMatrix_frame get_missile_rotation_frame() const;
     void get_trajectory_capsule(class rglCapsule &c, rglVec3 const &dir);
     void stick_make_invisible();
     void update_entity_frame();

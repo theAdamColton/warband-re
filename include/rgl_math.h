@@ -142,6 +142,24 @@ struct rglMat3
         rot_u = cross(rot_s, rot_f);
     }
 
+    // WBRE_EQUIV _ZN7rglMat315rotate_about_upERKf: identical sincosf inputs and row0/row1 rotation with w cleared; GCC schedules the products/register allocation differently but performs the same stores (the original local array keeps a canary, forced here with stack_protect)
+    // Rotates the side/forward axes about the up axis by a (radians).
+    __attribute__((stack_protect)) void rotate_about_up(const float &a)
+    {
+        float s, c;
+        sincosf(a, &s, &c);
+        float m00 = rot_s.x, m01 = rot_s.y, m02 = rot_s.z;
+        float m10 = rot_f.x, m11 = rot_f.y, m12 = rot_f.z;
+        rot_s.x = m00 * c + m10 * s;
+        rot_s.y = m01 * c + m11 * s;
+        rot_s.z = m02 * c + m12 * s;
+        rot_f.x = m10 * c - m00 * s;
+        rot_f.y = m11 * c - m01 * s;
+        rot_f.z = m12 * c - m02 * s;
+        rot_s.w = 0.0f;
+        rot_f.w = 0.0f;
+    }
+
     // A direction given relative to these axes, in parent coordinates.
     rglVec3 transform_to_parent(const rglVec3 &p) const;
     // Axes given relative to these axes, in parent coordinates.

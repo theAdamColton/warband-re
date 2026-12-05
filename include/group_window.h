@@ -5,7 +5,10 @@
 #include "game.h"
 #include "language_manager.h"
 #include "rgl_window_manager.h"
+#include "widget_create.h"
 #include "../src/rgl/rgl_container_widget.h"
+#include "../src/rgl/rgl_popup.h"
+#include "../src/rgl/rgl_resource_manager.h"
 #include "../src/rgl/rgl_snprintf.h"
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_widget.h"
@@ -23,6 +26,49 @@ class Group_window : public Game_window
     void deactivate()
     {
         rgl_window_manager.m_4e99 = true;
+    }
+
+    // WBRE_EQUIV _ZN12Group_window8activateEv: same calls/stores/branches; GCC lays the
+    // frame out 0x10 bytes larger with the set_size vector at rsp+0x20 (ours rsp+0x10)
+    // and therefore shifts every temp slot/register allocation, nothing semantic.
+    void activate()
+    {
+        m_150 = new rglPopup(rglString("group"));
+        rglVec2 pos{0.3f, 0.25f};
+        rglVec2 size{0.375f, 0.33f};
+        m_150->local_position = pos;
+        if (m_150->parent)
+            m_150->parent->update_child(m_150);
+        else
+            m_150->position = m_150->local_position;
+        // Slot casts keep these calls plain indirect virtual calls (the original
+        // did not see the derived overrides from this TU).
+        typedef void (*void_fn)(rglWidget_base *);
+        typedef void (*vec_fn)(rglWidget_base *, const rglVec2 &);
+        typedef void (*set_mesh_fn)(rglWidget_base *, rglWidget_mesh_kind, rglMesh *);
+        typedef void (*set_text_fn)(rglWidget_base *, const rglString &);
+        typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+        void **v150 = *(void ***)m_150;
+        ((void_fn)v150[0xe8 / sizeof(void *)])(m_150);
+        ((vec_fn)v150[0xf0 / sizeof(void *)])(m_150, size);
+        rglMesh *mesh = rgl_rm.get_mesh(rglString("message_window"))->create_copy();
+        ((set_mesh_fn)v150[0x120 / sizeof(void *)])(m_150, RGL_WIDGET_MESH_0, mesh);
+
+        m_160 = new rglWidget_base();
+        m_160->set_position(rglVec2{0.05f, 0.29f});
+        void **v160 = *(void ***)m_160;
+        ((vec_fn)v160[0xf0 / sizeof(void *)])(m_160, rglVec2{0.4f, 0.1f});
+        ((set_text_fn)v160[0x198 / sizeof(void *)])(m_160, m_20);
+        ((add_child_fn)v150[0x1e8 / sizeof(void *)])(m_150, m_160);
+
+        for (int i = 0; i < 6; i++)
+            m_168[i] = 0;
+        for (int i = 0; i < m_1c8; i++)
+            m_168[i] = create_longer_button(m_150, m_308[i], 0.05f, 0.3f - (6 - m_1c8 + i) * 0.05f, 0.04f);
+
+        rgl_window_manager.m_4e98 = true;
+        rgl_window_manager.m_popups.push_back(m_150);
+        m_268 = rgl_window_manager.m_mouse_visible;
     }
 
     // WBRE_EQUIV _ZN12Group_window10reactivateEv: target carries a -fstack-protector canary
@@ -68,15 +114,22 @@ class Group_window : public Game_window
     }
 
   protected:
-    char pad_150[0x198 - 0x150];
+    rglPopup *m_150; // 0x150
+    char pad_158[0x160 - 0x158];
+    rglWidget_base *m_160;      // 0x160
+    rglWidget_base *m_168[6];   // 0x168 group buttons
     rglContainer_widget *m_198; // 0x198 list box
     rglWidget_base *m_1a0;      // 0x1a0 party group information label
-    char pad_1a8[0x1bc - 0x1a8];
-    int m_1bc; // 0x1bc selected party
-    int m_1c0; // 0x1c0 selected party group
-    char pad_1c4[0x1d0 - 0x1c4];
+    rglWidget_base *m_1a8;      // 0x1a8 rename button
+    rglWidget_base *m_1b0;      // 0x1b0 close button
+    int m_1b8;                  // 0x1b8 previous listbox value
+    int m_1bc;                  // 0x1bc selected party
+    int m_1c0;                  // 0x1c0 selected party group
+    int m_1c4;                  // 0x1c4 chosen party group
+    int m_1c8;                  // 0x1c8 number of group buttons
     rglString m_1d0;
-    char pad_268[0x270 - 0x268];
+    bool m_268; // 0x268
+    char pad_269[0x270 - 0x269];
     rglString m_270;
     rglString m_308[6];
 };

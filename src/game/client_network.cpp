@@ -9,6 +9,18 @@
 
 extern Network_manager network_manager;
 
+// WBRE_EQUIV _ZN14Client_network27disconnect_player_immediateERKi: same set_active_state(0),
+// 5s disconnect timeout and reset() on the player at 0x3117f78 + index*0x103c8; the original keeps the
+// scaled index in rbx and folds the table base into the field displacements while this compiles the
+// element address into one register (frame/register allocation only).
+void Client_network::disconnect_player_immediate(int const &player_no)
+{
+    Network_player &player = ((Network_player *)0x3117f78)[player_no];
+    player.set_active_state(0);
+    player.disconnect_msec = rgl_cur_msec[player.disconnect_timer_type] + 5000000;
+    player.reset();
+}
+
 struct Client_network_lock
 {
     rglCritical_section &cs_;

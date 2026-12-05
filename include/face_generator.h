@@ -5,11 +5,28 @@
 #ifndef WBRE_FACE_GENERATOR_H
 #define WBRE_FACE_GENERATOR_H
 
+#include <new>
+
 #include "face_instance.h"
 
 class Face_generator
 {
   public:
+    // WBRE_EQUIV _ZN14Face_generatorD1Ev: identical range destructor (end/skins cached in rbp/rbx, per-element
+    // Face_instance::~Face_instance then operator delete of the reloaded base); only the reloaded base is kept in
+    // rdi instead of rbp and the freed-base test block is laid out differently (register allocation only).
+    // WBRE_EQUIV _ZN14Face_generatorD2Ev: same as D1, register allocation only.
+    ~Face_generator()
+    {
+        Face_instance *last = end;
+        Face_instance *p = skins;
+        for (; p != last; ++p)
+            p->~Face_instance();
+        Face_instance *base = skins;
+        if (base)
+            operator delete(base);
+    }
+
     void build_meta_mesh(bool p1, bool p2, rglMeta_mesh *&m1, rglMeta_mesh *&m2, rglMeta_mesh *&m3)
     {
         Face_instance *fi = skins + skins_index;

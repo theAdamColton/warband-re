@@ -15,9 +15,16 @@ class Network_player
         return status == 2;
     }
 
-    int status;                // 0x00000 (2 = active)
-    char pad_4[0xfd10 - 0x04]; // 0x00004
-    uint64_t gs_unique_id;     // 0xfd10
+    void set_active_state(int state);
+    void reset();
+
+    int status;                    // 0x00000 (2 = active)
+    char pad_4[4];                 // 0x00004
+    int disconnect_timer_type;     // 0x00008 rgl_cur_msec index
+    char pad_c[4];                 // 0x0000c
+    unsigned long disconnect_msec; // 0x00010
+    char pad_18[0xfd10 - 0x18];    // 0x00018
+    uint64_t gs_unique_id;         // 0xfd10
     char pad_fd18[0x103c8 - 0xfd18];
 };
 

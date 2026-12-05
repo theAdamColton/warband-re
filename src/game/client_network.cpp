@@ -4,8 +4,64 @@
 #include "../../include/client_network.h"
 #include "../../include/mission.h"
 #include "../../include/multiplayer_data.h"
-#include "../../include/network_buffer.h"
 #include "../rgl/rgl_timer.h"
+
+// Out-of-line bit reader: the target emits a call to the weak header helper,
+// so declare it without the inline definition (as mission.cpp does).
+extern void read_bits_from_buffer_to_uint32(unsigned int const *buffer, int &pos, unsigned int &value,
+                                            int const &bits, int const &sign_bits);
+
+// Reads 23 bits at bit position pos (the target's inlined movement reader).
+static unsigned int read_movement_bits(unsigned int const *buffer, int pos)
+{
+    int word = pos >> 5;
+    int shift = pos & 0x1f;
+    int avail = 0x20 - shift;
+    unsigned int value;
+    if (avail > 0x17)
+        value = (basic_game.bit_masks[0x17] << shift & buffer[word]) >> shift;
+    else
+    {
+        value = (basic_game.bit_masks[avail] << shift & buffer[word]) >> shift;
+        if (avail < 0x17)
+        {
+            unsigned int mask = basic_game.bit_masks[0x17 - avail];
+            value = (value & ~(mask << avail)) | ((buffer[word + 1] & mask) << avail);
+        }
+    }
+    return value;
+}
+
+// Reads the single continuation flag bit at bit position pos.
+static int read_movement_flag_bit(unsigned int const *buffer, int pos)
+{
+    int shift = pos & 0x1f;
+    return (basic_game.bit_masks[1] << shift & buffer[pos >> 5]) >> shift;
+}
+
+// The player movement data block the server sends (target 0x40f33e0..0x40f3428).
+// packet_seq and movement_flag are also referenced by name elsewhere
+// (0x40f33e0 in network_common.cpp, 0x40f33f8 below); the block is addressed
+// by absolute address so its fields share the target's memory.
+struct Client_movement_data
+{
+    int packet_seq;     // 0x00
+    char pad_4[4];      // 0x04
+    long long packed_a; // 0x08 packed 23-bit values (<< 6)
+    char pad_10[8];     // 0x10
+    int movement_flag;  // 0x18 (= client_network_0x40f33f8)
+    float pos_x;        // 0x1c
+    float pos_y;        // 0x20
+    float pos_z;        // 0x24
+    float pad_28;       // 0x28 always 0
+    float vel_x;        // 0x2c
+    float vel_y;        // 0x30
+    float vel_z;        // 0x34
+    char pad_38[8];     // 0x38
+    long long packed_b; // 0x40 packed 23-bit values (<< 6)
+};
+
+static Client_movement_data &client_movement_data = *(Client_movement_data *)0x40f33e0;
 
 extern Network_manager network_manager;
 
@@ -343,4 +399,132 @@ void Client_network::reset_table_data_to_default(int const &table, int const &in
         else if (r == 1)
             block.client_tables_[1][index].f08 = 0;
     }
+}
+
+// Reads the server's player movement packet: two runs of 23-bit values (each
+// followed by a continuation flag bit), then the local player's position and
+// velocity components. The buffer fields are read through raw offsets
+// (0x5f0 ptr_, 0x5f8 num_bits_, 0x5fc write_bit_) in the target's order:
+// write_bit_, num_bits_, then ptr_ reloaded per bit read.
+// WBRE_EQUIV _ZN14Client_network25read_player_movement_dataER14Network_buffer: identical read order,
+// bit masks, gates and stores; the target lays the two 23-bit runs and the position/velocity tail out
+// as duplicated out-of-line blocks with the bits/sign slots reused on the stack (1421B), while ours
+// factors the runs into shared loops and keeps the values in registers (codegen only; the dead
+// `bits == 0x20` raw-float arms are folded away).
+void Client_network::read_player_movement_data(Network_buffer &buf)
+{
+    Client_movement_data &data = client_movement_data;
+    char *base = (char *)&buf;
+    int pos = *(int *)(base + 0x5fc);
+    int end = *(int *)(base + 0x5f8);
+
+    // First run of 23-bit values.
+    unsigned long long packed = 0;
+    int shift = 0;
+    while (pos + 0x17 < end)
+    {
+        unsigned int const *buffer = *(unsigned int const **)(base + 0x5f0);
+        packed |= (unsigned long long)read_movement_bits(buffer, pos) << (shift & 0x3f);
+        shift += 0x17;
+        pos += 0x18;
+        *(int *)(base + 0x5fc) = pos;
+        if (read_movement_flag_bit(buffer, pos) != 1)
+            break;
+    }
+    data.packed_a = packed << 6;
+
+    if (pos >= end)
+    {
+        data.movement_flag = 0;
+        return;
+    }
+
+    // Second flag bit; when set, a second run of 23-bit values follows.
+    unsigned int const *buffer = *(unsigned int const **)(base + 0x5f0);
+    int flag = read_movement_flag_bit(buffer, pos);
+    pos += 1;
+    *(int *)(base + 0x5fc) = pos;
+    data.movement_flag = flag;
+    if (flag == 0)
+        return;
+
+    packed = 0;
+    shift = 0;
+    while (pos + 0x17 < end)
+    {
+        packed |= (unsigned long long)read_movement_bits(buffer, pos) << (shift & 0x3f);
+        shift += 0x17;
+        pos += 0x18;
+        *(int *)(base + 0x5fc) = pos;
+        if (read_movement_flag_bit(buffer, pos) != 1)
+            break;
+    }
+    data.packed_b = packed << 6;
+
+    // Position: three 17-bit values scaled to -50..378, or zero when short.
+    if (pos + 0x33 <= end)
+    {
+        unsigned int x = 0;
+        unsigned int y = 0;
+        unsigned int z = 0;
+        int bits = 0x11;
+        int sign_bits = 0;
+        read_bits_from_buffer_to_uint32(*(unsigned int const **)(base + 0x5f0), *(int *)(base + 0x5fc), x,
+                                        bits, sign_bits);
+        read_bits_from_buffer_to_uint32(*(unsigned int const **)(base + 0x5f0), *(int *)(base + 0x5fc), y,
+                                        bits, sign_bits);
+        read_bits_from_buffer_to_uint32(*(unsigned int const **)(base + 0x5f0), *(int *)(base + 0x5fc), z,
+                                        bits, sign_bits);
+        pos = *(int *)(base + 0x5fc);
+        data.pos_x = (float)x * 0.01f - 50.0f;
+        data.pos_y = (float)y * 0.01f - 50.0f;
+        data.pos_z = (float)z * 0.01f - 50.0f;
+    }
+    else
+    {
+        data.pos_x = 0.0f;
+        data.pos_y = 0.0f;
+        data.pos_z = 0.0f;
+    }
+    data.pad_28 = 0.0f;
+
+    // Velocity components: 8/10/10-bit values, each gated on the bits left.
+    float vel_x = 0.0f;
+    if (pos + 8 <= end)
+    {
+        unsigned int v = 0;
+        int bits = 8;
+        int sign_bits = 0;
+        read_bits_from_buffer_to_uint32(*(unsigned int const **)(base + 0x5f0), *(int *)(base + 0x5fc), v,
+                                        bits, sign_bits);
+        pos = *(int *)(base + 0x5fc);
+        vel_x = (float)v * 0.05f - 5.0f;
+    }
+    data.vel_x = vel_x;
+
+    float vel_y = 0.0f;
+    if (pos + 10 <= end)
+    {
+        unsigned int v = 0;
+        int bits = 10;
+        int sign_bits = 0;
+        read_bits_from_buffer_to_uint32(*(unsigned int const **)(base + 0x5f0), *(int *)(base + 0x5fc), v,
+                                        bits, sign_bits);
+        pos = *(int *)(base + 0x5fc);
+        vel_y = (float)v * 0.05f - 5.0f;
+    }
+    data.vel_y = vel_y;
+
+    float vel_z = 0.0f;
+    if (pos + 10 <= end)
+    {
+        unsigned int v = 0;
+        int bits = 10;
+        int sign_bits = 0;
+        read_bits_from_buffer_to_uint32(*(unsigned int const **)(base + 0x5f0), *(int *)(base + 0x5fc), v,
+                                        bits, sign_bits);
+        pos = *(int *)(base + 0x5fc);
+        vel_z = (float)v * 0.01f - 4.0f;
+    }
+    data.vel_z = vel_z;
 }

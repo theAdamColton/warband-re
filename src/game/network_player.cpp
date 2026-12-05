@@ -4,10 +4,12 @@
 #include "../../include/network_player.h"
 
 #include "../../include/agent.h"
+#include "../../include/game.h"
 #include "../../include/item.h"
 #define WBRE_NO_MISSION_DELETE_OBJECT_DEF
 #include "../../include/mission.h"
 #undef WBRE_NO_MISSION_DELETE_OBJECT_DEF
+#include "../../include/script.h"
 
 struct Multiplayer_data
 {
@@ -278,6 +280,133 @@ void Network_player::reset()
     base[0x103c4] = 0;
     *(int *)(base + 0x103c0) = 0;
     disconnect_msec = rgl_cur_msec[disconnect_timer_type];
+}
+
+// Capacity (item slots) an item of the given kind allows: the item kind's
+// difficulty adjusted by the item's modifier kind; 0 when the kind has no
+// difficulty.
+static int picked_up_item_capacity(int item_id, unsigned char modifier)
+{
+    const Item_kind &item = item_kinds[item_id];
+    int diff = item.difficulty;
+    if (diff == 0)
+        return 0;
+    int type = (int)(unsigned char)item.properties;
+    if (type == 1)
+    {
+        if (modifier == 0x20)
+            return diff + 1;
+        if (modifier == 0x24)
+            return diff + 2;
+        return diff - 1;
+    }
+    if (modifier == 0x12)
+        return diff + 1;
+    if (modifier == 0x13)
+        return diff + 2;
+    if (modifier == 0x11)
+        return diff + 4;
+    return diff;
+}
+
+// WBRE_EQUIV _ZN14Network_player35save_picked_up_items_for_next_spawnEv: identical logic, field
+// offsets and calls; the target lays the capacity switch out as two duplicated branch-block chains
+// around its use sites and keeps the agent/troop pointers live across the script call (1414B),
+// while ours factors the switch into one shared inlined helper GCC compiles as a cmove chain
+// (1009B) — register allocation and block layout only.
+void Network_player::save_picked_up_items_for_next_spawn()
+{
+    char *base = (char *)this;
+    for (int *p = (int *)(base + 0xf3a4); p != (int *)(base + 0xf3c8); ++p)
+    {
+        *p = -1;
+        p[9] = 0;
+    }
+
+    for (int i = 0; i < 8; i++)
+    {
+        Agent &agent = cur_mission->agents[field_f384];
+        int item_id = agent.item_slot[i].item_id;
+        if (item_id < 0 || agent.item_slot_flag[i] != 0)
+            continue;
+        if (field_f390 < 0)
+            continue;
+        const Troop_kind &troop = cur_game->troop_kinds[field_f390];
+        int attr;
+        int skill;
+        item_kinds[item_id].get_relevant_char_property(attr, skill);
+        int value;
+        if (attr >= 0)
+            value = ((const int *)&troop.strength)[attr];
+        else if (skill >= 0)
+            value = troop.get_skill_level(skill);
+        else
+            value = 0;
+        item_id = agent.item_slot[i].item_id;
+        if (picked_up_item_capacity(item_id, agent.item_slot[i].kind) <= value)
+        {
+            int type = (int)(unsigned char)item_kinds[item_id].properties;
+            if (type == 5 || type == 6 || type == 0x12)
+                continue;
+            bought_item_ids[i] = item_id;
+            item_slot_picked[i] = 1;
+        }
+    }
+
+    Agent &agent = cur_mission->agents[field_f384];
+    int horse_no = agent.horse_agent_no;
+    if (horse_no < 0 || horse_no >= cur_mission->agents.num_allocated)
+        return;
+    Agent &horse = cur_mission->agents[horse_no];
+    if (!horse.valid)
+        return;
+    if (field_f390 < 0)
+        return;
+
+    int cap = 0;
+    if (horse.item.item_id >= 0)
+        cap = picked_up_item_capacity(horse.item.item_id, horse.item.kind);
+
+    long long params[16];
+    params[0] = field_f390;
+    params[1] = 0x18;
+    int value = (int)(cur_game->troop_kinds[field_f390].skill_levels[3] & 0xf);
+    basic_game.scratch = 0;
+    int trace = -1;
+    if (cur_game->trace_scripts != 0)
+    {
+        trace = script_manager.scripts[27].name.same_as(cur_game->trace_script_name)
+                    ? (27 << 16) | cur_game->trace_flags
+                    : -1;
+    }
+    int num_params = 2;
+    if (script_manager.game_scripts[27] >= 0)
+        script_manager.scripts[script_manager.game_scripts[27]].statement_block.run_aux(
+            0x200000, 0, num_params, params, trace);
+    value += (int)basic_game.scratch;
+    if (value < 0)
+        value = 0;
+    if (value > skills[24].max_level)
+        value = skills[24].max_level;
+    if (value < cap)
+        return;
+
+    int agent_no = field_f384;
+    int horse2_no = cur_mission->agents[agent_no].horse_agent_no;
+    Agent &horse2 = cur_mission->agents[horse2_no];
+    int field_128 = horse2.field_128;
+    if (field_128 != -1)
+    {
+        if (agent_no == field_128)
+            return;
+        int horse3_no = cur_mission->agents[field_128].horse_agent_no;
+        if (horse3_no < 0 || horse3_no >= cur_mission->agents.num_allocated)
+            return;
+        if (!cur_mission->agents[horse3_no].valid)
+            return;
+    }
+    *(int *)(base + 0xf3e8) = 1;
+    *(int *)(base + 0xf3c4) = horse2.item.item_id;
 }
 
 // WBRE_WIP _ZNK14Network_player27get_value_of_original_itemsEv: register allocation and loop strength reduction only (target keeps the agent-chunk pointer live and spills the agent base; ours keeps the agent base live and indexes the slot array) [demoted seed=0xec308dc7623c934: run #13 (small): return (i32) differs: target=0x1 vs ours=0x2]

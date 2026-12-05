@@ -109,6 +109,7 @@ class Network_player
     void reset();
     void reset_packet_data();
     void find_packet_size_and_average_dt_to_send_packet();
+    void save_picked_up_items_for_next_spawn();
 
     int status; // 0x0000
 
@@ -145,7 +146,9 @@ class Network_player
     unsigned char field_f380;                      // 0xf380
     char pad_f381[3];                              // 0xf381
     int field_f384;                                // 0xf384 index into cur_mission->agents
-    char pad_f388[0xf398 - 0xf388];                // 0xf388
+    char pad_f388[8];                              // 0xf388
+    int field_f390;                                // 0xf390 troop index (-1 none)
+    char pad_f394[4];                              // 0xf394
     int team_chat_state;                           // 0xf398
     char pad_f39c[8];                              // 0xf39c
     int bought_item_ids[9];                        // 0xf3a4

@@ -52,6 +52,7 @@ class Client_network
     void disconnect_player_immediate(int const &player_no);
     void network_client_process_incoming_packet(int const &player, Network_buffer &buf, bool const &flag);
     void client_consume_inputs_from_multiplayer(bool const &flag);
+    void read_player_movement_data(Network_buffer &buf);
     void reset_table_data_to_default(int const &table, int const &index);
 
     void set_download_file(rglString const &name)

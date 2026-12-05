@@ -127,7 +127,11 @@ class rglRender_context
     int m_at_0x90;      // 0x90
     float m_at_0x94;    // 0x94
     int m_at_0x98;      // 0x98
-    char pad5a2_[0x1c]; // 0x9c
+    int m_at_0x9c;      // 0x9c
+    char pad5a1_[0x04]; // 0xa0
+    int m_at_0xa4;      // 0xa4
+    int m_at_0xa8;      // 0xa8
+    char pad5a2_[0x0c]; // 0xac
 
   public:
     unsigned char m_perspective; // 0xb8
@@ -168,7 +172,8 @@ class rglRender_context
     void **m_at_0x230;        // 0x230 (light array end)
     char pad6a_[0x08];        // 0x238
     unsigned char m_at_0x240; // 0x240
-    char pad6c_[3];           // 0x241
+    unsigned char m_at_0x241; // 0x241
+    char pad6c_[2];           // 0x242
 
   public:
     int m_at_0x244; // 0x244

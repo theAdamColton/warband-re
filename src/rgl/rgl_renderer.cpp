@@ -272,6 +272,322 @@ void rglRenderer::prepare_render_contexts(unsigned int const &count)
     }
 }
 
+// WBRE_EQUIV _ZN11rglRenderer23restore_PostFX_PipelineEP17rglRender_contextR20_D3DMULTISAMPLE_TYPE: identical call/branch structure for the postFX render-target recreate, MSAA fallback, retry loop and disable paths; GCC orders the parameter saves, frame scratch and several blocks differently
+void rglRenderer::restore_PostFX_Pipeline(rglRender_context *ctx, _D3DMULTISAMPLE_TYPE &msaa)
+{
+    int prev = m_cacc;
+    int width = ctx->m_viewport_w;
+    int height = ctx->m_viewport_h;
+    int fmt;
+    int i = 0;
+    bool flag = false;
+    bool stop = false;
+    struct timespec ts;
+    rglTexture *rt;
+
+    m_d6a4 = 0x10;
+    m_cacc = prev - (prev > 2) - 1;
+
+    if (ctx->m_rt_0x00)
+    {
+        rgl_rm.return_render_target_texture(ctx->m_rt_0x00);
+        if (ctx->m_rt_0x38 == ctx->m_rt_0x00)
+            ctx->m_rt_0x38 = 0;
+        ctx->m_rt_0x00 = 0;
+    }
+    if (ctx->m_rt_0x18)
+    {
+        rgl_rm.return_render_target_texture(ctx->m_rt_0x18);
+        if (ctx->m_rt_0x38 == ctx->m_rt_0x18)
+            ctx->m_rt_0x38 = 0;
+        ctx->m_rt_0x18 = 0;
+    }
+    if (ctx->m_rt_0x10)
+    {
+        rgl_rm.return_depth_stencil_surface(ctx->m_rt_0x10);
+        if (ctx->m_rt_0x48 == ctx->m_rt_0x10)
+            ctx->m_rt_0x48 = 0;
+        ctx->m_rt_0x10 = 0;
+    }
+    if (ctx->m_rt_0x08)
+    {
+        rgl_rm.return_render_target_texture(ctx->m_rt_0x08);
+        ctx->m_rt_0x08 = 0;
+    }
+    if (ctx->m_rt_0x48)
+    {
+        rgl_rm.return_depth_stencil_surface(ctx->m_rt_0x48);
+        ctx->m_rt_0x48 = 0;
+    }
+
+    int &last_width = *(int *)0x19dba18;
+    int &last_height = *(int *)0x19dba1c;
+    if (height != last_height || width != last_width)
+    {
+        rgl_rm.garbage_collect_render_target_textures(false);
+        last_width = width;
+        last_height = height;
+    }
+
+    if (!rgl_DOF_mode_selected && !rgl_HDR_mode_selected)
+        goto LAB_14f;
+
+    if (ctx->m_at_0x241)
+    {
+        width = ctx->m_at_0xa4;
+        height = ctx->m_at_0xa8;
+    }
+
+    fmt = rgl_HDR_mode_selected ? 0x71 : 0x15;
+
+    rt = rgl_rm.get_free_render_target_texture(width, height, (_D3DFORMAT)fmt, 1, 0, D3DMULTISAMPLE_NONE);
+    rt->restore_Imp();
+    if (!rt->m_loaded)
+    {
+        rgl_rm.garbage_collect_render_target_textures(true);
+        rt->restore_Imp();
+    }
+    ctx->m_rt_0x00 = rt;
+
+    {
+        bool settings_b = false;
+        _D3DFORMAT settings_fmt = (_D3DFORMAT)0x4d;
+        application_get_settings(&settings_b, &settings_fmt);
+        int fmt2 = rgl_HDR_mode_selected ? 0x71 : 0x15;
+        if (!rgl_gc.check_msaa_supported(msaa, (_D3DFORMAT)fmt2, (_D3DFORMAT)0x4d, settings_b))
+        {
+            msaa = D3DMULTISAMPLE_NONE;
+            if (m_d6a8 != 0)
+            {
+                m_d6a8 = D3DMULTISAMPLE_NONE;
+                if (m_cacc == 0)
+                    m_cacc = 2;
+            }
+        }
+    }
+
+    if (msaa != D3DMULTISAMPLE_NONE)
+    {
+        if (ctx->m_rt_0x18)
+            rgl_rm.return_depth_stencil_surface(ctx->m_rt_0x18);
+        if (ctx->m_rt_0x10)
+            rgl_rm.return_depth_stencil_surface(ctx->m_rt_0x10);
+        ctx->m_rt_0x18 = rgl_rm.get_free_render_target_texture(width, height, (_D3DFORMAT)fmt, 1, 0, msaa);
+        ctx->m_rt_0x10 = rgl_rm.get_free_depth_stencil_surface(width, height, (_D3DFORMAT)0x4d, msaa);
+        ctx->m_rt_0x18->restore_Imp();
+        ctx->m_rt_0x10->restore_Imp();
+        if (!ctx->m_rt_0x18 || !ctx->m_rt_0x18->m_loaded || !ctx->m_rt_0x10 || !ctx->m_rt_0x10->m_loaded)
+        {
+            msaa = D3DMULTISAMPLE_NONE;
+            goto LAB_265;
+        }
+        ctx->m_rt_0x48 = ctx->m_rt_0x10;
+        ctx->m_rt_0x38 = ctx->m_rt_0x18;
+        if (msaa == D3DMULTISAMPLE_NONE)
+            goto LAB_2ae;
+        if (rgl_DOF_mode_selected)
+            goto LAB_76e;
+        goto LAB_346;
+    }
+
+LAB_265:
+    if (ctx->m_rt_0x38)
+        rgl_rm.return_render_target_texture(ctx->m_rt_0x38);
+LAB_2ae:
+    ctx->m_rt_0x38 = ctx->m_rt_0x00;
+    if (ctx->m_rt_0x48)
+        rgl_rm.return_depth_stencil_surface(ctx->m_rt_0x48);
+    if (rgl_window_manager.m_c38 == width && rgl_window_manager.m_client_height == height)
+    {
+        ctx->m_rt_0x48 = 0;
+    }
+    else
+    {
+        ctx->m_rt_0x48 =
+            rgl_rm.get_free_depth_stencil_surface(width, height, (_D3DFORMAT)0x4d, D3DMULTISAMPLE_NONE);
+        ctx->m_rt_0x48->restore_Imp();
+    }
+    if (ctx->m_rt_0x18)
+    {
+        rgl_rm.return_render_target_texture(ctx->m_rt_0x18);
+        ctx->m_rt_0x18 = 0;
+    }
+    if (ctx->m_rt_0x10)
+    {
+        rgl_rm.return_depth_stencil_surface(ctx->m_rt_0x10);
+        ctx->m_rt_0x10 = 0;
+    }
+    if (rgl_DOF_mode_selected)
+        goto LAB_76e;
+
+LAB_346:
+    if (prev > 2)
+        goto LAB_7aa;
+LAB_350:
+    if (!rt->m_loaded)
+        goto LAB_8d2;
+
+LAB_35e:
+    flag = prev > 2;
+    i = 0;
+
+LAB_370:
+    if (create_postFX_nodes(width, height, flag, i > 0))
+    {
+        if (!rgl_DOF_mode_selected && !rgl_HDR_mode_selected)
+            goto LAB_550;
+        goto LAB_3ab;
+    }
+
+    ts.tv_sec = 0;
+    ts.tv_nsec = 1000000;
+    nanosleep(&ts, 0);
+    stop = false;
+    if (!rgl_DOF_mode_selected)
+        stop = !rgl_HDR_mode_selected;
+    ++i;
+    if (i > 9)
+        goto LAB_6ca;
+    if (stop)
+        goto LAB_6ca;
+    if (rt->m_loaded)
+        goto LAB_370;
+    if (rgl_DOF_mode_selected)
+        goto LAB_3b9;
+    if (rgl_HDR_mode_selected)
+        goto LAB_6e7;
+    goto LAB_550;
+
+LAB_6ca:
+    if (rgl_DOF_mode_selected)
+    {
+        if (stop)
+            goto LAB_3b9;
+        goto LAB_3ab;
+    }
+    if (!rgl_HDR_mode_selected)
+        goto LAB_550;
+    if (stop)
+        goto LAB_3ab;
+    goto LAB_6e7;
+
+LAB_8d2:
+    if (rgl_DOF_mode_selected)
+        goto LAB_3b9;
+    if (rgl_HDR_mode_selected)
+        goto LAB_6e7;
+    goto LAB_550;
+
+LAB_3ab:
+    if (rt->m_loaded)
+    {
+        update_postFX_nodes(ctx, rgl_DOF_mode_selected);
+        goto LAB_15f;
+    }
+
+LAB_3b9:
+    rgl_config.m_at_0x124 = 0;
+    rgl_config.m_at_0x128 = 0;
+    if (rgl_HDR_mode_selected)
+        goto LAB_6e7;
+
+LAB_3da:
+    if (rgl_DOF_mode_selected)
+        goto LAB_571;
+    goto LAB_3e7;
+
+LAB_571:
+    rgl_DOF_mode_selected = false;
+    rgl_post_warning_line("Disabled \"Depth Effects\": Could not create required render target");
+    goto LAB_3e7;
+
+LAB_6e7:
+    rgl_config.m_at_0x124 = 0;
+    rgl_config.m_at_0x128 = 0;
+    rgl_config.m_at_0x12c = 0;
+    rgl_HDR_mode_selected = false;
+    rgl_post_warning_line("Disabled \"HDR Mode\": Could not create required render target");
+    rgl_rm.delete_image_textures_for_newconfig(false, true);
+    rgl_rm.init_image_textures();
+    goto LAB_3da;
+
+LAB_550:
+    rgl_config.m_at_0x124 = 0;
+    rgl_config.m_at_0x128 = 0;
+    if (rgl_DOF_mode_selected)
+        goto LAB_571;
+    goto LAB_3e7;
+
+LAB_3e7:
+    rgl_rm.return_render_target_texture(rt);
+    return_postFX_nodes_rt();
+    if (ctx->m_rt_0x00)
+    {
+        rgl_rm.return_render_target_texture(ctx->m_rt_0x00);
+        if (ctx->m_rt_0x38 == ctx->m_rt_0x00)
+            ctx->m_rt_0x38 = 0;
+        ctx->m_rt_0x00 = 0;
+    }
+    if (ctx->m_rt_0x18)
+    {
+        rgl_rm.return_render_target_texture(ctx->m_rt_0x18);
+        if (ctx->m_rt_0x38 == ctx->m_rt_0x18)
+            ctx->m_rt_0x38 = 0;
+        ctx->m_rt_0x18 = 0;
+    }
+    if (ctx->m_rt_0x10)
+    {
+        rgl_rm.return_depth_stencil_surface(ctx->m_rt_0x10);
+        if (ctx->m_rt_0x48 == ctx->m_rt_0x10)
+            ctx->m_rt_0x48 = 0;
+        ctx->m_rt_0x10 = 0;
+    }
+    if (ctx->m_rt_0x08)
+    {
+        rgl_rm.return_render_target_texture(ctx->m_rt_0x08);
+        ctx->m_rt_0x08 = 0;
+    }
+    if (ctx->m_rt_0x48)
+        rgl_rm.return_depth_stencil_surface(ctx->m_rt_0x48);
+
+LAB_14f:
+    ctx->m_rt_0x38 = 0;
+    ctx->m_rt_0x48 = 0;
+
+LAB_15f:
+    rgl_rm.garbage_collect_render_target_textures(false);
+    for (rglRender_context **p = m_d538; p != m_d540; ++p)
+        *(int *)((char *)*p + 0xc0) = 0;
+
+    return;
+
+LAB_76e:
+    {
+        rglTexture *dof =
+            rgl_rm.get_free_render_target_texture(width, height, (_D3DFORMAT)0x6f, 1, 0, D3DMULTISAMPLE_NONE);
+        ctx->m_rt_0x08 = dof;
+        dof->restore_Imp();
+    }
+    if (prev <= 2)
+        goto LAB_350;
+
+LAB_7aa:
+    {
+        rglTexture *textures[4] = {ctx->m_rt_0x00, ctx->m_rt_0x18, ctx->m_rt_0x10, ctx->m_rt_0x08};
+        for (int k = 0; k < 4; ++k)
+        {
+            rglTexture *t = textures[k];
+            if (!t)
+                continue;
+            if (t->m_level == 1)
+                t->get_top_surface();
+            else if (t->m_level == 2)
+                t->get_depth_stencil_handle();
+        }
+    }
+    goto LAB_350;
+}
+
 void rglRenderer::restore_hardcoded_fxs()
 {
     if (rgl_HLSL_mode == 0)

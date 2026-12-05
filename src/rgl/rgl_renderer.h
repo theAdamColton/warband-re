@@ -6,6 +6,7 @@
 #include "rgl_resource_manager.h"
 #include "rgl_string.h"
 #include "rgl_render_context.h"
+#include "rgl_render.h"
 #include "rgl_graphics_context.h"
 #include "rgl_texture.h"
 #include "rgl_gl_common.h"
@@ -120,11 +121,13 @@ class rglRenderer
     void restore_hardcoded_fxs();
     void restore_hardcoded_fxs_Imp();
     void return_postFX_nodes_rt();
+    bool create_postFX_nodes(int w, int h, bool a, bool b);
     void reset_postfx_editor_vector(bool from_selected);
     void prepare_render_contexts(unsigned int const &count);
     void add_render_context_to_this_frame(rglRender_context *ctx);
     void add_mesh_to_render(rglRender_context *ctx, rglMesh *mesh);
     void restore_PostFX_Pipeline(rglRender_context *ctx, _D3DMULTISAMPLE_TYPE &msaa);
+    void get_world_matrix(const rglRender_context *ctx, const rglRender_rec *rec, rglMatrix_frame *out);
     void update_postFX_nodes(rglRender_context *ctx, bool b);
     void check_dof_blur_node(rglRender_context *ctx, float const &blur);
 
@@ -204,7 +207,10 @@ class rglRenderer
     char pad_d390[0xd450 - 0xd390];        // 0xd390
     rglRender_postFX_Node m_dof_blur_node; // 0xd450
     int m_d518;                            // 0xd518
-    char pad_d51c[0xd550 - 0xd51c];        // 0xd51c
+    char pad_d51c[0xd538 - 0xd51c];        // 0xd51c
+    rglRender_context **m_d538;            // 0xd538
+    rglRender_context **m_d540;            // 0xd540
+    char pad_d548[0xd550 - 0xd548];        // 0xd548
     float m_d550;                          // 0xd550
     int m_d554;                            // 0xd554
     int m_d558;                            // 0xd558
@@ -248,6 +254,83 @@ class rglRenderer
     rglTexture *m_d6c0;                    // 0xd6c0 current depth target
     int m_d6c8;                            // 0xd6c8 current target mode
 };
+
+void update_sun_flare_entity(const rglRender_context *ctx, rglMatrix_frame *frame,
+                             rglMesh::rglRender_rec_copy_data *data);
+
+// WBRE_EQUIV _ZN11rglRenderer16get_world_matrixEPK17rglRender_contextPK13rglRender_recP15rglMatrix_frame: identical branch logic (frame copy / type-1 orthonormal basis build / projection copy / sun-flare fallback) and final w component stores; GCC orders the type-0 material-flag test after the frame copy and arranges the frame/w scratch slots differently (1265 vs 1244 bytes)
+inline void rglRenderer::get_world_matrix(const rglRender_context *ctx, const rglRender_rec *rec,
+                                          rglMatrix_frame *out)
+{
+    rglMesh::rglRender_rec_copy_data *c = rec->copy;
+    rglMatrix_frame m;
+
+    if (c->type == 0)
+    {
+        m = c->frame;
+        if (c->material->flags & 0x20000)
+        {
+            m.o.x = ctx->m_camera_pos.x;
+            m.o.y = ctx->m_camera_pos.y;
+            m.o.z = ctx->m_camera_pos.z * 0.75f;
+        }
+    }
+    else if (c->type == 1)
+    {
+        rglVec3 n = c->frame.rot_u;
+        float len = sqrtf(n.x * n.x + n.y * n.y + n.z * n.z);
+        if (len > 1e-10f)
+        {
+            float inv = 1.0f / len;
+            n.x *= inv;
+            n.y *= inv;
+            n.z *= inv;
+        }
+        else
+        {
+            n.x = 0.0f;
+            n.y = 1.0f;
+            n.z = 0.0f;
+        }
+
+        rglVec3 rf = cross(n, ctx->m_proj.rot_s);
+        rglVec3 rs = cross(rf, n);
+
+        float ls = sqrtf(c->frame.rot_s.x * c->frame.rot_s.x + c->frame.rot_s.y * c->frame.rot_s.y +
+                         c->frame.rot_s.z * c->frame.rot_s.z);
+        float lf = sqrtf(c->frame.rot_f.x * c->frame.rot_f.x + c->frame.rot_f.y * c->frame.rot_f.y +
+                         c->frame.rot_f.z * c->frame.rot_f.z);
+
+        rs.x *= ls;
+        rs.y *= ls;
+        rs.z *= ls;
+        rf.x *= lf;
+        rf.y *= lf;
+        rf.z *= lf;
+
+        m.rot_s = rs;
+        m.rot_f = rf;
+        m.rot_u = c->frame.rot_u;
+        m.o = c->frame.o;
+    }
+    else if (c->type == 2)
+    {
+        m.rot_s = ctx->m_proj.rot_s;
+        m.rot_f = ctx->m_proj.rot_f;
+        m.rot_u = ctx->m_proj.rot_u;
+        m.o = c->frame.o;
+    }
+    else
+    {
+        update_sun_flare_entity(ctx, &m, c);
+    }
+
+    m.rot_s.w = 0.0f;
+    m.rot_f.w = 0.0f;
+    m.rot_u.w = 0.0f;
+    m.o.w = 1.0f;
+    *out = m;
+}
 
 extern rglRenderer rgl_renderer;
 

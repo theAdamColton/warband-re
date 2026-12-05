@@ -200,6 +200,19 @@ class rglLight;
 class rglMesh : public rglResource
 {
   public:
+    struct rglRender_rec_copy_data
+    {
+        char pad_0[8];         // 0x00
+        rglMaterial *material; // 0x08
+        int at_0x10;           // 0x10
+        int type;              // 0x14
+        int at_0x18;           // 0x18
+        unsigned int color;    // 0x1c
+        char pad_20[0x58 - 0x20];
+        rglMatrix_frame frame; // 0x58
+        char pad_98[8];        // 0x98
+    };
+
     virtual ~rglMesh();
     virtual int resource_type()
     {

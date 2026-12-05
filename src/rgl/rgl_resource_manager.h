@@ -42,6 +42,7 @@ class rglResource_manager
     friend void rgl_wait_for_all_textures(int);
     friend void directly_exiting();
     friend class rglPhysicsManager;
+    friend class rglRenderer;
 
   public:
     rglResource_manager();

@@ -43,6 +43,34 @@ class rglSlider_widget : public rglWidget_base
         add_event((rglWindow_event)0x10000);
     }
 
+    // WBRE_EQUIV _ZN16rglSlider_widget14focus_obtainedEv: identical focus handoff, aspect-ratio mouse remap and drag-offset math; only instruction scheduling of the final handle computation differs
+    void focus_obtained() override
+    {
+        if (rgl_window_manager.m_18)
+        {
+            if (rgl_window_manager.m_18 == this)
+                return;
+            rgl_window_manager.m_18->focus_released();
+        }
+        if (rgl_window_manager.m_18 == this)
+            return;
+        unsigned int axis = f_314;
+        float mouse = rgl_window_manager.m_mouse_pos.v[axis];
+        if (axis == 0 && rgl_window_manager.m_4ea0 &&
+            (rgl_window_manager.m_4ea1 || rgl_window_manager.m_feb8 <= 0.5f))
+        {
+            float ratio = (float)rgl_window_manager.m_c38 /
+                          ((float)rgl_window_manager.m_client_height / rgl_window_manager.m_c00);
+            if (ratio < 1.0f)
+                ratio = 1.0f;
+            mouse = (mouse - 0.5f) * ratio + 0.5f;
+        }
+        f_31c = 1;
+        rgl_window_manager.m_18 = this;
+        f_320 = mouse - (f_318 + (value_f - f_308) / (f_30c - f_308) * (layout_size.v[axis] - 2.0f * f_318) +
+                         position.v[axis]);
+    }
+
     // WBRE_EQUIV _ZN16rglSlider_widget12handle_eventE15rglWindow_event: same hit-test/drag/clamp logic; singleton fields are reached through GOT/relocated RIP accesses instead of the target's direct absolute disp32, which also changes register allocation and clamp branch layout
     virtual bool handle_event(rglWindow_event e)
     {

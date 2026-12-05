@@ -268,6 +268,82 @@ int Party::get_limit_prisoner_members() const
     return level * mult;
 }
 
+// WBRE_EQUIV _ZN5Party16force_add_memberEiiii: codegen only; GCC allocates the search/merge loop and append registers differently and keeps the no-prisoner scan separate
+int Party::force_add_member(int troop, int count, int kind, int wounded)
+{
+    if (count == 0)
+        return 0;
+    int found = -1;
+    for (int i = 0; i < num_stacks; i++)
+    {
+        if (stacks[i].troop == troop && ((stacks[i].flags ^ kind) & 1) == 0)
+            found = i;
+    }
+    if (found != -1)
+        return 0;
+
+    bool prisoner = (kind & 1) != 0;
+    if (num_stacks <= 0)
+    {
+        if (num_stacks < 0)
+        {
+            flag_288 = 1;
+            return -1;
+        }
+    }
+    else
+    {
+        int first = 0;
+        if (!(stacks[0].flags & 1))
+        {
+            first = 1;
+            while (first < num_stacks && !(stacks[first].flags & 1))
+                first++;
+        }
+        bool need_merge = prisoner ? (first != num_stacks && num_stacks - first > 0xff) : (first > 0xff);
+        if (need_merge)
+        {
+            if (!(cur_game->troop_kinds[troop].flags & 0x10))
+            {
+                flag_288 = 1;
+                return -1;
+            }
+            int idx = -1;
+            for (int i = 0; i < num_stacks; i++)
+            {
+                if (!(cur_game->troop_kinds[stacks[i].troop].flags & 0x10) &&
+                    ((stacks[i].flags ^ kind) & 1) == 0)
+                    idx = i;
+            }
+            if (idx < 0)
+            {
+                flag_288 = 1;
+                return -1;
+            }
+            cur_game->remove_troops_from_party(id, stacks[idx].troop, stacks[idx].cur, prisoner, false);
+            int result = force_add_member(troop, count, kind, wounded);
+            flag_288 = 1;
+            return result;
+        }
+    }
+
+    stacks.resize(std::max(num_stacks + 1, 0x20));
+    int pos = num_stacks;
+    num_stacks = pos + 1;
+    Party_stack &s = stacks[pos];
+    s.num_upgradeable = 0;
+    s.f0c = 0;
+    s.xp = 0;
+    s.troop = troop;
+    s.cur = count;
+    s.cap = wounded;
+    s.flags = kind;
+    if (!prisoner)
+        raise_stack_to_non_prisoner(pos);
+    flag_288 = 1;
+    return pos;
+}
+
 // Clamp negative stack sizes to zero and, for non-hero stacks, keep the
 // wounded count within the stack size.
 int Party::check_sanity()

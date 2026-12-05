@@ -446,6 +446,9 @@ class Game
     // Counts the troops of the given kind in a party; defined out of line.
     int count_troops_in_party(int troop, int party_no, bool kind);
 
+    // Removes troops from a party; defined out of line.
+    int remove_troops_from_party(int party_no, int troop, int count, bool a, bool b);
+
     // Adds the six template stacks of party template template_no to the party
     // party_no; defined inline in game_party_template.h.
     void party_add_template(int party_no, int template_no, int param_3);

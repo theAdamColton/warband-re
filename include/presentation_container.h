@@ -61,7 +61,7 @@ class Presentation_container
     int add_image_button_object(int mesh_id, int highlight_mesh_id);
     int add_in_game_button_object(rglString const &text);
 
-    // WBRE_EQUIV _ZN22Presentation_container17add_slider_objectEii: identical calls, values and side
+    // WBRE_WIP _ZN22Presentation_container17add_slider_objectEii: identical calls, values and side [demoted seed=0x55f5a76f9e4b835b: insufficient coverage: only 1/26 target blocks executed]
     // effects; the target calls the virtual set_value_f slot through the usual devirtualisation guard
     // (compare vtable[0x98] to rglWidget_base::set_value_f, then inline store or indirect call), while our
     // header declares set_value_f non-virtual and GCC inlines the store directly, so only that guard and

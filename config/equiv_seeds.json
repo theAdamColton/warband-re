@@ -35,6 +35,9 @@
   "_ZN19rglResource_manager31get_free_render_target_materialEii10_D3DFORMATi": [
     "0x677945e1d918900"
   ],
+  "_ZN22Presentation_container17add_slider_objectEii": [
+    "0x55f5a76f9e4b835b"
+  ],
   "_ZN22Presentation_container22add_fill_slider_objectEii": [
     "0xb6ddbf92dc6355b"
   ],

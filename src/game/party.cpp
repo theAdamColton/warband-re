@@ -283,6 +283,87 @@ int Party::get_limit_prisoner_members() const
     return level * mult;
 }
 
+// WBRE_EQUIV _ZNK5Party27get_limit_companion_membersEv: codegen only; target keeps the
+// negative-level branch and the multiply behind it (190 vs 236 bytes), GCC clamps with a
+// cmov and always multiplies (0 * mult == 0); same result for every input
+int Party::get_limit_companion_members() const
+{
+    if (cur_game->run_game_script(0x15, id, 0))
+        return (int)basic_game.scratch;
+    int troop = stacks[0].troop;
+    int level = (cur_game->troop_kinds[troop].skill_levels[0] >> 4) & 0xf;
+    int mult = module_ini_options.f_b4;
+    basic_game.scratch = 0;
+    cur_game->run_game_script(0x1b, troop, 1);
+    level += (int)basic_game.scratch;
+    if (level < 0)
+        level = 0;
+    if (level > skills[1].max_level)
+        level = skills[1].max_level;
+    level *= mult;
+    return level + module_ini_options.f_bc + cur_game->troop_kinds[troop].f29c;
+}
+
+// Shift the stacks in (from, to] down by one and put the stack that was at
+// `to` into the slot at `from`.
+void Party::replace_stacks_with_shifting_down(int from, int to)
+{
+    Party_stack saved = stacks[to];
+    for (int i = to; i > from; i--)
+        stacks[i] = stacks[i - 1];
+    stacks[from] = saved;
+}
+
+// Move the hero stacks to the front of the party, keeping the troop order.
+// The scan for the first prisoner stack stops the first pass short; the second
+// pass then runs over the whole party.
+// WBRE_EQUIV _ZN5Party11sort_heroesEv: codegen only; target lays the two compaction passes and the
+// prisoner scan out in a different order (339 vs 297 bytes) and keeps num_stacks in a register where
+// the target re-reads it after the call; the pass ranges, counters and calls are the same
+void Party::sort_heroes()
+{
+    if (num_stacks <= 0)
+        return;
+    int i = 0;
+    int hero = 0;
+    if (!(stacks[0].flags & 1))
+    {
+        int limit = num_stacks;
+        for (i = 1; i < num_stacks; i++)
+        {
+            if (stacks[i].flags & 1)
+            {
+                limit = i;
+                break;
+            }
+        }
+        hero = 0;
+        for (i = 0; i < limit; i++)
+        {
+            if (cur_game->troop_kinds[stacks[i].troop].flags & 0x10)
+            {
+                if (hero != i)
+                    replace_stacks_with_shifting_down(hero, i);
+                hero++;
+            }
+        }
+        if (limit >= num_stacks)
+            return;
+        // The rest of the party is compacted on its own, starting from that slot.
+        hero = limit;
+        i = limit;
+    }
+    for (; i < num_stacks; i++)
+    {
+        if (cur_game->troop_kinds[stacks[i].troop].flags & 0x10)
+        {
+            if (hero != i)
+                replace_stacks_with_shifting_down(hero, i);
+            hero++;
+        }
+    }
+}
+
 // WBRE_EQUIV _ZN5Party16force_add_memberEiiii: codegen only; GCC allocates the search/merge loop and append registers differently and keeps the no-prisoner scan separate
 int Party::force_add_member(int troop, int count, int kind, int wounded)
 {

@@ -7,6 +7,25 @@
 #include "rgl_texture.h"
 #include "rgl_gl_common.h"
 #include "rgl_graphics_context.h"
+#include "rgl_io.h"
+#include "rgl_music_track.h"
+#include "rgl_resource_manager.h"
+
+#include "../../include/language_manager.h"
+
+// The target calls the engine's out-of-line rgl_snprintf directly.
+int rgl_snprintf(char *buf, unsigned long size, const char *fmt, ...);
+
+extern int rgl_HLSL_mode;
+
+// Local definition matching the global module_ini_options; only the flag at
+// 0x244 is needed by this TU.
+struct Module_ini_options
+{
+    char pad_[0x244];
+    int m_at_0x244; // 0x244 degraded-texture ini flag
+};
+extern Module_ini_options module_ini_options;
 
 unsigned int rglTexture::get_cube_handle()
 {
@@ -163,6 +182,158 @@ int rglTexture::init(int type, rglString const &name)
         directx_calls.emplace_back(std::move(call));
     }
     return 0;
+}
+
+// WBRE_EQUIV _ZN10rglTexture8init_ImpEiRK9rglString: same degradation-level probe, handle allocation/memset, per-iteration path probes (base/HD/language/type-2), degraded-texture creation and the d3dx_create_texture_from_file calls; only branch layout, register allocation and cold-block placement of the early m_loaded/m_flags/m_level gates differ
+int rglTexture::init_Imp(int type, rglString const &name)
+{
+    if (m_loaded != 0 || ((m_flags & 0x44) != 0 && rgl_HLSL_mode == 0))
+        return 0;
+    if (m_flags & 0x10)
+        return 0;
+    int result = 0;
+    if (m_level == 0)
+    {
+        int degr = rglResource_manager::get_texture_degradation_level(m_at_0xb0);
+        is_ondemand_texture_calc();
+        unsigned int flags = m_flags;
+        unsigned int lvl = (flags & 0x10000000) ? (unsigned int)degr : 7u;
+        unsigned int num = (flags & 3) ? lvl : 0u;
+        unsigned int flags_hi = flags & 0xf000000;
+        if (flags_hi == 0)
+        {
+            m_num_handles = 1;
+        }
+        else
+        {
+            m_num_handles = (int)(flags_hi >> 22);
+        }
+        m_handles = new int[m_num_handles];
+        memset(m_handles, 0, (size_t)m_num_handles * 4);
+        if (m_num_handles > 0)
+        {
+            for (int i = 0; i < m_num_handles; i++)
+            {
+                char path[0x400];
+                char hd_path[0x400];
+                char plain_path[0x400];
+                char lang_path[0x400];
+                if (flags_hi == 0)
+                {
+                    rgl_snprintf(path, 0x400, "%sTextures/%s", get_base_path(), m_name.char_p());
+                    rgl_snprintf(hd_path, 0x400, "%sTexturesHD/%s", get_base_path(), m_name.char_p());
+                    rgl_snprintf(plain_path, 0x400, "%sTextures/%s", name.char_p(), m_name.char_p());
+                    if ((m_flags & 8) != 0)
+                    {
+                        const char *module_name = m_name.char_p();
+                        rglString language(language_manager.m_3ecf0);
+                        rgl_snprintf(lang_path, 0x400, "%sTextures/languages/%s/%s", get_base_path(),
+                                     language.char_p(), module_name);
+                    }
+                }
+                else
+                {
+                    rgl_snprintf(path, 0x400, "%sTextures/%s_%d.dds", get_base_path(), m_name.char_p(), i);
+                    rgl_snprintf(plain_path, 0x400, "%sTextures/%s_%d.dds", name.char_p(), m_name.char_p(),
+                                 i);
+                    if ((m_flags & 8) != 0)
+                    {
+                        const char *module_name = m_name.char_p();
+                        rglString language(language_manager.m_3ecf0);
+                        rgl_snprintf(lang_path, 0x400, "%sTextures/languages/%s/%s_%d.dds", get_base_path(),
+                                     language.char_p(), module_name, i);
+                    }
+                }
+                m_at_0xec = 0;
+                if (type != 0)
+                {
+                    if ((m_flags & 8) != 0)
+                    {
+                        if (_IO_FILE *file = fcaseopen(lang_path, "r"))
+                        {
+                            fclose(file);
+                            strcpy(path, lang_path);
+                        }
+                    }
+                    if (_IO_FILE *file = fcaseopen(hd_path, "r"))
+                    {
+                        fclose(file);
+                        strcpy(path, hd_path);
+                        m_at_0xf0 = 1;
+                    }
+                    if (_IO_FILE *file = fcaseopen(plain_path, "r"))
+                    {
+                        fclose(file);
+                        if (_IO_FILE *file2 = fcaseopen(path, "r"))
+                        {
+                            fclose(file2);
+                            m_at_0xec = 1;
+                        }
+                        strcpy(path, plain_path);
+                    }
+                    else if (type == 2)
+                    {
+                        rgl_snprintf(plain_path, 0x400, "%s", m_name.char_p());
+                        if (_IO_FILE *file = fcaseopen(plain_path, "r"))
+                        {
+                            fclose(file);
+                            strcpy(path, plain_path);
+                        }
+                    }
+                }
+                rglString tex_path;
+                if (module_ini_options.m_at_0x244 != 0)
+                {
+                    if ((m_flags & 0x10000000) != 0)
+                    {
+                        {
+                            rglString with_ext(path);
+                            rglString no_ext = rglString::get_no_extension(with_ext, '.');
+                            tex_path = no_ext;
+                        }
+                        {
+                            rglString suffix("_degraded_.dds");
+                            tex_path.append(suffix);
+                        }
+                        if ((m_flags & 0x40) == 0)
+                        {
+                            if (_IO_FILE *file = fcaseopen(tex_path.char_p(), "r"))
+                            {
+                                fclose(file);
+                                result = rgl_gc.d3dx_create_texture_from_file(
+                                    tex_path.char_p(), 0xffffffff, 0xffffffff, 0xfffffffd, 0, (_D3DFORMAT)0,
+                                    (_D3DPOOL)1, 0x80004, 0, 0, &m_handles[i]);
+                            }
+                            else
+                            {
+                                result = rgl_gc.d3dx_create_texture_from_file(
+                                    path, 0xffffffff, 0xffffffff, 0xfffffffd, 0, (_D3DFORMAT)0, (_D3DPOOL)1,
+                                    0x80004, num, 0, &m_handles[i]);
+                            }
+                        }
+                    }
+                    else if ((m_flags & 0x40) == 0)
+                    {
+                        result = rgl_gc.d3dx_create_texture_from_file(
+                            path, 0xffffffff, 0xffffffff, 0xfffffffd, 0, (_D3DFORMAT)0, (_D3DPOOL)1, 0x80004,
+                            num, 0, &m_handles[i]);
+                    }
+                }
+                else if ((m_flags & 0x40) == 0)
+                {
+                    result = rgl_gc.d3dx_create_texture_from_file(path, 0xffffffff, 0xffffffff, 0xfffffffd, 0,
+                                                                  (_D3DFORMAT)0, (_D3DPOOL)1, 0x80004, num, 0,
+                                                                  &m_handles[i]);
+                }
+            }
+        }
+        m_loaded = 1;
+    }
+    else
+    {
+        m_loaded = 1;
+    }
+    return result;
 }
 
 int rglTexture::restore()

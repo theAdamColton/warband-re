@@ -410,6 +410,14 @@ enum _D3DFORMAT
 {
     _D3DFMT_none = 0
 };
+enum _D3DPOOL
+{
+    _D3DPOOL_default = 0,
+    _D3DPOOL_managed = 1,
+    _D3DPOOL_systemmem = 2,
+    _D3DPOOL_scratch = 3,
+    _D3DPOOL_force_dword = 0x7fffffff
+};
 enum _D3DMULTISAMPLE_TYPE
 {
     D3DMULTISAMPLE_NONE = 0,

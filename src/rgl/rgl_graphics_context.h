@@ -68,6 +68,8 @@ class rglGraphics_context
     void invalidate_resources();
 
     bool check_msaa_supported(_D3DMULTISAMPLE_TYPE, _D3DFORMAT, _D3DFORMAT, bool);
+    int d3dx_create_texture_from_file(const char *, unsigned int, unsigned int, unsigned int, unsigned int,
+                                      _D3DFORMAT, _D3DPOOL, unsigned int, unsigned int, int, int *);
     int set_scissor_rect(const tagRECT *rect);
     void set_alpha_test_mode(int mode);
     void set_alpha_blend_mode(rglAlpha_blend_mode mode);

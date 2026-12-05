@@ -249,6 +249,94 @@ class rglFill_slider_widget : public rglSlider_widget
         return 3;
     }
 
+    // WBRE_EQUIV _ZN21rglFill_slider_widget4tickEf: identical size/alpha/position animation maths and the same mesh rescales, sentinel f_334 stores and set_text_color calls; the target reaches the color setter through a runtime vtable-slot comparison against rglWidget_base::set_text_color (speculative inline) and schedules the three timer loads differently, which no source-level call reproduces
+    virtual void tick(float time)
+    {
+        (void)time;
+        tick_tooltip();
+        float t_alpha =
+            (float)((long long)rgl_cur_msec[timer_28.type] - (long long)timer_28.start_msec) / 100000.0f;
+        float t_size =
+            (float)((long long)rgl_cur_msec[size_timer.type] - (long long)size_timer.start_msec) / 100000.0f;
+        float t_pos =
+            (float)((long long)rgl_cur_msec[position_timer.type] - (long long)position_timer.start_msec) /
+            100000.0f;
+
+        if (size_anim_duration > t_size)
+        {
+            float inv = 1.0f / size_anim_duration;
+            float rest = size_anim_duration - t_size;
+            float x = size_anim_target.x * t_size + size_anim_source.x * rest;
+            float y = size_anim_target.y * t_size + size_anim_source.y * rest;
+            m_scale.z = 1.0f;
+            f_334 = -23234124.0f;
+            x *= inv;
+            y *= inv;
+            m_scale.y = y;
+            m_scale.x = 0.25f * x / 0.642f;
+            meshes[0]->scale_vertices(rglVec3{x / size.x, y / size.y, 1.0f}, false, 1.0f);
+            meshes[4]->scale_vertices(rglVec3{x / size.x, y / size.y, 1.0f}, false, 1.0f);
+            calculate_size_from_meshes();
+            set_size(rglVec2{0.25f * x, layout_size.y});
+            size.x = x;
+            size.y = y;
+        }
+        else if (size_animating)
+        {
+            float x = size_anim_target.x / size.x;
+            float y = size_anim_target.y / size.y;
+            size_animating = false;
+            m_scale.y = size_anim_target.y;
+            f_334 = -23234124.0f;
+            m_scale.x = 0.25f * size_anim_target.x / 0.642f;
+            m_scale.z = 1.0f;
+            meshes[0]->scale_vertices(rglVec3{x, y, 1.0f}, false, 1.0f);
+            meshes[4]->scale_vertices(rglVec3{x, y, 1.0f}, false, 1.0f);
+            calculate_size_from_meshes();
+            set_size(rglVec2{0.25f * size_anim_target.x, layout_size.y});
+            size = size_anim_target;
+        }
+
+        if (f_7c > t_alpha)
+        {
+            float src_a = (float)(int)(unsigned char)(alpha_anim_source >> 24);
+            float dst_a = (float)(int)(unsigned char)(alpha_anim_target >> 24);
+            float a = (src_a * (f_7c - t_alpha) + dst_a * t_alpha) * (1.0f / f_7c);
+            float whole_f = floorf(a);
+            int whole = (int)whole_f;
+            f_334 = -23234124.0f;
+            float frac = a - whole_f;
+            int alpha = !(frac <= 0.5f) ? whole + 1 : whole;
+            unsigned int ab = (unsigned int)alpha << 24;
+            f_348 = ab;
+            meshes[0]->color = (meshes[0]->color & 0xffffff) | ab;
+            meshes[4]->color = (meshes[4]->color & 0xffffff) | ab;
+            set_text_color((color & 0xffffff) | ab);
+        }
+        else if (f_d1)
+        {
+            f_d1 = false;
+            f_334 = -23234124.0f;
+            f_348 = alpha_anim_target;
+            meshes[0]->color = (meshes[0]->color & 0xffffff) | alpha_anim_target;
+            meshes[4]->color = (meshes[4]->color & 0xffffff) | alpha_anim_target;
+            set_text_color((color & 0xffffff) | alpha_anim_target);
+        }
+
+        if (position_anim_duration > t_pos)
+        {
+            float inv = 1.0f / position_anim_duration;
+            float rest = position_anim_duration - t_pos;
+            set_position(rglVec2{(position_anim_target.x * t_pos + position_anim_source.x * rest) * inv,
+                                 (position_anim_target.y * t_pos + position_anim_source.y * rest) * inv});
+        }
+        else if (position_animating)
+        {
+            set_position(position_anim_target);
+            position_animating = false;
+        }
+    }
+
     virtual void update_handle()
     {
         if (meshes[3] && f_334 == value_f)

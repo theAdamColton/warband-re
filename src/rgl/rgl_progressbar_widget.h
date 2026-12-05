@@ -11,6 +11,16 @@ class rglProgressbar_widget : public rglWidget_base
   public:
     ~rglProgressbar_widget() {}
 
+    void set_value_f(float v)
+    {
+        if (v < 0.01f)
+            v = 0.01f;
+        else if (v > 1.0f)
+            v = 1.0f;
+        m_dirty = true;
+        value_f = v;
+    }
+
     virtual void update_handle()
     {
         if (meshes[4] && !m_dirty)

@@ -51,7 +51,7 @@ class Presentation_window : public Game_window
         rgl_window_manager.clear_all();
     }
 
-    // WBRE_EQUIV _ZN19Presentation_window5checkEf: same container tick, elapsed guard,
+    // WBRE_WIP _ZN19Presentation_window5checkEf: same container tick, elapsed guard, [demoted seed=0x6a4e25f675662c1d: run #13 (small): call #1 differs: target=_ZN18Meeting_redirector8redirectERb((68107960, ('stack', b'\x00'))) vs ours=<no]
     // redirect/set_active_window branch and conv-queue type dispatch (0xf/0x12/0x10/3/4/0xb/0xc/
     // 0xd/0xe/0x13/0x14), field writes and window-id calls; only basic-block order and the
     // resulting register allocation differ (our GCC lays the type comparison chain out in a

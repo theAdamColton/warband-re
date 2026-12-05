@@ -44,6 +44,9 @@
   "_ZN19Mission_object_kindD2Ev": [
     "0xd49df92e7f7b5917"
   ],
+  "_ZN19Presentation_window5checkEf": [
+    "0x6a4e25f675662c1d"
+  ],
   "_ZN19rglResource_manager31get_free_render_target_materialEii10_D3DFORMATi": [
     "0x677945e1d918900"
   ],

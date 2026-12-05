@@ -492,7 +492,11 @@ class rglEntity_shape
 class rglEntity
 {
   public:
-    virtual ~rglEntity();
+    // WBRE_WIP _ZN9rglEntityD1Ev: the full 827B teardown is not reconstructed yet; this
+    // stub only exists so the compiler emits the vtable and the D0 deleting destructor,
+    // whose 18B body (call D1, operator delete) is a batch target.
+    // WBRE_WIP _ZN9rglEntityD2Ev: same stub as D1 (the 827B base-object destructor).
+    virtual ~rglEntity() __attribute__((noinline)) {}
     virtual int entity_type() const
     {
         return 0;

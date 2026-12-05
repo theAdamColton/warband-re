@@ -19,6 +19,49 @@ static void check_deform_impl(rglMesh *m);
 // an assumption.
 extern void wbre_mesh_render_body(rglMesh *mesh, rglRender_context *ctx, rglMatrix_frame const &frame);
 
+// WBRE_WIP _ZN7rglMesh15rescale_mesh_2dERK7rglVec2S2_: the bounding-box rescale below is the target's operation for operation (same min 9999 / max 0 seeds, same zero-extent bail, same per-vertex rescale and b = a copy; only GCC's register/scheduling choices differ), but the leading ensure_local() call has no reconstructable body yet (945B static deform-copy helper) so the equiv runner cannot resolve the relocation.
+// Rescales the mesh's 2D bounding box onto the rectangle [a, b]: each vertex is
+// shifted by the box's lower corner, scaled by the axis ratios (the z axis by
+// their average) and moved back to a.
+void rglMesh::rescale_mesh_2d(const rglVec2 &a, const rglVec2 &b)
+{
+    if (!has_own_faces)
+        ensure_local();
+
+    float min_x = 9999.0f;
+    float max_x = 0.0f;
+    float min_y = 9999.0f;
+    float max_y = 0.0f;
+    std::vector<rglMesh_vertex> const &src = mesh_vertices;
+    for (std::vector<rglMesh_vertex>::const_iterator it = src.begin(); it != src.end(); ++it)
+    {
+        if (it->a.x < min_x)
+            min_x = it->a.x;
+        if (it->a.x > max_x)
+            max_x = it->a.x;
+        if (it->a.y < min_y)
+            min_y = it->a.y;
+        if (it->a.y > max_y)
+            max_y = it->a.y;
+    }
+    if (max_x - min_x == 0.0f || max_y - min_y == 0.0f)
+        return;
+
+    float scale_x = (b.x - a.x) / (max_x - min_x);
+    float scale_y = (b.y - a.y) / (max_y - min_y);
+    float scale_z = (scale_x + scale_y) * 0.5f;
+
+    std::vector<rglMesh_vertex> &dst = mesh_vertices;
+    for (std::vector<rglMesh_vertex>::iterator it = dst.begin(); it != dst.end(); ++it)
+    {
+        it->a.x = (it->a.x - min_x) * scale_x + a.x;
+        it->a.y = (it->a.y - min_y) * scale_y + a.y;
+        it->a.z = it->a.z * scale_z;
+        it->b = it->a;
+    }
+    f_2cc = true;
+}
+
 void rglMesh::set_base_mesh(rglMesh *m)
 {
     base_mesh = m;

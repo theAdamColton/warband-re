@@ -1,4 +1,4 @@
-// rglMesh::recompute_bounding_box body.
+// rglMesh::recompute_bounding_box and rglMesh::compute_bounding_box bodies.
 //
 // Inline, like create_copy (rgl_mesh_copy.h): the class declaration in
 // rgl_entity.h only declares it, so TUs that never call it (the window
@@ -8,8 +8,10 @@
 #define WBRE_RGL_MESH_BOUNDS_H
 
 #include <cmath>
+#include <vector>
 
 #include "rgl_entity.h"
+#include "../../include/rgl_skeleton_frames.h"
 
 // Resets the bounding volume and walks the base-mesh chain (only when this
 // mesh has no faces of its own), then rebuilds the volume from the vertices
@@ -68,6 +70,53 @@ inline void rglMesh::recompute_bounding_box()
             float dz = f_394.b.z - f_394.c.z;
             f_394.r = sqrtf(dx * dx + dy * dy + dz * dz);
         }
+    }
+}
+
+// WBRE_EQUIV _ZNK7rglMesh20compute_bounding_boxER7rglVec3S1_b: same base-mesh walk, same 1e7/-1e7 seeds, same per-vertex min/max over the frame-transformed (flag) or raw vertex; the target keeps the min/max operands in registers (movss+minss) and hoists the has_own_faces test above the seed stores, while GCC 5.4 here uses memory-operand minss/maxss and lays the blocks out differently (434 vs 420 bytes)
+// Expands [min, max] (both seeded outside every possible coordinate) over the
+// vertices of the first mesh in the base chain that has faces of its own; with
+// `flag` the vertices are taken through this mesh's placement frame.
+inline void rglMesh::compute_bounding_box(rglVec3 &min, rglVec3 &max, bool flag) const
+{
+    min.x = 10000000.0f;
+    min.y = 10000000.0f;
+    min.z = 10000000.0f;
+    max.x = -10000000.0f;
+    max.y = -10000000.0f;
+    max.z = -10000000.0f;
+
+    rglMesh const *mesh = this;
+    if (!mesh->has_own_faces)
+    {
+        do
+        {
+            mesh = mesh->base_mesh;
+        } while (!mesh->has_own_faces);
+    }
+
+    std::vector<rglMesh_vertex> const &verts = mesh->mesh_vertices;
+    size_t count = verts.size();
+    if (count != 0)
+    {
+        unsigned int i = 0;
+        do
+        {
+            rglTrueVec3 const &v = verts[i].a;
+            rglVec3 p;
+            p.x = v.x;
+            p.y = v.y;
+            p.z = v.z;
+            if (flag)
+                p = f_278.transform_to_parent(p);
+            min.x = p.x < min.x ? p.x : min.x;
+            min.y = p.y < min.y ? p.y : min.y;
+            min.z = p.z < min.z ? p.z : min.z;
+            max.x = p.x > max.x ? p.x : max.x;
+            max.y = p.y > max.y ? p.y : max.y;
+            max.z = p.z > max.z ? p.z : max.z;
+            i++;
+        } while (i < count);
     }
 }
 

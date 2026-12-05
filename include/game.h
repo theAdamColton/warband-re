@@ -333,6 +333,32 @@ static inline Party &get_party_ref(rglHash_vector<Party> &v, unsigned int id)
     return chunks[index >> 4][index & 15];
 }
 
+// Hash lookup half of rglHash_vector<Party>::is_valid (the id bound is checked by
+// the caller). Out of line, as in the original TU, so callers keep their call
+// sites instead of inlining the probe loop.
+static __attribute__((noinline)) int game_party_is_valid(rglHash_vector<Party> &parties, unsigned int id)
+{
+    int h;
+    if (id <= 10006 && parties.hash_table[id].id == id)
+        h = id;
+    else
+    {
+        h = id % 10007;
+        int tries = 0;
+        while (parties.hash_table[h].id != id && tries < 1000)
+        {
+            h = (h + 79) % 10007;
+            tries++;
+        }
+        if (tries == 1000)
+            return 0;
+    }
+    int index = parties.hash_table[h].index;
+    if (index < 0)
+        return 0;
+    return parties.items[index].valid == 1;
+}
+
 class Troop;
 
 class Game
@@ -636,6 +662,207 @@ class Game
             result = level;
         }
         return result;
+    }
+
+    // Split a shared experience award among the stacks of a party: each stack
+    // gets xp proportional to its member count (the first hero counts as ten
+    // shares, later heroes as three), then tell the player on the main party.
+    // WBRE_EQUIV _ZN4Game23add_experience_to_partyEif: identical stack share
+    // accounting, rounding and message; GCC 5.4 keeps the stack pointer in an
+    // index/offset pair and orders the 0.5 rounding compare the other way
+    // (cmova vs the target's cmovae with swapped operands).
+    void add_experience_to_party(int party_id, float xp)
+    {
+        if ((unsigned)party_id >= (unsigned)parties.end_id)
+            return;
+        if (!game_party_is_valid(parties, party_id))
+            return;
+        Party &party = parties[party_id];
+        int n = party.num_stacks;
+        if (n <= 0)
+            return;
+        if (party.stacks[0].flags & 1)
+            return;
+        int total = 0;
+        int count = 0;
+        int i = 0;
+        do
+        {
+            const Party_stack &stack = party.stacks[i];
+            if (!(troop_kinds[stack.troop].flags & 0x10))
+                total += stack.cur;
+            else if (count == 0)
+                total = (int)((float)total + 10.0f);
+            else
+                total = (int)((float)total + 3.0f);
+            count++;
+            if (count == n)
+                break;
+            i++;
+            if (party.stacks[i].flags & 1)
+                break;
+        } while (true);
+        if (total > 0)
+        {
+            float per = xp / (float)total;
+            for (i = 0; i < n; i++)
+            {
+                const Party_stack &stack = party.stacks[i];
+                if (!(troop_kinds[stack.troop].flags & 0x10))
+                    party.add_experience_to_stack(i, (int)((float)stack.cur * per));
+                else if (i == 0)
+                    add_xp_to_troop(stack.troop, (int)(10.0f * per));
+                else
+                    add_xp_to_troop(stack.troop, (int)(3.0f * per));
+                if (i + 1 >= n)
+                    break;
+                if (party.stacks[i + 1].flags & 1)
+                    break;
+            }
+        }
+        float fl = floorf(xp);
+        int shown = (int)fl;
+        if (xp - fl > 0.5f)
+            shown++;
+        if (shown == 0)
+            return;
+        if (party_id != main_party)
+            return;
+        char buf[512];
+        rgl_snprintf(
+            buf, sizeof buf,
+            language_manager.get_text(rglString("ui_shared_number_experience_within_party")).char_p(), shown);
+        rgl_window_manager.post_qued_msg_line(rglString(buf), -1);
+    }
+
+    // Serialises the campaign state to a stream. Returns false.
+    bool save_state_of_game(rglIO_Stream &stream)
+    {
+        stream << field_14490;
+        stream << field_14498;
+        stream << field_1449c;
+        stream << field_144a0;
+        stream << field_144a4;
+        stream << field_144a8;
+        stream << field_14558;
+        stream << field_144ac;
+        stream << field_144b0;
+        stream << field_144b4;
+        stream << field_144b8;
+        stream << field_14250;
+        stream << field_14308;
+        stream << field_14460;
+        stream << field_141cc;
+        stream << field_141b8;
+        stream << field_141bc;
+        stream << field_14464;
+        stream << field_1446c;
+        stream << field_14470;
+        stream << field_14474;
+        stream << field_14458;
+        stream << field_1445c;
+        rglString name = field_144c0;
+        name.replace_spaces_with_underscores();
+        if (name.length == 0)
+            stream << "-1";
+        else
+            stream << name;
+        stream << field_197b4;
+        stream << field_197b8;
+        stream << field_197bc;
+        stream << field_197c0;
+        stream << field_197c4;
+        stream << field_197c8;
+        stream << field_142f0;
+        stream << field_14448;
+        stream << field_14454;
+        stream << field_14450;
+        stream << field_1444c;
+        for (int i = 0; i < 9; i++)
+            stream << party_groups[i];
+        return false;
+    }
+
+    // Add an item of the given kind and modifier to the player's inventory.
+    // When the inventory is full, a unique item already there is displaced and
+    // the displaced item is added recursively; failure to find a slot for a
+    // unique item is reported.
+    // WBRE_EQUIV _ZN4Game28add_item_to_player_inventoryEii: same empty-slot,
+    // unique-displacement and recursive re-add logic; GCC 5.4 hoists the
+    // item-kind uniqueness load above the empty-slot scan (the target leaves it
+    // after the loop) and narrows the skill-word load to 16 bits.
+    void add_item_to_player_inventory(int item_id, int modifier)
+    {
+        Troop_kind &troop = troop_kinds[player_troop];
+        bool hero = (troop.flags & 0x10) != 0;
+        int slots;
+        if (hero)
+        {
+            int level = troop.get_skill_level(12);
+            int max = skills[12].max_level;
+            if (level > max)
+                level = max;
+            slots = (level >= 0 && level <= 10) ? k_hero_inv_slots[level] : 0x60;
+        }
+        else
+            slots = 0x5a;
+        if (slots > 0)
+        {
+            for (int i = 0; i < slots; i++)
+            {
+                if (troop.inv[i].item_id == -1)
+                {
+                    troop.inv[i].assign_item_kind(item_id);
+                    troop.inv[i].set_modifier(modifier);
+                    if (report_gold)
+                    {
+                        const Item_kind &kind = item_kinds[item_id];
+                        const rglString *name = language_manager.get_data_text(kind.name);
+                        const rglString &shown = name ? *name : kind.untranslated_name;
+                        char *item_name = shown.char_p();
+                        char buf[512];
+                        rgl_snprintf(buf, sizeof buf,
+                                     language_manager.get_text(rglString("ui_got_item_value")).char_p(),
+                                     item_name);
+                        rgl_window_manager.post_qued_msg_line(rglString(buf), 0xff80ff80);
+                    }
+                    return;
+                }
+            }
+        }
+        if (!(item_kinds[item_id].properties & 0x1000))
+            return;
+        if (hero)
+        {
+            int level = troop.get_skill_level(12);
+            int max = skills[12].max_level;
+            if (level > max)
+                level = max;
+            slots = (level >= 0 && level <= 10) ? k_hero_inv_slots[level] : 0x60;
+            if (slots <= 0)
+            {
+                rgl_error("All items in inventory are unique!");
+                return;
+            }
+        }
+        else
+            slots = 0x5a;
+        for (int i = 0; i < slots; i++)
+        {
+            if (!(item_kinds[troop.inv[i].item_id].properties & 0x1000))
+            {
+                if (i != -1)
+                {
+                    int displaced = troop.inv[i + 1].item_id;
+                    troop.inv[i].assign_item_kind(item_id);
+                    troop.inv[i].set_modifier(0);
+                    add_item_to_player_inventory(displaced, modifier);
+                    return;
+                }
+                break;
+            }
+        }
+        rgl_error("All items in inventory are unique!");
     }
 
     // Give xp to the player's troop, then split xp / heroes among the main
@@ -975,13 +1202,46 @@ class Game
     char flag_141c4; // 0x141c4 nonzero: battle attachments are active
     char pad_141c5[0x141c8 - 0x141c5];
     int conv_sentence_option; // 0x141c8
-    char pad_141cc[0x141e0 - 0x141cc];
+    int field_141cc;          // 0x141cc
+    char pad_141d0[0x141e0 - 0x141d0];
     int report_gold; // 0x141e0 nonzero: the player is told of gold lost
     char pad_141e4[0x14208 - 0x141e4];
     Site *sites; // 0x14208
     char pad_14210[0x14218 - 0x14210];
     Quest *quests; // 0x14218 base of the 0xda0-stride quest table
-    char pad_14220[0x164a0 - 0x14220];
+    char pad_14220[0x14250 - 0x14220];
+    rglString field_14250; // 0x14250
+    char pad_142e8[0x142f0 - 0x142e8];
+    long long field_142f0; // 0x142f0
+    char pad_142f8[0x14308 - 0x142f8];
+    bool field_14308; // 0x14308
+    char pad_14309[0x14448 - 0x14309];
+    float field_14448; // 0x14448
+    int field_1444c;   // 0x1444c
+    int field_14450;   // 0x14450
+    int field_14454;   // 0x14454
+    int field_14458;   // 0x14458
+    int field_1445c;   // 0x1445c
+    int field_14460;   // 0x14460
+    int field_14464;   // 0x14464
+    char pad_14468[0x1446c - 0x14468];
+    int field_1446c; // 0x1446c
+    int field_14470; // 0x14470
+    int field_14474; // 0x14474
+    char pad_14478[0x14490 - 0x14478];
+    long long field_14490; // 0x14490
+    int field_14498;       // 0x14498
+    int field_1449c;       // 0x1449c
+    int field_144a0;       // 0x144a0
+    int field_144a4;       // 0x144a4
+    int field_144a8;       // 0x144a8
+    float field_144ac;     // 0x144ac
+    float field_144b0;     // 0x144b0
+    float field_144b4;     // 0x144b4
+    float field_144b8;     // 0x144b8
+    rglString field_144c0; // 0x144c0
+    int field_14558;       // 0x14558
+    char pad_1455c[0x164a0 - 0x1455c];
     rglMatrix_frame spawn_frame; // 0x164a0 frame Mission::spawn_troop places the new agent in
     char pad_164e0[0x164e8 - 0x164e0];
     int member_seeds[32][32]; // 0x164e8 random appearance seed per party-stack member
@@ -1001,7 +1261,14 @@ class Game
     int m_1966c;                       // 0x1966c editor selection mirror (-1 when none)
     char pad_19670[0x197ac - 0x19670]; // 0x19670
     int m_197ac;                       // 0x197ac unsaved editor changes pending
-    char pad_197b0[0x197f0 - 0x197b0]; // 0x197b0
+    char pad_197b0[4];                 // 0x197b0
+    int field_197b4;                   // 0x197b4
+    int field_197b8;                   // 0x197b8
+    int field_197bc;                   // 0x197bc
+    int field_197c0;                   // 0x197c0
+    int field_197c4;                   // 0x197c4
+    int field_197c8;                   // 0x197c8
+    char pad_197cc[0x197f0 - 0x197cc];
     int m_197f0;                       // 0x197f0
     char pad_197f4[0x198ac - 0x197f4]; // 0x197f4
     int field_198ac;                   // 0x198ac

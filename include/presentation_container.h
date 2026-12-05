@@ -8,6 +8,8 @@
 #include <vector>
 
 #include "basic_game.h"
+#include "mob_kind.h"
+#include "presentation_manager.h"
 #include "../src/rgl/rgl_image_button_widget.h"
 #include "../src/rgl/rgl_image_widget.h"
 #include "../src/rgl/rgl_popup.h"
@@ -39,11 +41,92 @@ class Tableau_manager
 };
 extern Tableau_manager tableau_manager;
 
+extern void *cur_presentation_container;
+extern unsigned long rgl_cur_msec[];
+
 class Presentation_container
 {
   public:
     void tick(float const &dt);
-    void init(rglPopup *popup, int window_id, std::vector<Presentation_container *> *vec);
+    // WBRE_EQUIV _ZN22Presentation_container4initEP8rglPopupiPSt6vectorIPS_SaIS3_EE: identical calls, field
+    // stores, branches and values; our GCC inlines the container update_children loop (calling the
+    // update_child vtable slot per child) instead of one virtual call, restructures the child-position
+    // scan loop through different registers, and keeps the add_child/insert_child calls as guarded
+    // virtual dispatch (register allocation / inlining / basic-block layout only).
+    void init(rglPopup *popup, int window_id, std::vector<Presentation_container *> *vec)
+    {
+        if (window_id < 0)
+            return;
+        m_18 = window_id;
+        m_40 = -1;
+        m_38 = new rglContainer_widget(popup->m_318 + rglString("_presentation"));
+        rglContainer_widget *container = m_38;
+
+        container->set_size(popup->layout_size);
+        container->local_position = popup->position;
+        if (container->parent)
+            container->parent->update_child(container);
+        else
+            container->position = popup->position;
+        container->update_children();
+
+        m_1c = *(int *)((char *)&presentation_manager.items[m_18] + 0x98);
+
+        if (vec != 0 && (m_1c & 1))
+        {
+            container->f_3c8 = 10.0f;
+            std::vector<rglWidget_base *> &children = popup->m_children;
+            int popup_count = (int)(children.end() - children.begin());
+            int position = 1000000;
+            int position_last = 1000000;
+            bool found = false;
+            for (size_t i = 0; i < vec->size(); i++)
+            {
+                Presentation_container *child = vec->at(i);
+                if (child->m_1c & 1)
+                    continue;
+                rglWidget_base *target = child->m_38;
+                int result = position;
+                for (int j = 1; j < popup_count; j++)
+                {
+                    if (children[j] == target)
+                    {
+                        result = j;
+                        if (j + 1 >= popup_count)
+                            break;
+                    }
+                }
+                if (result < position)
+                {
+                    position_last = result;
+                    found = true;
+                    position = result;
+                }
+            }
+            int pos = found ? position_last : 1000000;
+            if (popup_count - 1 > pos)
+                popup->insert_child(container, pos);
+            else
+                popup->add_child(container);
+        }
+        else
+        {
+            container->f_3c8 = 100.0f;
+            popup->add_child(container);
+        }
+
+        int mesh_id = *(int *)((char *)&presentation_manager.items[m_18] + 0xb8);
+        if (mesh_id > 0)
+        {
+            typedef void (*set_mesh_fn)(rglWidget_base *, rglWidget_mesh_kind, rglMesh *);
+            set_mesh_fn set_mesh = ((set_mesh_fn *)(*(void ***)container))[0x120 / sizeof(void *)];
+            set_mesh(container, RGL_WIDGET_MESH_0, game_mesh_manager.get_mesh_via_copy(mesh_id));
+        }
+
+        cur_presentation_container = this;
+        m_28 = rgl_cur_msec[m_20];
+        ((Simple_trigger_list *)((char *)&presentation_manager.items[m_18] + 0xa0))->tick(-0x3c);
+    }
 
     void object_obtain_focus(int const &index)
     {

@@ -210,7 +210,22 @@ class rglStrategic_entity : public rglEntity
         m_particle_systems.push_back(ps);
     }
     virtual void clear_particle_systems();
-    virtual void stop_particle_systems();
+    virtual void stop_particle_systems()
+    {
+        rglParticle_system **it = &*m_particle_systems.begin();
+        rglParticle_system **const e = &*m_particle_systems.end();
+        if (m_particle_systems.size() != 0)
+        {
+            do
+            {
+                rglParticle_system *ps = *it;
+                ps->m_flags &= 0xfffffffe;
+                ps->m_0x1b4 = 0;
+                ps->m_0x1b0 = 0;
+                ps->m_0x1b8 = 0;
+            } while (++it != e);
+        }
+    }
     virtual int get_particle_system_by_tag(int tag)
     {
         int result = -1;

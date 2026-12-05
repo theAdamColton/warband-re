@@ -29,6 +29,10 @@ extern "C" int _ZN4Game29count_item_instances_on_troopEiib(Game *, int, int, boo
 extern "C" int _ZN4Game21count_troops_in_partyEiib(Game *, int, int, bool);         // 0x105d300
 extern "C" void _ZN7Mission18add_reinforcementsEii(Mission *, int, int);            // 0x105c6f0
 extern Conversation_manager conversation_man;                                       // 0x2106560
+extern "C" void _ZN15Network_manager25get_module_client_messageER9MPL_eventRKj(Network_manager *, MPL_event &,
+                                                                               const unsigned int &);
+extern "C" void _ZN14Network_player17add_event_to_sendERK9MPL_event(void *, const MPL_event &);
+extern "C" bool _ZNK4Game20party_can_join_partyEiib(Game *, int, int, bool);
 // One campaign-map window change queued in Game::conv_begin/conv_end (0x818).
 struct Window_change_info
 {

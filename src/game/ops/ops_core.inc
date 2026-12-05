@@ -252,3 +252,51 @@ case 47: // set_player_troop
 case 270: // set_param rgl_config.m_at_0x84 scaled by 1000
     set_param(local_variables, (long long)(int)(1000.0f * rgl_config.m_at_0x84));
     break;
+
+case 499: // set_param network_manager.m_at_0x2c
+    if (basic_game.mode != 0)
+        set_param(local_variables, *(int *)((char *)&network_manager + 0x2c));
+    break;
+
+case 485: // set_param network_manager.m_at_0x18
+    if (basic_game.mode != 0)
+        set_param(local_variables, *(int *)((char *)&network_manager + 0x18));
+    break;
+
+case 493: // set_param network_manager.m_at_0x28
+    if (basic_game.mode != 0)
+        set_param(local_variables, *(int *)((char *)&network_manager + 0x28));
+    break;
+
+case 388: // send module client message / run module game script
+    if (basic_game.mode != 1)
+        cur_game->run_game_script_6_vals(0x27, multiplayer_data.local_player_slot, (int)vals[0], 0, 0, 0, 0);
+    else
+    {
+        MPL_event event;
+        unsigned int module_no = (unsigned int)vals[0];
+        _ZN15Network_manager25get_module_client_messageER9MPL_eventRKj(&network_manager, event,
+                                                                       module_no);
+        _ZN14Network_player17add_event_to_sendERK9MPL_event(multiplayer_data.players, event);
+    }
+    break;
+
+case 420: // initialize team relations
+{
+    char *mission = (char *)cur_mission;
+    for (int i = 0; i < 8; i++)
+    {
+        int relation = (*(int *)(mission + 0xc648 + i * 0x40) == 7) ? 0 : -1;
+        for (int j = 0; j < 8; j++)
+            *(int *)(mission + 0xc64c + i * 0x40 + j * 4) = relation;
+    }
+    break;
+}
+
+case 104: // conversation partner can join main party
+{
+    int party_no = *(int *)((char *)&conversation_man + 0x18);
+    res = party_no >= 0 && _ZNK4Game20party_can_join_partyEiib(cur_game, party_no,
+                                                               cur_game->main_party, true);
+    break;
+}

@@ -26,7 +26,9 @@ class alignas(8) rglString
     rglString &operator=(rglString const &s);
     ~rglString();
     void append(int const &value);
-    char const *char_p();
+    void append(char c);
+    rglString &operator=(char const *s);
+    char const *char_p() const;
 
   private:
     char data_[0x98];
@@ -326,6 +328,24 @@ static int const g_mos_bits12 = 12;
 static int const g_mos_bits0c = 0;
 static int const g_mos_bits14 = 14;
 
+// Address blob the mbnet layer hands to the address formatter.
+struct MBNetAddress
+{
+    unsigned int address; // 0
+    unsigned char pad[0xc];
+};
+
+// Minimal HTTP request helper (real definitions live in request.cpp).
+class HTTPRequest : public rglString
+{
+};
+class Request
+{
+  public:
+    static int SendHTTP(const rglString &url, const unsigned char *data, int size, HTTPRequest *result,
+                        bool https);
+};
+
 class Network_manager
 {
   public:
@@ -353,9 +373,9 @@ class Network_manager
     void init_num_bits_required();
     void start_server_search(int const &port);
     bool send_unreliable_packet_to_player(int const &player, Network_buffer const &buf);
-    void mbnet_address_to_string(rglString &s, void *addr);
-    void send_http_request(rglString const &url);
-    void send_https_request(rglString const &url);
+    rglString mbnet_address_to_string(MBNetAddress const &addr);
+    rglString send_http_request(rglString const &url);
+    rglString send_https_request(rglString const &url);
     void ensure_server_table_size(unsigned int size);
     void reset_network();
     void ensure_server_player_agent_data_size(int const &player, int const &size);
@@ -1555,4 +1575,39 @@ void *communicate_as_server(void *)
     network_manager.reset_network();
     *reinterpret_cast<void **>(self + 0xe8) = 0;
     return nullptr;
+}
+
+rglString Network_manager::mbnet_address_to_string(MBNetAddress const &addr)
+{
+    rglString result;
+    result.append((unsigned char)addr.address);
+    result.append('.');
+    result.append((unsigned char)(addr.address >> 8) & 0xff);
+    result.append('.');
+    result.append((unsigned char)(addr.address >> 16));
+    result.append('.');
+    result.append((int)(addr.address >> 24));
+    return result;
+}
+
+rglString Network_manager::send_http_request(rglString const &url)
+{
+    rglString result;
+    HTTPRequest response;
+    if (!Request::SendHTTP(rglString(url.char_p()), 0, 0, reinterpret_cast<HTTPRequest *>(&response), false))
+        result = response;
+    else
+        result = "ERROR";
+    return result;
+}
+
+rglString Network_manager::send_https_request(rglString const &url)
+{
+    rglString result;
+    HTTPRequest response;
+    if (!Request::SendHTTP(rglString(url.char_p()), 0, 0, reinterpret_cast<HTTPRequest *>(&response), true))
+        result = response;
+    else
+        result = "ERROR";
+    return result;
 }

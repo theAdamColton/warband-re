@@ -267,7 +267,10 @@ class Mission
     rglStable_vector<Missile> missiles;                      // 0x0060
     char pad_98[0xd0 - 0x98];                                // 0x0098
     int player_agent_no;                                     // 0x00d0
-    char pad_d4[0xa6e0 - 0xd4];                              // 0x00d4
+    char pad_d4[0xd8 - 0xd4];                                // 0x00d4
+    Item item_slots[96];                                     // 0x00d8 backup copies of agent items
+    Item extra_item_slots[10];                               // 0x03d8 backup copies of agent items
+    char pad_428[0xa6e0 - 0x428];                            // 0x0428
     Mission_team teams[251];                                 // 0xa6e0, 0xc640
     char pad_a7e0[0xc64c - 0xc640];                          // 0xc640
     int team_relations[8][16];                               // 0xc64c -1 enemy, 0 neutral, 1 friend
@@ -870,6 +873,48 @@ class Mission
     void setup_battle_scene();
 
     void tick(float dt, bool);
+
+    // True for the stackable ammunition types (arrows, bolts, thrown and bullets).
+    static bool is_ammunition(int type)
+    {
+        return type == 5 || type == 6 || type == 10 || type == 18;
+    }
+
+    // Replaces the backup copy of `old_item` held in `items` by `new_item`;
+    // ammunition also carries its remaining quantity.
+    static bool replace_backup_equipment(Item *items, int count, const Item &old_item, const Item &new_item)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            Item &slot = items[i];
+            if (slot.item_id != old_item.item_id)
+                continue;
+            if (old_item.item_id >= 0 && slot.kind != old_item.kind)
+                continue;
+            bool ammunition = is_ammunition((unsigned char)item_kinds[old_item.item_id].properties);
+            if (ammunition && slot.b0 != old_item.b0)
+                continue;
+            slot.item_id = new_item.item_id;
+            slot.set_modifier(new_item.item_id >= 0 ? (int)new_item.kind : 0);
+            if (ammunition)
+                slot.b0 = new_item.b0;
+            return true;
+        }
+        return false;
+    }
+
+    // Swaps the backup copy of `old_item` for `new_item` (an agent's item whose
+    // modifier has just changed). Only the extra slots and then the item slots
+    // are searched.
+    // WBRE_EQUIV _ZN7Mission23update_backup_equipmentERK4ItemS2_: identical search/replace logic (same two arrays, same match and ammunition rules, same writes); only codegen differs (ours keeps a single inlined loop pair with a hoisted type test and index-based addressing, the target duplicates the type test around the call and keeps the slot pointer in a register)
+    void update_backup_equipment(const Item &old_item, const Item &new_item)
+    {
+        if (!((field_d77c >> 8) & 1))
+            return;
+        if (replace_backup_equipment(extra_item_slots, 10, old_item, new_item))
+            return;
+        replace_backup_equipment(item_slots, 96, old_item, new_item);
+    }
 
     void reset_first_third_person_view()
     {

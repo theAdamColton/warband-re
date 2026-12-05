@@ -52,3 +52,8 @@ void Mission_object::make_sound(bool flag, int sound, int priority)
         ((Server_network *)((char *)&network_manager + 0xf0))->broadcast_event_to_players_on_map(e);
     }
 }
+
+// Mission_object::start_up(bool const&) (1094B) is not reconstructed: its tail is a
+// speculative devirtualisation of rglEntity::change_frame_and_scale(), whose body is
+// still declaration-only here (rgl_entity.h), so the call cannot be inlined and the
+// function compiles 447B against the target's 1094B.

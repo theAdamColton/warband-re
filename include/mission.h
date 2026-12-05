@@ -39,6 +39,8 @@ class Mission_object
   public:
     void prune_after_secs(const float &secs);
     void make_sound(bool flag, int sound, int priority);
+    // start_up() is declared but not reconstructed; see src/game/mission_object.cpp.
+    void start_up(bool const &flag);
     void tick(float dt);
 
     void setup_animation(const rglMatrix_frame &frame, const float &duration, const int &timer_type,
@@ -149,7 +151,8 @@ class Mission_object
     int m_25c;                   // 0x25c
     char pad_260[0x268 - 0x260]; // 0x260
     rglEntity *entity;           // 0x268 the prop's scene entity
-    char pad_270[0x278 - 0x270]; // 0x270
+    float m_270;                 // 0x270 requested size (<=0: use m_274)
+    float m_274;                 // 0x274 size actually in use (100.0 when m_270 <= 0)
     int m_278;                   // 0x278
     char pad_27c[0x280 - 0x27c]; // 0x27c
     bool prune;                  // 0x280 remove once prune_msec is reached

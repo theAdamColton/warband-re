@@ -249,6 +249,50 @@ int big_update(State *st, int mode, int delta) {
     return acc;
 }
 
+// 8. Stack-passed argument (8th int arg lands on the stack)
+int ext_many(int a, int b, int c, int d, int e, int f, int g, int h) __attribute__((noinline));
+int ext_many(int a, int b, int c, int d, int e, int f, int g, int h) { return a + b + c + d + e + f + g + h; }
+int stack_args(int x) {
+#ifdef MUT_STACK_ARG
+    return ext_many(x, 1, 2, 3, 4, 5, 6, (x & 1) ? 0 : 7);
+#else
+    return ext_many(x, 1, 2, 3, 4, 5, 6, (x & 1) ? 7 : 0);
+#endif
+}
+
+// 9. printf-style varargs
+void fmt_val(char *buf, int v) {
+#ifdef MUT_VARARG
+    __builtin_snprintf(buf, 64, "v=%d", v + 1);
+#else
+    __builtin_snprintf(buf, 64, "v=%d", v);
+#endif
+}
+
+// 10. Stack-protected (canary epilogue) int return
+void ext_fill(char *b, int n) __attribute__((noinline));
+void ext_fill(char *b, int n) { b[0] = (char)n; }
+int canary_ret(int x) {
+    char b[64];
+    ext_fill(b, x);
+#ifdef MUT_CANARY_RET
+    return x * 3 + 2;
+#else
+    return x * 3 + 1;
+#endif
+}
+
+// 11. 12-byte float struct returned in xmm0:xmm1
+struct V3 { float x, y, z; };
+V3 make_v3(float a) {
+#ifdef MUT_XMM1
+    V3 v = {a, a * 2.0f, a * 4.0f};
+#else
+    V3 v = {a, a * 2.0f, a * 3.0f};
+#endif
+    return v;
+}
+
 int main() { return 0; }
 """
 
@@ -288,6 +332,10 @@ ALL_FUNCS = [
     "_Z11invoke_virtP5Statei",
     "_Z11check_validPK5Statei",
     "_Z10big_updateP5Stateii",
+    "_Z10stack_argsi",
+    "_Z7fmt_valPci",
+    "_Z10canary_reti",
+    "_Z7make_v3f",
 ]
 
 
@@ -331,6 +379,10 @@ MUTATIONS = [
     ("wrong_string", ["-DMUT_STR"], "_Z14dispatch_eventiii"),
     ("swapped_args", ["-DMUT_SWAP_ARGS"], "_Z14dispatch_eventiii"),
     ("wrong_vslot", ["-DMUT_VSLOT"], "_Z11invoke_virtP5Statei"),
+    ("stack_arg", ["-DMUT_STACK_ARG"], "_Z10stack_argsi"),
+    ("vararg", ["-DMUT_VARARG"], "_Z7fmt_valPci"),
+    ("canary_ret", ["-DMUT_CANARY_RET"], "_Z10canary_reti"),
+    ("xmm1_ret", ["-DMUT_XMM1"], "_Z7make_v3f"),
 ]
 
 

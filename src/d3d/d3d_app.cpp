@@ -420,7 +420,7 @@ void CD3DApplication::Pause(bool bPause)
         DXUtil_Timer(TIMER_START);
 }
 
-// WBRE_EQUIV _ZN15CD3DApplication18Reset3DEnvironmentEv: GCC speculatively devirtualizes Game_window::mouse_visible (target calls through vtable); otherwise identical
+// WBRE_WIP _ZN15CD3DApplication18Reset3DEnvironmentEv: fails gate --seed 0x85f0288d81a2bac8 (run #3): return (i32) differs: target=0x537b9f9e vs ours=0x9e; was EQUIV: GCC speculatively devirtualizes Game_window::mouse_visible (target calls through vtable); otherwise identical
 int CD3DApplication::Reset3DEnvironment()
 {
     directx_cs.enter(true);

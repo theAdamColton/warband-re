@@ -101,7 +101,10 @@ extern "C"
         }
         int res = bind(fd, (struct sockaddr *)&sa, sizeof(sa));
         if (res == -1)
+        {
             close(fd);
+            return res;
+        }
         return fd;
     }
 

@@ -1081,7 +1081,7 @@ static int troop_group_class(const Agent *agent)
     return cur_game->troop_kinds[agent->troop_no].troop_class;
 }
 
-// WBRE_EQUIV _ZNK5Agent21weapon_mode_availableEi: same group lookups, slot scan and returns; the target keeps the group pointer and the item-kind pointer in registers across the loop, splits the mode blocks per mode and computes the team clamp twice, ours is ~940 vs 1212 bytes (register allocation / block layout only)
+// WBRE_WIP _ZNK5Agent21weapon_mode_availableEi: fails gate --seed 0x5fe7cb511f374a30 (run #4): return (i32) differs: target=0xe29000 vs ours=0x0; was EQUIV: same group lookups, slot scan and returns; the target keeps the group pointer and the item-kind pointer in registers across the loop, splits the mode blocks per mode and computes the team clamp twice, ours is ~940 vs 1212 bytes (register allocation / block layout only)
 // Whether the agent's weapons offer the given mode: 1 the melee/ranged switch of
 // a two-handed or thrown weapon, 2 a ranged weapon that still has ammunition,
 // 3 a thrown weapon. A group ordered to use blunt weapons only rules the mode

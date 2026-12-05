@@ -350,7 +350,7 @@ void Agent::get_shield_info(int slot, int &hp, int &max_hp) const
 // the four weapon slots: returns the first matching stack (or one still
 // holding ammo if none counted so far has any), its slot in ammo_slot, and the
 // total ammo left and capacity. Without a match, the weapon's default ammo.
-// WBRE_EQUIV _ZNK5Agent13get_ammo_infoEiRiS0_S0_: code layout differs; on the no-weapon early return the uninitialised cur_ammo half of the result is a stale register in the target
+// WBRE_WIP _ZNK5Agent13get_ammo_infoEiRiS0_S0_: fails gate --seed 0xedf5d67366da9148 (run #1): return (i64) differs: target=0xcafe0004ffffffff vs ours=0xffffffff; was EQUIV: code layout differs; on the no-weapon early return the uninitialised cur_ammo half of the result is a stale register in the target
 Item Agent::get_ammo_info(int slot, int &ammo, int &max_ammo, int &ammo_slot) const
 {
     ammo_slot = -1;

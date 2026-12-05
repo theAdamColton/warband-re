@@ -34,7 +34,7 @@ class Options_window : public Game_window
         rgl_window_manager.clear_all();
     }
 
-    // WBRE_EQUIV _ZN14Options_window18update_battle_sizeEv: register allocation (rbp vs rbx for this), instruction selection (seta+add vs adc for float rounding comparison), ucomiss operand order differ; semantics identical
+    // WBRE_WIP _ZN14Options_window18update_battle_sizeEv: fails gate --seed 0xc89215e84cc39580 (run #8): call #1 before fault differs: target=_Z12rgl_snprintfPcmPKcz(rgl_snprintf %d vararg off by one (2214732553 vs 2214732552); was EQUIV: register allocation (rbp vs rbx for this), instruction selection (seta+add vs adc for float rounding comparison), ucomiss operand order differ; semantics identical
     void update_battle_size()
     {
         char buf[0x40];

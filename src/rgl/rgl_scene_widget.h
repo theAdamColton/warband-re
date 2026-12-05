@@ -70,7 +70,7 @@ class rglScene_widget : public rglWidget_base
         rglWidget_base::render(ctx, time, a, b);
     }
 
-    // WBRE_EQUIV _ZN15rglScene_widget29get_screen_pos_from_world_posERK7rglVec3: same transform math; only register allocation / expression scheduling and branch layout differ (e.g. addss destination and ucomiss operand order)
+    // WBRE_WIP _ZN15rglScene_widget29get_screen_pos_from_world_posERK7rglVec3: fails gate --seed 0x397bd0acdc56c830 (run #7): return (f64) differs: target=0xffffffffffffffff vs ours=0xff800000bf800000; was EQUIV: same transform math; only register allocation / expression scheduling and branch layout differ (e.g. addss destination and ucomiss operand order)
     rglVec2 get_screen_pos_from_world_pos(const rglVec3 &world)
     {
         const rglRender_context &c = m_context;

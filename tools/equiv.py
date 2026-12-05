@@ -129,6 +129,7 @@ OURS_CODE_BASE = 0x7953_0000  # ours .text (OUTSIDE [OBS_LO, OBS_HI], non-round)
 OURS_DATA_BASE = 0x7B53_0000  # ours .rodata/.data/.bss (OUTSIDE [OBS_LO, OBS_HI], non-round)
 FS_BASE = 0x7D53_0000  # private TLS/stack-canary page (OUTSIDE [OBS_LO, OBS_HI])
 RET_ADDR = 0x7FFF_0000  # unmapped return sentinel
+STACK_ARG_SLOTS = 16  # stack-argument slots reserved above the entry return address
 STUB_CANARY = 0x5A5A_CAFE_BABE_0000
 
 GPR_ARGS = [UC_X86_REG_RDI, UC_X86_REG_RSI, UC_X86_REG_RDX, UC_X86_REG_RCX, UC_X86_REG_R8, UC_X86_REG_R9]
@@ -198,9 +199,57 @@ NORETURN_FUNCS = frozenset(
 @dataclass(frozen=True)
 class ArgSpec:
     kind: str  # "ptr" | "i8" | "i16" | "i32" | "i64" | "f32" | "f64"
-    reg: int
+    reg: int  # Unicorn register id, or stack_slot(k) for the k-th 8-byte stack argument
     is_cstr: bool = False
     is_ref_scalar: int = 0  # byte size if const T& / T& scalar
+    obj: tuple[tuple[int, int], ...] = ()  # (offset, len) ranges of a known `const T&` object compared by content
+
+
+def stack_slot(k: int) -> int:
+    """Pseudo register id for the k-th stack-passed argument (at [rsp+8+8k] on entry)."""
+    return -1 - k
+
+
+def is_stack_slot(reg: int) -> bool:
+    return reg < 0
+
+
+# Engine math types: meaningful byte ranges (the w lane of rglVec3 rows is padding, often uninitialized).
+OBJ_RANGES: dict[str, tuple[tuple[int, int], ...]] = {
+    "rglVec2": ((0, 8),),
+    "rglVec3": ((0, 12),),
+    "rglTrueVec3": ((0, 12),),
+    "rglQuat": ((0, 16),),
+    "rglMat3": ((0, 12), (16, 12), (32, 12)),
+    "rglMatrix_frame": ((0, 12), (16, 12), (32, 12), (48, 12)),
+}
+# By-value classes passed in SSE registers: per eightbyte, the kind compared.
+BYVAL_SSE: dict[str, tuple[str, ...]] = {
+    "rglVec2": ("f64",),
+    "rglVec3": ("f64", "f32"),
+    "rglTrueVec3": ("f64", "f32"),
+    "rglQuat": ("f64", "f64"),
+}
+PRINTF_LIKE = frozenset(
+    {
+        "printf",
+        "sprintf",
+        "snprintf",
+        "fprintf",
+        "vsnprintf",
+        "__printf_chk",
+        "__sprintf_chk",
+        "__snprintf_chk",
+        "__fprintf_chk",
+        "sscanf",
+        "__isoc99_sscanf",
+        "fscanf",
+        "__isoc99_fscanf",
+        "rgl_snprintf",
+        "rgl_sprintf",
+    }
+)
+_FMT_RE = re.compile(rb"%([-+ #0']*)(\*|\d+)?(?:\.(\*|\d+))?(hh|h|ll|l|z|j|t|L|q)?([diouxXcspfFeEgGaAn%])")
 
 
 def _split_top_level(s: str) -> list[str]:
@@ -331,14 +380,17 @@ def parse_arg_specs(demangled: str | None, symbol: str = "") -> list[ArgSpec] | 
     if not demangled or "(" not in demangled:
         if symbol and symbol in C_LIBC_SIGS:
             specs_c: list[ArgSpec] = []
-            gi = xi = 0
+            gi = xi = si = 0
             for k, is_c in C_LIBC_SIGS[symbol]:
-                if k in ("f32", "f64"):
+                if k in ("f32", "f64") and xi < len(XMM_ARGS):
                     specs_c.append(ArgSpec(k, XMM_ARGS[xi], is_cstr=is_c))
                     xi += 1
-                else:
+                elif k not in ("f32", "f64") and gi < len(GPR_ARGS):
                     specs_c.append(ArgSpec(k, GPR_ARGS[gi], is_cstr=is_c))
                     gi += 1
+                else:
+                    specs_c.append(ArgSpec(k, stack_slot(si), is_cstr=is_c))
+                    si += 1
             return specs_c
         return None
     # Strip trailing qualifiers like "const", "const volatile"
@@ -358,67 +410,83 @@ def parse_arg_specs(demangled: str | None, symbol: str = "") -> list[ArgSpec] | 
     specs: list[ArgSpec] = []
     gi = 0
     xi = 0
+    si = 0  # next stack slot: arguments past the 6 GPRs / 8 XMMs go on the stack, in order
+
+    def gpr() -> int:
+        nonlocal gi, si
+        if gi < len(GPR_ARGS):
+            gi += 1
+            return GPR_ARGS[gi - 1]
+        si += 1
+        return stack_slot(si - 1)
+
+    def xmm() -> int:
+        nonlocal xi, si
+        if xi < len(XMM_ARGS):
+            xi += 1
+            return XMM_ARGS[xi - 1]
+        si += 1
+        return stack_slot(si - 1)
+
     if is_member:
-        specs.append(ArgSpec("ptr", GPR_ARGS[gi]))
-        gi += 1
+        specs.append(ArgSpec("ptr", gpr()))
 
     if params_str and params_str != "void":
         for p in _split_top_level(params_str):
             if p == "...":
                 break
+            is_const = bool(re.search(r"\bconst\b", p))
             norm = re.sub(r"\bconst\b|\bvolatile\b|\brestrict\b", "", p).strip()
             norm = re.sub(r"\s+", " ", norm)
             if norm.endswith(("*", "&")):
-                if gi < len(GPR_ARGS):
-                    is_cstr = norm in ("char *", "char*")
-                    ref_sz = 0
-                    if norm.endswith("&"):
-                        base = norm[:-1].strip()
-                        if base in ("bool", "char", "unsigned char", "signed char"):
-                            ref_sz = 1
-                        elif base in ("short", "unsigned short"):
-                            ref_sz = 2
-                        elif base in ("int", "unsigned int", "float"):
-                            ref_sz = 4
-                        elif base in ("long", "unsigned long", "long long", "unsigned long long", "double"):
-                            ref_sz = 8
-                    specs.append(ArgSpec("ptr", GPR_ARGS[gi], is_cstr=is_cstr, is_ref_scalar=ref_sz))
-                    gi += 1
+                is_cstr = norm in ("char *", "char*")
+                ref_sz = 0
+                obj: tuple[tuple[int, int], ...] = ()
+                base = norm[:-1].strip()
+                if norm.endswith("&"):
+                    if base in ("bool", "char", "unsigned char", "signed char"):
+                        ref_sz = 1
+                    elif base in ("short", "unsigned short"):
+                        ref_sz = 2
+                    elif base in ("int", "unsigned int", "float"):
+                        ref_sz = 4
+                    elif base in ("long", "unsigned long", "long long", "unsigned long long", "double"):
+                        ref_sz = 8
+                # A const object (by ref or pointer) must be fully initialized at the call: compare it
+                if is_const and base in OBJ_RANGES:
+                    obj = OBJ_RANGES[base]
+                specs.append(ArgSpec("ptr", gpr(), is_cstr=is_cstr, is_ref_scalar=ref_sz, obj=obj))
             elif norm == "float":
-                if xi < len(XMM_ARGS):
-                    specs.append(ArgSpec("f32", XMM_ARGS[xi]))
-                    xi += 1
+                specs.append(ArgSpec("f32", xmm()))
             elif norm == "double":
-                if xi < len(XMM_ARGS):
-                    specs.append(ArgSpec("f64", XMM_ARGS[xi]))
-                    xi += 1
+                specs.append(ArgSpec("f64", xmm()))
+            elif norm in BYVAL_SSE:
+                lanes = BYVAL_SSE[norm]
+                if xi + len(lanes) <= len(XMM_ARGS):
+                    for k in lanes:
+                        specs.append(ArgSpec(k, xmm()))
+                else:  # no room in XMMs: the whole object goes on the stack
+                    for k in lanes:
+                        si += 1
+                        specs.append(ArgSpec(k, stack_slot(si - 1)))
             elif norm in ("bool", "char", "unsigned char", "signed char"):
-                if gi < len(GPR_ARGS):
-                    specs.append(ArgSpec("i8", GPR_ARGS[gi]))
-                    gi += 1
+                specs.append(ArgSpec("i8", gpr()))
             elif norm in ("short", "unsigned short"):
-                if gi < len(GPR_ARGS):
-                    specs.append(ArgSpec("i16", GPR_ARGS[gi]))
-                    gi += 1
+                specs.append(ArgSpec("i16", gpr()))
             elif norm in ("long", "unsigned long", "long long", "unsigned long long"):
-                if gi < len(GPR_ARGS):
-                    specs.append(ArgSpec("i64", GPR_ARGS[gi]))
-                    gi += 1
+                specs.append(ArgSpec("i64", gpr()))
             elif norm in ("int", "unsigned int") or norm.startswith("_D3D") or "::" not in norm:
                 # Plain ints, enums, small 32-bit values
-                if gi < len(GPR_ARGS):
-                    specs.append(ArgSpec("i32", GPR_ARGS[gi]))
-                    gi += 1
+                specs.append(ArgSpec("i32", gpr()))
             else:
-                # Unknown by-value struct (e.g. rglVec2, rglVec3): could pass in XMM or GPR
-                # Conservatively include next GPR if available
-                if gi < len(GPR_ARGS):
-                    specs.append(ArgSpec("i64", GPR_ARGS[gi]))
-                    gi += 1
+                # Unknown by-value struct: conservatively assume the next GPR
+                specs.append(ArgSpec("i64", gpr()))
     return specs
 
 
-def infer_return_kind(symbol: str, target_code: bytes, ours_code: bytes) -> tuple[str, bool]:
+def infer_return_kind(
+    symbol: str, target_code: bytes, ours_code: bytes, ghidra_rtype: str | None = None
+) -> tuple[str, bool]:
     """Infer (return_kind, ours_writes_i8) from code + symbol.
 
     In x86-64 SysV ABI, writing `eax` zero-extends into `rax` and is valid for
@@ -452,30 +520,87 @@ def infer_return_kind(symbol: str, target_code: bytes, ours_code: bytes) -> tupl
     def _scan(code: bytes) -> set[str]:
         kinds: set[str] = set()
         insns = list(CS.disasm_lite(code, 0))
+        at_idx = {a: k for k, (a, _n, _m, _o) in enumerate(insns)}
+        # Jump sources per target index, so the backward walk can enter a shared epilogue from each branch
+        jumps_to: dict[int, list[int]] = {}
+        for k, (_a, _n, m, o) in enumerate(insns):
+            if m.startswith("j"):
+                try:
+                    t = int(o, 16)
+                except ValueError:
+                    continue
+                if t in at_idx:
+                    jumps_to.setdefault(at_idx[t], []).append(k)
+
+        # Stack-protector epilogue (`mov r,[rsp+x]; xor r,fs:[0x28]; jne fail`) writes a scratch register
+        # that is not a return value: treat those instructions as no-ops.
+        canary: set[int] = set()
+        for k, (_a, _n, m, o) in enumerate(insns):
+            if m in ("xor", "sub", "cmp") and "fs:" in o and "0x28" in o:
+                canary.add(k)
+                r = o.split(",", 1)[0].strip()
+                for k2 in range(k - 1, max(-1, k - 4), -1):
+                    m2, o2 = insns[k2][2], insns[k2][3]
+                    if m2 == "mov" and o2.split(",", 1)[0].strip() == r:
+                        canary.add(k2)
+                        break
+
+        def _preds(j: int) -> list[int]:
+            out = list(jumps_to.get(j, ()))
+            if j > 0 and insns[j - 1][2] not in ("jmp", "ret", "ud2"):
+                out.append(j - 1)
+            return out
+
         for i, (_a, _n, mnem, _ops) in enumerate(insns):
             if mnem != "ret":
                 continue
-            # Walk back from ret; track whether rax/xmm0 was read after its last write (scratch!)
-            rax_read = False
-            xmm0_read = False
-            for j in range(i - 1, max(-1, i - 16), -1):
+            # Walk back over every path into this ret (bounded); each path ends at the first write of
+            # rax/xmm0 that is not read later. Conditional branches (canary check, early-outs) are crossed.
+            # `found`: this path's rax/xmm0 return write is known; keep walking only to see whether xmm1
+            # (second SSE eightbyte, e.g. rglVec3.z) is written earlier and still live at the ret.
+            stack: list[tuple[int, bool, bool, bool, bool, int]] = [
+                (p, False, False, False, False, 0) for p in _preds(i)
+            ]
+            seen: set[tuple[int, bool, bool, bool, bool]] = set()
+            while stack:
+                j, rax_read, xmm0_read, xmm1_read, found, depth = stack.pop()
+                if depth > 48 or (j, rax_read, xmm0_read, xmm1_read, found) in seen:
+                    continue
+                seen.add((j, rax_read, xmm0_read, xmm1_read, found))
                 _, _, m, o = insns[j]
-                if m.startswith(("call", "j", "ret")):
-                    break
+                if m.startswith(("call", "ret")):
+                    continue
+                if m.startswith("j") or j in canary or m == "nop":
+                    stack.extend((p, rax_read, xmm0_read, xmm1_read, found, depth + 1) for p in _preds(j))
+                    continue
                 parts = [p.strip() for p in o.split(",")] if o else []
                 dst = parts[0] if parts else ""
                 srcs = parts[1:] if len(parts) > 1 else []
                 # Memory operand in dst (e.g. `mov [rax+8], edx`) READS the base register!
                 dst_is_mem = "[" in dst
                 read_text = " ".join(srcs) + (" " + dst if dst_is_mem else "")
+                done = False
+                if found:
+                    if xmm1_read:
+                        continue
+                    if not dst_is_mem and dst == "xmm1" and m not in ("ucomiss", "comiss", "ucomisd", "comisd"):
+                        kinds.add("xmm1")
+                        continue
+                    if re.search(r"\bxmm1\b", read_text):
+                        continue
+                    stack.extend((p, rax_read, xmm0_read, xmm1_read, True, depth + 1) for p in _preds(j))
+                    continue
                 if not dst_is_mem:
+                    if not xmm1_read and dst == "xmm1" and m not in ("ucomiss", "comiss", "ucomisd", "comisd"):
+                        # xmm1 written and live out: second SSE eightbyte of a returned vector
+                        kinds.add("xmm1")
                     if not xmm0_read and dst == "xmm0":
                         if m.startswith(
                             ("movsd", "addsd", "subsd", "mulsd", "divsd", "sqrtsd", "cvtsi2sd", "cvtss2sd")
                         ):
                             kinds.add("f64")
-                            break
-                        if m.startswith(
+                            done = True
+                        elif m.startswith(
                             (
                                 "movss",
                                 "addss",
@@ -491,22 +616,29 @@ def infer_return_kind(symbol: str, target_code: bytes, ours_code: bytes) -> tupl
                                 "movups",
                                 "movd",
                                 "movq",
+                                "movlps",
+                                "unpcklps",
+                                "shufps",
+                                "insertps",
                             )
                         ):
                             kinds.add("f32")
-                            break
-                    if not rax_read and m not in ("cmp", "test"):
+                            if m in ("movq", "movlps", "unpcklps", "movaps", "movups", "shufps", "insertps"):
+                                kinds.add("xmm0_64")
+                            done = True
+                    if not done and not rax_read and m not in ("cmp", "test"):
                         if dst == "al":
                             kinds.add("i8")
-                            break
-                        if dst == "ax":
+                            done = True
+                        elif dst == "ax":
                             kinds.add("i16")
-                            break
-                        if dst == "eax":
+                            done = True
+                        elif dst == "eax":
+                            done = True
                             # Detect GCC bool idiom: `setcc <r8>; ...; mov eax, <r32>; ret`
+                            is_bool = False
                             if m == "mov" and srcs and srcs[0] in r32_to_r8:
                                 r8 = r32_to_r8[srcs[0]]
-                                is_bool = False
                                 for k in range(j - 1, max(-1, j - 10), -1):
                                     _, _, km, ko = insns[k]
                                     if km.startswith("set") and ko.strip() == r8:
@@ -514,23 +646,29 @@ def infer_return_kind(symbol: str, target_code: bytes, ours_code: bytes) -> tupl
                                         break
                                     if km.startswith(("j", "ret")):
                                         break
-                                if is_bool:
-                                    kinds.add("i8")
-                                    break
-                            kinds.add("i32")
-                            break
-                        if dst == "rax":
+                            kinds.add("i8" if is_bool else "i32")
+                        elif dst == "rax":
                             kinds.add("i64")
-                            break
+                            done = True
+                if done:
+                    if not xmm1_read and dst == "xmm0":
+                        stack.extend((p, rax_read, xmm0_read, xmm1_read, True, depth + 1) for p in _preds(j))
+                    continue
                 if any(re.search(rf"\b{r}\b", read_text) for r in rax_names):
                     rax_read = True
                 if "xmm0" in read_text:
                     xmm0_read = True
+                if "xmm1" in read_text and not re.search(r"xmm1\d", read_text):
+                    xmm1_read = True
+                stack.extend((p, rax_read, xmm0_read, xmm1_read, False, depth + 1) for p in _preds(j))
         return kinds
 
     tk = _scan(target_code)
     ok = _scan(ours_code)
     ours_i8 = "i8" in ok
+    g = _ghidra_kind(ghidra_rtype)
+    if g == "void":
+        return "void", ours_i8
     # If target itself writes only `al`/`ax` on any return path, the ABI return width is strictly i8/i16.
     if "i8" in tk:
         return "i8", ours_i8
@@ -541,8 +679,52 @@ def infer_return_kind(symbol: str, target_code: bytes, ours_code: bytes) -> tupl
     pool = (tk & ok) or tk or ok
     for k in ("f64", "f32", "i64", "i32", "i16", "i8"):
         if k in pool:
+            if k in ("f32", "f64") and (("xmm1" in tk and g not in ("f32", "f64")) or g == "pair"):
+                return "xmm01", ours_i8  # vector returned in xmm0:xmm1 (e.g. rglVec3)
+            if k == "f32" and ("xmm0_64" in tk or g == "i64"):
+                return "f64", ours_i8  # 8-byte SSE return (e.g. rglVec2): compare both lanes
+            if k in ("i32", "i64") and g == "pair":
+                return "raxrdx", ours_i8
             return k, ours_i8
+    # No return path found by the scan (tail calls, unusual epilogues): trust Ghidra's declared type
+    if g == "pair":
+        return "raxrdx", ours_i8
+    if g is not None and g != "void":
+        return g, ours_i8
     return "void", ours_i8
+
+
+def _ghidra_kind(rtype: str | None) -> str | None:
+    """Map a Ghidra-declared return type to a return kind ("pair" = 16 bytes in two registers)."""
+    if not rtype:
+        return None
+    t = rtype.strip()
+    if t == "void":
+        return "void"
+    if "[16]" in t:
+        return "pair"
+    if t.endswith("*"):
+        return "i64"
+    return {
+        "bool": "i8",
+        "char": "i8",
+        "byte": "i8",
+        "uchar": "i8",
+        "undefined1": "i8",
+        "short": "i16",
+        "ushort": "i16",
+        "undefined2": "i16",
+        "int": "i32",
+        "uint": "i32",
+        "undefined4": "i32",
+        "long": "i64",
+        "ulong": "i64",
+        "longlong": "i64",
+        "ulonglong": "i64",
+        "undefined8": "i64",
+        "float": "f32",
+        "double": "f64",
+    }.get(t)
 
 
 # ----------------------------------------------------------- symbol database
@@ -555,6 +737,9 @@ class SymIndex:
         self.demangled_by_sym: dict[str, str] = {}
         self.plt_addrs: set[int] = set()
         self._arg_cache: dict[int, list[ArgSpec] | None] = {}
+        self._ghidra_dir = data_dir / "ghidra" / "export" if data_dir is not None else None
+        self._ghidra_files: dict[int, str] | None = None
+        self._rtype_cache: dict[int, str | None] = {}
 
         plt = tgt.img.sections.get(".plt")
         if plt is not None:
@@ -576,6 +761,61 @@ class SymIndex:
 
     def is_plt(self, addr: int) -> bool:
         return self._plt_lo <= addr < self._plt_hi
+
+    def is_variadic(self, addr: int) -> bool:
+        dem = self.demangled_by_addr.get(addr)
+        if dem and re.search(r"\.\.\.\)\s*(?:const)?\s*$", dem):
+            return True
+        name = self.tgt.name_at(addr) or ""
+        return name.split("@", 1)[0] in PRINTF_LIKE
+
+    def ghidra_return_type(self, addr: int) -> str | None:
+        """Return type from the Ghidra export's prototype line (None when unknown)."""
+        if addr in self._rtype_cache:
+            return self._rtype_cache[addr]
+        rtype: str | None = None
+        if self._ghidra_dir is not None:
+            if self._ghidra_files is None:
+                self._ghidra_files = {}
+                idx = self._ghidra_dir / "index.tsv"
+                if idx.is_file():
+                    for line in idx.read_text(errors="replace").splitlines()[1:]:
+                        cols = line.split("\t")
+                        if len(cols) >= 4:
+                            try:
+                                self._ghidra_files[int(cols[0], 16)] = cols[3]
+                            except ValueError:
+                                pass
+            rel = self._ghidra_files.get(addr)
+            path = self._ghidra_dir / rel if rel else None
+            if path is not None and path.is_file():
+                lines = path.read_text(errors="replace").splitlines()
+                for k, line in enumerate(lines):
+                    if (
+                        line.startswith("/* ")
+                        and line.rstrip().endswith("*/")
+                        and not line.startswith(("/* WARNING", "/* decompile"))
+                    ):
+                        # The prototype may wrap: `undefined8 __thiscall` / `Agent::f(Agent *this, ...)`
+                        proto = ""
+                        for x in lines[k + 1 : k + 6]:
+                            if x.startswith("/* ") or x.strip() == "{":
+                                break
+                            proto += " " + x.strip()
+                            if "(" in x:
+                                break
+                        pre = proto.split("(", 1)[0]
+                        if "<" not in pre:
+                            toks = [
+                                t
+                                for t in pre.split()
+                                if t not in ("__thiscall", "__cdecl", "__stdcall", "__fastcall", "static")
+                            ]
+                            if len(toks) >= 2:
+                                rtype = " ".join(toks[:-1])
+                        break
+        self._rtype_cache[addr] = rtype
+        return rtype
 
     def arg_specs(self, addr: int) -> list[ArgSpec] | None:
         if addr not in self._arg_cache:
@@ -947,6 +1187,59 @@ class RunTrace:
     reads: list[tuple[int, int]]  # (addr, size) non-stack reads recorded when trace_reads=True
 
 
+_BOOL_CALLEE_CACHE: dict[int, bool] = {}
+
+
+def _callee_returns_bool(tgt: Any, addr: int) -> bool:
+    """True when every `ret` of the target callee at `addr` returns a setcc/0/1 byte (a `bool`), so its stub
+    must return 0/1: a caller may pass the byte through unchanged (`mov [x],al ... movzx eax,[x]`) where a
+    rewrite normalises it, and a random non-0/1 "bool" would report a false DIFF."""
+    hit = _BOOL_CALLEE_CACHE.get(addr)
+    if hit is not None:
+        return hit
+    res = False
+    size = tgt.size_at(addr) if hasattr(tgt, "size_at") else None
+    if size and 0 < size <= 0x4000:
+        insns = list(CS.disasm_lite(tgt.img.read(addr, size), 0))
+        rets = [k for k, ins in enumerate(insns) if ins[2] in ("ret", "repz ret")]
+        res = bool(rets)
+        for k in rets:
+            ok = False
+            for j in range(k - 1, max(-1, k - 6), -1):
+                m, o = insns[j][2], insns[j][3]
+                dst = o.split(",", 1)[0].strip()
+                if m.startswith("set") and dst == "al":
+                    ok = True
+                    break
+                if m in ("xor", "sub") and o in ("eax, eax", "al, al"):
+                    ok = True
+                    break
+                if m == "mov" and dst in ("eax", "al") and o.split(",", 1)[1].strip() in ("0", "1", "0x0", "0x1"):
+                    ok = True
+                    break
+                if m.startswith(("j", "call")) or (dst in ("rax", "eax", "ax", "al") and m not in ("or", "and", "movzx")):
+                    break
+            if not ok:
+                res = False
+                break
+    _BOOL_CALLEE_CACHE[addr] = res
+    return res
+
+
+def _trap_pages(tgt: Any, p_lo: int, p_hi: int) -> bytearray:
+    """Target pages [p_lo, p_hi) as 0xCC traps, keeping non-executable allocated sections (e.g. .rodata
+    sharing a 4KB page with .text) so jump/lookup tables on those pages read their real bytes."""
+    raw = bytearray(b"\xcc" * (p_hi - p_lo))
+    for sec in tgt.img.sections.values():
+        if not (sec["sh_flags"] & 0x2) or (sec["sh_flags"] & 0x4):
+            continue
+        s_lo = max(p_lo, sec["sh_addr"])
+        s_hi = min(p_hi, sec["sh_addr"] + sec["sh_size"])
+        if s_lo < s_hi:
+            raw[s_lo - p_lo : s_hi - p_lo] = tgt.img.read(s_lo, s_hi - s_lo)
+    return raw
+
+
 class Sandbox:
     """Reusable Unicorn x86_64 sandbox for one function (target or ours)."""
 
@@ -998,16 +1291,7 @@ class Sandbox:
         else:
             p_lo = code_lo & PAGE_MASK
             p_hi = (code_hi + PAGE - 1) & PAGE_MASK
-            raw = bytearray(b"\xcc" * (p_hi - p_lo))
-            # Preserve non-executable allocated sections (e.g. .rodata sharing a 4KB boundary page
-            # with .text) while keeping all executable bytes outside [code_lo, code_hi) as 0xCC traps.
-            for sec in tgt.img.sections.values():
-                if not (sec["sh_flags"] & 0x2) or (sec["sh_flags"] & 0x4):
-                    continue
-                s_lo = max(p_lo, sec["sh_addr"])
-                s_hi = min(p_hi, sec["sh_addr"] + sec["sh_size"])
-                if s_lo < s_hi:
-                    raw[s_lo - p_lo : s_hi - p_lo] = tgt.img.read(s_lo, s_hi - s_lo)
+            raw = _trap_pages(tgt, p_lo, p_hi)
             fn_bytes = tgt.img.read(code_lo, code_hi - code_lo)
             raw[code_lo - p_lo : code_hi - p_lo] = fn_bytes
             mu.mem_map(p_lo, p_hi - p_lo, UC_PROT_ALL)
@@ -1025,7 +1309,7 @@ class Sandbox:
             for p in range(h_lo, h_hi, PAGE):
                 if p not in self.fixed_pages:
                     mu.mem_map(p, PAGE, UC_PROT_ALL)
-                    mu.mem_write(p, b"\xcc" * PAGE)
+                    mu.mem_write(p, bytes(_trap_pages(tgt, p, p + PAGE)))
                     self.fixed_pages.add(p)
             mu.mem_write(h_addr, tgt.img.read(h_addr, h_sz))
             self.mapped_inline.add(h_addr)
@@ -1101,11 +1385,34 @@ class Sandbox:
         "cx": 3,
         "cl": 3,
         "ch": 3,
-        "xmm0": 4,
+        "r8": 4,
+        "r8d": 4,
+        "r8w": 4,
+        "r8b": 4,
+        "r9": 5,
+        "r9d": 5,
+        "r9w": 5,
+        "r9b": 5,
+        "xmm0": 6,
+        "xmm1": 7,
+        "xmm2": 8,
+        "xmm3": 9,
     }
+    _UNK_ARG_REGS: ClassVar[tuple[int, ...]] = (
+        UC_X86_REG_RDI,
+        UC_X86_REG_RSI,
+        UC_X86_REG_RDX,
+        UC_X86_REG_RCX,
+        UC_X86_REG_R8,
+        UC_X86_REG_R9,
+        UC_X86_REG_XMM0,
+        UC_X86_REG_XMM1,
+        UC_X86_REG_XMM2,
+        UC_X86_REG_XMM3,
+    )
 
     def _callsite_written_args(self, ret_pc: int) -> frozenset[int]:
-        """Return subset of arg slots {0:rdi, 1:rsi, 2:rdx, 3:rcx, 4:xmm0} written just before ret_pc."""
+        """Arg slots (indices into _UNK_ARG_REGS) written just before the call returning to ret_pc."""
         cached = self._callsite_regs_cache.get(ret_pc)
         if cached is not None:
             return cached
@@ -1148,10 +1455,35 @@ class Sandbox:
         s = self.tgt.img.section_of(addr)
         return s is not None and not (s["sh_flags"] & 0x1) and s.name in (".rodata", ".data.rel.ro")
 
+    def _peek(self, addr: int, n: int) -> bytes:
+        """Read memory as the code would see it, synthesizing pages that are not mapped yet."""
+        out = bytearray()
+        while n > 0:
+            page = addr & PAGE_MASK
+            k = min(n, page + PAGE - addr)
+            try:
+                out += bytes(self.mu.mem_read(addr, k))
+            except UcError:
+                if addr < 0x10000 or addr >= 0x0000_8000_0000_0000 or page in self.fixed_pages:
+                    return bytes(out)
+                out += self._fill_page(page)[addr - page : addr - page + k]
+            addr += k
+            n -= k
+        return bytes(out)
+
     def _read_norm_ptr(self, ptr: int, spec: ArgSpec) -> object:
         """Normalize pointer arguments for call-trace comparison (stack/rodata by content, heap by addr+val)."""
         if ptr < 0x10000 or ptr >= 0x0000_8000_0000_0000:
             return ptr
+        if spec.obj:
+            # Known const object (vector/matrix): compare its meaningful bytes, wherever it lives
+            sec = self.tgt.img.section_of(ptr)
+            if sec is not None and not (sec["sh_flags"] & 0x1):
+                content = b"".join(self.tgt.img.read(ptr + o, n) for o, n in spec.obj)
+            else:
+                content = b"".join(self._peek(ptr + o, n) for o, n in spec.obj)
+            loc = "stack" if STACK_BASE <= ptr < STACK_TOP else ("rodata" if self._is_rodata(ptr) else ptr)
+            return (loc, content)
         if STACK_BASE <= ptr < STACK_TOP:
             n = spec.is_ref_scalar or (32 if spec.is_cstr else 8)
             try:
@@ -1182,6 +1514,70 @@ class Sandbox:
                 return ptr
         return ptr
 
+    def _read_arg(self, reg: int, rsp: int) -> int:
+        """Raw argument value at a call trap (rsp points at the pushed return address)."""
+        if is_stack_slot(reg):
+            try:
+                return struct.unpack("<Q", self.mu.mem_read(rsp + 8 + 8 * (-1 - reg), 8))[0]
+            except UcError:
+                return 0
+        return self.mu.reg_read(reg)
+
+    def _read_cstr(self, ptr: int, n: int = 256) -> bytes | None:
+        sec = self.tgt.img.section_of(ptr)
+        if sec is not None and not (sec["sh_flags"] & 0x1):
+            b = self.tgt.img.read(ptr, n)
+        else:
+            b = self._peek(ptr, n)
+        return b.split(b"\x00", 1)[0]
+
+    def _varargs(self, callee: int, specs: list[ArgSpec], rsp: int) -> tuple:
+        """Capture printf/scanf-style variadic arguments as directed by the format string."""
+        fmt_spec = next((sp for sp in reversed(specs) if sp.is_cstr), None)
+        if fmt_spec is None:
+            return ()
+        fmt = self._read_cstr(self._read_arg(fmt_spec.reg, rsp))
+        if fmt is None:
+            return ()
+        gi = sum(1 for sp in specs if sp.reg in GPR_ARGS)
+        xi = sum(1 for sp in specs if sp.reg in XMM_ARGS)
+        si = sum(1 for sp in specs if is_stack_slot(sp.reg))
+        scanf = "scanf" in (self.tgt.name_at(callee) or "")
+
+        def nxt(sse: bool) -> int:
+            nonlocal gi, xi, si
+            if sse and xi < len(XMM_ARGS):
+                xi += 1
+                return XMM_ARGS[xi - 1]
+            if not sse and gi < len(GPR_ARGS):
+                gi += 1
+                return GPR_ARGS[gi - 1]
+            si += 1
+            return stack_slot(si - 1)
+
+        out: list[object] = []
+        for m in _FMT_RE.finditer(fmt):
+            flags, width, prec, length, conv = m.groups()
+            if conv == b"%":
+                continue
+            for wp in (width, prec):
+                if wp == b"*":
+                    out.append(self._read_arg(nxt(False), rsp) & 0xFFFFFFFF)
+            if scanf or conv in (b"n", b"p"):
+                raw = self._read_arg(nxt(False), rsp)
+                out.append(self._read_norm_ptr(raw, ArgSpec("ptr", 0)))
+            elif conv == b"s":
+                raw = self._read_arg(nxt(False), rsp)
+                out.append(("str", self._read_cstr(raw, 512)) if raw >= 0x10000 else raw)
+            elif conv in b"fFeEgGaA":
+                out.append(self._read_arg(nxt(True), rsp) & 0xFFFFFFFFFFFFFFFF)
+            else:
+                v = self._read_arg(nxt(False), rsp)
+                out.append(v & (0xFFFFFFFFFFFFFFFF if length in (b"l", b"ll", b"z", b"j", b"t", b"q") else 0xFFFFFFFF))
+            if len(out) > 32:
+                break
+        return tuple(out)
+
     def _handle_call_trap(self, callee: int) -> bool:
         if callee == RET_ADDR:
             self._stop = "ret"
@@ -1204,21 +1600,23 @@ class Sandbox:
             expr_raw = self.mu.reg_read(UC_X86_REG_RDI)
             args_t: tuple = (self._read_norm_ptr(expr_raw, ArgSpec("ptr", UC_X86_REG_RDI, is_cstr=True)),)
         elif specs is None:
-            # Unknown / virtual call: capture normalized (rdi, rsi, rdx, rcx, xmm0) + call-site written mask
-            # so dead scratch registers (e.g. unused rdx/xmm0 on a 1-arg virtual method) aren't compared!
+            # Unknown / virtual call: capture normalized integer + SSE arg registers with the call-site
+            # written mask so dead scratch registers (e.g. unused rdx/xmm0 on a 1-arg virtual method)
+            # aren't compared.
             norm_vals: list[object] = []
-            for reg in (UC_X86_REG_RDI, UC_X86_REG_RSI, UC_X86_REG_RDX, UC_X86_REG_RCX):
+            for reg in self._UNK_ARG_REGS:
                 raw = self.mu.reg_read(reg)
-                if self._is_rodata(raw) or (STACK_BASE <= raw < STACK_TOP):
+                if reg in XMM_ARGS:
+                    norm_vals.append(raw & 0xFFFFFFFFFFFFFFFF)
+                elif self._is_rodata(raw) or (STACK_BASE <= raw < STACK_TOP):
                     norm_vals.append(self._read_norm_ptr(raw, ArgSpec("ptr", reg, is_cstr=True)))
                 else:
                     norm_vals.append(raw)
-            norm_vals.append(self.mu.reg_read(UC_X86_REG_XMM0) & 0xFFFFFFFFFFFFFFFF)
             args_t = ("__unk__", self._callsite_written_args(ret_pc), tuple(norm_vals))
         else:
             vals = []
             for sp in specs:
-                raw = self.mu.reg_read(sp.reg)
+                raw = self._read_arg(sp.reg, rsp)
                 if sp.kind == "ptr":
                     vals.append(self._read_norm_ptr(raw, sp))
                 elif sp.kind == "i8":
@@ -1233,6 +1631,8 @@ class Sandbox:
                     vals.append(raw & 0xFFFFFFFF)
                 elif sp.kind == "f64":
                     vals.append(raw & 0xFFFFFFFFFFFFFFFF)
+            if self.syms.is_variadic(callee):
+                vals.append(("varargs", self._varargs(callee, specs, rsp)))
             args_t = tuple(vals)
 
         call_idx = len(self._calls)
@@ -1246,20 +1646,27 @@ class Sandbox:
             return True
 
         # Deterministic return value from callee + call index + seed (or forced override)
+        h = hashlib.blake2b(
+            struct.pack("<QQQ", self._seed & 0xFFFFFFFFFFFFFFFF, callee, call_idx), digest_size=32
+        ).digest()
+        ret_i, ret_f_bits, ret_i2, ret_f2_bits = struct.unpack("<QQQQ", h)
+        is_bool = _callee_returns_bool(self.tgt, callee)
         if call_idx in self._call_ret_ov:
             ret_i = self._call_ret_ov[call_idx]
+            if is_bool:
+                ret_i = 1 if ret_i else 0
             ret_f_bits = ret_i
-        else:
-            h = hashlib.blake2b(
-                struct.pack("<QQQ", self._seed & 0xFFFFFFFFFFFFFFFF, callee, call_idx), digest_size=16
-            ).digest()
-            ret_i, ret_f_bits = struct.unpack("<QQ", h)
-            if self._mode == "zero":
-                ret_i = 0
-                ret_f_bits = 0
-            elif self._mode == "small":
-                ret_i = ret_i & 0x3
-                ret_f_bits = struct.unpack("<I", struct.pack("<f", float(ret_i)))[0]
+        elif is_bool and self._mode != "zero":
+            ret_i &= 1
+        if call_idx in self._call_ret_ov:
+            pass
+        elif self._mode == "zero":
+            ret_i = ret_f_bits = ret_i2 = ret_f2_bits = 0
+        elif self._mode == "small":
+            ret_i = ret_i & 0x3
+            ret_f_bits = struct.unpack("<I", struct.pack("<f", float(ret_i)))[0]
+            ret_i2 = ret_i2 & 0x3
+            ret_f2_bits = struct.unpack("<I", struct.pack("<f", float(ret_i2)))[0]
 
         self.mu.reg_write(UC_X86_REG_RAX, ret_i)
         self.mu.reg_write(UC_X86_REG_XMM0, ret_f_bits)
@@ -1272,6 +1679,10 @@ class Sandbox:
                 self.mu.reg_write(r, p64)
             for r in CALLER_SAVED_XMMS:
                 self.mu.reg_write(r, p128)
+        # Second return eightbytes (rdx / xmm1: 16-byte structs, rglVec3) are deterministic too, so a
+        # caller consuming them is compared rather than reading leftover scratch.
+        self.mu.reg_write(UC_X86_REG_RDX, ret_i2)
+        self.mu.reg_write(UC_X86_REG_XMM1, ret_f2_bits)
 
         self.mu.reg_write(UC_X86_REG_RSP, rsp + 8)
         if ret_pc == RET_ADDR:
@@ -1310,13 +1721,19 @@ class Sandbox:
         if VTABLE_BASE <= page_addr < VSLOT_BASE:
             return _vtable_page((page_addr - VTABLE_BASE) // PAGE)
         # Target binary sections (.rodata / .data.rel.ro / .data / .bss)
-        sec = self.tgt.img.section_of(page_addr)
-        if sec is not None and (
-            not (sec["sh_flags"] & 0x1) or sec.name == ".data.rel.ro" or self._use_real_data
-        ):
+        # A page can span several sections (.text tail + .rodata head): copy every qualifying one.
+        img_secs = [
+            (lo, hi, sec)
+            for lo, hi, sec in self.tgt.img._ranges
+            if lo < page_addr + PAGE and hi > page_addr
+            and (not (sec["sh_flags"] & 0x1) or sec.name == ".data.rel.ro" or self._use_real_data)
+        ]
+        if img_secs:
             data = bytearray(PAGE)
-            chunk = self.tgt.img.read(page_addr, PAGE)
-            data[: len(chunk)] = chunk
+            for lo, hi, _sec in img_secs:
+                a = max(lo, page_addr)
+                chunk = self.tgt.img.read(a, min(hi, page_addr + PAGE) - a)
+                data[a - page_addr : a - page_addr + len(chunk)] = chunk
         else:
             data = bytearray(_page_bytes(self._seed, page_addr, self._mode, self._int_pool, self._float_pool))
             # Place synthetic vtable pointer at offset 0 of arg/synth object bases (skip on "zero" mode
@@ -1418,8 +1835,12 @@ class Sandbox:
         # Reset stack top (only top 2 pages need initialization)
         stack_fill = bytes([uninit_poison & 0xFF]) if uninit_poison is not None else b"\x00"
         mu.mem_write(STACK_TOP - 2 * PAGE, stack_fill * (2 * PAGE))
-        rsp = STACK_TOP - 8
+        rsp = STACK_TOP - 8 - 8 * STACK_ARG_SLOTS
         mu.mem_write(rsp, struct.pack("<Q", RET_ADDR))
+        # Stack-passed arguments (7th+ integer / 9th+ SSE) live just above the return address
+        for r, v in regs.items():
+            if is_stack_slot(r) and -1 - r < STACK_ARG_SLOTS:
+                mu.mem_write(rsp + 8 + 8 * (-1 - r), struct.pack("<Q", v & 0xFFFFFFFFFFFFFFFF))
         mu.reg_write(UC_X86_REG_RSP, rsp)
         mu.reg_write(UC_X86_REG_FS_BASE, FS_BASE)
 
@@ -1498,6 +1919,14 @@ class Sandbox:
             ret_val = mu.reg_read(UC_X86_REG_XMM0) & 0xFFFFFFFF
         elif ret_kind == "f64":
             ret_val = mu.reg_read(UC_X86_REG_XMM0) & 0xFFFFFFFFFFFFFFFF
+        elif ret_kind == "xmm01":
+            ret_val = (mu.reg_read(UC_X86_REG_XMM0) & 0xFFFFFFFFFFFFFFFF) | (
+                (mu.reg_read(UC_X86_REG_XMM1) & 0xFFFFFFFF) << 64
+            )
+        elif ret_kind == "raxrdx":
+            ret_val = (mu.reg_read(UC_X86_REG_RAX) & 0xFFFFFFFFFFFFFFFF) | (
+                (mu.reg_read(UC_X86_REG_RDX) & 0xFFFFFFFFFFFFFFFF) << 64
+            )
         else:
             ret_val = mu.reg_read(UC_X86_REG_RAX) & 0xFFFFFFFFFFFFFFFF
 
@@ -1857,7 +2286,9 @@ def _check_equiv_once(
     t_inline = _inlineable(t_callees - o_callees)
     o_inline = _inlineable(o_callees - t_callees)
 
-    inferred_rk, ours_writes_i8 = infer_return_kind(fn.name, target_code, loaded.all_code)
+    inferred_rk, ours_writes_i8 = infer_return_kind(
+        fn.name, target_code, loaded.all_code, syms.ghidra_return_type(addr)
+    )
     rk = ret_kind or inferred_rk
     res.ret_kind = rk
     arg_specs = syms.arg_specs(addr)

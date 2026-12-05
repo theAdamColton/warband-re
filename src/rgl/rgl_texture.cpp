@@ -197,8 +197,8 @@ int rglTexture::init_Imp(int type, rglString const &name)
         int degr = rglResource_manager::get_texture_degradation_level(m_at_0xb0);
         is_ondemand_texture_calc();
         unsigned int flags = m_flags;
-        unsigned int lvl = (flags & 0x10000000) ? (unsigned int)degr : 7u;
-        unsigned int num = (flags & 3) ? lvl : 0u;
+        unsigned int lvl = (flags & 0x10000000) ? 7u : (unsigned int)degr;
+        unsigned int num = (flags & 3) ? 0u : lvl;
         unsigned int flags_hi = flags & 0xf000000;
         if (flags_hi == 0)
         {

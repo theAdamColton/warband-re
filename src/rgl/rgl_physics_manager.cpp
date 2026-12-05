@@ -439,7 +439,7 @@ void rglPhysicsManager::simulate_physics(float const &delta_time, bool const &b)
 // default-constructs a RagDollWorldData (only state/system are written, the
 // float at 0x00 and the int at 0x40 stay uninitialised, as in the target) and
 // push_back()s it onto m_ragdolls. Returns the index of the used slot.
-// WBRE_EQUIV _ZN17rglPhysicsManager16create_new_worldEv: identical slot-reuse/push_back logic (same state
+// WBRE_WIP _ZN17rglPhysicsManager16create_new_worldEv: fails gate --seed 0x3957c92fb9d301e0 (run #35): return (i32) differs: target=0x0 vs ours=0xffffffff; was EQUIV: identical slot-reuse/push_back logic (same state
 // sweep, same local RagDollWorldData with uninitialised 0x00/0x40 fields copied by push_back);
 // codegen differs -- GCC 5.4 walks with rcx/rdx and a 0x58 frame while the target uses r8/rbx with
 // a 0x50 frame, and rotates the loop differently.

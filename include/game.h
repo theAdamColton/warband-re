@@ -804,10 +804,10 @@ class Game
         }
 
         float ratio = (strength_c + strength_a) / strength_b;
-        if (ratio < 1.0f)
-            ratio = 1.0f - 1.0f / ratio;
-        else
+        if (ratio >= 1.0f)
             ratio = ratio - 1.0f;
+        else
+            ratio = 1.0f - 1.0f / ratio;
 
         float size = (strength_c + strength_a + strength_b) / 50.0f;
         float scale = size;
@@ -819,7 +819,7 @@ class Game
         float value = ratio * scale;
         float base = floorf(value);
         int result = (int)base;
-        if (value - base > 0.5f)
+        if (!(value - base <= 0.5f))
             result++;
 
         if ((unsigned)party_a < (unsigned)parties.end_id && game_party_is_valid(parties, party_a))

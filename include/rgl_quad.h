@@ -76,7 +76,7 @@ class rglQuad : public rglBody_part
         }
         refresh_min_max();
     }
-    // WBRE_EQUIV _ZN7rglQuad8box_min_Ev: identical min-reduction math; GCC picks non-fused
+    // WBRE_WIP _ZN7rglQuad8box_min_Ev: fails gate --seed 0x2d6a602102915e6c (run #1): return (xmm01) differs: target=0x7ffffffff00000001 vs ours=0x70000000100000001; was EQUIV: identical min-reduction math; GCC picks non-fused
     // load/minss/movaps instead of the target's fused minss-mem, plus a loop-alignment nop and
     // different return-packing register schedule.
     virtual rglVec3 box_min_()
@@ -103,7 +103,7 @@ class rglQuad : public rglBody_part
         result.z = mz;
         return result;
     }
-    // WBRE_EQUIV _ZN7rglQuad8box_max_Ev: identical max-reduction math; GCC picks non-fused
+    // WBRE_WIP _ZN7rglQuad8box_max_Ev: fails gate --seed 0x98fd41d0bbdeb95e (run #1): return (xmm01) differs: target=0x20000000100000010 vs ours=0x40000001000000028; was EQUIV: identical max-reduction math; GCC picks non-fused
     // load/maxss/movaps instead of the target's fused maxss-mem, plus a loop-alignment nop and
     // different return-packing register schedule.
     virtual rglVec3 box_max_()

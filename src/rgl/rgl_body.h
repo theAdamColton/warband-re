@@ -20,7 +20,7 @@ class rglPhysics_object
 class rglBody : public rglResource
 {
   public:
-    // WBRE_EQUIV _ZN7rglBody27create_entity_body_instanceEv: identical dispatch, per-type copies,
+    // WBRE_WIP _ZN7rglBody27create_entity_body_instanceEv: fails gate --seed 0x1374d192a3ffc823 (run #3): return (i64) differs: target=0xcafe0000 vs ours=0x0; was EQUIV: identical dispatch, per-type copies,
     // manifold->composite conversion (bm_face fields/indices), identity set_frame and entity-id
     // propagation; only callee-saved register assignment (this/body/source) and cold-block
     // ordering differ.

@@ -106,7 +106,7 @@ class rglTerrain_map
             info = c->field_c;
     }
 
-    // WBRE_EQUIV _ZN14rglTerrain_map25check_point_can_see_pointERK7rglVec3S2_: same segment clipping, normalized-direction DDA, per-cell height interpolation and early-out; only register allocation, spill ordering and branch layout differ (2199 vs 2212 bytes)
+    // WBRE_WIP _ZN14rglTerrain_map25check_point_can_see_pointERK7rglVec3S2_: fails gate --seed 0xce3d66aa1d045191 (run #8): return (i32) differs: target=0x0 vs ours=0x1; was EQUIV: same segment clipping, normalized-direction DDA, per-cell height interpolation and early-out; only register allocation, spill ordering and branch layout differ (2199 vs 2212 bytes)
     bool check_point_can_see_point(const rglVec3 &from, const rglVec3 &to)
     {
         float dy = to.y - from.y;

@@ -254,6 +254,21 @@ void patch_entry(const wbre_hook &h, unsigned int i)
         die("mprotect RX failed at", h.addr);
 }
 
+// Overwrite our copy of an unhooked function with `jmp *[rip]; .quad original`.
+void patch_forward(const wbre_forward &f)
+{
+    unsigned char code[14] = {0xff, 0x25, 0, 0, 0, 0};
+    memcpy(code + 6, &f.addr, 8);
+    unsigned long at = reinterpret_cast<unsigned long>(f.fn);
+    unsigned long lo = at & ~(PAGE - 1);
+    unsigned long hi = (at + sizeof code + PAGE - 1) & ~(PAGE - 1);
+    if (mprotect(reinterpret_cast<void *>(lo), hi - lo, PROT_READ | PROT_WRITE | PROT_EXEC) != 0)
+        die("mprotect RWX failed for forward at", at);
+    memcpy(reinterpret_cast<void *>(at), code, sizeof code);
+    if (mprotect(reinterpret_cast<void *>(lo), hi - lo, PROT_READ | PROT_EXEC) != 0)
+        die("mprotect RX failed for forward at", at);
+}
+
 // -------------------------------------------------------------- reporting
 void dump_hits()
 {
@@ -484,6 +499,9 @@ __attribute__((constructor)) void wbre_init()
     for (unsigned int i = 0; i < wbre_hook_count; i++)
         if (g_patched[i])
             patch_entry(wbre_hooks[i], i);
+    if (!getenv("WBRE_NOFORWARD"))
+        for (unsigned int i = 0; i < wbre_forward_count; i++)
+            patch_forward(wbre_forwards[i]);
 
     void *warm[2];
     backtrace(warm, 2); // loads libgcc_s now, not inside the signal handler

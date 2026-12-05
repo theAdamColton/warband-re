@@ -13,6 +13,8 @@ rglPhysicsManager::rglPhysicsManager()
     init();
 }
 
+rglPhysicsManager::~rglPhysicsManager() {}
+
 void rglPhysicsManager::create_tree_collision()
 {
     m_vec60.clear();

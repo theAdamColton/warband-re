@@ -95,6 +95,7 @@ class rglPhysicsManager
 {
   public:
     rglPhysicsManager();
+    ~rglPhysicsManager();
 
     std::vector<rglPhysicsRagdoll> m_ragdolls; // 0x00
     int f_18;                                  // 0x18

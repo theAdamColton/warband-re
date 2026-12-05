@@ -11,6 +11,11 @@
 #include "rgl_io.h"
 #include "rgl_resource_manager.h"
 
+// The target's TLS thread-memory pointer is an anonymous .tbss slot (its
+// offset lives in a GOT entry); define it here so the match build resolves
+// the TLS access locally.
+__thread struct hk_thread_memory *hk_thread_memory = 0;
+
 typedef float rgl_vec4f __attribute__((vector_size(16)));
 typedef int rgl_ivec4 __attribute__((vector_size(16)));
 
@@ -169,7 +174,7 @@ void rglPhysicsManager::create_tree_collision_end() {}
 // WBRE_EQUIV _ZN17rglPhysicsManager18check_world_frozenEi: register allocation and loop structure differ (target uses counter+reload pattern, ours uses pointer-chasing optimization)
 bool rglPhysicsManager::check_world_frozen(int index)
 {
-    void *ragdoll = (char *)m_ragdolls.data() + index * sizeof(rglPhysicsRagdoll);
+    void *ragdoll = (char *)m_ragdolls.data() + index * sizeof(RagDollWorldData);
     void *system = *(void **)((char *)ragdoll + 8);
     *(int *)((char *)ragdoll + 4) = 2;
     int count = *(int *)((char *)system + 0x18);
@@ -181,14 +186,14 @@ bool rglPhysicsManager::check_world_frozen(int index)
         hkpEntity **entities = *(hkpEntity ***)((char *)system + 0x10);
         if (entities[i]->isActive())
         {
-            *(int *)((char *)m_ragdolls.data() + index * sizeof(rglPhysicsRagdoll) + 4) = 1;
+            *(int *)((char *)m_ragdolls.data() + index * sizeof(RagDollWorldData) + 4) = 1;
             return false;
         }
         i++;
         if (i >= count)
             break;
     }
-    return *(int *)((char *)m_ragdolls.data() + index * sizeof(rglPhysicsRagdoll) + 4) == 2;
+    return *(int *)((char *)m_ragdolls.data() + index * sizeof(RagDollWorldData) + 4) == 2;
 }
 
 // Sum of the squares of the x/y/z components of a 3-float vector (the 4th
@@ -205,7 +210,7 @@ static float squared_speed(const float *v)
 // WBRE_WIP _ZN17rglPhysicsManager13check_ragdollEi: only codegen differs (bodies in rsi vs target rdi, projector block placed inline vs target cold block after the epilogue; 260 vs 262 bytes from jump encodings) [demoted seed=0x39589d33bfa27b5: run #40 (ptr): stop mismatch: target=pages vs ours=steps]
 void rglPhysicsManager::check_ragdoll(int index)
 {
-    char *ragdoll = (char *)m_ragdolls.data() + (long)index * sizeof(rglPhysicsRagdoll);
+    char *ragdoll = (char *)m_ragdolls.data() + (long)index * sizeof(RagDollWorldData);
     char *system = *(char **)(ragdoll + 8);
     if (!system)
         return;
@@ -432,6 +437,83 @@ void rglPhysicsManager::simulate_physics(float const &delta_time, bool const &b)
             rgl_hk_monitor_stream->reset();
         } while (rgl_rm.m_physics_accum > step);
     }
+}
+
+// Reuses a free ragdoll slot (state 0 -> 1) when one exists; otherwise it
+// default-constructs a RagDollWorldData (only state/system are written, the
+// float at 0x00 and the int at 0x40 stay uninitialised, as in the target) and
+// push_back()s it onto m_ragdolls. Returns the index of the used slot.
+// WBRE_EQUIV _ZN17rglPhysicsManager16create_new_worldEv: identical slot-reuse/push_back logic (same state
+// sweep, same local RagDollWorldData with uninitialised 0x00/0x40 fields copied by push_back);
+// codegen differs -- GCC 5.4 walks with rcx/rdx and a 0x58 frame while the target uses r8/rbx with
+// a 0x50 frame, and rotates the loop differently.
+int rglPhysicsManager::create_new_world()
+{
+    for (size_t i = 0; i < m_ragdolls.size(); i++)
+    {
+        if (m_ragdolls[i].state == 0)
+        {
+            m_ragdolls[i].state = 1;
+            f_18 += 1;
+            return (int)i;
+        }
+    }
+    RagDollWorldData data;
+    data.state = 1;
+    data.system = 0;
+    m_ragdolls.push_back(data);
+    f_18 += 1;
+    return (int)m_ragdolls.size() - 1;
+}
+
+// Builds the battle physics world: fills an hkpWorldCinfo (the two input
+// vectors become the world bounds at 0x30/0x40 with w=1), constructs the
+// world out of the per-thread Havok allocator, registers all agents, then
+// installs a group filter carrying the game's collision-group matrix. The
+// filter reference and the cinfo's owned pointers are dropped at the end.
+// WBRE_WIP _ZN17rglPhysicsManager20create_physics_worldERK7rglVec3S2_RKf: faithful reconstruction (same
+// cinfo setup, TLS-allocator world/filter construction, group-filter matrix, setCollisionFilter and
+// reference drops), but the target reaches its allocator through a TLS pointer (fs: read via a GOT
+// slot) and the gate's comparator cannot resolve TLS relocations, so the .o never loads.
+void rglPhysicsManager::create_physics_world(rglVec3 const &v1, rglVec3 const &v2, float const &f)
+{
+    hkpWorldCinfo info;
+    info.m_ed = 1;
+    info.m_29 = 3;
+    // The target shuffles the field's own lanes 1/3 through unpckhps/shufps
+    // and zeroes lanes 0/2; mirror the read-modify-write.
+    rgl_vec4f g = *(rgl_vec4f *)&info.m_10;
+    *(rgl_vec4f *)&info.m_10 = (rgl_vec4f){0.0f, g[1], 0.0f, g[3]};
+    *(rgl_vec4f *)&info.m_30 = (rgl_vec4f){v1.x, v1.y, v1.z, 1.0f};
+    *(rgl_vec4f *)&info.m_40 = (rgl_vec4f){v2.x, v2.y, v2.z, 1.0f};
+    info.setupSolverInfo(hkpWorldCinfo::solver_type_5);
+
+    void *allocator = hk_thread_memory->allocator;
+    void *(*allocate)(void *, size_t) = (void *(*)(void *, size_t))((*(void ***)allocator)[2]);
+    hkpWorld *world = new (allocate(allocator, 0x440)) hkpWorld(info, 0x13350a8u);
+    f_30 = world;
+    *(unsigned char *)((char *)world + 0x145) = 1;
+    hkpAgentRegisterUtil::registerAllAgents(*(hkpCollisionDispatcher **)((char *)world + 0xc8));
+
+    hkpGroupFilter *filter = new (allocate(allocator, 0x110)) hkpGroupFilter();
+    filter->disableCollisionsUsingBitfield(0xfffffffe, 0xfffffffe);
+    filter->enableCollisionsUsingBitfield(4, 0x18050);
+    filter->enableCollisionsUsingBitfield(0x800, 0x18050);
+    filter->enableCollisionsUsingBitfield(8, 0x280d0);
+    filter->enableCollisionsUsingBitfield(0x1000, 0x280d0);
+    filter->enableCollisionsUsingBitfield(0x10, 0x183c);
+    filter->enableCollisionsUsingBitfield(0x20, 0x181c);
+    filter->enableCollisionsUsingBitfield(0x100, 0x183c);
+    filter->enableCollisionsUsingBitfield(0x200, 0x4030);
+    filter->enableCollisionsUsingBitfield(0x4000, 0x200);
+    filter->enableCollisionsUsingBitfield(0x2000, 0xb87c);
+    filter->disableCollisionsUsingBitfield(0x400, 0x3bffc);
+    filter->disableCollisionsUsingBitfield(0x30, 0x400);
+    filter->disableCollisionsUsingBitfield(0xc, 0x400);
+    filter->disableCollisionsUsingBitfield(0x1800, 0x400);
+    world->setCollisionFilter(filter, hk_true, update_collision_filter_on_world_mode_0,
+                              update_collection_filter_mode_1);
+    hk_remove_reference(filter);
 }
 
 void rglPhysicsManager::ragdoll_initialize_end(int index)

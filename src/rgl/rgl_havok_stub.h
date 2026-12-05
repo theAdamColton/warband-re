@@ -117,6 +117,97 @@ class hkpRigidBody : public hkpEntity
     char pad_[0x2d0];
 };
 
-extern __thread char *hk_thread_memory;
+class hkpCollisionDispatcher
+{
+};
+
+class hkpCollisionFilter
+{
+};
+
+class hkpAgentRegisterUtil
+{
+  public:
+    static void registerAllAgents(hkpCollisionDispatcher *dispatcher);
+};
+
+class hkpGroupFilter : public hkpCollisionFilter
+{
+  public:
+    hkpGroupFilter();
+    void enableCollisionsUsingBitfield(unsigned int group, unsigned int bitfield);
+    void disableCollisionsUsingBitfield(unsigned int group, unsigned int bitfield);
+};
+
+extern char _ZTV13hkpWorldCinfo[];
+
+// Drops one reference on a Havok reference-counted object: the low 16-bit
+// count is atomically decremented while the high half is set; when the low
+// half hits zero the releasing vcall (vtable slot 4) runs.
+inline void hk_drop_reference(void *object)
+{
+    if (*(unsigned short *)((char *)object + 0xa))
+    {
+        unsigned int *count = (unsigned int *)((char *)object + 8);
+        unsigned int cur;
+        unsigned int next;
+        do
+        {
+            cur = *count;
+            next = (cur & 0xffff0000u) | ((cur - 1) & 0xffffu);
+        } while (__sync_val_compare_and_swap(count, cur, next) != cur);
+        if (((cur - 1) & 0xffffu) == 0)
+        {
+            ((void (**)(void *))(*(void ***)object))[4](object);
+        }
+    }
+}
+
+class hkpWorldCinfo
+{
+  public:
+    enum SolverType
+    {
+        solver_type_5 = 5,
+    };
+
+    hkpWorldCinfo();
+    void setupSolverInfo(SolverType solver_type);
+    ~hkpWorldCinfo()
+    {
+        // The target's weak destructor restores its own vtable and then drops
+        // one reference on each owned pointer (0x78, 0x60, 0x58, in order).
+        *(void **)this = _ZTV13hkpWorldCinfo + 0x10;
+        hk_drop_reference(field_78);
+        hk_drop_reference(field_60);
+        hk_drop_reference(field_58);
+    }
+
+    char pad_00[0x10];
+    float m_10[4]; // 0x10
+    char pad_14[0x29 - 0x14];
+    unsigned char m_29; // 0x29
+    char pad_2a[0x30 - 0x2a];
+    float m_30[4]; // 0x30
+    float m_40[4]; // 0x40
+    char pad_50[0x58 - 0x50];
+    void *field_58; // 0x58
+    void *field_60; // 0x60
+    char pad_68[0x78 - 0x68];
+    void *field_78; // 0x78
+    char pad_7c[0xed - 0x7c];
+    unsigned char m_ed; // 0xed
+    char pad_ee[0x100 - 0xee];
+};
+
+// The target reaches its per-thread Havok memory router through a TLS
+// pointer; the allocator servicing world/filter allocations sits at 0x58.
+struct hk_thread_memory
+{
+    char pad_00[0x58];
+    void *allocator; // 0x58
+};
+
+extern __thread hk_thread_memory *hk_thread_memory;
 
 #endif

@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <vector>
 
+#include "../../include/ragdoll_world_data.h"
 #include "../../include/rgl_math.h"
 #include "rgl_havok_entity.h"
 
@@ -19,6 +20,8 @@ class hkpPhantom;
 class hkpConstraintInstance;
 class hkpPhysicsSystem;
 class hkContainerHeapAllocator;
+class hkpWorldCinfo;
+class hkpCollisionFilter;
 
 class hkpPhantom
 {
@@ -95,24 +98,36 @@ class hkMonitorStream
     void reset();
 };
 
+enum hkBool
+{
+    hk_false = 0,
+    hk_true = 1,
+};
+
+enum hkpUpdateCollisionFilterOnWorldMode
+{
+    update_collision_filter_on_world_mode_0 = 0,
+    update_collision_filter_on_world_mode_1 = 1,
+};
+
+enum hkpUpdateCollectionFilterMode
+{
+    update_collection_filter_mode_0 = 0,
+    update_collection_filter_mode_1 = 1,
+};
+
 class hkpWorld
 {
   public:
+    hkpWorld(hkpWorldCinfo const &cinfo, unsigned int flags);
     void removeAll();
+    void setCollisionFilter(hkpCollisionFilter *filter, hkBool flag,
+                            hkpUpdateCollisionFilterOnWorldMode world_mode,
+                            hkpUpdateCollectionFilterMode collection_mode);
     void stepDeltaTime(float delta_time);
     void removeEntity(hkpEntity *entity);
     void removePhysicsSystem(const hkpPhysicsSystem *system);
     void addPhysicsSystem(const hkpPhysicsSystem *system);
-};
-
-struct rglPhysicsRagdoll
-{
-    char pad_0[4];                      // 0x00
-    int state;                          // 0x04
-    void *system;                       // 0x08
-    std::vector<void *> constraints;    // 0x10
-    std::vector<hkpRigidBody *> bodies; // 0x28
-    char pad_40[0x8];
 };
 
 class rglPhysicsManager
@@ -121,20 +136,20 @@ class rglPhysicsManager
     rglPhysicsManager();
     ~rglPhysicsManager();
 
-    std::vector<rglPhysicsRagdoll> m_ragdolls; // 0x00
-    int f_18;                                  // 0x18
-    int f_1c;                                  // 0x1c
-    void *f_20;                                // 0x20
-    void *f_28;                                // 0x28
-    void *f_30;                                // 0x30
-    std::vector<hkpRigidBody *> m_vec38;       // 0x38
-    void *f_50;                                // 0x50
-    void *f_58;                                // 0x58
-    std::vector<rglVec3> m_tree_vertices;      // 0x60 collision tree vertices
-    std::vector<void *> m_vec78;               // 0x78
-    std::vector<void *> m_vec90;               // 0x90
-    std::vector<void *> m_vecA8;               // 0xa8
-    std::vector<void *> m_vecC0;               // 0xc0
+    std::vector<RagDollWorldData> m_ragdolls; // 0x00
+    int f_18;                                 // 0x18
+    int f_1c;                                 // 0x1c
+    void *f_20;                               // 0x20
+    void *f_28;                               // 0x28
+    void *f_30;                               // 0x30
+    std::vector<hkpRigidBody *> m_vec38;      // 0x38
+    void *f_50;                               // 0x50
+    void *f_58;                               // 0x58
+    std::vector<rglVec3> m_tree_vertices;     // 0x60 collision tree vertices
+    std::vector<void *> m_vec78;              // 0x78
+    std::vector<void *> m_vec90;              // 0x90
+    std::vector<void *> m_vecA8;              // 0xa8
+    std::vector<void *> m_vecC0;              // 0xc0
 
     hkpRigidBody *create_body_with_capsule(int index, float const &radius, float const &length,
                                            float const &mass, rglMatrix_frame &frame,
@@ -155,6 +170,8 @@ class rglPhysicsManager
     void set_entity_filter_with_body_flags(void *entity, int flags);
     void set_character_position(hkpCharacterProxy *proxy, rglVec3 pos, bool b);
     void end_physics_world(bool b);
+    void create_physics_world(rglVec3 const &v1, rglVec3 const &v2, float const &f);
+    int create_new_world();
     void simulate_physics(float const &delta_time, bool const &b);
     void ragdoll_initialize_end(int index);
     void end_havok();

@@ -994,8 +994,34 @@ class rglOutput_binary_file_stream_auto_flush : public rglIO_binary_stream
         return *this;
     }
 
-    rglOutput_binary_file_stream_auto_flush &operator<<(int const &);
-    rglOutput_binary_file_stream_auto_flush &operator<<(unsigned int const &);
+    // WBRE_EQUIV _ZN39rglOutput_binary_file_stream_auto_flushlsERKi: identical sum of the 4 bytes and fwrite; GCC 5.4 re-associates the signed-int add chain (folds b0 into m before b3 instead of b3 first) so the intermediate adds differ, final value and side effects identical
+    rglOutput_binary_file_stream_auto_flush &operator<<(int const &v)
+    {
+        if (open)
+        {
+            unsigned char b1 = (unsigned char)(v >> 8);
+            m_bytes_written += (unsigned char)(v >> 24);
+            m_bytes_written += (unsigned char)v;
+            m_bytes_written += b1;
+            m_bytes_written += (unsigned char)((v << 8) >> 24);
+            fwrite(&v, 4, 1, m_file);
+        }
+        return *this;
+    }
+
+    rglOutput_binary_file_stream_auto_flush &operator<<(unsigned int const &v)
+    {
+        if (open)
+        {
+            unsigned char b1 = (unsigned char)(v >> 8);
+            m_bytes_written += (unsigned char)(v >> 24);
+            m_bytes_written += (unsigned char)v;
+            m_bytes_written += b1;
+            m_bytes_written += (unsigned char)((v << 8) >> 24);
+            fwrite(&v, 4, 1, m_file);
+        }
+        return *this;
+    }
 
     rglOutput_binary_file_stream_auto_flush &operator<<(long long const &v)
     {
@@ -1041,7 +1067,20 @@ class rglOutput_binary_file_stream_auto_flush : public rglIO_binary_stream
         return *this;
     }
 
-    rglOutput_binary_file_stream_auto_flush &operator<<(float const &);
+    rglOutput_binary_file_stream_auto_flush &operator<<(float const &v)
+    {
+        if (open)
+        {
+            unsigned int u = *reinterpret_cast<unsigned int const *>(&v);
+            unsigned char b1 = (unsigned char)(u >> 8);
+            m_bytes_written += (unsigned char)(u >> 24);
+            m_bytes_written += (unsigned char)u;
+            m_bytes_written += b1;
+            m_bytes_written += (unsigned char)((u << 8) >> 24);
+            fwrite(&v, 4, 1, m_file);
+        }
+        return *this;
+    }
 
     rglOutput_binary_file_stream_auto_flush &operator<<(rglIO_Stream const &)
     {

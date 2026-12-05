@@ -31,6 +31,7 @@ from elftools.elf.elffile import ELFFile
 from elftools.elf.sections import SymbolTableSection
 
 import compare
+import equiv
 import lint_src
 import wbre_config
 
@@ -268,6 +269,12 @@ def resolve_internal_symbols(
             addr = next(iter(addrs))
             kinds = {k for k, _ in vals}
             if "func" in kinds:
+                func_addrs[sym] = addr
+            else:
+                data_addrs[sym] = addr
+        elif sym in equiv._KNOWN_STRIPPED_SYMS:
+            addr, is_fn = equiv._KNOWN_STRIPPED_SYMS[sym]
+            if is_fn:
                 func_addrs[sym] = addr
             else:
                 data_addrs[sym] = addr

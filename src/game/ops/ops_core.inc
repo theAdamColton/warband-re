@@ -183,3 +183,42 @@ case 372: // unlock achievement
     if ((unsigned long long)vals[0] <= 0x50)
         achievement_manager.unlock_achievement((int)vals[0]);
     break;
+
+case 481: // set network_manager.m_at_0x8
+    if (basic_game.mode != 0 && (unsigned long long)vals[0] <= 1)
+        *(int *)((char *)&network_manager + 0x8) = (int)vals[0];
+    break;
+
+case 494: // set network_manager.m_at_0x28
+    if (basic_game.mode != 0 && (unsigned long long)vals[0] <= 1)
+        *(int *)((char *)&network_manager + 0x28) = (int)vals[0];
+    break;
+
+case 496: // set network_manager.m_at_0x10
+    if (basic_game.mode != 0 && (unsigned long long)vals[0] <= 0x64)
+        *(int *)((char *)&network_manager + 0x10) = (int)vals[0];
+    break;
+
+case 498: // set network_manager.m_at_0xc
+    if (basic_game.mode != 0 && (unsigned long long)vals[0] <= 0x64)
+        *(int *)((char *)&network_manager + 0xc) = (int)vals[0];
+    break;
+
+case 47: // set_player_troop
+{
+    int troop_no = (int)vals[0];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+        cur_game->player_troop = troop_no;
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 270: // set_param rgl_config.m_at_0x84 scaled by 1000
+    set_param(local_variables, (long long)(int)(1000.0f * rgl_config.m_at_0x84));
+    break;

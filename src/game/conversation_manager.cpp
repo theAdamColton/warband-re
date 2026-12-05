@@ -4,6 +4,7 @@
 
 #include "../../include/basic_game.h"
 #include "../../include/game.h"
+#include "../../include/language_manager.h"
 
 // WBRE_EQUIV _ZN20Conversation_manager4readER12rglIO_StreamRKi: logic identical; GCC schedules the new[] element-count load (movsxd) before the explicit `sentences = 0` store, reversing two independent instructions.
 void Conversation_manager::read(rglIO_Stream &stream, int const &version)
@@ -109,6 +110,42 @@ void Conversation_manager::process_sentence(Sentence_option const &option)
     cur_game->conv_sentence_option = option.f04;
     sentences[idx].block.run(4);
     update_current_sentence_text();
+}
+
+// WBRE_EQUIV _ZN20Conversation_manager28update_current_sentence_textEv: same hash loop, bucket scan, fallback and process_text/assign sequence; GCC keeps the bucket pointer in r13/r12 and orders the counted-loop prologue differently, so only allocation and scheduling differ.
+void Conversation_manager::update_current_sentence_text()
+{
+    rglString text;
+    if (current_sentence < 0)
+        text = "Error";
+    else
+    {
+        const Conversation_sentence *sentence = &sentences[current_sentence];
+
+        // Hash the sentence's text into one of the language manager's buckets and
+        // use the translated variant stored next to the matching original.
+        unsigned int hash = 0;
+        for (unsigned int i = 0; i < (unsigned int)sentence->m_98.length; i++)
+            hash = (hash * 59 + sentence->m_98[i]) % Language_Manager::NUM_BUCKETS;
+
+        const rglString *variant = 0;
+        int const known = (int)language_manager.ids[hash].size();
+        for (int i = 0; i < known; i++)
+        {
+            if (language_manager.ids[hash][i].same_as(sentence->m_98))
+            {
+                variant = &language_manager.texts[hash][i];
+                break;
+            }
+        }
+        if (variant)
+            text = *variant;
+        else
+            text = *(const rglString *)sentence;
+    }
+
+    rglString processed = basic_game.process_text(text, false);
+    m_54038 = processed;
 }
 
 void Conversation_manager::get_player_sentence_options(int &count)

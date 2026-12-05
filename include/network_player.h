@@ -7,6 +7,7 @@
 #include <new>
 #include <vector>
 
+#include "basic_game.h"
 #include "../src/rgl/rgl_string.h"
 
 // A pointer member whose destruction frees the allocation.
@@ -31,11 +32,13 @@ struct Owned_ptr
     }
 };
 
+// One multiplayer event: a 0x228-byte bitstream. The events vector copies
+// these as 69 qwords (rep movsq).
 struct MPL_event
 {
     MPL_event();
-    char pad_0[0x210];
-    int first_sent_packet_no; // 0x210
+    long long data[0x210 / 8]; // 0x000
+    int first_sent_packet_no;  // 0x210
     char pad_214[0x228 - 0x214];
 };
 
@@ -169,6 +172,22 @@ class Network_player
     void *field_f548;                              // 0xf548
     char pad_f550[0x103c8 - 0xf550];               // 0xf550
 };
+
+// Only queued while hosting (mode 1), or while this player is connected
+// (status 2 means active, 1 means semi-active but still queued).
+// WBRE_EQUIV _ZN14Network_player37add_event_to_send_include_semi_activeERK9MPL_event: the target keeps
+// the two early-return blocks (disconnecting at +0x50, status==0 at +0x58) as separate repz-ret
+// blocks; our GCC 5.4.0 tail-merges the two identical returns into one block, moving the
+// _M_emplace_back_aux stub 8 bytes earlier. Main body, event copy (rep movsq + _M_finish reload),
+// and all branches are byte-identical.
+inline void Network_player::add_event_to_send_include_semi_active(MPL_event const &event)
+{
+    if (disconnecting)
+        return;
+    if (basic_game.mode != 1 && status == 0)
+        return;
+    events.emplace_back(event);
+}
 
 // WBRE_EQUIV _ZN14Network_playerD1Ev: loop entry uses `cmp end,begin; jbe` instead of the original `cmp begin,end; jae` (branch polarity only)
 // WBRE_EQUIV _ZN14Network_playerD2Ev: loop entry uses `cmp end,begin; jbe` instead of the original `cmp begin,end; jae` (branch polarity only)

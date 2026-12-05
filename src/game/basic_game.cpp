@@ -305,6 +305,33 @@ FILE *Basic_game::open_personal_common_file(char *a, char *b)
     return f;
 }
 
+FILE *Basic_game::_open_local_application_file(char *a, char *b)
+{
+    char home[260];
+    __strcpy_chk(home, getenv("HOME"), 260);
+
+    char base[260];
+    rgl_snprintf(base, sizeof(base), "%s/%s", home, ".mbwarband");
+
+    char path[260];
+    __strcpy_chk(path, home, 260);
+
+    char mkdir_buf[260] = "";
+    const char *sep = "/";
+    char *token = strtok(path, sep);
+    while (token)
+    {
+        __strcat_chk(mkdir_buf, sep, 260);
+        __strcat_chk(mkdir_buf, token, 260);
+        mkdir(mkdir_buf, 0777);
+        (void)strerror(errno);
+        token = strtok(NULL, sep);
+    }
+
+    rgl_snprintf(base, sizeof(base), "%s/%s/%s", home, ".mbwarband", a);
+    return fcaseopen(base, b);
+}
+
 // Whether per-player ping samples are shown (toggled by the show_ping_samples
 // command line option).
 bool show_ping_samples_enabled;

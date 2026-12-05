@@ -114,30 +114,6 @@ bool Achievement_manager::set_achievement_stat(int a, int b, int c)
     return false;
 }
 
-void Achievement_manager::check_combinational_achievements()
-{
-    if (!m_achievements[69].achieved && (m_achievements[20].achieved || m_achievements[21].achieved) &&
-        m_achievements[66].achieved && m_achievements[17].achieved &&
-        (m_achievements[14].achieved || m_achievements[68].achieved))
-        unlock_achievement(69, false);
-    if (!m_achievements[70].achieved && m_achievements[20].achieved && m_achievements[45].achieved &&
-        (m_achievements[42].achieved || m_achievements[34].achieved) && m_achievements[63].achieved)
-        unlock_achievement(70, false);
-    if (!m_achievements[71].achieved && m_achievements[9].achieved && m_achievements[5].achieved &&
-        m_achievements[19].achieved && m_achievements[58].achieved)
-        unlock_achievement(71, false);
-    if (!m_achievements[72].achieved && m_achievements[65].achieved && m_achievements[57].achieved &&
-        m_achievements[19].achieved && m_achievements[56].achieved)
-        unlock_achievement(72, false);
-    if (!m_achievements[73].achieved && m_achievements[36].achieved &&
-        (m_achievements[23].achieved || m_achievements[20].achieved) && m_achievements[65].achieved &&
-        m_achievements[28].achieved)
-        unlock_achievement(73, false);
-    if (!m_achievements[74].achieved && m_achievements[17].achieved && m_achievements[64].achieved &&
-        m_achievements[67].achieved && m_achievements[11].achieved)
-        unlock_achievement(74, false);
-}
-
 void Achievement_manager::unlock_achievement(int a)
 {
     unlock_achievement(a, true);
@@ -214,7 +190,7 @@ bool Achievement_manager::get_achievement_stat_of_bool_array(int a, int b)
 }
 
 // WBRE_EQUIV _ZN19Achievement_manager21get_sum_of_bool_arrayEi: identical loop body and exit path; only address-reg choice (rax vs rsi) and loop-back cmp operand order differ
-int Achievement_manager::get_sum_of_bool_array(int a)
+__attribute__((noinline)) int Achievement_manager::get_sum_of_bool_array(int a)
 {
     int sum = 0;
     int count = m_achievements[a].num_stats * 30;
@@ -228,6 +204,31 @@ int Achievement_manager::get_sum_of_bool_array(int a)
         i++;
     } while (i != count);
     return sum;
+}
+
+// WBRE_EQUIV _ZN19Achievement_manager11store_statsEv: identical dirty-check, stats loop, SUM path and flag clear; hot path byte-identical to +0xb5, but GCC 5.4 lays the SUM block out inline with inverted branch polarity where the target keeps it cold after the epilogue (block placement/polarity only)
+void Achievement_manager::store_stats()
+{
+    char buf[128];
+    for (int i = 0; i < 81; i++)
+    {
+        Achievement_entry &e = m_achievements[i];
+        if (e.achieved_dirty)
+        {
+            for (int j = 0; j < e.num_stats; j++)
+            {
+                sprintf(buf, "%s_%d", e.name.char_p(), j);
+                m_ptr->SetStat(buf, e.stats[j]);
+            }
+            if (i == 7 || i == 26 || is_bool_stat(i))
+            {
+                sprintf(buf, "%s_SUM", e.name.char_p());
+                m_ptr->SetStat(buf, get_sum_of_bool_array(i));
+            }
+            e.achieved_dirty = false;
+        }
+    }
+    m_ptr->StoreStats();
 }
 
 void Achievement_manager::OnAchievementStored(UserAchievementStored_t *s)
@@ -299,6 +300,30 @@ bool Achievement_manager::set_achievement_stat_of_bool_array(int a, int b, int c
         store_stats();
         return true;
     }
+}
+
+void Achievement_manager::check_combinational_achievements()
+{
+    if (!m_achievements[69].achieved && (m_achievements[20].achieved || m_achievements[21].achieved) &&
+        m_achievements[66].achieved && m_achievements[17].achieved &&
+        (m_achievements[14].achieved || m_achievements[68].achieved))
+        unlock_achievement(69, false);
+    if (!m_achievements[70].achieved && m_achievements[20].achieved && m_achievements[45].achieved &&
+        (m_achievements[42].achieved || m_achievements[34].achieved) && m_achievements[63].achieved)
+        unlock_achievement(70, false);
+    if (!m_achievements[71].achieved && m_achievements[9].achieved && m_achievements[5].achieved &&
+        m_achievements[19].achieved && m_achievements[58].achieved)
+        unlock_achievement(71, false);
+    if (!m_achievements[72].achieved && m_achievements[65].achieved && m_achievements[57].achieved &&
+        m_achievements[19].achieved && m_achievements[56].achieved)
+        unlock_achievement(72, false);
+    if (!m_achievements[73].achieved && m_achievements[36].achieved &&
+        (m_achievements[23].achieved || m_achievements[20].achieved) && m_achievements[65].achieved &&
+        m_achievements[28].achieved)
+        unlock_achievement(73, false);
+    if (!m_achievements[74].achieved && m_achievements[17].achieved && m_achievements[64].achieved &&
+        m_achievements[67].achieved && m_achievements[11].achieved)
+        unlock_achievement(74, false);
 }
 
 template size_t CCallback<Achievement_manager, UserAchievementStored_t, false>::GetCallbackSizeBytes();

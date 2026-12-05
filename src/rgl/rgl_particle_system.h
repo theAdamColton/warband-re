@@ -5,20 +5,35 @@
 
 #include "../../include/rgl_math.h"
 
-class rglParticle;
+class rglMesh;
+class rglMaterial;
+class rglRender_context;
 class rglParticle_data;
+
+// One live particle (0x64 bytes; the fields only matter to add_particle_to_mesh).
+class rglParticle
+{
+  public:
+    char pad_[0x64];
+};
 
 class rglParticle_system
 {
   public:
     void start_up_particle(rglParticle &p);
+    void render(rglRender_context *ctx);
+    // Emits one particle into the mesh, oriented by the given frame.
+    void add_particle_to_mesh(rglParticle const &p, rglMatrix_frame &frame, rglMesh *mesh,
+                              rglVec3 const &pos);
 
-    char pad_0[0x8];
-    void *m_entity; // 0x008
+    rglMesh *m_mesh; // 0x000 the particle mesh, looked up on first use
+    void *m_entity;  // 0x008 the system's resource (the mesh lookup key)
     char pad_10[0x8];
-    int *m_data;     // 0x018
-    int *m_data_end; // 0x020 one past the last datum
-    char pad_0x28[0xec - 0x28];
+    int *m_data;     // 0x018 the particle array (rglParticle elements)
+    int *m_data_end; // 0x020 one past the last particle
+    char pad_0x28[0xc8 - 0x28];
+    rglVec3 m_u; // 0x0c8 the system's up axis
+    char pad_0xd8[0xec - 0xd8];
     float f_ec; // 0x0ec
     float f_f0; // 0x0f0
     float f_f4; // 0x0f4

@@ -16,6 +16,7 @@ class rglParticle_system;
 class rglRender_context;
 class rglLight;
 class rglMesh;
+class rglMaterial;
 struct rglQuad;
 class rglBody_part;
 class rglAI_mesh_face;
@@ -53,6 +54,7 @@ class rglScene
     int check_point_can_see_point(const rglVec3 &a, const rglVec3 &b, float max_dist, rglBody_part **blocker);
     int pre_process_for_textures(const rglVec3 &pos);
     rglEntity *add_entity(int type);
+    rglMesh *get_particle_mesh_with_material(rglMaterial *material);
     rglParticle_system *get_empty_burst_particle_system();
     void add_body(rglBody_part *body, const rglMatrix_frame &frame, bool flag);
     void render(rglRender_context *ctx, bool flag);
@@ -220,10 +222,10 @@ class rglScene
   private:
     char pad_360[0x3a0 - 0x360]; // 0x360
     rglVec3 m_at_0x3a0;          // 0x3a0
-    char pad_3b0[0x3c0 - 0x3b0]; // 0x3b0
 
   public:
-    rglVec3 m_at_0x3c0; // 0x3c0
+    rglVec3 m_at_0x3b0; // 0x3b0 camera direction
+    rglVec3 m_at_0x3c0; // 0x3c0 camera position
 
   private:
     char pad_3d0[0x3d0 - 0x3d0];

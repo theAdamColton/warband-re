@@ -5,6 +5,8 @@
 
 #include "rgl_widget.h"
 
+#include <cmath>
+
 #include "../../include/rgl_window_manager.h"
 
 class rglSlider_widget : public rglWidget_base
@@ -32,6 +34,82 @@ class rglSlider_widget : public rglWidget_base
             f_31c = 0;
             reinterpret_cast<unsigned int *>(this)[54] |= 0x10000;
             reinterpret_cast<int *>(this)[55] |= 0x10000;
+        }
+    }
+
+    // WBRE_EQUIV _ZN16rglSlider_widget4tickEf: same size/alpha/position animation maths, the two mesh rescales, calculate_size_from_meshes + set_size(0.25*x, size_min.y) and the set_text_color calls; the target reaches the color setter through a runtime vtable-slot comparison against rglWidget_base::set_text_color (inlining the base store on the taken path) which no source-level call reproduces
+    virtual void tick(float time)
+    {
+        (void)time;
+        tick_tooltip();
+        float t_alpha =
+            (float)((long long)rgl_cur_msec[timer_28.type] - (long long)timer_28.start_msec) / 100000.0f;
+        float t_size =
+            (float)((long long)rgl_cur_msec[size_timer.type] - (long long)size_timer.start_msec) / 100000.0f;
+        float t_pos =
+            (float)((long long)rgl_cur_msec[position_timer.type] - (long long)position_timer.start_msec) /
+            100000.0f;
+
+        if (size_anim_duration > t_size)
+        {
+            float inv = 1.0f / size_anim_duration;
+            float rest = size_anim_duration - t_size;
+            float x = (size_anim_target.x * t_size + size_anim_source.x * rest) * inv;
+            float y = (size_anim_target.y * t_size + size_anim_source.y * rest) * inv;
+            rglVec3 v{x / size.x, y / size.y, 1.0f};
+            meshes[0]->scale_vertices(v, false, 1.0f);
+            rglVec3 v2{x / size.x, y / size.y, 1.0f};
+            meshes[4]->scale_vertices(v2, false, 1.0f);
+            calculate_size_from_meshes();
+            set_size(rglVec2{x * 0.25f, layout_size.y});
+            size.x = x;
+            size.y = y;
+        }
+        else if (size_animating)
+        {
+            float x = size_anim_target.x / size.x;
+            float y = size_anim_target.y / size.y;
+            size_animating = false;
+            rglVec3 v{x, y, 1.0f};
+            meshes[0]->scale_vertices(v, false, 1.0f);
+            rglVec3 v2{x, y, 1.0f};
+            meshes[4]->scale_vertices(v2, false, 1.0f);
+            calculate_size_from_meshes();
+            set_size(rglVec2{size_anim_target.x * 0.25f, layout_size.y});
+            size = size_anim_target;
+        }
+
+        if (f_7c > t_alpha)
+        {
+            float src_a = (float)(int)((unsigned int)alpha_anim_source >> 24);
+            float dst_a = (float)(int)((unsigned int)alpha_anim_target >> 24);
+            float a = (src_a * (f_7c - t_alpha) + dst_a * t_alpha) * (1.0f / f_7c);
+            int whole = (int)floorf(a);
+            int alpha = (!(a - (float)whole <= 0.5f)) ? whole + 1 : whole;
+            unsigned int ab = (unsigned int)((unsigned int)alpha & 0xff);
+            meshes[0]->color = (meshes[0]->color & 0x00ffffffu) | (ab << 24);
+            meshes[4]->color = (meshes[4]->color & 0x00ffffffu) | (ab << 24);
+            set_text_color((color & 0x00ffffffu) | (ab << 24));
+        }
+        else if (f_d1)
+        {
+            f_d1 = false;
+            meshes[0]->color = (meshes[0]->color & 0x00ffffffu) | alpha_anim_target;
+            meshes[4]->color = (meshes[4]->color & 0x00ffffffu) | alpha_anim_target;
+            set_text_color((color & 0x00ffffffu) | alpha_anim_target);
+        }
+
+        if (position_anim_duration > t_pos)
+        {
+            float inv = 1.0f / position_anim_duration;
+            float rest = position_anim_duration - t_pos;
+            set_position(rglVec2{(position_anim_target.x * t_pos + position_anim_source.x * rest) * inv,
+                                 (position_anim_target.y * t_pos + position_anim_source.y * rest) * inv});
+        }
+        else if (position_animating)
+        {
+            set_position(position_anim_target);
+            position_animating = false;
         }
     }
 

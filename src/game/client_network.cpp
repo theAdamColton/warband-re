@@ -41,7 +41,7 @@ static int read_movement_flag_bit(unsigned int const *buffer, int pos)
 
 // The player movement data block the server sends (target 0x40f33e0..0x40f3428).
 // packet_seq and movement_flag are also referenced by name elsewhere
-// (0x40f33e0 in network_common.cpp, 0x40f33f8 below); the block is addressed
+// (0x40f33e0 in network_common.cpp); the block is addressed
 // by absolute address so its fields share the target's memory.
 struct Client_movement_data
 {
@@ -49,7 +49,7 @@ struct Client_movement_data
     char pad_4[4];      // 0x04
     long long packed_a; // 0x08 packed 23-bit values (<< 6)
     char pad_10[8];     // 0x10
-    int movement_flag;  // 0x18 (= client_network_0x40f33f8)
+    int movement_flag;  // 0x18 (target 0x40f33f8)
     float pos_x;        // 0x1c
     float pos_y;        // 0x20
     float pos_z;        // 0x24
@@ -133,13 +133,10 @@ void Client_network::client_produce_outputs_to_multiplayer_all()
     }
 }
 
-// The player movement packet the server last sent (read by read_player_movement_data).
-int client_network_0x40f33f8;
-
 // Re-applies the last received movement packet to the local player's agent.
 static void apply_player_movement_data_inner()
 {
-    client_network_0x40f33f8 = 0;
+    client_movement_data.movement_flag = 0;
     int agent_no = cur_mission->player_agent_no;
     if (agent_no < 0 || !cur_mission->m_59cf8)
         return;
@@ -155,7 +152,7 @@ static void apply_player_movement_data_inner()
 // 0xe91960; our helper is inlined into the thunk instead.
 void Client_network::apply_player_movement_data()
 {
-    if (client_network_0x40f33f8 == 0)
+    if (client_movement_data.movement_flag == 0)
         return;
     apply_player_movement_data_inner();
 }

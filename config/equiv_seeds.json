@@ -3,7 +3,7 @@
     "0xba46567f13df10c3"
   ],
   "_Z21append_bits_to_bufferPhRiPKvi": [
-    "0x3bf5b2373681cfb1"
+    "0x3bf5b2373681cfb1@171"
   ],
   "_Z25widget_create_root_windowRK9rglStringb": [
     "0x848567ff77139604"
@@ -12,37 +12,37 @@
     "0xdb197c358890c2f6"
   ],
   "_ZN10rglAI_mesh14subdivide_edgeEv": [
-    "0xcf5046fcb946be1"
+    "0xcf5046fcb946be1@218"
   ],
   "_ZN10rglAI_mesh16safe_remove_faceEP15rglAI_mesh_face": [
-    "0xd0048b821cba3558"
+    "0xd0048b821cba3558@55"
   ],
   "_ZN11Custom_data11ensure_sizeERKi": [
-    "0xa2eeeab446b5a25"
+    "0xa2eeeab446b5a25@0"
   ],
   "_ZN11Game_sounds13play_sound_noEiP19rglSound_propertiesRKi": [
-    "0x980233ad746623e"
+    "0x980233ad746623e@120"
   ],
   "_ZN11rglManifold37find_region_with_tag_for_joker_regionERKiS1_PiRiS1_S1_S1_": [
-    "0x6fecf86cb435c756"
+    "0x6fecf86cb435c756@52"
   ],
   "_ZN11rglRenderer18add_mesh_to_renderEP17rglRender_contextP7rglMesh": [
-    "0x7b4601fe93043e91"
+    "0x7b4601fe93043e91@1"
   ],
   "_ZN12Group_window8activateEv": [
-    "0x9fbeb7a13d2e2a1a"
+    "0x9fbeb7a13d2e2a1a@12"
   ],
   "_ZN12Meta_mission21finalize_meta_missionEv": [
-    "0x1c5e594ae2cb1ca0"
+    "0x1c5e594ae2cb1ca0@8"
   ],
   "_ZN12rglMeta_mesh12set_materialEP11rglMaterial": [
-    "0xc6e2a0568cb55e27"
+    "0xc6e2a0568cb55e27@46"
   ],
   "_ZN12rglShadowmap4initEP8rglScene": [
     "0x3c6ef372fe94f82a"
   ],
   "_ZN13Face_instance19enforce_constraintsEiPf": [
-    "0xc262a7103d192d70"
+    "0xc262a7103d192d70@25"
   ],
   "_ZN13Steam_manager14OnGSClientDenyEP14GSClientDeny_t": [
     "0x9e3779b97f4a7c15"
@@ -51,91 +51,91 @@
     "0x9e3779b97f4a7c15"
   ],
   "_ZN14Client_network25read_player_movement_dataER14Network_buffer": [
-    "0x5833fe5c34fdaaf4"
+    "0x5833fe5c34fdaaf4@249"
   ],
   "_ZN14Network_player35save_picked_up_items_for_next_spawnEv": [
     "0x78dde6e5fd29f054"
   ],
   "_ZN14Network_player5resetEv": [
-    "0xa10369de4f40b496"
+    "0xa10369de4f40b496@171"
   ],
   "_ZN15Tableau_manager27setup_game_tableau_code_mapEv": [
-    "0xbbdfd3c7fb5333aa"
+    "0xbbdfd3c7fb5333aa@1"
   ],
   "_ZN15Tactical_window36find_closest_camera_attachable_agentEv": [
     "0x3c6ef372fe94f82a"
   ],
   "_ZN15rglCombo_button11set_value_iEi": [
-    "0x64d8fa638d8c802e"
+    "0x64d8fa638d8c802e@9"
   ],
   "_ZN16Inventory_window11update_goldEi": [
-    "0x9e42bd446a91e98"
+    "0x9e42bd446a91e98@9"
   ],
   "_ZN16Multiplayer_data15activate_playerERKyPKhRKiS5_S5_RKxRK9rglStringRKjS5_Pyjj": [
-    "0x7e7f5195ee8c9048"
+    "0x7e7f5195ee8c9048@240"
   ],
   "_ZN16rglManifold_body8box_max_Ev": [
-    "0x74297fcb67ba0523"
+    "0x74297fcb67ba0523@19"
   ],
   "_ZN16rglManifold_body8box_min_Ev": [
-    "0xbe8ca5592afe4383"
+    "0xbe8ca5592afe4383@31"
   ],
   "_ZN16rglStable_vectorI17Fading_out_entityE7add_newEv": [
-    "0xe717666786bd8260"
+    "0xe717666786bd8260@67"
   ],
   "_ZN17Terrain_generator16add_flora_bodiesER16Placed_flora_setRKb": [
-    "0xd6ef43f488de379f"
+    "0xd6ef43f488de379f@81"
   ],
   "_ZN17rglPhysicsManager13check_ragdollEi": [
-    "0x39589d33bfa27b5"
+    "0x39589d33bfa27b5@40"
   ],
   "_ZN17rglRender_context21update_sun_visibilityEv": [
-    "0x20e6b81897fd426a"
+    "0x20e6b81897fd426a@173"
   ],
   "_ZN19Achievement_manager20set_achievement_statEiii": [
-    "0x40834def9a3ad168"
+    "0x40834def9a3ad168@40"
   ],
   "_ZN19Mission_object_kindD1Ev": [
-    "0x811611b87d06bdc1"
+    "0x811611b87d06bdc1@3"
   ],
   "_ZN19Mission_object_kindD2Ev": [
-    "0xd49df92e7f7b5917"
+    "0xd49df92e7f7b5917@33"
   ],
   "_ZN19Presentation_window5checkEf": [
-    "0x6a4e25f675662c1d"
+    "0x6a4e25f675662c1d@13"
   ],
   "_ZN19Simple_trigger_list4tickEi": [
     "0x38185bb39a6574a5"
   ],
   "_ZN19rglResource_manager16get_capsule_meshEv": [
-    "0xd2c63a030dcb6305"
+    "0xd2c63a030dcb6305@186"
   ],
   "_ZN19rglResource_manager26get_detailed_cylinder_meshEv": [
-    "0xf0ecb6d5611b12f1"
+    "0xf0ecb6d5611b12f1@186"
   ],
   "_ZN19rglResource_manager30get_free_render_target_textureEii10_D3DFORMATii20_D3DMULTISAMPLE_TYPE": [
-    "0xc3fd577589b45111"
+    "0xc3fd577589b45111@10"
   ],
   "_ZN19rglResource_manager31get_free_render_target_materialEii10_D3DFORMATi": [
-    "0x677945e1d918900"
+    "0x677945e1d918900@46"
   ],
   "_ZN19rglStrategic_entity8pre_tickERKf": [
-    "0xd20bdcc4f4cbd16c"
+    "0xd20bdcc4f4cbd16c@9"
   ],
   "_ZN20Conversation_manager20get_sentence_optionsEP15Sentence_optioniRib": [
-    "0x3b88e0b6316c9571"
+    "0x3b88e0b6316c9571@46"
   ],
   "_ZN20rglScrollable_widget4tickEf": [
-    "0xf279bc49016b9b5c"
+    "0xf279bc49016b9b5c@27"
   ],
   "_ZN20rglScrollable_widget6renderEP17rglRender_contextRfRK7rglVec2S5_": [
-    "0x8ffb08f8883fb63e"
+    "0x8ffb08f8883fb63e@1"
   ],
   "_ZN21rglCombo_label_widget11set_value_iEi": [
-    "0x4aa52eabfbd65c9d"
+    "0x4aa52eabfbd65c9d@0"
   ],
   "_ZN21rglFill_slider_widget4tickEf": [
-    "0x219ff34db0c463ee"
+    "0x219ff34db0c463ee@114"
   ],
   "_ZN22Presentation_container15add_mesh_objectEi": [
     "0xed59cc02b576f465"
@@ -150,7 +150,7 @@
     "0xb6ddbf92dc6355b"
   ],
   "_ZN22Presentation_container24set_object_mesh_rotationEiRK7rglMat3": [
-    "0xfa408d42f6a13fb9"
+    "0xfa408d42f6a13fb9@4"
   ],
   "_ZN22Presentation_container37add_mesh_object_with_tableau_materialEiii": [
     "0x5e780126cb0d813a"
@@ -159,118 +159,118 @@
     "0x40b8471990986d82"
   ],
   "_ZN23Banner_selection_window5checkEf": [
-    "0x1c40ce7778e79a49"
+    "0x1c40ce7778e79a49@37"
   ],
   "_ZN29rglVertical_scrollable_widget45update_board_size_and_position_using_childrenEv": [
-    "0x57948b9e41d09605"
+    "0x57948b9e41d09605@10"
   ],
   "_ZN4Game13add_info_meshEP19rglStrategic_entity": [
     "0x132d06b4ccbcfcc1"
   ],
   "_ZN5Agent12select_agentEjf": [
-    "0x8f3c553f212855a"
+    "0x8f3c553f212855a@43"
   ],
   "_ZN5Agent15add_agent_offerERKiRKf": [
-    "0x5fdcf9058c56df91"
+    "0x5fdcf9058c56df91@1"
   ],
   "_ZN5Agent18create_blood_burstERKf": [
-    "0xd31623b35b38c2ef"
+    "0xd31623b35b38c2ef@159"
   ],
   "_ZN5Agent18get_horse_to_mountEv": [
-    "0xd5f87bea094295f3"
+    "0xd5f87bea094295f3@78"
   ],
   "_ZN5Agent18start_parry_actionEi": [
-    "0x45149cac2cbdcd6c"
+    "0x45149cac2cbdcd6c@7"
   ],
   "_ZN5Agent19become_knocked_downERKi": [
-    "0x90e9df4b4597572a"
+    "0x90e9df4b4597572a@43"
   ],
   "_ZN5Agent19select_melee_targetEv": [
-    "0x85f731933e001486"
+    "0x85f731933e001486@60"
   ],
   "_ZN5Agent21set_look_dir_z_clientERKf": [
-    "0x1b853d0d5446f549"
+    "0x1b853d0d5446f549@55"
   ],
   "_ZN5Agent24add_blood_to_body_meshesERK7rglVec3f": [
-    "0x2a4fdfc9eebb396c"
+    "0x2a4fdfc9eebb396c@47"
   ],
   "_ZN5Agent26select_and_set_destinationERK7rglVec3RKf": [
-    "0x8894c3f89d9febe9"
+    "0x8894c3f89d9febe9@340"
   ],
   "_ZN5Agent27ragdoll_recursive_add_forceERK7rglVec3RKiS4_": [
-    "0x83ed3dcdbae2ae12"
+    "0x83ed3dcdbae2ae12@13"
   ],
   "_ZN5Agent36fix_movement_flags_for_allies_nearbyEv": [
-    "0x1ec5239e7ba24f22"
+    "0x1ec5239e7ba24f22@198"
   ],
   "_ZN5Party10add_memberEiiiib": [
-    "0x5a70a58fca4da1ea"
+    "0x5a70a58fca4da1ea@4"
   ],
   "_ZN5Party19add_particle_systemEi": [
-    "0x1e7c8fa764fb26e2"
+    "0x1e7c8fa764fb26e2@39"
   ],
   "_ZN5Party27raise_stack_to_non_prisonerEi": [
-    "0xb04803050f6cf874"
+    "0xb04803050f6cf874@1"
   ],
   "_ZN7Mission13set_hold_fireERKiS1_S1_": [
-    "0xe992ad6f89bda04a"
+    "0xe992ad6f89bda04a@1"
   ],
   "_ZN7Mission21get_mission_cam_colorEv": [
-    "0x73083fd4d6d3c7d3"
+    "0x73083fd4d6d3c7d3@9"
   ],
   "_ZN7Mission22register_blow_to_agentERKiS1_R4Blow": [
-    "0x5c16df90926de08a"
+    "0x5c16df90926de08a@1"
   ],
   "_ZN7Mission23calculate_region_countsEPf": [
-    "0x8b35bd3ec3649eb3"
+    "0x8b35bd3ec3649eb3@87"
   ],
   "_ZN7Mission42multiplayer_callback_write_agent_to_bufferEiR14Network_buffer": [
-    "0x924c8ef00dc8369a"
+    "0x924c8ef00dc8369a@71"
   ],
   "_ZN7Mission44multiplayer_callback_write_missile_to_bufferEiR14Network_buffer": [
-    "0xc47b4f89f55f1752"
+    "0xc47b4f89f55f1752@59"
   ],
   "_ZN7rglBone26get_particle_system_by_tagEPiPbi": [
-    "0x2a9bf97f232d134b"
+    "0x2a9bf97f232d134b@171"
   ],
   "_ZN7rglMesh18update_sorting_keyEv": [
-    "0x2d1fe413e013355e"
+    "0x2d1fe413e013355e@103"
   ],
   "_ZN7rglMesh22recompute_bounding_boxEv": [
-    "0x14c25f5a29d57fb"
+    "0x14c25f5a29d57fb@21"
   ],
   "_ZNK14Network_player27get_value_of_original_itemsEv": [
-    "0xec308dc7623c934"
+    "0xec308dc7623c934@13"
   ],
   "_ZNK14rglTerrain_map13get_height_atE7rglVec2RfRi": [
     "0x8464d3850fc96088"
   ],
   "_ZNK17rglComposite_body4copyEv": [
-    "0xd1e6fa1edd6b1f94"
+    "0xd1e6fa1edd6b1f94@8"
   ],
   "_ZNK5Agent18get_weapon_qualityERK4Itemfbb": [
-    "0xebb35b6a30fb7f9a"
+    "0xebb35b6a30fb7f9a@1"
   ],
   "_ZNK5Agent19compute_blow_damageER4Blow": [
-    "0x925a5e5de96ab015"
+    "0x925a5e5de96ab015@76"
   ],
   "_ZNK5Agent19fill_blow_kill_infoER4Blow": [
-    "0x948a81fee55432d"
+    "0x948a81fee55432d@3"
   ],
   "_ZNK5Agent19get_immediate_enemyEv": [
-    "0x5350038321ba2b07"
+    "0x5350038321ba2b07@40"
   ],
   "_ZNK5Agent22calculate_encumberanceEv": [
-    "0xa6d3aa48367eea27"
+    "0xa6d3aa48367eea27@73"
   ],
   "_ZNK7Mission15get_swing_powerERKiS1_b": [
-    "0x66ff523d04dba5cf"
+    "0x66ff523d04dba5cf@12"
   ],
   "_ZNK8rglScene20get_ground_height_atERK7rglVec3RfRP7rglQuad": [
-    "0x212d34c6ef1cc6b9"
+    "0x212d34c6ef1cc6b9@15"
   ],
   "_ZNK8rglScene48get_nearest_ai_mesh_face_for_position_using_gridERK7rglVec3": [
-    "0x5533fc0976be7538"
+    "0x5533fc0976be7538@184"
   ],
   "mbnet_host_create": [
     "0x30d0c8b4e4f8344b"

@@ -4,8 +4,8 @@
 #include "../../include/client_network.h"
 #include "../../include/network_player.h"
 
-// Current server packet sequence number.
-int client_network_0x40f33e0;
+class Multiplayer_data;
+extern Multiplayer_data multiplayer_data;
 
 int Network_common::get_num_bits_required_for_unsigned_amount(unsigned int amount)
 {
@@ -37,7 +37,8 @@ int Network_common::get_num_bits_required_for_signed_amount(unsigned int amount)
 // eax,ecx; cmovg`); everything else is byte-identical.
 int Network_common::get_minimum_event_first_sent_packet_no(int const &player_no)
 {
-    int minimum = client_network_0x40f33e0;
+    // Multiplayer_data::field_fdb5c0 (multiplayer_data.h clashes with network_player.h): the binary's own field
+    int minimum = *(int const *)((char const *)&multiplayer_data + 0xfdb5c0);
     Network_player const &player = ((Network_player *)0x3117f78)[player_no];
     std::vector<MPL_event> const &events = player.events;
     for (size_t i = 0; i < events.size(); i++)

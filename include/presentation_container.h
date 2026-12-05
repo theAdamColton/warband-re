@@ -144,7 +144,7 @@ class Presentation_container
     int add_image_button_object(int mesh_id, int highlight_mesh_id);
     int add_in_game_button_object(rglString const &text);
 
-    // WBRE_WIP _ZN22Presentation_container17add_slider_objectEii: identical calls, values and side [demoted seed=0x55f5a76f9e4b835b: insufficient coverage: only 1/26 target blocks executed]
+    // WBRE_EQUIV _ZN22Presentation_container17add_slider_objectEii: identical calls, values and side
     // effects; the target calls the virtual set_value_f slot through the usual devirtualisation guard
     // (compare vtable[0x98] to rglWidget_base::set_value_f, then inline store or indirect call), while our
     // header declares set_value_f non-virtual and GCC inlines the store directly, so only that guard and
@@ -174,7 +174,7 @@ class Presentation_container
         return (int)objects.size() - 1;
     }
 
-    // WBRE_WIP _ZN22Presentation_container22add_fill_slider_objectEii: identical widget construction, [demoted seed=0xb6ddbf92dc6355b: insufficient coverage: only 1/25 target blocks executed]
+    // WBRE_EQUIV _ZN22Presentation_container22add_fill_slider_objectEii: identical widget construction,
     // mesh loads/copies, scale_vertices call and values; as with add_slider_object the target reaches the
     // virtual set_value_f slot through a devirtualisation guard while our non-virtual header setter is
     // inlined directly, so only that guard/register/block layout differs.
@@ -212,7 +212,7 @@ class Presentation_container
         return (int)objects.size() - 1;
     }
 
-    // WBRE_WIP _ZN22Presentation_container45add_image_button_object_with_tableau_materialEiii: same [demoted seed=0x40b8471990986d82: insufficient coverage: only 1/36 target blocks executed]
+    // WBRE_EQUIV _ZN22Presentation_container45add_image_button_object_with_tableau_materialEiii: same
     // calls, values, mesh/material order and side effects (get_mesh_via_copy/get_tableau_material/
     // set_material twice for the mesh-id path, create_tableau_mesh twice for the negative path, plus the
     // same set_text_flags devirtualisation); only the inlined constructor's vptr store placement, a few
@@ -296,7 +296,7 @@ class Presentation_container
         return (int)objects.size() - 1;
     }
 
-    // WBRE_WIP _ZN22Presentation_container37add_mesh_object_with_tableau_materialEiii: identical calls, [demoted seed=0x5e780126cb0d813a: insufficient coverage: only 1/24 target blocks executed]
+    // WBRE_EQUIV _ZN22Presentation_container37add_mesh_object_with_tableau_materialEiii: identical calls,
     // values and side effects (same set_text_flags devirtualised store + update_text, get_mesh_via_copy /
     // get_tableau_material / set_material / set_raw_mesh / add_child / emplace_back sequence); only codegen
     // differs: the target keeps the mesh in r12 (hot path) / r14 (cold path), lays the mesh_id < 0 branch out
@@ -606,7 +606,7 @@ class Presentation_container
             *(float *)(p + 0x304) = vb;
     }
 
-    // WBRE_WIP _ZN22Presentation_container24set_object_mesh_rotationEiRK7rglMat3: same five guarded [demoted seed=0xfa408d42f6a13fb9: run #4 (ptr): return (xmm01) differs: target=0x400e4140 vs ours=0x0]
+    // WBRE_EQUIV _ZN22Presentation_container24set_object_mesh_rotationEiRK7rglMat3: same five guarded
     // frame writes (meshes 0/4/3/5/6, rotation copied, origin zeroed); the target stages the 0x30-byte
     // rotation in a stack buffer up front and re-stores it per block (stack-protector buffer), while our
     // GCC keeps the frame in registers/store slots per block (codegen/register allocation only).

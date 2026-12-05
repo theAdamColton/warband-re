@@ -42,18 +42,19 @@ class Inventory_window : public Game_window
                                 rglString const &button_name, rglString const &shadow_name, int a, int b);
 
     // Checks whether the item was bought/sold against the troop's inventory or
-    // equipment slot flags and, if so, posts the matching reclaim message.
+    // equipment slot flags and, if so, posts the matching reclaim message;
+    // returns whether it did (check_slot tests it).
     // WBRE_EQUIV _ZN16Inventory_window23check_reclaim_violationER4Itemii: identical guards, item-kind test, troop/count selection (inv_count inlined to the same table), both slot loops and the posted message; only codegen differs: the target peels the inv loops with the increment duplicated for the && and keeps one shared epilogue block, while our GCC duplicates the early-return epilogue, rotates the loops the other way and lays the cold blocks out differently (817 vs 842 bytes).
-    void check_reclaim_violation(Item &item, int row, int slot)
+    bool check_reclaim_violation(Item &item, int row, int slot)
     {
         int id = item.item_id;
         if (id == -1)
-            return;
+            return false;
         int flag = row < 2 ? m_7c0[row][slot] : m_e70[row - 2][slot];
         if (flag & 1)
-            return;
+            return false;
         if ((item_kinds[id].properties & 0xff) != 0xb)
-            return;
+            return false;
         bool found = false;
         if (row == 1)
         {
@@ -92,6 +93,7 @@ class Inventory_window : public Game_window
                 rgl_window_manager.post_message_line(language_manager.get_text(msg), -1, false);
             }
         }
+        return found;
     }
 
     static void get_item_type_string(char *buf, int item_id)

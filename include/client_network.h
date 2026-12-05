@@ -84,8 +84,6 @@ class Client_network
     bool m_178; // 0x0178
 };
 
-extern int client_network_0x40f33e0;
-extern int client_network_0x40f33f8;
 extern Network_player network_players[];
 
 #endif

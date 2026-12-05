@@ -306,7 +306,7 @@ def demote_master_flakes(st: dict, gate_log: list[str], touched: set[str]) -> bo
     for sym, (rel_path, seed_val, detail) in sorted(flakes.items()):
         p = WT / rel_path
         if p.exists() and equiv_mod.demote_equiv_marker(p, sym, seed_val, detail):
-            equiv_mod.record_regression_seed(sym, seed_val, seeds_path)
+            equiv_mod.record_regression_seed(sym, seed_val, seeds_path, detail)
             demoted.append(sym)
     if not demoted:
         return False
@@ -402,7 +402,7 @@ def process_flake_reports(st: dict) -> None:
     checkout(master)
 
     # Resolve files for symbols that are still WBRE_EQUIV on master.
-    to_verify: dict[str, tuple[str, list[int]]] = {}
+    to_verify: dict[str, tuple[str, list[tuple[int, str]]]] = {}
     for sym, entries in sorted(candidates.items()):
         if sym not in master_equiv:
             continue
@@ -410,7 +410,7 @@ def process_flake_reports(st: dict) -> None:
         rel_path = _find_equiv_file(WT, sym, hint)
         if not rel_path:
             continue
-        seeds = list(dict.fromkeys(s for s, _, _ in entries))
+        seeds = list({s: (s, d) for s, _, d in reversed(entries)}.values())
         to_verify[sym] = (rel_path, seeds)
 
     if not to_verify:
@@ -425,8 +425,8 @@ def process_flake_reports(st: dict) -> None:
     seeds_path = WT / "config" / "equiv_seeds.json"
     affected_files = sorted({rel for rel, _ in to_verify.values()})
     for sym, (_, seeds) in to_verify.items():
-        for seed_val in seeds:
-            equiv_mod.record_regression_seed(sym, seed_val, seeds_path)
+        for seed_val, seed_detail in seeds:
+            equiv_mod.record_regression_seed(sym, seed_val, seeds_path, seed_detail or "")
 
     r = subprocess.run(
         ["uv", "run", "-q", "tools/gate.py", "--equiv-trials", "1", *affected_files],
@@ -464,7 +464,7 @@ def process_flake_reports(st: dict) -> None:
     for sym, (rel_path, seed_val, detail) in sorted(verified.items()):
         p = WT / rel_path
         if p.exists() and equiv_mod.demote_equiv_marker(p, sym, seed_val, detail):
-            equiv_mod.record_regression_seed(sym, seed_val, seeds_path)
+            equiv_mod.record_regression_seed(sym, seed_val, seeds_path, detail)
             demoted.append(sym)
     if not demoted:
         return

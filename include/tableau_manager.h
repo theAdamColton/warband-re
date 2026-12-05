@@ -17,7 +17,7 @@
 class Tableau_manager
 {
   public:
-    // WBRE_WIP _ZN15Tableau_manager27setup_game_tableau_code_mapEv: identical logic (scan the materials for [demoted seed=0xbbdfd3c7fb5333aa: run #1 (small): return (i64) differs: target=0x142d608 vs ours=0x1]
+    // WBRE_EQUIV _ZN15Tableau_manager27setup_game_tableau_code_mapEv: identical logic (scan the materials for
     // each of the five game tableau names, warn and store -1 when absent), but only codegen differs: the target
     // keeps the code-table pointer in a stack slot and peels the first iteration (r12d = first name up front),
     // tracks j in rbp / byte offset in rbx, and branches `cmp count,j; ja` into the compare, while our GCC

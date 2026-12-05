@@ -4,10 +4,10 @@
 
 #include "../../include/rgl_math.h"
 
-// WBRE_WIP _Z32get_dir_from_orienation_look_dirRK7rglVec3RKfS1_: same math [demoted seed=0xdb197c358890c2f6: run #257 (cret#1=-1): return (xmm01) differs: target=0x0 vs ours=0xffffffffffffffff]
-// and control flow; the target spills v.x/v.y across the sincosf call and
-// hoists the second sqrtf differently, and inverts the 1e-10 branch (register
-// allocation / scheduling only).
+// WBRE_EQUIV _Z32get_dir_from_orienation_look_dirRK7rglVec3RKfS1_: same math and
+// control flow (a NaN length takes the (0,1) fallback, as in the target); the
+// target spills v.x/v.y across the sincosf call and hoists the second sqrtf
+// differently (register allocation / scheduling only).
 rglVec3 get_dir_from_orienation_look_dir(const rglVec3 &v, const float &angle, const rglVec3 &look)
 {
     float s;
@@ -24,16 +24,16 @@ rglVec3 get_dir_from_orienation_look_dir(const rglVec3 &v, const float &angle, c
     x = v.x * s - c * v.y;
     y = c * v.x + s * v.y;
     len = sqrtf(y * y + x * x + 0.0f);
-    if (len <= 1e-10f)
-    {
-        nx = 0.0f;
-        ny = 1.0f;
-    }
-    else
+    if (len > 1e-10f)
     {
         float inv = 1.0f / len;
         nx = x * inv;
         ny = y * inv;
+    }
+    else
+    {
+        nx = 0.0f;
+        ny = 1.0f;
     }
     scale = sqrtf(look.y * look.y + look.x * look.x);
 

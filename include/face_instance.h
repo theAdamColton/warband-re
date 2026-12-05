@@ -36,7 +36,7 @@ class Face_instance
   public:
     ~Face_instance();
 
-    // WBRE_WIP _ZN13Face_instance19enforce_constraintsEiPf: register/loop-induction and iteration back-edge layout differ; algorithm identical [demoted seed=0xc262a7103d192d70: run #25 (small): return (i64) differs: target=0x2 vs ours=0x0]
+    // WBRE_EQUIV _ZN13Face_instance19enforce_constraintsEiPf: register/loop-induction and iteration back-edge layout differ; algorithm identical
     void enforce_constraints(int bone, float *weights)
     {
         if (constraints.size() == 0)

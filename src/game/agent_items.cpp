@@ -144,7 +144,7 @@ int Agent::get_currently_being_used_item_id() const
 // Total weight carried. Ammo counts by the share still left; a shield counts
 // only while it has hit points, and with two or more such shields each counts
 // a further four times its weight.
-// WBRE_WIP _ZNK5Agent22calculate_encumberanceEv: the inlined Item::max_ammo (itself WIP) puts its bonus path out of line and hoists the result move [demoted seed=0xa6d3aa48367eea27: run #73 (small): return (xmm01) differs: target=0xffffffff00000000ffffffff vs ours=0x400000000ffffffff]
+// WBRE_EQUIV _ZNK5Agent22calculate_encumberanceEv: the inlined Item::max_ammo (itself WIP) puts its bonus path out of line and hoists the result move
 float Agent::calculate_encumberance() const
 {
     float total = 0.0f;

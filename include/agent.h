@@ -122,7 +122,7 @@ struct rglBone
             delete old;
         mesh->f_250 = light;
     }
-    // WBRE_WIP _ZN7rglBone26get_particle_system_by_tagEPiPbi: loop-initialisation scheduling only; the target hoists the second loop's i=0 above its size computation, ours computes the count first (same result) [demoted seed=0x2a9bf97f232d134b: run #171 (m8:0x3f800000=ptr): return (i64) differs: target=0x0 vs ours=0x60000000]
+    // WBRE_EQUIV _ZN7rglBone26get_particle_system_by_tagEPiPbi: loop-initialisation scheduling only; the target hoists the second loop's i=0 above its size computation, ours computes the count first (same result)
     virtual void get_particle_system_by_tag(int *result, bool *flag, int tag)
     {
         int index = -1;

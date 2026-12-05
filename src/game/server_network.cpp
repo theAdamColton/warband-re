@@ -1200,7 +1200,7 @@ void Server_network::server_consume_inputs_from_multiplayer()
                     int agent_no = *(int *)(player + 0xf384);
                     if (agent_no >= 0 && agent_no < cur_mission->agents.num_allocated &&
                         cur_mission->agents[agent_no].valid)
-                        control.agent_flags_lo =
+                        control.agent_flags_hi =
                             *(unsigned int *)((char *)&cur_mission->agents[agent_no] + 0x9494);
                     receive_client_actions(*(Network_buffer *)buffer, control, player_no);
 
@@ -1216,17 +1216,21 @@ void Server_network::server_consume_inputs_from_multiplayer()
                     unsigned int flags = control.agent_flags_hi;
                     if ((flags & 0x1e00) != 0)
                     {
+                        // unarmed (no item) also takes the rewrite; only the unsigned type ranges 8..10
+                        // and 16..17 (ranged/thrown) skip it
+                        bool skip = false;
                         if (agent.get_weapon_item(0).item_id >= 0)
                         {
-                            unsigned char type =
+                            unsigned int type =
                                 (unsigned char)item_kinds[agent.get_weapon_item(0).item_id].properties;
-                            if (!((type - 8 <= 2) || (type - 0x10 <= 1)))
-                            {
-                                int dir = agent.attack_control_to_attack_dir(flags);
-                                flags &= 0xffffe1ff;
-                                if (agent.check_attack_dir_validity(0, dir))
-                                    flags |= agent.attack_dir_to_movement_flag(dir);
-                            }
+                            skip = type - 8 <= 2 || type - 0x10 <= 1;
+                        }
+                        if (!skip)
+                        {
+                            int dir = agent.attack_control_to_attack_dir(flags);
+                            flags &= 0xffffe1ff;
+                            if (agent.check_attack_dir_validity(0, dir))
+                                flags |= agent.attack_dir_to_movement_flag(dir);
                         }
                     }
                     *(unsigned int *)((char *)&agent + 0x9494) = flags;

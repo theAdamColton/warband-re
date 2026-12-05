@@ -647,7 +647,7 @@ class Mission
     static void equip_agent_entity_weapons(rglStrategic_entity *, int, int, rglMeta_mesh **, unsigned int &,
                                            Item const *, int);
     void display_order_message(int const &team_no, int const &order, int const &agent_no, int const &value);
-    void register_blow_to_agent(int const &, int const &, Blow &);
+    float register_blow_to_agent(int const &, int const &, Blow &);
     static void agent_update_weapon_meshes(rglStrategic_entity *, Item const *, rglMeta_mesh **);
     int get_hold_fire_order_from_group_class(const int &team_no, const int &group_class);
     bool is_there_a_listening_group_class_whose_fire_order_is_fire_at_will();
@@ -813,7 +813,7 @@ class Mission
         }
     }
 
-    // WBRE_WIP _ZN7Mission21get_mission_cam_colorEv: channel-blend register allocation and instruction scheduling differ; identical logic [demoted seed=0x73083fd4d6d3c7d3: run #9 (float): return (i32) differs: target=0x0 vs ours=0x8a000000]
+    // WBRE_EQUIV _ZN7Mission21get_mission_cam_colorEv: channel-blend register allocation and instruction scheduling differ; identical logic
     unsigned int get_mission_cam_color()
     {
         if (!(cam_color_duration > 0.0f))

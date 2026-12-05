@@ -713,7 +713,7 @@ void rglRenderer::add_render_context_to_this_frame(rglRender_context *ctx)
     ctx->m_at_0x240 = 1;
 }
 
-// WBRE_WIP _ZN11rglRenderer18add_mesh_to_renderEP17rglRender_contextP7rglMesh: identical slot/block/index bookkeeping, same block init fields and same two std::vector push_backs; binding the computed slot pointer to push_back's const& makes GCC 5.4 materialise a reference temporary, so -fstack-protector-strong canaries our frame (the target has none) and it rotates the block-init loop one store earlier. [demoted seed=0x7b4601fe93043e91: run #1 (small): return (i64) differs: target=0x20000000b vs ours=0x0]
+// WBRE_EQUIV _ZN11rglRenderer18add_mesh_to_renderEP17rglRender_contextP7rglMesh: identical slot/block/index bookkeeping, same block init fields and same two std::vector push_backs; binding the computed slot pointer to push_back's const& makes GCC 5.4 materialise a reference temporary, so -fstack-protector-strong canaries our frame (the target has none) and it rotates the block-init loop one store earlier.
 // Queue one mesh for rendering in ctx's frame. The meshes live in blocks of 256
 // rglMesh_render_slot; the context gets a pointer to the individual slot.
 void rglRenderer::add_mesh_to_render(rglRender_context *ctx, rglMesh *mesh)

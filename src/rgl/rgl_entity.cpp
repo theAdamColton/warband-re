@@ -166,7 +166,7 @@ bool rglEntity::has_animated_texture() const
 // Key the renderer sorts meshes by, computed once: material render order and
 // blending first, then the mesh's own render order, its vertex and face data,
 // the shader and the material.
-// WBRE_WIP _ZN7rglMesh18update_sorting_keyEv: transparency test keeps blend != 0x700 as a bool and the face-id address in a register in the original (297 vs 299 bytes) [demoted seed=0x2d1fe413e013355e: run #103 (small): return (i32) differs: target=0x3c900 vs ours=0x0]
+// WBRE_EQUIV _ZN7rglMesh18update_sorting_keyEv: transparency test keeps blend != 0x700 as a bool and the face-id address in a register in the original (297 vs 299 bytes)
 void rglMesh::update_sorting_key()
 {
     if (sorting_key_valid)

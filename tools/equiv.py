@@ -202,7 +202,9 @@ class ArgSpec:
     reg: int  # Unicorn register id, or stack_slot(k) for the k-th 8-byte stack argument
     is_cstr: bool = False
     is_ref_scalar: int = 0  # byte size if const T& / T& scalar
-    obj: tuple[tuple[int, int], ...] = ()  # (offset, len) ranges of a known `const T&` object compared by content
+    obj: tuple[
+        tuple[int, int], ...
+    ] = ()  # (offset, len) ranges of a known `const T&` object compared by content
 
 
 def stack_slot(k: int) -> int:
@@ -484,8 +486,30 @@ def parse_arg_specs(demangled: str | None, symbol: str = "") -> list[ArgSpec] | 
     return specs
 
 
+_REG_FAMILY: dict[str, set[str]] = {
+    r32: {r64, r32, r16, r8, *extra}
+    for r64, r32, r16, r8, *extra in (
+        ("rax", "eax", "ax", "al", "ah"),
+        ("rbx", "ebx", "bx", "bl", "bh"),
+        ("rcx", "ecx", "cx", "cl", "ch"),
+        ("rdx", "edx", "dx", "dl", "dh"),
+        ("rsi", "esi", "si", "sil"),
+        ("rdi", "edi", "di", "dil"),
+        ("rbp", "ebp", "bp", "bpl"),
+        *((f"r{n}", f"r{n}d", f"r{n}w", f"r{n}b") for n in range(8, 16)),
+    )
+}
+
+
+_CALLEE_SAVED32 = frozenset(("ebx", "ebp", "r12d", "r13d", "r14d", "r15d"))
+
+
 def infer_return_kind(
-    symbol: str, target_code: bytes, ours_code: bytes, ghidra_rtype: str | None = None
+    symbol: str,
+    target_code: bytes,
+    ours_code: bytes,
+    ghidra_rtype: str | None = None,
+    scans: dict[str, set[str]] | None = None,
 ) -> tuple[str, bool]:
     """Infer (return_kind, ours_writes_i8) from code + symbol.
 
@@ -519,7 +543,10 @@ def infer_return_kind(
 
     def _scan(code: bytes) -> set[str]:
         kinds: set[str] = set()
-        insns = list(CS.disasm_lite(code, 0))
+        # `repz ret` (GCC's AMD branch-target padding) is a plain ret
+        insns = [
+            (a, n, "ret" if m in ("repz ret", "rep ret") else m, o) for a, n, m, o in CS.disasm_lite(code, 0)
+        ]
         at_idx = {a: k for k, (a, _n, _m, _o) in enumerate(insns)}
         # Jump sources per target index, so the backward walk can enter a shared epilogue from each branch
         jumps_to: dict[int, list[int]] = {}
@@ -536,6 +563,23 @@ def infer_return_kind(
         # that is not a return value: treat those instructions as no-ops.
         canary: set[int] = set()
         for k, (_a, _n, m, o) in enumerate(insns):
+            if m == "mov" and "fs:" in o and "0x28" in o:
+                # Prologue `mov rax, fs:[0x28]; mov [rsp+x], rax; xor eax, eax`: the scrub is not a return
+                r = o.split(",", 1)[0].strip()
+                canary.add(k)
+                for k2 in range(k + 1, min(len(insns), k + 6)):
+                    m2, o2 = insns[k2][2], insns[k2][3]
+                    ops2 = [x.strip() for x in o2.split(",")]
+                    if (
+                        m2 == "xor"
+                        and len(ops2) == 2
+                        and ops2[0] == ops2[1]
+                        and r in _REG_FAMILY.get(ops2[0], ())
+                    ):
+                        canary.add(k2)
+                        break
+                    if m2.startswith(("j", "call", "ret")):
+                        break
             if m in ("xor", "sub", "cmp") and "fs:" in o and "0x28" in o:
                 canary.add(k)
                 r = o.split(",", 1)[0].strip()
@@ -550,6 +594,32 @@ def infer_return_kind(
             if j > 0 and insns[j - 1][2] not in ("jmp", "ret", "ud2"):
                 out.append(j - 1)
             return out
+
+        def _setcc_feeds(j: int, r32: str) -> bool:
+            """True if on some path into insn j the last write of r32 is a byte write of <r8> (GCC's bool idiom
+            `setcc dl; ...; mov eax, edx`, where other paths may load 0/1 or merge from a branch)."""
+            fam = _REG_FAMILY.get(r32, {r32})
+            r8 = r32_to_r8[r32]
+            todo = [(p, 0) for p in _preds(j)]
+            seen_k: set[int] = set()
+            while todo:
+                k, d = todo.pop()
+                if d > 64 or k in seen_k:
+                    continue
+                seen_k.add(k)
+                _, _, km, ko = insns[k]
+                if km == "ret" or km == "call" and r32 not in _CALLEE_SAVED32:
+                    continue  # a call clobbers caller-saved registers; callee-saved ones survive it
+                kdst = ko.split(",", 1)[0].strip() if ko else ""
+                if kdst == r8 and not km.startswith(("cmp", "test")):
+                    return True  # `setcc dl`, or `and dl, al` combining two bools: a byte value
+                ksrc = ko.split(",", 1)[1].strip() if "," in ko else ""
+                # movzx of the byte, or a logical combine (`or edx, eax` of two setcc bytes) keeps it a bool
+                passthru = (km == "movzx" and ksrc == r8) or km in ("or", "and", "xor") and ksrc not in fam
+                if kdst in fam and not passthru and not km.startswith(("j", "cmp", "test", "push")):
+                    continue  # another write of the register ends this path
+                todo.extend((p, d + 1) for p in _preds(k))
+            return False
 
         for i, (_a, _n, mnem, _ops) in enumerate(insns):
             if mnem != "ret":
@@ -578,12 +648,20 @@ def infer_return_kind(
                 srcs = parts[1:] if len(parts) > 1 else []
                 # Memory operand in dst (e.g. `mov [rax+8], edx`) READS the base register!
                 dst_is_mem = "[" in dst
-                read_text = " ".join(srcs) + (" " + dst if dst_is_mem else "")
+                # cmp/test/push/bt only read their first operand; a memory dst reads its base register
+                dst_read = (
+                    dst_is_mem or m in ("cmp", "test", "push", "bt") or m.startswith(("ucomis", "comis"))
+                )
+                read_text = " ".join(srcs) + (" " + dst if dst_read else "")
                 done = False
                 if found:
                     if xmm1_read:
                         continue
-                    if not dst_is_mem and dst == "xmm1" and m not in ("ucomiss", "comiss", "ucomisd", "comisd"):
+                    if (
+                        not dst_is_mem
+                        and dst == "xmm1"
+                        and m not in ("ucomiss", "comiss", "ucomisd", "comisd")
+                    ):
                         kinds.add("xmm1")
                         continue
                     if re.search(r"\bxmm1\b", read_text):
@@ -591,7 +669,11 @@ def infer_return_kind(
                     stack.extend((p, rax_read, xmm0_read, xmm1_read, True, depth + 1) for p in _preds(j))
                     continue
                 if not dst_is_mem:
-                    if not xmm1_read and dst == "xmm1" and m not in ("ucomiss", "comiss", "ucomisd", "comisd"):
+                    if (
+                        not xmm1_read
+                        and dst == "xmm1"
+                        and m not in ("ucomiss", "comiss", "ucomisd", "comisd")
+                    ):
                         # xmm1 written and live out: second SSE eightbyte of a returned vector
                         kinds.add("xmm1")
                     if not xmm0_read and dst == "xmm0":
@@ -636,16 +718,12 @@ def infer_return_kind(
                         elif dst == "eax":
                             done = True
                             # Detect GCC bool idiom: `setcc <r8>; ...; mov eax, <r32>; ret`
-                            is_bool = False
-                            if m == "mov" and srcs and srcs[0] in r32_to_r8:
-                                r8 = r32_to_r8[srcs[0]]
-                                for k in range(j - 1, max(-1, j - 10), -1):
-                                    _, _, km, ko = insns[k]
-                                    if km.startswith("set") and ko.strip() == r8:
-                                        is_bool = True
-                                        break
-                                    if km.startswith(("j", "ret")):
-                                        break
+                            is_bool = (
+                                m == "mov"
+                                and bool(srcs)
+                                and srcs[0] in r32_to_r8
+                                and _setcc_feeds(j, srcs[0])
+                            )
                             kinds.add("i8" if is_bool else "i32")
                         elif dst == "rax":
                             kinds.add("i64")
@@ -665,6 +743,8 @@ def infer_return_kind(
 
     tk = _scan(target_code)
     ok = _scan(ours_code)
+    if scans is not None:
+        scans["target"], scans["ours"] = tk, ok
     ours_i8 = "i8" in ok
     g = _ghidra_kind(ghidra_rtype)
     if g == "void":
@@ -737,6 +817,7 @@ class SymIndex:
         self.demangled_by_sym: dict[str, str] = {}
         self.plt_addrs: set[int] = set()
         self._arg_cache: dict[int, list[ArgSpec] | None] = {}
+        self._data_dir = data_dir
         self._ghidra_dir = data_dir / "ghidra" / "export" if data_dir is not None else None
         self._ghidra_files: dict[int, str] | None = None
         self._rtype_cache: dict[int, str | None] = {}
@@ -761,6 +842,185 @@ class SymIndex:
 
     def is_plt(self, addr: int) -> bool:
         return self._plt_lo <= addr < self._plt_hi
+
+    _RET_FAMILIES: ClassVar[dict[str, re.Pattern[str]]] = {
+        "rax": re.compile(r"\b(rax|eax|ax|al)\b"),
+        "xmm0": re.compile(r"\bxmm0\b"),
+        "xmm1": re.compile(r"\bxmm1\b"),
+    }
+    _RET_WRITE_ONLY = ("mov", "movzx", "movsx", "movsxd", "lea", "movss", "movsd", "movaps", "movd", "movq")
+
+    def callers_reading_return(
+        self, addr: int, limit: int = 64, families: tuple[str, ...] = ("rax", "xmm0"), strict: bool = False
+    ) -> list[int]:
+        """Call sites of `addr` whose code after the call reads one of the return register `families`
+        (rax/eax/al, xmm0, xmm1) before overwriting it: the original's callers consume that value."""
+        if self._data_dir is None:
+            return []
+        db = self._data_dir / "symbols.db"
+        if not db.exists():
+            return []
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        try:
+            sites = [
+                r[0]
+                for r in con.execute(
+                    "SELECT src_insn FROM edges WHERE target_func = ? AND kind = 'call' LIMIT ?",
+                    (addr, limit),
+                )
+            ]
+        finally:
+            con.close()
+        out: list[int] = []
+        for site in sites:
+            code = self.tgt.img.read(site, 8)
+            insns = list(CS.disasm_lite(code, site))
+            if not insns or insns[0][2] != "call":
+                continue
+            live = {f: self._RET_FAMILIES[f] for f in families}
+            after = site + insns[0][1]
+            if strict:
+                if self._strict_reads(after, live):
+                    out.append(site)
+            elif self._linear_reads(list(CS.disasm_lite(self.tgt.img.read(after, 96), after))[:23], live):
+                out.append(site)
+        return out
+
+    _STRICT_INSN_BUDGET = 96
+
+    def _strict_reads(self, start: int, live0: dict[str, re.Pattern[str]]) -> bool:
+        """Sound variant of the read scan: follows direct jumps and both arms of conditional branches.
+        A path that reaches `ret`, an indirect jump, a call while a vector family (an argument register)
+        is live, or the instruction budget while anything is still live counts as a read."""
+        work = [(start, dict(live0))]
+        seen: set[tuple[int, frozenset[str]]] = set()
+        budget = self._STRICT_INSN_BUDGET
+        while work:
+            pc, live = work.pop()
+            while live:
+                key = (pc, frozenset(live))
+                if key in seen:
+                    break  # this path state was already explored
+                seen.add(key)
+                budget -= 1
+                if budget < 0:
+                    return True
+                insn = next(CS.disasm_lite(self.tgt.img.read(pc, 16), pc), None)
+                if insn is None:
+                    return True
+                _a, n, m, o = insn
+                nxt = pc + n
+                if m == "ret":
+                    return True  # handed to our caller
+                if m.startswith("ud2") or m == "hlt":
+                    break  # path ends without a read
+                if m.startswith("j"):
+                    try:
+                        tgt = int(o, 16)
+                    except ValueError:
+                        return True  # indirect jump / tail call through memory
+                    if m == "jmp":
+                        pc = tgt
+                    else:
+                        work.append((tgt, dict(live)))
+                        pc = nxt
+                    continue
+                if m == "call":
+                    if any(f.startswith("xmm") for f in live):
+                        return True  # xmm0/xmm1 are argument registers
+                    break  # rax is clobbered by the call
+                if self._linear_reads([insn], live):
+                    return True
+                pc = nxt
+        return False
+
+    def _linear_reads(self, insns: list[tuple[int, int, str, str]], live: dict[str, re.Pattern[str]]) -> bool:
+        """Straight-line scan: True when an instruction reads a still-`live` family. Mutates `live`,
+        dropping families an instruction overwrites. Stops (no read) at a call, ret or jmp."""
+        for _a, _n, m, o in insns:
+            if not live or m in ("call", "ret", "jmp") or m.startswith("ud2"):
+                return False
+            parts = [x.strip() for x in o.split(",")] if o else []
+            dst = parts[0] if parts else ""
+            if (
+                m == "pop"
+                or m in ("xor", "xorps", "pxor", "sub")
+                and len(parts) == 2
+                and parts[0] == parts[1]
+            ):
+                srcs = ""  # zeroing idiom: writes without reading
+            elif m.startswith("nop"):
+                continue  # multi-byte padding `nop [rax+0x0]` names rax without reading it
+            elif m.startswith("set") and len(parts) == 1:
+                srcs = dst if "[" in dst else ""  # setcc writes its byte operand without reading it
+            elif m == "imul" and len(parts) == 3:
+                srcs = parts[1]  # `imul dst, src, imm` writes dst without reading it
+            elif m in self._RET_WRITE_ONLY and len(parts) >= 2:
+                srcs = " ".join(parts[1:]) + (" " + dst if "[" in dst else "")
+            else:
+                srcs = o  # test/cmp/push/setcc or read-modify-write: every operand is read
+            if any(rx.search(srcs) for rx in live.values()):
+                return True
+            partial = dst in ("ax", "al") or (
+                m in ("movss", "movsd") and len(parts) == 2 and "[" not in parts[1]
+            )  # merges into the old value: the rest of the return register stays readable
+            for f in [f for f, rx in live.items() if rx.fullmatch(dst) and not partial]:
+                del live[f]  # overwritten before any read
+        return False
+
+    def direct_callees(self, funcs: set[int]) -> set[int]:
+        """Functions `funcs` call or tail-call directly (from the symbols.db call graph)."""
+        if not funcs or self._data_dir is None or not (self._data_dir / "symbols.db").exists():
+            return set()
+        con = sqlite3.connect(f"file:{self._data_dir / 'symbols.db'}?mode=ro", uri=True)
+        try:
+            q = f"SELECT DISTINCT target_func FROM edges WHERE src_func IN ({','.join('?' * len(funcs))})"
+            return {r[0] for r in con.execute(q, sorted(funcs)) if r[0] is not None}
+        finally:
+            con.close()
+
+    _addr_refs: set[int] | None = None
+
+    def _address_refs(self) -> set[int]:
+        """Every address the image takes outside a direct call: RIP-relative `lea` targets in code and
+        8-byte pointers in data (function pointers, callbacks). Built once per process."""
+        if SymIndex._addr_refs is None:
+            refs: set[int] = set()
+            lea = re.compile(rb"[\x48\x4c]\x8d[\x05\x0d\x15\x1d\x25\x2d\x35\x3d]", re.DOTALL)
+            for sec in self.tgt.img.section_list:
+                base, flags = sec["sh_addr"], sec["sh_flags"]
+                if not base or sec["sh_type"] != "SHT_PROGBITS" or not flags & 0x2:  # SHF_ALLOC
+                    continue
+                data = sec.data()
+                if flags & 0x4:  # SHF_EXECINSTR
+                    for m in lea.finditer(data):
+                        end = m.end() + 4
+                        refs.add(base + end + int.from_bytes(data[m.end() : end], "little", signed=True))
+                else:
+                    refs.update(struct.unpack_from(f"<{len(data) // 8}Q", data))
+            SymIndex._addr_refs = refs
+        return SymIndex._addr_refs
+
+    def return_unused(self, addr: int, families: tuple[str, ...] = ("rax", "xmm0", "xmm1")) -> bool:
+        """True when no code can observe `addr`'s return value: it has direct call sites, every one is a
+        plain `call` (no tail-call `jmp`) that ignores rax/xmm0/xmm1, it is in no vtable, and its address
+        is never taken. Then whatever the original leaves in a return register on its ret paths is dead."""
+        if self._data_dir is None or not (self._data_dir / "symbols.db").exists():
+            return False
+        con = sqlite3.connect(f"file:{self._data_dir / 'symbols.db'}?mode=ro", uri=True)
+        try:
+            kinds = {
+                k for (k,) in con.execute("SELECT DISTINCT kind FROM edges WHERE target_func = ?", (addr,))
+            }
+            virtual = con.execute(
+                "SELECT 1 FROM vtable_slots WHERE target_func = ? LIMIT 1", (addr,)
+            ).fetchone()
+            n_sites = con.execute("SELECT count(*) FROM edges WHERE target_func = ?", (addr,)).fetchone()[0]
+        finally:
+            con.close()
+        if kinds != {"call"} or virtual or n_sites > 256 or addr in self._address_refs():
+            return False
+        return not self.callers_reading_return(addr, limit=256, families=families, strict=True)
 
     def is_variadic(self, addr: int) -> bool:
         dem = self.demangled_by_addr.get(addr)
@@ -1214,10 +1474,16 @@ def _callee_returns_bool(tgt: Any, addr: int) -> bool:
                 if m in ("xor", "sub") and o in ("eax, eax", "al, al"):
                     ok = True
                     break
-                if m == "mov" and dst in ("eax", "al") and o.split(",", 1)[1].strip() in ("0", "1", "0x0", "0x1"):
+                if (
+                    m == "mov"
+                    and dst in ("eax", "al")
+                    and o.split(",", 1)[1].strip() in ("0", "1", "0x0", "0x1")
+                ):
                     ok = True
                     break
-                if m.startswith(("j", "call")) or (dst in ("rax", "eax", "ax", "al") and m not in ("or", "and", "movzx")):
+                if m.startswith(("j", "call")) or (
+                    dst in ("rax", "eax", "ax", "al") and m not in ("or", "and", "movzx")
+                ):
                     break
             if not ok:
                 res = False
@@ -1348,11 +1614,18 @@ class Sandbox:
         mu.hook_add(UC_HOOK_MEM_FETCH_UNMAPPED | UC_HOOK_MEM_FETCH_PROT, self._on_fetch_unmapped)
         mu.hook_add(UC_HOOK_INTR, self._on_intr)
         mu.hook_add(UC_HOOK_MEM_READ_UNMAPPED | UC_HOOK_MEM_WRITE_UNMAPPED, self._on_mem_unmapped)
-        mu.hook_add(UC_HOOK_MEM_WRITE, self._on_mem_write, begin=self._obs_lo, end=OBS_HI)
-        if is_ours:
+        # Observed write ranges. A write is recorded only inside these, by the write hook AND by the
+        # first-touch fault path, so both sandboxes track the same addresses whatever was mapped before.
+        self._obs_ranges: list[tuple[int, int]] = [(self._obs_lo, OBS_HI)]
+        if is_ours and loaded_obj is not None:
             # Also track writes to TU-local .data/.bss mapped under OURS_DATA_BASE so stray static
-            # writes in our build are never hidden outside [self._obs_lo, OBS_HI].
-            mu.hook_add(UC_HOOK_MEM_WRITE, self._on_mem_write, begin=OURS_DATA_BASE, end=FS_BASE - 1)
+            # writes in our build are never hidden. Only the real sections: a wild pointer that lands
+            # elsewhere in that window is untracked on both sides alike.
+            for base, data, perms in loaded_obj.sections.values():
+                if base >= OURS_DATA_BASE and perms & UC_PROT_WRITE and data:
+                    self._obs_ranges.append((base & PAGE_MASK, (base + len(data) + PAGE - 1) & PAGE_MASK))
+        for lo, hi in self._obs_ranges:
+            mu.hook_add(UC_HOOK_MEM_WRITE, self._on_mem_write, begin=lo, end=hi - 1)
         self._block_hook = mu.hook_add(UC_HOOK_BLOCK, self._on_block, begin=code_lo, end=code_hi - 1)
         self._read_hook = None
         self._callsite_regs_cache: dict[int, frozenset[int]] = {}
@@ -1418,6 +1691,13 @@ class Sandbox:
             return cached
         idx = self._own_insn_idx.get(ret_pc)
         written: set[int] = {0}  # rdi (this / arg0) is always checked
+        call_reg: int | None = None
+        if idx is not None:
+            # `call rdx`: the register holds the callee address (e.g. a speculatively devirtualised
+            # vtable slot), not an argument; a callee taking rdx as an argument cannot be called via rdx.
+            _a, _n, m, o = self._own_insns[idx]
+            if m == "call" and o.strip() in self._ARG_REG_ALIASES:
+                call_reg = self._ARG_REG_ALIASES[o.strip()]
         if idx is not None:
             # Walk back from the call instruction until the prior call/ret/branch (up to 16 insns)
             for j in range(idx - 1, max(-1, idx - 17), -1):
@@ -1429,6 +1709,8 @@ class Sandbox:
                 dst = o.split(",", 1)[0].strip() if o else ""
                 if "[" not in dst and dst in self._ARG_REG_ALIASES:
                     written.add(self._ARG_REG_ALIASES[dst])
+        if call_reg is not None and call_reg != 0:
+            written.discard(call_reg)
         res = frozenset(written)
         self._callsite_regs_cache[ret_pc] = res
         return res
@@ -1573,7 +1855,10 @@ class Sandbox:
                 out.append(self._read_arg(nxt(True), rsp) & 0xFFFFFFFFFFFFFFFF)
             else:
                 v = self._read_arg(nxt(False), rsp)
-                out.append(v & (0xFFFFFFFFFFFFFFFF if length in (b"l", b"ll", b"z", b"j", b"t", b"q") else 0xFFFFFFFF))
+                out.append(
+                    v
+                    & (0xFFFFFFFFFFFFFFFF if length in (b"l", b"ll", b"z", b"j", b"t", b"q") else 0xFFFFFFFF)
+                )
             if len(out) > 32:
                 break
         return tuple(out)
@@ -1725,7 +2010,8 @@ class Sandbox:
         img_secs = [
             (lo, hi, sec)
             for lo, hi, sec in self.tgt.img._ranges
-            if lo < page_addr + PAGE and hi > page_addr
+            if lo < page_addr + PAGE
+            and hi > page_addr
             and (not (sec["sh_flags"] & 0x1) or sec.name == ".data.rel.ro" or self._use_real_data)
         ]
         if img_secs:
@@ -1775,7 +2061,7 @@ class Sandbox:
                 self.mapped_pages.add(p)
             self.mu.mem_write(p, self._fill_page(p))
             self._run_pages.add(p)
-            if access == UC_MEM_WRITE_UNMAPPED:
+            if access == UC_MEM_WRITE_UNMAPPED and any(lo <= p < hi for lo, hi in self._obs_ranges):
                 self._dirty.add(p)
         return True
 
@@ -2061,25 +2347,49 @@ class EquivResult:
     problems: list[str] = field(default_factory=list)
 
 
-def load_regression_seeds(path: Path = SEEDS_FILE) -> dict[str, list[int]]:
-    """Load pinned killer seeds {symbol: [seed_int, ...]} from config/equiv_seeds.json."""
+def _parse_pin(raw: str | int) -> tuple[int, int | None]:
+    """A pin is `0xSEED` or `0xSEED@N`: N is the index of the run that failed (replayed up to N)."""
+    if isinstance(raw, int):
+        return raw, None
+    seed, _, run = raw.partition("@")
+    return int(seed, 0), (int(run) if run else None)
+
+
+def load_regression_pins(path: Path = SEEDS_FILE) -> dict[str, list[tuple[int, int | None]]]:
+    """Load pinned killer seeds {symbol: [(seed, failing_run_index_or_None), ...]}."""
     if not path.is_file():
         return {}
-    raw = json.loads(path.read_text())
-    out: dict[str, list[int]] = {}
-    for sym, seeds in raw.items():
-        out[sym] = [int(s, 0) if isinstance(s, str) else int(s) for s in seeds]
-    return out
+    return {sym: [_parse_pin(s) for s in seeds] for sym, seeds in json.loads(path.read_text()).items()}
 
 
-def record_regression_seed(symbol: str, seed_base: int, path: Path = SEEDS_FILE) -> None:
-    """Persist a failing seed_base for symbol so future checks always replay it first."""
-    data = load_regression_seeds(path)
+def load_regression_seeds(path: Path = SEEDS_FILE) -> dict[str, list[int]]:
+    """Load pinned killer seeds {symbol: [seed_int, ...]} from config/equiv_seeds.json."""
+    return {sym: [s for s, _ in pins] for sym, pins in load_regression_pins(path).items()}
+
+
+_RUN_IDX_RE = re.compile(r"\brun #(\d+)\b")
+
+
+def record_regression_seed(symbol: str, seed_base: int, path: Path = SEEDS_FILE, detail: str = "") -> None:
+    """Persist a failing seed_base for symbol so future checks always replay it first.
+
+    `detail` is the failure message: its `run #N` is kept so the replay runs far enough to reach
+    that run regardless of the per-function time budget.
+    """
+    data = load_regression_pins(path)
+    m = _RUN_IDX_RE.search(detail)
+    run = int(m.group(1)) if m else None
     existing = data.setdefault(symbol, [])
-    if seed_base not in existing:
-        existing.append(seed_base)
+    old = next((i for i, (sd, _) in enumerate(existing) if sd == seed_base), None)
+    if old is None:
+        existing.append((seed_base, run))
+    elif run is not None and (existing[old][1] is None or existing[old][1] < run):
+        existing[old] = (seed_base, run)
     path.parent.mkdir(parents=True, exist_ok=True)
-    formatted = {sym: [f"{s:#x}" for s in seeds] for sym, seeds in sorted(data.items())}
+    formatted = {
+        sym: [f"{sd:#x}" + (f"@{r}" if r is not None else "") for sd, r in pins]
+        for sym, pins in sorted(data.items())
+    }
     path.write_text(json.dumps(formatted, indent=2) + "\n")
 
 
@@ -2139,7 +2449,9 @@ def _compare_traces(
         return f"run #{idx} ({case.label}): emulator error: target={tr_t.stop} vs ours={tr_o.stop}"
     # Stop reason: both faulting on random garbage pointers in opposite eval order is UB,
     # NOT a semantic diff; one faulting while the other succeeds IS always a diff!
-    if tr_t.stop != tr_o.stop:
+    budget_stops = ("steps", "pages", "calls")
+    both_truncated = tr_t.stop in budget_stops and tr_o.stop in budget_stops
+    if tr_t.stop != tr_o.stop and not both_truncated:
         both_wild_fault = (
             tr_t.stop.startswith("fault:") and tr_o.stop.startswith("fault:") and 0 not in case.regs.values()
         )
@@ -2159,8 +2471,9 @@ def _compare_traces(
                     on = f"{tgt.name_at(co[0])}({co[1]})" if co else "<none>"
                     return f"run #{idx} ({case.label}): call #{ci} before fault differs: target={tn} vs ours={on}"
         return None
-    if tr_t.stop in ("steps", "pages"):
-        # Both truncated by the execution budget mid-loop: verify common call prefix matches
+    if both_truncated:
+        # Both truncated by an execution budget mid-loop (which limit trips first depends on
+        # codegen, e.g. instructions per iteration vs pages touched): verify the common call prefix
         n = min(len(tr_t.calls), len(tr_o.calls))
         for ci in range(n):
             if not _calls_equal(tr_t.calls[ci], tr_o.calls[ci]):
@@ -2285,12 +2598,61 @@ def _check_equiv_once(
 
     t_inline = _inlineable(t_callees - o_callees)
     o_inline = _inlineable(o_callees - t_callees)
+    # A helper one side steps into may itself call what the other side calls directly (target calls
+    # vector::push_back, which calls _M_emplace_back_aux; ours inlines push_back and calls
+    # _M_emplace_back_aux): that callee is the same call one level deeper, so neither side may step
+    # into it, or ours runs its body (operator new on garbage) where the target traps the call.
+    o_inline -= syms.direct_callees(t_inline)
+    t_inline -= syms.direct_callees(o_inline)
 
+    scans: dict[str, set[str]] = {}
+    ghidra_rtype = syms.ghidra_return_type(addr)
     inferred_rk, ours_writes_i8 = infer_return_kind(
-        fn.name, target_code, loaded.all_code, syms.ghidra_return_type(addr)
+        fn.name, target_code, loaded.all_code, ghidra_rtype, scans
     )
+    value_kinds = {"i8", "i16", "i32", "i64", "f32", "f64"}
+    readers: list[int] | None = None
+    if inferred_rk == "void" and ghidra_rtype == "void" and scans.get("target", set()) & value_kinds:
+        # Ghidra often types float/vector returns as `void` (e.g. Agent::get_weapon_quality). When the
+        # original's ret paths write a return register and its callers read it, the code wins.
+        readers = syms.callers_reading_return(addr)
+        if readers:
+            inferred_rk, ours_writes_i8 = infer_return_kind(
+                fn.name, target_code, loaded.all_code, None, scans
+            )
+            if inferred_rk in ("xmm01", "f64") and not syms.callers_reading_return(addr, families=("xmm1",)):
+                # xmm1 is scratch on the ret path, not the second half of a vector: a scalar return
+                inferred_rk = "f32" if "f32" in scans["target"] else "f64"
+    elif (
+        inferred_rk in ("i8", "i16", "i32", "i64", "f32", "f64", "xmm01")
+        and (
+            ghidra_rtype in (None, "void") or ghidra_rtype.startswith("undefined")
+        )  # undefinedN: a Ghidra guess
+        and syms.return_unused(addr, ("rax",) if inferred_rk.startswith("i") else ("xmm0", "xmm1"))
+    ):
+        # e.g. rglScene::get_neighbour_ai_mesh_face_for_position_aux: rax holds a leftover pointer on
+        # the ret path, but no caller reads it, so it is not part of the behaviour
+        inferred_rk = "void"
     rk = ret_kind or inferred_rk
     res.ret_kind = rk
+    # Static ABI check, independent of coverage: the original's callers read its return register and
+    # its own ret paths write one, but no ret path of ours does (e.g. a `bool` reconstructed as `void`:
+    # ours returns whatever the last call left in eax, which only a run down the right path exposes).
+    if (
+        rk != "void"
+        and scans.get("target", set()) & value_kinds
+        and not scans.get("ours", set()) & value_kinds
+    ):
+        if readers is None:
+            readers = syms.callers_reading_return(addr)
+        if readers:
+            res.status = "DIFF"
+            res.problems.append(
+                f"return value missing: the original returns {rk} on its ret paths and its callers read it "
+                f"(e.g. call site {readers[0]:#x}), but ours writes no return register: declare the real return type"
+            )
+            res.elapsed_ms = (time.perf_counter() - t0) * 1000
+            return res
     arg_specs = syms.arg_specs(addr)
     live_arg_regs = frozenset(sp.reg for sp in arg_specs) if arg_specs is not None else None
     all_ints = sorted(set(t_ints) | set(o_ints))
@@ -2433,8 +2795,13 @@ def _check_equiv_once(
             mut_queue.appendleft(mc)
 
     while (seed_queue or mut_queue) and idx < runs:
-        if idx >= 16 and (time.perf_counter() - t0) * 1000 >= budget_ms:
-            break
+        elapsed = (time.perf_counter() - t0) * 1000
+        if idx >= 16 and elapsed >= budget_ms:
+            # Under load the budget can run out before any path past the entry is found (the
+            # coverage guard below would then flake ERROR): give a starved run up to 8x longer.
+            starved = len(t_bbs) >= 4 and len(cov_t & t_bbs) <= 1
+            if not starved or elapsed >= budget_ms * 8:
+                break
         # Run initial diverse seeds first, then LIFO frontier mutations
         case = seed_queue.popleft() if seed_queue else mut_queue.popleft()
         # Trace memory reads on initial seeds and while coverage is incomplete
@@ -2536,16 +2903,17 @@ def check_equiv(
     # Replay any pinned regression seeds first so a previously demoted bug can never sneak back in.
     if seed_base is None and seeds_file is not None:
         seed_key = f"{fn.name}#op={opcode}" if opcode is not None else fn.name
-        pinned = load_regression_seeds(seeds_file).get(seed_key, [])
-        for p_seed in pinned:
+        pinned = load_regression_pins(seeds_file).get(seed_key, [])
+        for p_seed, p_run in pinned:
+            # A pin with a run index replays at least up to that run, ignoring the time budget.
             r = _check_equiv_once(
                 fn,
                 tgt,
                 addr,
                 size,
                 syms=syms,
-                runs=runs,
-                budget_ms=budget_ms,
+                runs=runs if p_run is None else max(runs, p_run + 1),
+                budget_ms=budget_ms if p_run is None else float("inf"),
                 ret_kind=ret_kind,
                 seed_base=p_seed,
                 opcode=opcode,
@@ -2753,7 +3121,7 @@ def audit_repo(
                                     }
                                 )
                                 if demote and res.status in ("DIFF", "ERROR"):
-                                    record_regression_seed(seed_key, res.seed_base, seeds_path)
+                                    record_regression_seed(seed_key, res.seed_base, seeds_path, prob)
                         continue
                     res = check_equiv(
                         fn,
@@ -2785,7 +3153,7 @@ def audit_repo(
                             and res.status in ("DIFF", "ERROR")
                             and demote_equiv_marker(p, sym, res.seed_base, prob)
                         ):
-                            record_regression_seed(sym, res.seed_base, seeds_path)
+                            record_regression_seed(sym, res.seed_base, seeds_path, prob)
                             demoted.append(sym)
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)

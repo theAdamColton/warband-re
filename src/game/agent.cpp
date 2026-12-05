@@ -839,7 +839,7 @@ void Agent::issue_order(int order)
 // Knocks the agent down (or plays its struck animation when mounted),
 // fires the mission template's ti_on_agent_knocked_down triggers and
 // restores its hit points.
-// WBRE_WIP _ZN5Agent19become_knocked_downERKi: register allocation and block layout differ [demoted seed=0x90e9df4b4597572a: run #43 (m4:0x4026ca58=1): stop mismatch: target=pages vs ours=steps]
+// WBRE_EQUIV _ZN5Agent19become_knocked_downERKi: register allocation and block layout differ
 void Agent::become_knocked_down(const int &killer_agent_no)
 {
     if (type == 0)
@@ -1003,7 +1003,7 @@ void Agent::end_rag_doll(bool flag)
     }
 }
 
-// WBRE_WIP _ZN5Agent18create_blood_burstERKf: same guards, clamp, frame build and two particle bursts; only the xmm allocation, the min/max clamp form and the tag-selection order differ [demoted seed=0xd31623b35b38c2ef: run #159 (float): return (f32) differs: target=0xbf4f2a97 vs ours=0x3ee4f92e]
+// WBRE_EQUIV _ZN5Agent18create_blood_burstERKf: same guards, clamp, frame build and two particle bursts; only the xmm allocation, the min/max clamp form and the tag-selection order differ
 // Blood spray on a hit: a burst of the skin's two blood particle effects (or the
 // particle manager's defaults) fired from the last recorded blow, oriented along
 // the blow's direction.

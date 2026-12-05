@@ -161,7 +161,7 @@ int Agent::defend_dir_to_movement_flag(const int &dir) const
 // Kill message icon for a blow with its weapon: 2 bare hands, 0 a headshot by
 // a thrown/ranged weapon (or a horse hit in the neck), else by the weapon kind
 // and damage type, a couched lance 1; overridden by the item's own icon bits.
-// WBRE_WIP _ZNK5Agent19fill_blow_kill_infoER4Blow: block layout differs [demoted seed=0x948a81fee55432d: run #3 (float): return (i64) differs: target=0x0 vs ours=0x700000000000000]
+// WBRE_EQUIV _ZNK5Agent19fill_blow_kill_infoER4Blow: block layout differs
 void Agent::fill_blow_kill_info(Blow &blow) const
 {
     blow.kill_info = -1;
@@ -535,7 +535,7 @@ void Agent::add_stun(float duration)
 // auto-blocking players choose it; otherwise the one requested over the
 // network) unless it is already current. An attack being released can only
 // be cancelled early in its release (and not when field_1dc is set).
-// WBRE_WIP _ZN5Agent18start_parry_actionEi: register allocation and block layout differ [demoted seed=0x45149cac2cbdcd6c: run #7 (small): return (f32) differs: target=0xf vs ours=0x3ecccccd]
+// WBRE_EQUIV _ZN5Agent18start_parry_actionEi: register allocation and block layout differ
 void Agent::start_parry_action(int current)
 {
     switch (action_slot[1].state)
@@ -705,14 +705,15 @@ weapon:
     add_stun((float)stun * 0.25f + 0.02f);
 }
 
-// WBRE_WIP _ZN7Mission22register_blow_to_agentERKiS1_R4Blow: identical control flow, calls and [demoted seed=0x5c16df90926de08a: run #1 (small): return (f32) differs: target=0xffffffff vs ours=0x40000000]
+// WBRE_EQUIV _ZN7Mission22register_blow_to_agentERKiS1_R4Blow: identical control flow, calls and
 // stores; only codegen differs (ours reloads the three network counters and lets GCC duplicate the
 // attacker register_blow call sites instead of the target's shared tails, 751 vs 849 bytes)
 // Records a blow landed on agent agent_no by the agent attacker_no: friends take
 // it unconditionally (scaled by the number of clients when playing online), an
 // enemy takes it as it comes, and a neutral only when cheering is on and it is
-// a horse.
-void Mission::register_blow_to_agent(int const &attacker_no, int const &agent_no, Blow &blow)
+// a horse. Returns the severity the victim took (0 when the blow is dropped or, online, before the
+// clients are told); Operation::run stores it.
+float Mission::register_blow_to_agent(int const &attacker_no, int const &agent_no, Blow &blow)
 {
     Agent &target = agents[(unsigned)agent_no];
     if (attacker_no >= 0)
@@ -721,18 +722,19 @@ void Mission::register_blow_to_agent(int const &attacker_no, int const &agent_no
         if (attacker.is_friend(target))
         {
             if (*(int *)((char *)&module_ini_options + 0x1a4) && attacker.controller == 1)
-                return;
+                return 0.0f;
             if (basic_game.mode == 0)
             {
                 target.register_blow(blow, true);
-                return;
+                return blow.severity;
             }
             if (*(int *)((char *)&network_manager + 0x8) != 1)
-                return;
+                return 0.0f;
             if (cur_mission->blow_suppress)
-                return;
+                return 0.0f;
             target.compute_blow_damage(blow);
             float severity = blow.severity;
+            float dealt = 0.0f;
             int clients = *(int *)((char *)&network_manager + 0xc);
             if (clients > 0)
             {
@@ -746,11 +748,12 @@ void Mission::register_blow_to_agent(int const &attacker_no, int const &agent_no
                     blow.severity = severity * scale;
                 }
                 target.register_blow(blow, false);
+                dealt = blow.severity;
             }
             blow.severity = severity;
             int to_tell = *(int *)((char *)&network_manager + 0x10);
             if (to_tell <= 0)
-                return;
+                return dealt;
             void **missile_slot = (void **)((char *)&blow + 0x58);
             void *missile = *missile_slot;
             blow.bone = 0;
@@ -772,28 +775,30 @@ void Mission::register_blow_to_agent(int const &attacker_no, int const &agent_no
             if (target.type == 1)
             {
                 int rider = attacker.horse_agent_no;
-                if (rider >= 0 && rider < cur_mission->agents.num &&
+                if (rider >= 0 && rider < cur_mission->agents.num_allocated &&
                     cur_mission->agents[(unsigned)rider].valid)
                 {
-                    cur_mission->agents[(unsigned)rider].register_blow(blow, false);
-                    return;
+                    agents[(unsigned)rider].register_blow(blow,
+                                                          false); // this mission's array, not cur_mission's
+                    return dealt;
                 }
                 blow.severity *= 0.1f;
                 attacker.register_blow(blow, false);
             }
             else
                 attacker.register_blow(blow, false);
-            return;
+            return dealt;
         }
         if (!attacker.is_enemy(target))
         {
             if (!(mission_templates[mission_template_no].flags & 2) || target.type != 1)
-                return;
+                return 0.0f;
             target.register_blow(blow, true);
-            return;
+            return blow.severity;
         }
         target.register_blow(blow, true);
-        return;
+        return blow.severity;
     }
     target.register_blow(blow, true);
+    return blow.severity;
 }

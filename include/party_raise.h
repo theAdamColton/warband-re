@@ -10,7 +10,7 @@
 
 // Move a non-prisoner stack up past the prisoner stacks below it: while the
 // stack underneath is a prisoner, the two swap.
-// WBRE_WIP _ZN5Party27raise_stack_to_non_prisonerEi: codegen only; target keeps the bubble loop in [demoted seed=0xb04803050f6cf874: run #1 (small): return (i64) differs: target=0x1fffffffe1 vs ours=0xffffffffffffffe0]
+// WBRE_EQUIV _ZN5Party27raise_stack_to_non_prisonerEi: codegen only; target keeps the bubble loop in
 // three callee-saved registers and interleaves the 32-byte swap field by field (174 vs 231 bytes), while
 // GCC materialises the whole Party_stack temp and peels the loop; same guards, same swaps, same flag_288
 inline void Party::raise_stack_to_non_prisoner(int stack)

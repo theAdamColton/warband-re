@@ -333,7 +333,7 @@ int rglResource_manager::update_resources_on_file(rglString const &name, int con
     return 0;
 }
 
-// WBRE_WIP _ZN19rglResource_manager30get_free_render_target_textureEii10_D3DFORMATii20_D3DMULTISAMPLE_TYPE: identical test/set/restore order and create path; target keeps the result in a stack slot and the iterator in rbp, ours in registers with a rotated loop condition (register allocation/branch layout only) [demoted seed=0xc3fd577589b45111: run #10 (ptr): stop mismatch: target=steps vs ours=pages]
+// WBRE_EQUIV _ZN19rglResource_manager30get_free_render_target_textureEii10_D3DFORMATii20_D3DMULTISAMPLE_TYPE: identical test/set/restore order and create path; target keeps the result in a stack slot and the iterator in rbp, ours in registers with a rotated loop condition (register allocation/branch layout only)
 rglTexture *rglResource_manager::get_free_render_target_texture(int w, int h, _D3DFORMAT fmt, int a, int b,
                                                                 _D3DMULTISAMPLE_TYPE ms)
 {
@@ -1292,7 +1292,7 @@ rglTexture *rglResource_manager::get_dynamic_image_texture(rglString const &name
     return texture;
 }
 
-// WBRE_WIP _ZN19rglResource_manager31get_free_render_target_materialEii10_D3DFORMATi: identical test order and create path; only register allocation (target keeps this in rbp/begin in rbx, ours in rbx/r12 with a rotated loop) and the fmt spill differ [demoted seed=0x677945e1d918900: run #46 (m8:0x401aa170=ptr): stop mismatch: target=steps vs ours=pages]
+// WBRE_EQUIV _ZN19rglResource_manager31get_free_render_target_materialEii10_D3DFORMATi: identical test order and create path; only register allocation (target keeps this in rbp/begin in rbx, ours in rbx/r12 with a rotated loop) and the fmt spill differ
 rglMaterial *rglResource_manager::get_free_render_target_material(int w, int h, _D3DFORMAT fmt, int x)
 {
     rglMaterial *result = 0;

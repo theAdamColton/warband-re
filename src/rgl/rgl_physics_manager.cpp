@@ -202,7 +202,7 @@ static float squared_speed(const float *v)
     return s[0];
 }
 
-// WBRE_WIP _ZN17rglPhysicsManager13check_ragdollEi: only codegen differs (bodies in rsi vs target rdi, projector block placed inline vs target cold block after the epilogue; 260 vs 262 bytes from jump encodings) [demoted seed=0x39589d33bfa27b5: run #40 (ptr): stop mismatch: target=pages vs ours=steps]
+// WBRE_EQUIV _ZN17rglPhysicsManager13check_ragdollEi: only codegen differs (bodies in rsi vs target rdi, projector block placed inline vs target cold block after the epilogue; 260 vs 262 bytes from jump encodings)
 void rglPhysicsManager::check_ragdoll(int index)
 {
     char *ragdoll = (char *)m_ragdolls.data() + (long)index * sizeof(RagDollWorldData);

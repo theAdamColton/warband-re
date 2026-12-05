@@ -492,7 +492,7 @@ void Agent::select_destination(rglVec3 &dest, rglQuad *&quad, const rglVec3 &cen
 // every out-of-bounds try, at most 32 of them) inside the scene bounds and
 // sends the agent towards it, preferring AI faces next to the current move
 // target.
-// WBRE_WIP _ZN5Agent26select_and_set_destinationERK7rglVec3RKf: same random-point loop, inside/plane tests and neighbour search; GCC differs in register allocation (cur_mission/bounds kept live vs reloaded), loop rotation and frame layout [demoted seed=0x8894c3f89d9febe9: run #340 (m8:0x40210320=0): stop mismatch: target=pages vs ours=steps]
+// WBRE_EQUIV _ZN5Agent26select_and_set_destinationERK7rglVec3RKf: same random-point loop, inside/plane tests and neighbour search; GCC differs in register allocation (cur_mission/bounds kept live vs reloaded), loop rotation and frame layout
 void Agent::select_and_set_destination(const rglVec3 &pos, const float &radius)
 {
     float r = radius;

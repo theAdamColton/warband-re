@@ -320,7 +320,7 @@ class rglStrategic_entity : public rglEntity
     // Moves the entity onto the entity it follows: its position is expressed in
     // the follower's frame (with the follower's scale divided out) and written
     // back into the initial frame when it moved, marking the frame changed.
-    // WBRE_WIP _ZN19rglStrategic_entity8pre_tickERKf: same guards (follower, frame_changed, dt > 0), the same scale == 1 split and the same two frame transforms in the same order; only codegen differs -- GCC 5.4 inlines transform_to_local in both branches and calls the weak transform_to_parent copy only in the unit-scale one, while the target inlines the unit-scale local transform behind a call, and the follower's virtual frame_changed() is devirtualised against the base copy with a runtime test here [demoted seed=0xd20bdcc4f4cbd16c: run #9 (float): return (f32) differs: target=0xc2c68127 vs ours=0x41b70000]
+    // WBRE_EQUIV _ZN19rglStrategic_entity8pre_tickERKf: same guards (follower, frame_changed, dt > 0), the same scale == 1 split and the same two frame transforms in the same order; only codegen differs -- GCC 5.4 inlines transform_to_local in both branches and calls the weak transform_to_parent copy only in the unit-scale one, while the target inlines the unit-scale local transform behind a call, and the follower's virtual frame_changed() is devirtualised against the base copy with a runtime test here
     virtual void pre_tick(const float &dt)
     {
         rglEntity *follower = m_move_on;

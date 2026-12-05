@@ -102,7 +102,7 @@ class rglParticle_system
     float f_0x198;        // 0x198
     float f_0x19c;        // 0x19c
     float f_0x1a0;        // 0x1a0
-    char pad_0x1a4[4];    // 0x1a4
+    float f_0x1a4;        // 0x1a4 always 0 (the burst store clears it)
     float f_0x1a8;        // 0x1a8
     float f_0x1ac;        // 0x1ac
     int m_0x1b0;          // 0x1b0

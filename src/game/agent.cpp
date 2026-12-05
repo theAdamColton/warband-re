@@ -13,6 +13,7 @@
 #include "../../include/rgl_random.h"
 #include "../rgl/rgl_capsule.h"
 #include "../rgl/rgl_entity.h"
+#include "../rgl/rgl_particle_system_manager.h"
 #include "../rgl/rgl_physics_manager.h"
 #include "../rgl/rgl_scene.h"
 #include "../rgl/rgl_scene_ai_face.h"
@@ -32,14 +33,17 @@ extern Action *actions; // shared action table (0x148-byte entries)
 
 struct Module_ini_options
 {
-    char pad_0[0x130];
+    char pad_0[0xb0];
+    float blood_burst_size; // 0xb0 scales the size of a blood burst
+    char pad_b4[0x130 - 0xb4];
     float armor_soak_factor[3];      // 0x130 against cut, pierce, blunt
     float armor_reduction_factor[3]; // 0x13c against cut, pierce, blunt
-    char pad_148[0x188 - 0x148];
-    int field_188; // 0x188
-    int field_18c; // 0x18c nonzero: weapon proficiency slows movement while aiming
-    int field_190; // 0x190 nonzero: alternative athletics/agility speed formula
-    int field_194; // 0x194
+    char pad_148[0x184 - 0x148];
+    int use_fire_orders; // 0x184 fire orders replace hold-fire orders
+    int field_188;       // 0x188
+    int field_18c;       // 0x18c nonzero: weapon proficiency slows movement while aiming
+    int field_190;       // 0x190 nonzero: alternative athletics/agility speed formula
+    int field_194;       // 0x194
     char pad_198[0x1b4 - 0x198];
     int field_1b4; // 0x1b4 nonzero: tighter turn limit while thrusting
     char pad_1b8[0x1d4 - 0x1b8];
@@ -995,5 +999,180 @@ void Agent::end_rag_doll(bool flag)
         field_9384 = 4;
         field_9388 = 1;
         field_92f8 = rgl_cur_msec[field_92f0];
+    }
+}
+
+// WBRE_EQUIV _ZN5Agent18create_blood_burstERKf: same guards, clamp, frame build and two particle bursts; only the xmm allocation, the min/max clamp form and the tag-selection order differ
+// Blood spray on a hit: a burst of the skin's two blood particle effects (or the
+// particle manager's defaults) fired from the last recorded blow, oriented along
+// the blow's direction.
+void Agent::create_blood_burst(float const &damage)
+{
+    if (!(damage > 1.0f)) // a NaN damage also stops here
+        return;
+    if (cur_mission->field_d77c & 1)
+        return;
+    if (rgl_config.m_at_0xd4 == 0)
+        return;
+    float f = (damage + 5.0f) * 0.1f * module_ini_options.blood_burst_size + 1.0f;
+    float amount = 1.0f;
+    if (!(f < 1.0f))
+        amount = f > 50.0f ? 50.0f : f;
+
+    rglMatrix_frame frame;
+    frame.rot_f.x = -last_blow.burst_dir.x;
+    frame.rot_f.y = -last_blow.burst_dir.y;
+    frame.rot_f.z = 0.5f - last_blow.burst_dir.z;
+    frame.rot_u.x = 0.0f;
+    frame.rot_u.y = 0.0f;
+    frame.rot_u.z = 1.0f;
+    frame.o = last_blow.burst_pos;
+    frame.ortogonalize();
+
+    int tag_1 = psys_manager.default_blood_a;
+    int tag_2 = 0;
+    if (face_gen.num_skins != 0)
+    {
+        Face_instance &skin = face_gen.skins[0];
+        int a = skin.voices[11]; // 0x46c blood-effect tag of the skin
+        tag_2 = skin.voices[12]; // 0x470 second blood-effect tag
+        if (a != 0)
+            tag_1 = a;
+    }
+    if (tag_2 == 0)
+        tag_2 = psys_manager.default_blood_b;
+
+    if (tag_1 >= 0)
+    {
+        rglParticle_system *ps = cur_mission->add_particle_system_burst(tag_1, frame, (int)(amount * 2.0f));
+        if (ps != 0)
+        {
+            Particle_system_entry &entry = psys_manager.systems[tag_1];
+            float speed = (amount + 10.0f) * 0.1f;
+            ps->f_0x198 = entry.f_1c0 * speed;
+            ps->f_0x19c = entry.f_1c4 * speed;
+            ps->f_0x1a0 = entry.f_1c8 * speed;
+            ps->f_0x1a4 = 0.0f; // the target's zero-extending store clears it too
+            ps->f_0x1ac = entry.f_140 * amount;
+        }
+    }
+    if (tag_2 >= 0)
+    {
+        rglParticle_system *ps = cur_mission->add_particle_system_burst(tag_2, frame, (int)(amount * 4.0f));
+        if (ps != 0)
+        {
+            Particle_system_entry &entry = psys_manager.systems[tag_2];
+            float speed = (amount + 10.0f) * 0.1f;
+            ps->f_0x1ac = entry.f_140 * amount;
+            ps->f_0x198 = entry.f_1c0 * speed;
+            ps->f_0x19c = entry.f_1c4 * speed;
+            ps->f_0x1a0 = entry.f_1c8 * speed;
+            ps->f_0x1a4 = 0.0f; // the target's zero-extending store clears it too
+        }
+    }
+}
+
+// The default group class of the agent's troop (0 without one).
+static int troop_group_class(const Agent *agent)
+{
+    if (agent->troop_no < 0)
+        return 0;
+    return cur_game->troop_kinds[agent->troop_no].troop_class;
+}
+
+// WBRE_EQUIV _ZNK5Agent21weapon_mode_availableEi: same group lookups, slot scan and returns; the target keeps the group pointer and the item-kind pointer in registers across the loop, splits the mode blocks per mode and computes the team clamp twice, ours is ~940 vs 1212 bytes (register allocation / block layout only)
+// Whether the agent's weapons offer the given mode: 1 the melee/ranged switch of
+// a two-handed or thrown weapon, 2 a ranged weapon that still has ammunition,
+// 3 a thrown weapon. A group ordered to use blunt weapons only rules the mode
+// out for weapons that do enough damage.
+bool Agent::weapon_mode_available(int mode) const
+{
+    int group_class = special_class;
+    if (group_class < 0)
+        group_class = troop_group_class(this);
+    long team = group_no_client;
+    if (!basic_game.mode)
+    {
+        if ((unsigned)group_no_client > 7)
+            team = 7;
+    }
+    else if ((unsigned)group_no_client > 0xfa)
+        team = 0xfa;
+    Group_orders *groups = cur_mission->teams[team].groups;
+    if (module_ini_options.use_fire_orders)
+    {
+        int order = groups[group_class].field_c;
+        if (mode == 2)
+        {
+            if (order == 0)
+                return false;
+        }
+        else if (order == 1 && mode == 1)
+            return false;
+    }
+    else if (mode == 2 && groups[group_class].hold_fire != 0)
+        return false;
+
+    int group_order = groups[group_class].field_c;
+    const Item *slot = item_slot;
+    int count = 1;
+    for (;;)
+    {
+        int ammo = 0;
+        int max_ammo = 0;
+        int ammo_slot = 0;
+        int type = 0;
+        int ranged = 0;
+        int thrown = 0;
+        const Item *item = slot;
+        const Item_kind *kind = 0;
+        unsigned long long flags = 0;
+        if (item->item_id < 0)
+            goto next_slot;
+        kind = &item_kinds[item->item_id];
+        flags = kind->properties;
+        if ((((kind->thrust_damage >> 8) & 3) != 2 && item->strike_damage(0) > 1) ||
+            (((kind->swing_damage >> 8) & 3) != 2 && item->strike_damage(1) > 1))
+        {
+            if (group_order == 2)
+                goto next_slot;
+        }
+        type = (int)(unsigned char)flags;
+        if (mode == 1)
+        {
+            if (type >= 2 && type <= 4 && (flags & 0x400000))
+                return true;
+            if ((flags & 0x20400000) != 0x20400000)
+                goto next_slot;
+            if (type != 10)
+                return true;
+            get_ammo_info(count - 1, ammo, max_ammo, ammo_slot);
+            if (count > 3 || ammo > 0)
+                return ammo > 0;
+        }
+        else if (mode == 2)
+        {
+            ranged = ((unsigned)(type - 16) <= 1u) || ((unsigned)(type - 8) <= 2u);
+            if (!ranged)
+                goto next_slot;
+            get_ammo_info(count - 1, ammo, max_ammo, ammo_slot);
+            if (ammo <= 0)
+                goto next_slot;
+            if (type != 9 || (flags & 0x100000) == 0 || horse_agent_no == -1)
+            {
+                return true;
+            }
+        }
+        else
+        {
+            thrown = type == 4 && mode == 3;
+            if (count > 3 || thrown)
+                return thrown;
+        }
+    next_slot:
+        if (count > 3)
+            return false;
+        slot++;
+        count++;
     }
 }

@@ -269,7 +269,8 @@ struct Blow
 {
     char pad_0[0x4];          // 0x00
     int attacker_agent_no;    // 0x04
-    char pad_8[0x28 - 0x8];   // 0x08
+    rglVec3 burst_pos;        // 0x08 origin create_blood_burst sprays from
+    rglVec3 burst_dir;        // 0x18 direction create_blood_burst orients by
     rglVec3 dir;              // 0x28 blow direction (16 bytes)
     int bone;                 // 0x38 0 abdomen, 7 spine, 9 head
     char pad_3c[0x40 - 0x3c]; // 0x3c
@@ -741,6 +742,8 @@ class Agent
     void set_position_client(const rglVec3 &pos);
     void copy_params_from_horse();
     Item get_ammo_info(int slot, int &ammo, int &max_ammo, int &ammo_slot) const;
+    void create_blood_burst(float const &damage);
+    bool weapon_mode_available(int mode) const;
     float get_weapon_quality(const Item &item, float dist, bool a, bool b) const;
     float get_weapon_mode_rating(int mode, float dist, bool a, bool b, bool &keep) const;
     void update_weapons_if_necessary(const int *wielded);

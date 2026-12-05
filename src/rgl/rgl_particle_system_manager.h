@@ -18,7 +18,12 @@ struct Particle_system_entry
     int m_9c;       // 0x9c
     rglString m_a0; // 0xa0
     void *m_138;    // 0x138
-    char pad_140[0x1e0 - 0x140];
+    float f_140;    // 0x140 particle speed
+    char pad_144[0x1c0 - 0x144];
+    float f_1c0; // 0x1c0 gravity x
+    float f_1c4; // 0x1c4 gravity y
+    float f_1c8; // 0x1c8 gravity z
+    char pad_1cc[0x1e0 - 0x1cc];
 
     ~Particle_system_entry()
     {
@@ -31,6 +36,9 @@ class Particle_system_manager
   public:
     Particle_system_entry *systems; // 0x00 particle-system table
     int num_systems;                // 0x08
+    char pad_0c[0x14 - 0x0c];       // 0x0c
+    int default_blood_a;            // 0x14 blood effect tag used when a skin has none
+    int default_blood_b;            // 0x18 second blood effect tag
 
     ~Particle_system_manager()
     {

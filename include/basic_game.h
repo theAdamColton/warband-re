@@ -84,6 +84,8 @@ class Basic_game_list
     char pad_[0x18];
 };
 
+class rglManifold;
+
 class Basic_game
 {
   public:
@@ -107,14 +109,15 @@ class Basic_game
     long long registers[128];     // 0x08c0 reg0..reg127
     rglMatrix_frame position_registers[128]; // 0x0cc0 pos0..pos127
     rglString m_2cc0[128];                   // 0x2cc0
-    char pad_78c0[0x7ce8 - 0x78c0];
-    struct Map_scene *map_scene; // 0x7ce8 campaign map
-    char pad_7cf0[0x7cf8 - 0x7cf0];
-    std::vector<int> vec_7cf8; // 0x7cf8
-    std::vector<int> vec_7d10; // 0x7d10
-    std::vector<int> vec_7d28; // 0x7d28
-    std::vector<int> vec_7d40; // 0x7d40
-    Basic_game_list list_7d58; // 0x7d58
+    char field_78c0;                         // 0x78c0 map data already loaded
+    char pad_78c1[0x7ce8 - 0x78c1];
+    struct Map_scene *map_scene;  // 0x7ce8 campaign map
+    rglManifold *map_data;        // 0x7cf0 campaign map mesh
+    std::vector<char *> vec_7cf8; // 0x7cf8
+    std::vector<char *> vec_7d10; // 0x7d10
+    std::vector<char *> vec_7d28; // 0x7d28
+    std::vector<char *> vec_7d40; // 0x7d40
+    Basic_game_list list_7d58;    // 0x7d58
     char pad_7d70[0x7d80 - 0x7d70];
     Basic_game_list list_7d80; // 0x7d80
     char pad_7d98[0x7da8 - 0x7d98];

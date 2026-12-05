@@ -104,7 +104,8 @@ struct Troop_kind
     char pad_0[0x268];
     unsigned long long flags;    // 0x268 troop flags (0x10 hero)
     unsigned long long flags_hi; // 0x270 (only the 0x10 bit is read; 0x278 must stay zero in codegen)
-    char pad_278[0x288 - 0x278];
+    char pad_278[0x284 - 0x278];
+    int f_284;         // 0x284 faction index
     int upgrade_troop; // 0x288 nonzero: the troop can upgrade
     char pad_28c[0x290 - 0x28c];
     int strength; // 0x290
@@ -1255,6 +1256,132 @@ class Game
         entity->compute_radius();
     }
 
+    // Price of an item after skill, faction relation and modifier scaling.
+    // WBRE_EQUIV _ZN4Game14get_item_priceERK4Itemibbb: target keeps Item::max_ammo out of line; GCC 5.4 inlines it here and assigns the bools/item pointers to different callee-saved registers, so only codegen differs.
+    int get_item_price(const Item &item, int troop_no, bool param_3, bool param_4, bool param_5)
+    {
+        if (item.item_id < 0)
+            return 0;
+        if (item_kinds[item.item_id].value < 1)
+            return 0;
+        const Party &party = parties[main_party];
+        int skill = party.get_skill_level(0);
+        float factor = (1.0f - (float)skill * 0.06f) * 1.25f;
+        if (param_3)
+            factor *= 1.9f;
+        const Item_kind &kind = item_kinds[item.item_id];
+        if ((unsigned char)kind.properties == 11)
+        {
+            int skill2 = parties[main_party].get_skill_level(0);
+            factor = 0.25f - (float)skill2 * 0.01f;
+        }
+        float price = (float)kind.value;
+        if (kind.properties & 0x2000000)
+        {
+            int max = item.max_ammo();
+            price = price * ((float)(int)(max - item.b0) / (float)max);
+        }
+        if (item.item_id >= 0 && item.kind != 0)
+            price *= item_modifiers[item.kind].price;
+        int result;
+        if (param_4)
+            result = (int)price;
+        else
+        {
+            basic_game.scratch = 100;
+            if (run_game_script(param_3 ? 8 : 7, item.item_id, (int)price))
+                result = (int)(price * (float)basic_game.scratch / 100.0f);
+            else
+            {
+                if (param_5)
+                    price *= kind.field_d00;
+                const char *row = field_141f8 + (long)troop_kinds[troop_no].f_284 * 0xd48;
+                float relation = *(const float *)(row + 0x140);
+                float rf;
+                if (relation < -1.0f)
+                    rf = 4.0f;
+                else if (relation > 1.0f)
+                    rf = 0.5f;
+                else if (relation < 0.0f)
+                    rf = 1.0f - relation * 3.0f;
+                else
+                    rf = 1.0f - relation * 0.5f;
+                factor = factor * rf + 1.0f;
+                if (param_3)
+                    factor = 1.0f / factor;
+                float x = price * factor;
+                float fl = floorf(x);
+                result = (int)fl;
+                float frac = x - fl;
+                if (!(frac <= 0.5f))
+                    result = (int)fl + 1;
+            }
+        }
+        if (result < 1)
+            result = 1;
+        return result;
+    }
+
+    // Picks a random item kind matching one of the four requested types. The
+    // chance to accept a match scales with the player troop's level against
+    // the item's value and, for armor/weapons, its best relevant stat.
+    // WBRE_EQUIV _ZN4Game20get_random_item_kindEiiii: identical LCG selection, property/type filter, level/value chance and armor/weapon score; GCC 5.4 folds the four type compares into setcc/or and assigns the index/params to different callee-saved registers.
+    int get_random_item_kind(int type1, int type2, int type3, int type4)
+    {
+        while (true)
+        {
+            int kind;
+            if (num_item_kinds < 2)
+                kind = 0;
+            else
+            {
+                vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+                kind = (int)(((vc_rand_seed >> 16) & 0x7fff) % num_item_kinds);
+            }
+            Item item;
+            item.assign_item_kind(kind);
+            const Item_kind &ik = item_kinds[kind];
+            unsigned int type = (unsigned int)ik.properties & 0xff;
+            float chance = 1.0f;
+            int result = -1;
+            if ((ik.properties & 0x10000) && !(ik.properties & 0x1000) &&
+                (type1 == (int)type || type2 == (int)type || type3 == (int)type || type4 == (int)type))
+            {
+                result = kind;
+                chance =
+                    ((float)troop_kinds[player_troop].level * 30.0f + 200.0f) / ((float)ik.value + 200.0f);
+                if ((unsigned int)(type - 12) > 3)
+                {
+                    if ((unsigned int)(type - 2) <= 2)
+                    {
+                        int d1 = item.strike_damage(1);
+                        int d0 = item.strike_damage(0);
+                        if (d1 < d0)
+                            d1 = d0;
+                        if (d1 <= 10)
+                            chance = 0.0f;
+                    }
+                }
+                else
+                {
+                    int score = item.leg_armor();
+                    int head = item.head_armor();
+                    if (head > score)
+                        score = head;
+                    int body = item.body_armor();
+                    if (body > score)
+                        score = body;
+                    if (score < 5)
+                        chance = 0.0f;
+                }
+            }
+            vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+            float r = (float)(((vc_rand_seed >> 16) & 0x7fff) % 15817) / 15817.0f;
+            if (r < chance && result != -1)
+                return result;
+        }
+    }
+
     // Data members (public: script.cpp and the party methods reach them).
     // Offsets are absolute from the object start; access specifiers do not
     // change layout or codegen.
@@ -1290,7 +1417,9 @@ class Game
     int field_141cc;          // 0x141cc
     char pad_141d0[0x141e0 - 0x141d0];
     int report_gold; // 0x141e0 nonzero: the player is told of gold lost
-    char pad_141e4[0x14208 - 0x141e4];
+    char pad_141e4[0x141f8 - 0x141e4];
+    char *field_141f8; // 0x141f8 faction relation rows (0xd48 stride)
+    char pad_14200[0x14208 - 0x14200];
     Site *sites; // 0x14208
     char pad_14210[0x14218 - 0x14210];
     Quest *quests; // 0x14218 base of the 0xda0-stride quest table

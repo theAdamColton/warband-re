@@ -19,7 +19,9 @@ class Module_ini_options
     int m_124;                   // 0x124 number of entries in the ini file
     char pad_128[0x1b8 - 0x128]; // 0x128
     int m_1b8;                   // 0x1b8 enables multiplayer sound events
-    char pad_1bc[0x24c - 0x1bc]; // 0x1bc
+    char pad_1bc[0x1d8 - 0x1bc]; // 0x1bc
+    int m_at_0x1d8;              // 0x1d8
+    char pad_1dc[0x24c - 0x1dc]; // 0x1dc
     int m_24c;                   // 0x24c
     int m_250;                   // 0x250
     char pad_254[0x268 - 0x254]; // 0x254

@@ -119,3 +119,27 @@ case 2070:
     }
     break;
 }
+
+case 2106:
+    set_param(local_variables, vals[0] - vals[1]);
+    break;
+
+case 2114:
+    set_param(local_variables, vals[0] | vals[1]);
+    break;
+
+case 2115:
+    set_param(local_variables, vals[0] & vals[1]);
+    break;
+
+case 2116:
+    set_param(local_variables, vals[1] | vals[2]);
+    break;
+
+case 2117:
+    set_param(local_variables, vals[1] & vals[2]);
+    break;
+
+case 2120:
+    set_param(local_variables, vals[2] + vals[1]);
+    break;

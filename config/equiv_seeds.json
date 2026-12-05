@@ -38,6 +38,9 @@
   "_ZN22Presentation_container17add_slider_objectEii": [
     "0x55f5a76f9e4b835b"
   ],
+  "_ZN22Presentation_container19add_text_box_objectEv": [
+    "0xc632e5a082341143"
+  ],
   "_ZN22Presentation_container22add_fill_slider_objectEii": [
     "0xb6ddbf92dc6355b"
   ],

@@ -170,7 +170,7 @@ class Presentation_container
         return (int)objects.size() - 1;
     }
 
-    // WBRE_EQUIV _ZN22Presentation_container19add_text_box_objectEv: identical widget construction,
+    // WBRE_WIP _ZN22Presentation_container19add_text_box_objectEv: identical widget construction, [demoted seed=0xc632e5a082341143: insufficient coverage: only 1/29 target blocks executed]
     // position/text-size vectors, the two mesh create_copy + scale_vertices (0.5,0.5,1.0) sequences,
     // calculate_size_from_meshes and set_text("") calls; only register allocation around the final
     // add_child argument (target loads rsi earlier) and cold-block placement differ.

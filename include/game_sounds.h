@@ -58,6 +58,7 @@ class Game_sounds
     ~Game_sounds();
     void play_sound_no(int sound_id, rglSound_properties *props, const int &id);
     void play_sound_code(int code, rglSound_properties *props, const int &id);
+    void setup_sound_code_map();
 
   private:
     int m_0;              // 0x00

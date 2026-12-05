@@ -49,6 +49,7 @@ class Presentation_container
     int add_text_box_simple_object();
     int add_mesh_object(int mesh_id);
     int add_image_button_object(int mesh_id, int highlight_mesh_id);
+    int add_in_game_button_object(rglString const &text);
 
     // WBRE_EQUIV _ZN22Presentation_container17add_slider_objectEii: identical calls, values and side
     // effects; the target calls the virtual set_value_f slot through the usual devirtualisation guard
@@ -510,6 +511,106 @@ class Presentation_container
         }
         if (cur > vb)
             *(float *)(p + 0x304) = vb;
+    }
+
+    // WBRE_EQUIV _ZN22Presentation_container24set_object_mesh_rotationEiRK7rglMat3: same five guarded
+    // frame writes (meshes 0/4/3/5/6, rotation copied, origin zeroed); the target stages the 0x30-byte
+    // rotation in a stack buffer up front and re-stores it per block (stack-protector buffer), while our
+    // GCC keeps the frame in registers/store slots per block (codegen/register allocation only).
+    void set_object_mesh_rotation(int index, rglMat3 const &rot)
+    {
+        rglMatrix_frame frame;
+        frame.rot_s = rot.rot_s;
+        frame.rot_f = rot.rot_f;
+        frame.rot_u = rot.rot_u;
+        frame.o.x = 0.0f;
+        frame.o.y = 0.0f;
+        frame.o.z = 0.0f;
+        rglWidget_base *widget = m_0[index];
+        if (widget->meshes[0])
+            widget->meshes[0]->f_278 = frame;
+        if (widget->meshes[4])
+            widget->meshes[4]->f_278 = frame;
+        if (widget->meshes[3])
+            widget->meshes[3]->f_278 = frame;
+        if (widget->meshes[5])
+            widget->meshes[5]->f_278 = frame;
+        if (widget->meshes[6])
+            widget->meshes[6]->f_278 = frame;
+    }
+
+    // WBRE_EQUIV _ZN22Presentation_container16set_object_alphaEij: identical type-dispatch order (0/1,
+    // 4, 9/0xa, 2, 3, 5/6/7, 8, 0xc), identical mesh-alpha byte stores at 0x167, per-type extra stores and
+    // set_text_color/update_text calls; only basic-block layout and register allocation differ (the target
+    // lays the shared type-0/1 colour block out of line and re-tests types in a different block order).
+    void set_object_alpha(int index, unsigned int alpha)
+    {
+        if (m_0[index]->get_type() == 0)
+        {
+            m_0[index]->set_text_color((alpha << 24) | (m_0[index]->color & 0xffffff));
+            m_0[index]->update_text();
+            return;
+        }
+        if (m_0[index]->get_type() == 1)
+        {
+            m_0[index]->set_text_color((alpha << 24) | (m_0[index]->color & 0xffffff));
+            m_0[index]->update_text();
+            return;
+        }
+        if (m_0[index]->get_type() == 4)
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                rglMesh *mesh = m_0[index]->meshes[i];
+                if (mesh != 0)
+                    *(unsigned char *)((char *)mesh + 0x167) = (unsigned char)alpha;
+            }
+            m_0[index]->set_text_color((alpha << 24) | (m_0[index]->color & 0xffffff));
+            return;
+        }
+        if (m_0[index]->get_type() == 9 || m_0[index]->get_type() == 0xa)
+        {
+            *(unsigned char *)((char *)m_0[index]->meshes[4] + 0x167) = (unsigned char)alpha;
+            *(unsigned char *)((char *)m_0[index]->meshes[3] + 0x167) = (unsigned char)alpha;
+            m_0[index]->set_text_color((alpha << 24) | (m_0[index]->color & 0xffffff));
+            return;
+        }
+        if (m_0[index]->get_type() == 2)
+        {
+            *(unsigned char *)((char *)m_0[index]->meshes[0] + 0x167) = (unsigned char)alpha;
+            *(unsigned char *)((char *)m_0[index]->meshes[4] + 0x167) = (unsigned char)alpha;
+            m_0[index]->set_text_color((alpha << 24) | (m_0[index]->color & 0xffffff));
+            return;
+        }
+        if (m_0[index]->get_type() == 3)
+        {
+            *(unsigned char *)((char *)m_0[index]->meshes[0] + 0x167) = (unsigned char)alpha;
+            *(unsigned char *)((char *)m_0[index]->meshes[4] + 0x167) = (unsigned char)alpha;
+            *(int *)((char *)m_0[index] + 0x348) = (int)(alpha << 24);
+            *(int *)((char *)m_0[index] + 0x334) = 0xcb3c57cb;
+            m_0[index]->set_text_color((alpha << 24) | (m_0[index]->color & 0xffffff));
+            return;
+        }
+        if (m_0[index]->get_type() == 5 || m_0[index]->get_type() == 6 || m_0[index]->get_type() == 7)
+        {
+            *(unsigned char *)((char *)m_0[index]->meshes[4] + 0x167) = (unsigned char)alpha;
+            *(unsigned char *)((char *)m_0[index]->meshes[3] + 0x167) = (unsigned char)alpha;
+            if (m_0[index]->get_type() == 5)
+                *(unsigned char *)((char *)m_0[index]->meshes[5] + 0x167) = (unsigned char)alpha;
+            m_0[index]->set_text_color((alpha << 24) | (m_0[index]->color & 0xffffff));
+            m_0[index]->update_text();
+            return;
+        }
+        if (m_0[index]->get_type() == 8)
+        {
+            ((rglScrollable_widget *)m_0[index])->presentation_set_alpha(alpha);
+            return;
+        }
+        if (m_0[index]->get_type() == 0xc)
+        {
+            *(unsigned char *)((char *)m_0[index] + 0x463) = (unsigned char)alpha;
+            return;
+        }
     }
 
     rglWidget_base **m_0;      // 0x00

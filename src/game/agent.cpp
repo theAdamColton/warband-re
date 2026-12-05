@@ -73,7 +73,9 @@ class Network_player
 {
   public:
     int state; // 0x00 player state (2 = connected)
-    char pad_4[0xf512 - 4];
+    char pad_4[0xf38c - 4];
+    int team; // 0xf38c team the player joined
+    char pad_f390[0xf512 - 0xf390];
     short score; // 0xf512
     char pad_f514[0x103c8 - 0xf514];
 
@@ -94,7 +96,11 @@ class Multiplayer_data
     void set_server_value(const int &, const int &, const int &, const int &, const bool &);
     void edit_server_value_without_update(const int &, const int &, const int &, const int &);
 
-    char pad_0[0x158];
+    char pad_0[0xf0];
+    int selected_player_no; // 0xf0 -1 = none
+    int active_players;     // 0xf4
+    int connected_players;  // 0xf8
+    char pad_fc[0x158 - 0xfc];
     Network_player players[250]; // 0x158
     char pad_fdb2a8[0xfdb5c8 - 0xfdb2a8];
     long long last_server_update_msec; // 0xfdb5c8 (rgl_cur_msec[2] time)
@@ -606,6 +612,147 @@ void Agent::change_attack_dir_on_chamber_block() {}
 void Agent::setup_action_channels() {}
 
 void Agent::refresh_label() {}
+
+// WBRE_EQUIV _ZN5Agent30refresh_meshes_and_encumbranceEv: identical equipment calls, deform-frame min-clamp and weapon colour reset; GCC lays out the two meta-mesh loops and reloads rgl_HLSL_mode instead of keeping it in edi (1041 vs 1103 bytes)
+// Rebuilds the agent's scene entity for its current equipment and updates the
+// carried weight. The banner and held-weapon meshes get their deform frame
+// (or, without shader LODs, their hidden state) refreshed.
+void Agent::refresh_meshes_and_encumbrance()
+{
+    if (!input)
+        return;
+    Mission::equip_agent_entity((rglStrategic_entity *)input, type, troop_no, field_2e0, item,
+                                (rglMeta_mesh **)entity_ptrs, armor, item_slot, no, player_no);
+    Mission::equip_agent_entity_weapons((rglStrategic_entity *)input, type, troop_no,
+                                        (rglMeta_mesh **)entity_ptrs, action_flags, item_slot, no);
+
+    rglMeta_mesh *meta = (rglMeta_mesh *)entity_ptrs[22];
+    if (meta)
+    {
+        if (rgl_HLSL_mode != 0)
+        {
+            int num_lods = meta->num_lods;
+            if (num_lods > 0)
+            {
+                for (int i = 0; i < num_lods; i++)
+                {
+                    std::vector<rglMesh *> &meshes = meta->lods[i].meshes;
+                    for (std::vector<rglMesh *>::iterator it = meshes.begin(); it < meshes.end(); ++it)
+                    {
+                        rglMesh *mesh = *it;
+                        rglMesh *base = mesh->base_mesh;
+                        if (!base)
+                            continue;
+                        rglMesh *root = base;
+                        while (!root->has_own_faces)
+                            root = root->base_mesh;
+                        if (root->deform.count <= 0)
+                            continue;
+                        float value = (float)root->deform.data[root->deform.count - 1];
+                        base->deform_time_b = value < 20.0f ? value : 20.0f;
+                    }
+                }
+            }
+        }
+        else
+        {
+            int num_lods = meta->num_lods;
+            meta->m_deform_state = 0;
+            if (num_lods > 0)
+            {
+                for (int i = 0; i < num_lods; i++)
+                {
+                    std::vector<rglMesh *> &meshes = meta->lods[i].meshes;
+                    for (std::vector<rglMesh *>::iterator it = meshes.begin(); it < meshes.end(); ++it)
+                    {
+                        rglMesh *mesh = *it;
+                        rglMesh *root = mesh;
+                        while (!root->has_own_faces)
+                            root = root->base_mesh;
+                        if (root->deform.count <= 0)
+                            continue;
+                        float value = (float)root->deform.data[root->deform.count - 1];
+                        mesh->deform_time_b = value < 20.0f ? value : 20.0f;
+                    }
+                }
+            }
+        }
+    }
+
+    meta = (rglMeta_mesh *)entity_ptrs[23];
+    if (meta)
+    {
+        if (rgl_HLSL_mode != 0)
+        {
+            int num_lods = meta->num_lods;
+            if (num_lods > 0)
+            {
+                for (int i = 0; i < num_lods; i++)
+                {
+                    std::vector<rglMesh *> &meshes = meta->lods[i].meshes;
+                    for (std::vector<rglMesh *>::iterator it = meshes.begin(); it < meshes.end(); ++it)
+                    {
+                        rglMesh *mesh = *it;
+                        rglMesh *base = mesh->base_mesh;
+                        if (!base)
+                            continue;
+                        rglMesh *root = base;
+                        while (!root->has_own_faces)
+                            root = root->base_mesh;
+                        if (root->deform.count <= 0)
+                            continue;
+                        float value = (float)root->deform.data[root->deform.count - 1];
+                        base->deform_time_b = value < 20.0f ? value : 20.0f;
+                    }
+                }
+            }
+        }
+        else
+        {
+            int num_lods = meta->num_lods;
+            meta->m_deform_state = 0;
+            if (num_lods > 0)
+            {
+                for (int i = 0; i < num_lods; i++)
+                {
+                    std::vector<rglMesh *> &meshes = meta->lods[i].meshes;
+                    for (std::vector<rglMesh *>::iterator it = meshes.begin(); it < meshes.end(); ++it)
+                    {
+                        rglMesh *mesh = *it;
+                        rglMesh *root = mesh;
+                        while (!root->has_own_faces)
+                            root = root->base_mesh;
+                        if (root->deform.count <= 0)
+                            continue;
+                        float value = (float)root->deform.data[root->deform.count - 1];
+                        mesh->deform_time_b = value < 20.0f ? value : 20.0f;
+                    }
+                }
+            }
+        }
+    }
+
+    if (rgl_HLSL_mode != 0 && wielded[0] >= 0)
+    {
+        meta = (rglMeta_mesh *)entity_ptrs[wielded[0] + 9];
+        if (meta)
+        {
+            int num_lods = meta->num_lods;
+            if (num_lods > 0)
+            {
+                for (int i = 0; i < num_lods; i++)
+                {
+                    rglMesh *mesh = meta->lods[i].meshes[0];
+                    mesh->f_174 = 0;
+                    mesh->color = 0xffffffff;
+                    if ((mesh->material->flags & 0x700) == 0x700)
+                        mesh->sorting_key_valid = false;
+                }
+            }
+        }
+    }
+    equipment_weight = calculate_encumberance();
+}
 
 void Agent::set_hit_points(const float &v)
 {

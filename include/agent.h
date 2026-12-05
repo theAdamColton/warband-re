@@ -680,6 +680,7 @@ class Agent
     void change_attack_dir_on_chamber_block();
     void setup_action_channels();
     void refresh_label();
+    void refresh_label_banner();
     void set_group_no_client(const int &group_no);
     int get_wielded_item(const int &hand) const;
     void drop_item(const int &slot, const int &count);

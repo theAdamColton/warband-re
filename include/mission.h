@@ -26,6 +26,7 @@ extern unsigned long long _rgl_two_to_the_power_table[64];
 class rglScene;
 class rglAI_mesh_face;
 class rglMeta_mesh;
+class rglStrategic_entity;
 class Network_buffer;
 
 // A scene-prop instance placed in the mission; 0x2b8 bytes.
@@ -298,7 +299,9 @@ class Mission
     int weather_mode;                                        // 0xd8cc 1: agents move 10% slower
     char pad_d8d0[0xd8d4 - 0xd8d0];                          // 0xd8d0
     int skybox_no;                                           // 0xd8d4
-    char pad_d8d8[0xd990 - 0xd8d8];                          // 0xd8d8
+    char pad_d8d8[0xd91c - 0xd8d8];                          // 0xd8d8
+    rglVec3 camera_position;                                 // 0xd91c camera target
+    char pad_d92c[0xd990 - 0xd92c];                          // 0xd92c
     rglStable_vector<Mission_object> mission_objects;        // 0xd990
     char pad_d9c8[0xd9d0 - 0xd9c8];                          // 0xd9c8
     rglAI_mesh ai_mesh;                                      // 0xd9d0 navigation mesh
@@ -624,6 +627,10 @@ class Mission
                                                   int const &);
 
     bool is_enemy(const int &a, const int &b) const;
+    static void equip_agent_entity(rglStrategic_entity *, int const &, int const &, int const &, Item const &,
+                                   rglMeta_mesh **, int *, Item const *, int const &, int const &);
+    static void equip_agent_entity_weapons(rglStrategic_entity *, int, int, rglMeta_mesh **, unsigned int &,
+                                           Item const *, int);
     void display_order_message(int const &team_no, int const &order, int const &agent_no, int const &value);
     int get_hold_fire_order_from_group_class(const int &team_no, const int &group_class);
     bool is_there_a_listening_group_class_whose_fire_order_is_fire_at_will();

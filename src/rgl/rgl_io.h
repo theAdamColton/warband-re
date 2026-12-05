@@ -1199,6 +1199,52 @@ class rglInput_text_file_stream : public rglIO_text_stream
     }
 };
 
+// Input text file stream: loads the whole file into the text buffer.
+class rglIO_Input_text_file_stream : public rglIO_text_stream
+{
+  public:
+    // WBRE_EQUIV _ZN28rglIO_Input_text_file_stream8try_openEPKc: identical calls and logic; only the failure-path epilogue differs (GCC drops the redundant xor eax,eax)
+    virtual unsigned char try_open(const char *filename)
+    {
+        m_a = filename;
+        m_file = fcaseopen(filename, "r");
+        if (m_file == nullptr)
+        {
+            f_150 = true;
+            return 0;
+        }
+        f_150 = false;
+        unsigned int size = rgl_file_size(m_file);
+        m_b.read_file(m_file, size);
+        fclose(m_file);
+        return !f_150;
+    }
+
+    virtual int open(const char *filename)
+    {
+        m_a = filename;
+        m_file = fcaseopen(filename, "r");
+        if (m_file == nullptr)
+            f_150 = true;
+        else
+        {
+            f_150 = false;
+            unsigned int size = rgl_file_size(m_file);
+            m_b.read_file(m_file, size);
+            fclose(m_file);
+        }
+        if (f_150)
+        {
+            rgl_error("Unable to open %s", filename);
+            return -1;
+        }
+        return 0;
+    }
+
+    FILE *m_file; // 0x148
+    bool f_150;   // 0x150
+};
+
 // Text file output stream. operator>> operations are no-ops
 // (cannot read from an output stream).
 class rglOutput_text_file_stream : public rglIO_text_stream

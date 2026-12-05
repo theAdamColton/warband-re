@@ -9,3 +9,27 @@ case 30: // ge
 case 31: // eq
     res = (vals[0] == vals[1]);
     break;
+
+case 44: // in_meta_mission
+    res = *(bool *)((char *)&conversation_man + 0x54030);
+    break;
+
+case 250: // not full mode
+    res = (rgl_full_mode_activated == 0);
+    break;
+
+case 255: // edit mode
+    res = (rgl_config.edit_mode != 0);
+    break;
+
+case 418: // multiplayer mode is client?
+    res = (basic_game.mode == 2);
+    break;
+
+case 53: // rgl_config.m_0xd0
+    res = (rgl_config.m_0xd0 != 0);
+    break;
+
+case 78: // clear queued key codes
+    *(void **)rgl_keys.pad_c40 = rgl_keys.m_at_0xc38;
+    break;

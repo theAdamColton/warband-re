@@ -12,8 +12,14 @@
 #include "../../include/multiplayer_data.h"
 #include "../../include/script.h"
 
-extern int script_error_flag; // 0x44df094
-extern int num_script_errors; // 0x44df098
+#include "../../include/conversation_manager.h"
+#include "../rgl/rgl_keys.h"
+#include "../rgl/rgl_gl_common.h"
+
+extern int script_error_flag;                 // 0x44df094
+extern int num_script_errors;                 // 0x44df098
+extern int rgl_full_mode_activated;           // 0x19dccf0
+extern Conversation_manager conversation_man; // 0x2106560
 
 #ifdef __PIC__
 extern "C" void *wbre_orig_operation_run;

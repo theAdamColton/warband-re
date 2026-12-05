@@ -3,6 +3,8 @@
 #ifndef WBRE_QUICK_BATTLE_WINDOW_H
 #define WBRE_QUICK_BATTLE_WINDOW_H
 
+#include "game.h"
+#include "game_screen.h"
 #include "game_window.h"
 #include "mob_kind.h"
 #include "multiplayer_data.h"
@@ -15,6 +17,15 @@ rglPopup *widget_create_root_window(rglString const &name, bool with_mesh);
 
 extern void *cur_presentation_container;
 extern unsigned long rgl_cur_msec[];
+extern char cur_meta_mission[];
+
+class Meeting_redirector
+{
+  public:
+    void redirect(bool &result);
+};
+
+extern Meeting_redirector meeting_redirector;
 
 class Quick_battle_window : public Game_window
 {
@@ -35,6 +46,69 @@ class Quick_battle_window : public Game_window
     void activate()
     {
         create_window();
+    }
+
+    // WBRE_EQUIV _ZN19Quick_battle_window5checkEf: identical calls, field stores, branches and
+    // values; GCC inverts the elapsed-guard branch polarity and lays the conv-dispatch / reset-path
+    // blocks and the shared epilogue out at different offsets (register allocation / basic-block
+    // scheduling only).
+    void check(float dt)
+    {
+        m_presentation.tick(dt);
+        float elapsed = (float)((long)rgl_cur_msec[m_presentation.m_20] - m_presentation.m_28) / 100000.0f;
+        if (elapsed > m_presentation.m_30)
+        {
+            cur_presentation_container = 0;
+            m_presentation.m_8 = m_presentation.m_0;
+            if (m_presentation.m_38 != 0)
+                m_presentation.m_38->clear_all();
+            long long pending = cur_game->conv_end - cur_game->conv_begin;
+            if ((pending >> 3) == 0 || *(int *)(cur_game->conv_end - 8) == 0)
+            {
+                Game_window **window = game_screen.m_windows;
+                Game_window **end = window + 0x100 / sizeof(Game_window *);
+                do
+                {
+                    Game_window *w = *window;
+                    *(int *)((char *)w + 8) = 0;
+                    *(int *)((char *)w + 0xc) = 99;
+                    ++window;
+                } while (window != end);
+                delete cur_game;
+                cur_game = 0;
+                game_screen.set_active_window(4);
+            }
+            else
+            {
+                int type = *(int *)(cur_game->conv_end - 8);
+                if (type == 0xf)
+                {
+                    int window_id = *(int *)(cur_game->conv_end - 4);
+                    m_8 = window_id;
+                    cur_game->conv_end -= 8;
+                    m_presentation.init(m_150, window_id, 0);
+                }
+                else if (type == 0xd)
+                {
+                    cur_game->conv_end = cur_game->conv_begin;
+                    *(int *)(cur_meta_mission + 0x3c) |= 8;
+                    bool b;
+                    meeting_redirector.redirect(b);
+                }
+                else if (type == 0x12)
+                {
+                    cur_game->conv_end = cur_game->conv_begin;
+                    *(int *)((char *)cur_game + 0x14470) = 0;
+                    if (m_1c == 100)
+                    {
+                        bool b;
+                        meeting_redirector.redirect(b);
+                    }
+                    else
+                        game_screen.set_active_window(0x12);
+                }
+            }
+        }
     }
 
     bool full_screen()

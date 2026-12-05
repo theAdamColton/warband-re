@@ -364,6 +364,10 @@ class Troop;
 class Game
 {
   public:
+    // Declared, defined out of line elsewhere. Declaring it (instead of letting
+    // the compiler synthesize one inline) keeps `delete cur_game` emitting a
+    // call to Game::~Game rather than inlining a generated destructor.
+    ~Game();
     // Positions the tooltip overlay at pos and fills it with the troop's name
     // and buying price; defined inline in troop.h.
     void setup_slot_troop_overlay(const Troop &troop, const rglVec2 &pos, int price);

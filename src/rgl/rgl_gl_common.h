@@ -14,6 +14,7 @@
 #include "rgl_string.h"
 
 class rglGraphics_context;
+class rglOpenGL_effect;
 
 // GLEW installs the real GL entry points into these procedure pointers; the
 // rgl code calls through them. Declared as function pointers so that a call
@@ -350,8 +351,17 @@ struct tagRECT
 
 struct SamplerState
 {
-    char pad[0x28];
+    int min_filter; // 0x00
+    int mag_filter; // 0x04
+    int mip_filter; // 0x08
+    int address_u;  // 0x0c
+    int anisotropy; // 0x10
+    int lod_bias;   // 0x14
+    bool srgb;      // 0x18
+    char pad_[3];   // 0x19
 };
+
+extern int rgl_HLSL_mode;
 
 enum rglAlpha_blend_mode
 {

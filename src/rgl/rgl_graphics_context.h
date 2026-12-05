@@ -34,6 +34,7 @@ class rglGraphics_context
     void delete_program(unsigned int id);
 
     void set_sampler_state(int unit, int handle, SamplerState *state, unsigned int flags);
+    void restore_sampler_states();
     int set_depth_stencil_surface(int);
     void set_diffuse_texture_earlyz(int handle);
 
@@ -44,11 +45,16 @@ class rglGraphics_context
     int set_scissor_rect(const tagRECT *rect);
     void set_alpha_test_mode(int mode);
     void set_alpha_blend_mode(rglAlpha_blend_mode mode);
+    int set_vertex_declaration(int decl, rglOpenGL_effect *effect = 0);
     void update_supported_postfx_msaa_array();
     void update_supported_pure_msaa_array();
 
   private:
-    char pad_a_[0x48];        // 0x00
+    char pad_0[0x08];         // 0x00
+    int m_at_0x08;            // 0x08
+    int m_at_0x0c;            // 0x0c
+    int m_at_0x10;            // 0x10
+    char pad_a_[0x48 - 0x14]; // 0x14
     int m_alpha_test_mode;    // 0x48
     char pad_4c[0xe0 - 0x4c]; // 0x4c
 
@@ -56,7 +62,9 @@ class rglGraphics_context
     int m_e0; // 0xe0
 
   private:
-    char pad_e4[0xf8 - 0xe4]; // 0xe4
+    char pad_e4[0xec - 0xe4]; // 0xe4
+    bool m_at_0xec;           // 0xec
+    char pad_ed[0xf8 - 0xed]; // 0xed
 
   public:
     int m_at_0xf8; // 0xf8
@@ -92,6 +100,8 @@ class rglGraphics_context
     void *m_pure_msaa;                    // 0x2a8
     char pad_d_[0x260];                   // 0x2b0
     float m_alpha_ref;                    // 0x510
+    char pad_e_[0xfb8 - 0x514];           // 0x514
+    bool m_at_0xfb8;                      // 0xfb8
 };
 
 inline void rglGraphics_context::initialize_Imp()

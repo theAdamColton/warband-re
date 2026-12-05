@@ -159,6 +159,257 @@ void rglGraphics_context::set_diffuse_texture_earlyz(int handle)
     set_texture_sampler(this, 9, handle, (SamplerState *)m_ptrs_0x158[9], 0);
 }
 
+// WBRE_EQUIV _ZN19rglGraphics_context22restore_sampler_statesEv: same two delete-and-zero pointer walks and the same 21 sampler objects with identical field values/conditionals; GCC picks different loop pointer registers and schedules the config-conditional object branches differently (1823 vs 1674 bytes)
+void rglGraphics_context::restore_sampler_states()
+{
+    void **p = m_ptrs_0x158;
+    void **end = m_ptrs_0x1d8;
+    do
+    {
+        if (*p)
+        {
+            operator delete(*p);
+            *p = 0;
+        }
+    } while (++p != end);
+
+    end = m_ptrs_0x200;
+    do
+    {
+        if (*p)
+        {
+            operator delete(*p);
+            *p = 0;
+        }
+    } while (++p != end);
+
+    SamplerState *s;
+    bool hq;
+
+    s = new SamplerState;
+    s->min_filter = 2;
+    s->mag_filter = 2;
+    s->mip_filter = 2;
+    s->address_u = 3;
+    s->anisotropy = 0;
+    s->lod_bias = 0;
+    s->srgb = false;
+    m_ptrs_0x1d8[0] = s;
+
+    s = new SamplerState;
+    s->min_filter = 2;
+    s->mag_filter = 2;
+    s->mip_filter = 2;
+    s->address_u = 3;
+    s->anisotropy = 0;
+    s->lod_bias = 0;
+    s->srgb = false;
+    m_ptrs_0x1d8[1] = s;
+
+    s = new SamplerState;
+    s->min_filter = 2;
+    s->mag_filter = 2;
+    s->mip_filter = 2;
+    s->address_u = 3;
+    s->anisotropy = 0;
+    s->lod_bias = 0;
+    s->srgb = false;
+    m_ptrs_0x1d8[2] = s;
+
+    s = new SamplerState;
+    s->min_filter = 2;
+    s->mag_filter = 2;
+    s->mip_filter = 2;
+    s->address_u = 3;
+    s->anisotropy = 0;
+    s->lod_bias = 0;
+    s->srgb = false;
+    m_ptrs_0x1d8[3] = s;
+
+    s = new SamplerState;
+    s->min_filter = 1;
+    s->mag_filter = 1;
+    s->mip_filter = 1;
+    s->address_u = 3;
+    s->anisotropy = 0;
+    s->lod_bias = 0;
+    s->srgb = false;
+    m_ptrs_0x1d8[4] = s;
+
+    s = new SamplerState;
+    s->min_filter = 1;
+    s->mag_filter = 1;
+    s->mip_filter = 0;
+    s->address_u = 3;
+    s->anisotropy = 0;
+    s->lod_bias = 0;
+    s->srgb = false;
+    m_ptrs_0x158[7] = s;
+
+    s = new SamplerState;
+    s->min_filter = 2;
+    s->mag_filter = 2;
+    s->mip_filter = 2;
+    s->address_u = 3;
+    s->anisotropy = 0;
+    s->lod_bias = 0;
+    s->srgb = true;
+    m_ptrs_0x158[10] = s;
+
+    s = new SamplerState;
+    s->min_filter = 2;
+    s->mag_filter = 2;
+    s->mip_filter = 2;
+    s->address_u = 1;
+    s->anisotropy = 0;
+    s->lod_bias = 0;
+    s->srgb = true;
+    m_ptrs_0x158[11] = s;
+
+    s = new SamplerState;
+    s->min_filter = 2;
+    s->mag_filter = 2;
+    s->mip_filter = 0;
+    s->address_u = 4;
+    s->anisotropy = 0;
+    s->lod_bias = 0;
+    s->srgb = false;
+    m_ptrs_0x158[12] = s;
+
+    hq = rgl_config.m_at_0x3c != 0 && m_at_0xec;
+    s = new SamplerState;
+    s->min_filter = hq ? 3 : 2;
+    s->mag_filter = 2;
+    s->mip_filter = 2;
+    s->address_u = 1;
+    s->anisotropy = hq ? 4 : 0;
+    s->lod_bias = 0;
+    s->srgb = true;
+    m_ptrs_0x158[9] = s;
+
+    s = new SamplerState;
+    s->min_filter = 0;
+    s->mag_filter = 0;
+    s->mip_filter = 0;
+    s->address_u = 1;
+    s->anisotropy = 0;
+    s->lod_bias = 0;
+    s->srgb = true;
+    m_ptrs_0x158[13] = s;
+
+    hq = rgl_config.m_at_0x3c != 0 && m_at_0xec;
+    s = new SamplerState;
+    s->min_filter = hq ? 3 : 2;
+    s->mag_filter = 2;
+    s->mip_filter = 2;
+    s->address_u = 3;
+    s->anisotropy = hq ? 4 : 0;
+    s->lod_bias = 0;
+    s->srgb = true;
+    m_ptrs_0x158[14] = s;
+
+    hq = rgl_config.m_at_0x3c != 0 && m_at_0xec;
+    s = new SamplerState;
+    s->min_filter = hq ? 3 : 2;
+    s->mag_filter = 2;
+    s->mip_filter = 2;
+    s->address_u = 3;
+    s->anisotropy = hq ? 4 : 0;
+    s->lod_bias = -1082130432; // -1.0f
+    s->srgb = true;
+    m_ptrs_0x158[15] = s;
+
+    hq = rgl_config.m_at_0x3c != 0 && m_at_0xec;
+    s = new SamplerState;
+    s->min_filter = hq ? 3 : 2;
+    s->mag_filter = 2;
+    s->mip_filter = 2;
+    s->address_u = 1;
+    s->anisotropy = hq ? 4 : 0;
+    s->lod_bias = 0;
+    s->srgb = true;
+    m_ptrs_0x158[2] = s;
+
+    s = new SamplerState;
+    s->min_filter = 2;
+    s->mag_filter = 2;
+    s->mip_filter = 2;
+    s->address_u = 3;
+    s->anisotropy = 0;
+    s->lod_bias = 0;
+    s->srgb = true;
+    m_ptrs_0x158[0] = s;
+
+    hq = rgl_config.m_at_0x3c != 0 && m_at_0xec;
+    s = new SamplerState;
+    s->min_filter = 2;
+    s->mag_filter = 2;
+    s->mip_filter = 2;
+    s->address_u = 1;
+    s->anisotropy = hq ? 4 : 0;
+    s->lod_bias = 0;
+    s->srgb = true;
+    m_ptrs_0x158[1] = s;
+
+    s = new SamplerState;
+    s->min_filter = 2;
+    s->mag_filter = 2;
+    s->mip_filter = 2;
+    s->address_u = 1;
+    s->anisotropy = 0;
+    s->lod_bias = 0;
+    s->srgb = false;
+    m_ptrs_0x158[3] = s;
+
+    s = new SamplerState;
+    s->min_filter = 2;
+    s->mag_filter = 2;
+    s->mip_filter = 2;
+    s->address_u = 1;
+    s->anisotropy = 0;
+    s->lod_bias = 0;
+    s->srgb = false;
+    m_ptrs_0x158[4] = s;
+
+    s = new SamplerState;
+    s->min_filter = 2;
+    s->mag_filter = 2;
+    s->mip_filter = 2;
+    s->address_u = 3;
+    s->anisotropy = 0;
+    s->lod_bias = 0;
+    s->srgb = false;
+    m_ptrs_0x158[5] = s;
+
+    s = new SamplerState;
+    s->min_filter = 2;
+    s->mag_filter = 2;
+    s->mip_filter = 2;
+    s->address_u = 3;
+    s->anisotropy = 0;
+    s->lod_bias = 0;
+    s->srgb = false;
+    m_ptrs_0x158[6] = s;
+
+    s = new SamplerState;
+    s->min_filter = 2;
+    s->mag_filter = 2;
+    s->mip_filter = 2;
+    s->address_u = 3;
+    s->anisotropy = 0;
+    s->lod_bias = 0;
+    s->srgb = false;
+    m_ptrs_0x158[8] = s;
+
+    if (rgl_HLSL_mode != 0)
+    {
+        m_at_0xfb8 = true;
+        m_at_0x08 = 0;
+        m_at_0x0c = 0;
+        m_at_0x10 = 0;
+    }
+}
+
 void rglGraphics_context::set_alpha_blend_mode(rglAlpha_blend_mode mode)
 {
     rglBlendState *state = (rglBlendState *)m_ptrs_0x200[(int)mode];

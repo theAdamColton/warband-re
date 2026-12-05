@@ -83,3 +83,51 @@ case 1062: // add xp to troop
     }
     break;
 }
+
+case 943: // add listbox object
+if (cur_presentation_container != 0)
+    set_param(local_variables, ((int (*)(void *))0x1060160)(cur_presentation_container));
+break;
+
+case 948: // add combo label object
+if (cur_presentation_container != 0)
+    set_param(local_variables,
+              ((Presentation_container *)cur_presentation_container)->add_combo_label_object());
+break;
+
+case 1006: // player agent not alive?
+if (cur_mission->player_agent_no == -1)
+    res = false;
+else
+{
+    Agent &agent = cur_mission->agents[(unsigned)cur_mission->player_agent_no];
+    res = *(int *)((char *)&agent + 0x34) != 1;
+}
+break;
+
+case 1021: // set selected party
+if (check_party_no((int)vals[0]))
+{
+    *(int *)((char *)cur_game + 0x744) = (int)vals[0];
+    *(char *)((char *)cur_game + 0x748) = 1;
+}
+break;
+
+case 990: // store average difficulty rating
+{
+    void update_average_difficulty_rating(Game *) __asm__(
+        "_ZN4Game32update_average_difficulty_ratingEv");
+    update_average_difficulty_rating(cur_game);
+    set_param(local_variables, (long long)(int)cur_game->field_144b4);
+    break;
+}
+
+case 1005: // number of active teams at most?
+{
+    int count = 0;
+    for (int i = 0; i < 8; i++)
+        if (*(int *)((char *)cur_mission + 0xcc7c + i * 0x18) > 0)
+            count++;
+    res = ((long long)count <= vals[0]);
+    break;
+}

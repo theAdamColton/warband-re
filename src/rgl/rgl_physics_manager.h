@@ -7,12 +7,15 @@
 #include <vector>
 
 #include "../../include/rgl_math.h"
+#include "rgl_havok_entity.h"
 
 class rglBody_part;
-class hkTransformf;
 struct hkVector4f;
-class hkpPhantom;
+class hkTransformf;
+class hkpShape;
+struct hkpRigidBodyCinfo;
 class hkpRigidBody;
+class hkpPhantom;
 class hkpConstraintInstance;
 class hkpPhysicsSystem;
 class hkContainerHeapAllocator;
@@ -65,6 +68,7 @@ class hkpInertiaTensorComputer
     static void optimizeInertiasOfConstraintTree(hkpConstraintInstance *const *constraints,
                                                  int numConstraints, hkpRigidBody *rootBody,
                                                  float inertiaFactor);
+    static void setShapeVolumeMassProperties(hkpShape const *shape, float mass, hkpRigidBodyCinfo &ci);
 };
 
 template <class T, class A> class hkArray
@@ -85,13 +89,6 @@ class hkpConstraintProjector
     char pad_[72]; // 0x00
 };
 
-class hkpEntity
-{
-  public:
-    bool isActive() const;
-    void activate();
-};
-
 class hkMonitorStream
 {
   public:
@@ -110,11 +107,11 @@ class hkpWorld
 
 struct rglPhysicsRagdoll
 {
-    char pad_0[4];                   // 0x00
-    int state;                       // 0x04
-    void *system;                    // 0x08
-    std::vector<void *> constraints; // 0x10
-    std::vector<hkpEntity *> bodies; // 0x28
+    char pad_0[4];                      // 0x00
+    int state;                          // 0x04
+    void *system;                       // 0x08
+    std::vector<void *> constraints;    // 0x10
+    std::vector<hkpRigidBody *> bodies; // 0x28
     char pad_40[0x8];
 };
 
@@ -130,7 +127,7 @@ class rglPhysicsManager
     void *f_20;                                // 0x20
     void *f_28;                                // 0x28
     void *f_30;                                // 0x30
-    std::vector<void *> m_vec38;               // 0x38
+    std::vector<hkpRigidBody *> m_vec38;       // 0x38
     void *f_50;                                // 0x50
     void *f_58;                                // 0x58
     std::vector<rglVec3> m_tree_vertices;      // 0x60 collision tree vertices
@@ -139,6 +136,12 @@ class rglPhysicsManager
     std::vector<void *> m_vecA8;               // 0xa8
     std::vector<void *> m_vecC0;               // 0xc0
 
+    hkpRigidBody *create_body_with_capsule(int index, float const &radius, float const &length,
+                                           float const &mass, rglMatrix_frame &frame,
+                                           rglMatrix_frame &shape_frame, bool add_to_list);
+    static hkpShape *get_body_shape(rglBody_part *body_part, rglMatrix_frame const &frame);
+    hkpEntity *add_entity(hkpEntity *entity, rglBody_part *body_part);
+    static void get_havok_body_shapes(std::vector<hkpShape *> *shapes, rglBody_part const *body_part);
     void create_tree_collision();
     void tree_collision_add_face(int vertex_count, float const *vertices);
     void create_tree_collision_end();

@@ -1,12 +1,155 @@
 // rglPhysicsManager out-of-line methods.
 
 #include "rgl_physics_manager.h"
+#include "rgl_havok_stub.h"
 
+#include <cstdlib>
 #include <cstring>
+#include <new>
 
 #include "rgl_body_part.h"
 #include "rgl_io.h"
 #include "rgl_resource_manager.h"
+
+typedef float rgl_vec4f __attribute__((vector_size(16)));
+typedef int rgl_ivec4 __attribute__((vector_size(16)));
+
+// --- Havok allocator / reference-count helpers -----------------------------
+
+static inline void hk_remove_reference(void *object)
+{
+    if (*(unsigned short *)((char *)object + 0xa))
+    {
+        unsigned int *count = (unsigned int *)((char *)object + 8);
+        unsigned int cur;
+        unsigned int next;
+        do
+        {
+            cur = *count;
+            next = (cur & 0xffff0000u) | ((cur - 1) & 0xffffu);
+        } while (__sync_val_compare_and_swap(count, cur, next) != cur);
+        if (((cur - 1) & 0xffffu) == 0)
+        {
+            void **vtable = *(void ***)object;
+            ((void (*)(void *))vtable[4])(object);
+        }
+    }
+}
+
+hkpShape *loadMOPP(std::vector<rglVec3> const &vertices, std::vector<int> const &indices, bool b);
+extern float hkConvexShapeDefaultRadius;
+extern char _ZTV23hkpConvexTranslateShape[];
+
+// WBRE_EQUIV _ZN17rglPhysicsManager14get_body_shapeEP12rglBody_partRK15rglMatrix_frame: identical shape gathering, capsule decomposition, MOPP fallback and list wrapping; Havok's TLS allocator is expressed through the external allocator entry points and GCC 5 lays the many vectors/locals out differently.
+hkpShape *rglPhysicsManager::get_body_shape(rglBody_part *body_part, rglMatrix_frame const &frame)
+{
+    std::vector<hkpShape *> shapes;
+    rglPhysicsManager::get_havok_body_shapes(&shapes, body_part);
+    if (shapes.size() == 1)
+        return shapes[0];
+
+    std::vector<hkpShape *> other_shapes;
+    std::vector<rglVec3> vertices;
+    std::vector<int> indices;
+    for (size_t i = 0; i < shapes.size(); i++)
+    {
+        hkpShape *shape = shapes[i];
+        if (*(char *)((char *)shape + 0xc) == 2)
+        {
+            indices.push_back((int)vertices.size());
+            rglVec3 v0 = *(rglVec3 *)((char *)shape + 0x20);
+            vertices.push_back(v0);
+            indices.push_back((int)vertices.size());
+            rglVec3 v1 = *(rglVec3 *)((char *)shape + 0x30);
+            vertices.push_back(v1);
+            indices.push_back((int)vertices.size());
+            rglVec3 v2 = *(rglVec3 *)((char *)shape + 0x40);
+            vertices.push_back(v2);
+            hk_remove_reference(shape);
+        }
+        else
+        {
+            other_shapes.push_back(shape);
+        }
+    }
+
+    hkpShape *result = 0;
+    if (vertices.empty())
+    {
+        result = 0;
+    }
+    else if (vertices.size() == 0x24 && *(int *)((char *)body_part + 0x58) == 6)
+    {
+        const rglVec3 &first = vertices[0];
+        rglVec3 minv = first;
+        rglVec3 maxv = first;
+        for (size_t i = 1; i < vertices.size(); i++)
+        {
+            const rglVec3 &v = vertices[i];
+            if (v.x < minv.x)
+                minv.x = v.x;
+            if (v.y < minv.y)
+                minv.y = v.y;
+            if (v.z < minv.z)
+                minv.z = v.z;
+            if (v.x > maxv.x)
+                maxv.x = v.x;
+            if (v.y > maxv.y)
+                maxv.y = v.y;
+            if (v.z > maxv.z)
+                maxv.z = v.z;
+        }
+        rglVec3 half = (maxv - minv) * 0.5f;
+        rglVec3 centre = minv + half;
+
+        rglVec3 *bmin = body_part->box_min();
+        rglVec3 *bmax = body_part->box_max();
+        rglVec3 mid = (*bmin + *bmax) * 0.5f;
+        rglVec3 local = frame.transform_to_local(mid);
+        if (__builtin_fabsf(local.x - centre.x) >= 0.01f || __builtin_fabsf(local.y - centre.y) >= 0.01f ||
+            __builtin_fabsf(local.z - centre.z) >= 0.01f)
+        {
+            result = loadMOPP(vertices, indices, (*(unsigned int *)((char *)body_part + 0xc) >> 0x13) & 1);
+        }
+        else
+        {
+            hkpBoxShape *box =
+                new (malloc(0x30)) hkpBoxShape(*(hkVector4f *)&half, hkConvexShapeDefaultRadius);
+            void *translate = malloc(0x50);
+            new (translate)
+                hkpConvexTransformShapeBase(hkcdShapeType::SHAPE_TYPE_BOX, *(float *)((char *)box + 0x18),
+                                            box, hkpShapeContainer::REFERENCE_POLICY_INCREMENT);
+            *(void **)translate = _ZTV23hkpConvexTranslateShape + 0x10;
+            *(int *)((char *)translate + 0x30) = 0;
+            *(rglVec3 *)((char *)translate + 0x40) = centre;
+            result = (hkpShape *)translate;
+        }
+    }
+    else
+    {
+        result = loadMOPP(vertices, indices, (*(unsigned int *)((char *)body_part + 0xc) >> 0x13) & 1);
+    }
+
+    if (!other_shapes.empty())
+    {
+        hkpListShape *list = new (malloc(0x80)) hkpListShape(other_shapes.data(), (int)other_shapes.size(),
+                                                             hkpShapeContainer::REFERENCE_POLICY_INCREMENT);
+        if (result == 0)
+        {
+            result = list;
+        }
+        else
+        {
+            hkpShape *pair[2] = {result, list};
+            hkpShape *combined =
+                new (malloc(0x80)) hkpListShape(pair, 2, hkpShapeContainer::REFERENCE_POLICY_INCREMENT);
+            hk_remove_reference(list);
+            hk_remove_reference(result);
+            result = combined;
+        }
+    }
+    return result;
+}
 
 rglPhysicsManager::rglPhysicsManager()
 {
@@ -47,9 +190,6 @@ bool rglPhysicsManager::check_world_frozen(int index)
     }
     return *(int *)((char *)m_ragdolls.data() + index * sizeof(rglPhysicsRagdoll) + 4) == 2;
 }
-
-typedef float rgl_vec4f __attribute__((vector_size(16)));
-typedef int rgl_ivec4 __attribute__((vector_size(16)));
 
 // Sum of the squares of the x/y/z components of a 3-float vector (the 4th
 // lane is ignored), computed with SSE lane shuffles.

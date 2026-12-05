@@ -103,6 +103,8 @@ class rglCapsule : public rglBody_part
         return r;
     }
 
+    virtual rglVec3 *box_min();
+
     virtual rglVec3 *box_max();
 
     virtual rglVec3 box_max_();
@@ -131,6 +133,13 @@ inline rglVec3 *rglCapsule::box_max()
 {
     m_box_max = box_max_();
     return &m_box_max;
+}
+
+// WBRE_EQUIV _ZN10rglCapsule7box_minEv: GCC 5.4 uses thin devirtualisation (null-check, no stack canary) + movss stores instead of target's fat devirtualisation (address-compare + canary + packed movq stores); same computed values
+inline rglVec3 *rglCapsule::box_min()
+{
+    m_box_min = box_min_();
+    return &m_box_min;
 }
 
 // WBRE_EQUIV _ZN10rglCapsule8box_max_Ev: GCC 5.4 register allocator assigns z→xmm3/radius→xmm1 instead of z→xmm1/radius→xmm3 (5-byte diff in register allocation only)

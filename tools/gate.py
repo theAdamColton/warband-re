@@ -221,7 +221,7 @@ def check_file(
                                 seed_key = f"{n}#op={op}"
                                 eh = hashlib.sha256(equiv_salt)
                                 eh.update(f"{fp}\0op={op}".encode())
-                                for s in (seeds_by_sym or {}).get(seed_key, ()):
+                                for s in seeds_by_sym.get(seed_key) or () if seeds_by_sym else ():
                                     eh.update(f"\0{s:#x}".encode())
                                 ec_path = EQUIV_CACHE / f"{eh.hexdigest()[:32]}.json"
                                 cached_eq = None
@@ -412,7 +412,9 @@ def main(argv: list[str] | None = None) -> int:
             for (_src, _flags, key), res in zip(
                 todo,
                 ex.map(
-                    lambda j: check_file(*j, tgt, units, syms, a.equiv_trials, equiv_salt, seeds_by_sym),
+                    lambda j: check_file(
+                        j[0], j[1], j[2], tgt, units, syms, a.equiv_trials, equiv_salt, seeds_by_sym
+                    ),
                     todo,
                 ),
                 strict=True,

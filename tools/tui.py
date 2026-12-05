@@ -917,7 +917,11 @@ def render_worker_panel(
 
     body: list[str] = []
     if not wv.running:
-        msg = "(mergeq.py is not running)" if wv.name == "mergeq" else f"(container wbre-sb-{wv.name} is not running)"
+        msg = (
+            "(mergeq.py is not running)"
+            if wv.name == "mergeq"
+            else f"(container wbre-sb-{wv.name} is not running)"
+        )
         body.append(f"{C_DIM}{msg}{RESET}")
     elif raw_mode:
         body = wv.raw_lines[-inner_h:]
@@ -1107,7 +1111,14 @@ def main(argv: list[str] | None = None) -> int:
                 need_draw = False
                 sz = shutil.get_terminal_size((120, 34))
                 frame = render_frame(
-                    snap, idx, workers, session_start_funcs, session_start_equiv, raw_mode, sz.columns, sz.lines
+                    snap,
+                    idx,
+                    workers,
+                    session_start_funcs,
+                    session_start_equiv,
+                    raw_mode,
+                    sz.columns,
+                    sz.lines,
                 )
                 # Synchronized output update (flicker-free in modern terminals)
                 sys.stdout.write(f"\x1b[?2026h\x1b[H\x1b[2J{frame}\x1b[?2026l")

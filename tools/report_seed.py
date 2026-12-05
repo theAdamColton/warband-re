@@ -56,7 +56,9 @@ def _parse_pairs(items: list[str], default_file: str | None, default_detail: str
             sym, seed_raw = tok, items[i + 1]
             i += 2
         else:
-            raise ValueError(f"missing seed for symbol {tok!r} (expected '<symbol> <seed>' or '<symbol>=<seed>')")
+            raise ValueError(
+                f"missing seed for symbol {tok!r} (expected '<symbol> <seed>' or '<symbol>=<seed>')"
+            )
         sym = sym.strip()
         if not sym:
             raise ValueError("empty symbol name")
@@ -109,8 +111,12 @@ def enqueue_reports(reports: list[dict], *, out_dir: Path | None = None, reporte
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("items", nargs="*", help="one or more '<symbol> <seed>' pairs or '<symbol>=<seed>' tokens")
-    ap.add_argument("--file", help="optional repo-relative source file path (auto-detected by mergeq if omitted)")
+    ap.add_argument(
+        "items", nargs="*", help="one or more '<symbol> <seed>' pairs or '<symbol>=<seed>' tokens"
+    )
+    ap.add_argument(
+        "--file", help="optional repo-relative source file path (auto-detected by mergeq if omitted)"
+    )
     ap.add_argument("--detail", help="optional short failure description")
     ap.add_argument("--from-log", help="parse gate.py FAIL lines from a file path (or '-' for stdin)")
     a = ap.parse_args(argv)

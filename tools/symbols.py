@@ -329,8 +329,9 @@ def build(binary: Path, sha256: str) -> tuple[dict, dict]:
     for f in ordered:
         if f["names"]:
             n = f["names"][0]
-            f["demangled"] = dem.get(n, n)
-            f["category"] = "crt" if n in crt_names - {"main"} else classify_name(f["demangled"])
+            dem_name = dem.get(n) or n
+            f["demangled"] = dem_name
+            f["category"] = "crt" if n in crt_names - {"main"} else classify_name(dem_name)
         else:
             f["demangled"] = None
             f["category"] = None
@@ -577,7 +578,7 @@ def write_db(path: Path, db: dict) -> None:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     ap.add_argument("--out", default=str(wbre_config.DATA))
     args = ap.parse_args(argv)
     cfg = wbre_config.load()

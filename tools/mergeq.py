@@ -470,7 +470,9 @@ def process_flake_reports(st: dict) -> None:
         return
 
     who = ", ".join(sorted(reporters)) or "agent"
-    print(f"flake report ({who}): demoting {len(demoted)} verified WBRE_EQUIV: {', '.join(demoted)}", flush=True)
+    print(
+        f"flake report ({who}): demoting {len(demoted)} verified WBRE_EQUIV: {', '.join(demoted)}", flush=True
+    )
     log: list[str] = []
     ok, funcs, equiv = gate(log, master)
     lost = sorted(set(st["master_funcs"]) - funcs)

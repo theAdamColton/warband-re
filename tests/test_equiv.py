@@ -583,7 +583,9 @@ int main() { return 0; }
 
     # Setting w = 123.456f while target leaves w uninitialized must pass EQUIV
     obj_ok = _compile(d, vec_src, "vec_ok", ["-DOURS_DIFF_W"])
-    r_ok = equiv.check_equiv(compare.ObjFile(obj_ok).func(sym), tgt, *loc, syms=syms, seed_base=1, seeds_file=None)
+    r_ok = equiv.check_equiv(
+        compare.ObjFile(obj_ok).func(sym), tgt, *loc, syms=syms, seed_base=1, seeds_file=None
+    )
     assert r_ok.status == "EQUIV", equiv.render(r_ok)
 
     # Corrupting defined lane z must still be caught as DIFF
@@ -635,7 +637,9 @@ int main() { return 0; }
 
     # Identical dereference of 0x1000_0000 must pass EQUIV (not read ours's 0xCC .text padding)
     obj_ok = _compile(d, src, "addr_ok")
-    r_ok = equiv.check_equiv(compare.ObjFile(obj_ok).func(sym), tgt, *loc, syms=syms, seed_base=1, seeds_file=None)
+    r_ok = equiv.check_equiv(
+        compare.ObjFile(obj_ok).func(sym), tgt, *loc, syms=syms, seed_base=1, seeds_file=None
+    )
     assert r_ok.status == "EQUIV", equiv.render(r_ok)
 
     # A stray write to a TU-local static in OURS_DATA_BASE must still be caught as DIFF

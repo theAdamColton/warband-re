@@ -57,9 +57,8 @@ from unicorn import (
     UC_PROT_ALL,
     UC_PROT_READ,
     UC_PROT_WRITE,
-    Uc,
-    UcError,
 )
+from unicorn.unicorn import Uc, UcError
 from unicorn.x86_const import (
     UC_X86_REG_FS_BASE,
     UC_X86_REG_R8,
@@ -104,6 +103,7 @@ if _TOOLS_DIR not in sys.path:
 import build_wbre
 import compare
 import lint_src
+import op_slice
 import wbre_config
 
 SEEDS_FILE = wbre_config.ROOT / "config" / "equiv_seeds.json"
@@ -2288,8 +2288,6 @@ def audit_repo(
                         continue
                     rem_ms = max(50.0, min(budget_ms, (deadline - time.perf_counter()) * 1000.0))
                     if sym == "_ZN9Operation3runEPxRKiRi":
-                        import op_slice
-
                         impl_ops = list(op_slice.implemented_opcodes(root))
                         secrets.SystemRandom().shuffle(impl_ops)
                         for op in impl_ops[:6]:
@@ -2351,7 +2349,11 @@ def audit_repo(
                                 "problem": prob,
                             }
                         )
-                        if demote and res.status in ("DIFF", "ERROR") and demote_equiv_marker(p, sym, res.seed_base, prob):
+                        if (
+                            demote
+                            and res.status in ("DIFF", "ERROR")
+                            and demote_equiv_marker(p, sym, res.seed_base, prob)
+                        ):
                             record_regression_seed(sym, res.seed_base, seeds_path)
                             demoted.append(sym)
     finally:

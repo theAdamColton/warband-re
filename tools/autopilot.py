@@ -139,9 +139,7 @@ def release_lease(path: Path | None) -> None:
             pass
 
 
-def reconcile_in_flight(
-    st: dict, base_done: set[str], worker: str
-) -> tuple[set[str], int]:
+def reconcile_in_flight(st: dict, base_done: set[str], worker: str) -> tuple[set[str], int]:
     """Check previously submitted fire-and-forget PRs against master and /mergeq status.
 
     Returns (still_in_flight_syms, newly_merged_funcs_count).
@@ -401,7 +399,11 @@ def pick_batch(
         if batch_size:
             bsz = batch_size
         elif allow_equiv:
-            bsz = 10 if max_sz <= 60 else (8 if max_sz <= 150 else (6 if max_sz <= 300 else (4 if max_sz <= 1200 else 2)))
+            bsz = (
+                10
+                if max_sz <= 60
+                else (8 if max_sz <= 150 else (6 if max_sz <= 300 else (4 if max_sz <= 1200 else 2)))
+            )
         else:
             bsz = 10 if max_sz <= 60 else (6 if max_sz <= 150 else (2 if max_sz <= 300 else 1))
 
@@ -619,9 +621,7 @@ def recover_last_clean_checkpoint(
         if ok and has_progress and not regs:
             n_m = len(new_f - base_funcs)
             n_e = len(new_eq - base_equiv)
-            log(
-                f"  checkpoint recovery: restored HEAD~{step} with +{n_m} MATCH, +{n_e} EQUIV"
-            )
+            log(f"  checkpoint recovery: restored HEAD~{step} with +{n_m} MATCH, +{n_e} EQUIV")
             return ok, new_f, new_eq, err
     return None
 
@@ -735,7 +735,7 @@ def run_ops_loop(a: argparse.Namespace, st: dict, worker: str, lease_dir: Path) 
 
         if not chosen_shard:
             if leased and by_shard:
-                log(f"ops: all remaining shards leased; sleeping 15s...")
+                log("ops: all remaining shards leased; sleeping 15s...")
                 if a.once or a.dry_run:
                     return 0
                 time.sleep(15)
@@ -1084,9 +1084,7 @@ def main(argv: list[str] | None = None) -> int:
             new_matches = new_funcs - base_funcs
             new_equivs = new_equiv - base_equiv
             has_progress = bool(new_matches) or (a.allow_equiv and bool(new_equivs))
-            regressions = (
-                gate_regressions(base_funcs, base_equiv, new_funcs, new_equiv) if is_full else set()
-            )
+            regressions = gate_regressions(base_funcs, base_equiv, new_funcs, new_equiv) if is_full else set()
             ckpt_count = int(sh(["git", "rev-list", "--count", f"{merge_base}..HEAD"]).stdout.strip() or "0")
 
             # Fast path on timeout: if pi already checkpointed clean commits and dirty work
@@ -1252,7 +1250,9 @@ def main(argv: list[str] | None = None) -> int:
             log(
                 f"  partial timeout submit (+{len(submitted_syms)}); leaving {len(still_unmatched)} remaining function(s) unskipped"
             )
-        elif truncated and not (merged or submitted) and all(st["trunc_retries"].get(k, 0) == 0 for k in tkeys):
+        elif (
+            truncated and not (merged or submitted) and all(st["trunc_retries"].get(k, 0) == 0 for k in tkeys)
+        ):
             for k in tkeys:
                 st["trunc_retries"][k] = 1
             log(

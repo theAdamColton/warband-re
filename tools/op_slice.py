@@ -15,7 +15,6 @@ import os
 import re
 import sqlite3
 import struct
-import sys
 from collections import defaultdict
 from pathlib import Path
 

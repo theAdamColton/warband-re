@@ -41,6 +41,7 @@ WT = Q / "wt"
 STATUS = Q / "status"
 STATE = Q / "state.json"
 FORGE = Path(os.environ.get("WBRE_SANDBOX_HOME", Path.home() / ".local/share/wbre-sandbox")) / "forge.git"
+FLAKE_REPORTS = FORGE / "flake-reports"
 ALLOWED = ("src/", "include/")
 MAX_FILE = 256 * 1024
 DEFAULT_INTEGRATOR_MODEL = "local/qwen4-35b-a3b"
@@ -339,6 +340,166 @@ def demote_master_flakes(st: dict, gate_log: list[str], touched: set[str]) -> bo
     return False
 
 
+def _find_equiv_file(wt: Path, sym: str, hint: str | None) -> str | None:
+    """Locate the repo-relative source file containing `// WBRE_EQUIV <sym>:`."""
+    pat = re.compile(rf"^[ \t]*//[ \t]*WBRE_EQUIV[ \t]+{re.escape(sym)}[ \t]*:", re.MULTILINE)
+    if hint and hint.startswith(ALLOWED):
+        p = wt / hint
+        if p.is_file() and pat.search(p.read_text(errors="replace")):
+            return hint
+    for root_name in ("src", "include"):
+        base = wt / root_name
+        if not base.exists():
+            continue
+        for p in base.rglob("*"):
+            if p.suffix not in (".cpp", ".h", ".hpp") or not p.is_file():
+                continue
+            if pat.search(p.read_text(errors="replace")):
+                return p.relative_to(wt).as_posix()
+    return None
+
+
+def process_flake_reports(st: dict) -> None:
+    """Consume agent flake reports from FLAKE_REPORTS, verify on master, and demote confirmed flakes."""
+    if not FLAKE_REPORTS.is_dir():
+        return
+    files = sorted(p for p in FLAKE_REPORTS.glob("*.json") if not p.name.startswith("."))
+    if not files:
+        return
+
+    # Consume all queued report files immediately so bad/stale reports never loop.
+    candidates: dict[str, list[tuple[int, str | None, str]]] = {}
+    reporters: set[str] = set()
+    for rf in files:
+        try:
+            data = json.loads(rf.read_text())
+        except (OSError, ValueError):
+            rf.unlink(missing_ok=True)
+            continue
+        rf.unlink(missing_ok=True)
+        if data.get("reporter"):
+            reporters.add(str(data["reporter"]))
+        for item in data.get("reports", []):
+            sym = str(item.get("symbol", "")).strip()
+            seed_raw = item.get("seed")
+            if not sym or seed_raw is None:
+                continue
+            try:
+                seed_val = int(seed_raw, 0) if isinstance(seed_raw, str) else int(seed_raw)
+            except (TypeError, ValueError):
+                continue
+            hint = item.get("file")
+            detail = str(item.get("detail") or "")
+            candidates.setdefault(sym, []).append((seed_val, str(hint) if hint else None, detail))
+
+    if not candidates:
+        return
+
+    ensure_worktree()
+    refresh_master(st)
+    master = st["master"]
+    master_equiv = set(st.get("master_equiv", []))
+    checkout(master)
+
+    # Resolve files for symbols that are still WBRE_EQUIV on master.
+    to_verify: dict[str, tuple[str, list[int]]] = {}
+    for sym, entries in sorted(candidates.items()):
+        if sym not in master_equiv:
+            continue
+        hint = next((h for _, h, _ in entries if h), None)
+        rel_path = _find_equiv_file(WT, sym, hint)
+        if not rel_path:
+            continue
+        seeds = list(dict.fromkeys(s for s, _, _ in entries))
+        to_verify[sym] = (rel_path, seeds)
+
+    if not to_verify:
+        print(
+            f"flake report ({', '.join(sorted(reporters)) or 'agent'}): "
+            f"{len(candidates)} symbol(s) not WBRE_EQUIV on master (ignored)",
+            flush=True,
+        )
+        return
+
+    # Temporarily record reported seeds in WT and run gate.py on affected files to verify.
+    seeds_path = WT / "config" / "equiv_seeds.json"
+    affected_files = sorted({rel for rel, _ in to_verify.values()})
+    for sym, (_, seeds) in to_verify.items():
+        for seed_val in seeds:
+            equiv_mod.record_regression_seed(sym, seed_val, seeds_path)
+
+    r = subprocess.run(
+        ["uv", "run", "-q", "tools/gate.py", "--equiv-trials", "1", *affected_files],
+        cwd=WT,
+        capture_output=True,
+        text=True,
+        check=False,
+        env=_wt_env(),
+    )
+    out = (r.stdout + "\n" + r.stderr).strip()
+    verified: dict[str, tuple[str, int, str]] = {}
+    lines = out.splitlines()
+    for idx, line in enumerate(lines):
+        m = _GATE_EQUIV_FAIL.match(line)
+        if not m:
+            continue
+        rel_path, status, sym, seed_hex = m.groups()
+        if sym not in master_equiv:
+            continue
+        detail = status
+        if idx + 1 < len(lines) and lines[idx + 1].lstrip().startswith("problem:"):
+            detail = lines[idx + 1].split("problem:", 1)[1].strip()
+        verified[sym] = (rel_path, int(seed_hex, 16), detail)
+
+    checkout(master)
+    if not verified:
+        print(
+            f"flake report ({', '.join(sorted(reporters)) or 'agent'}): "
+            f"{len(to_verify)} reported symbol(s) passed on master (ignored)",
+            flush=True,
+        )
+        return
+
+    demoted: list[str] = []
+    for sym, (rel_path, seed_val, detail) in sorted(verified.items()):
+        p = WT / rel_path
+        if p.exists() and equiv_mod.demote_equiv_marker(p, sym, seed_val, detail):
+            equiv_mod.record_regression_seed(sym, seed_val, seeds_path)
+            demoted.append(sym)
+    if not demoted:
+        return
+
+    who = ", ".join(sorted(reporters)) or "agent"
+    print(f"flake report ({who}): demoting {len(demoted)} verified WBRE_EQUIV: {', '.join(demoted)}", flush=True)
+    log: list[str] = []
+    ok, funcs, equiv = gate(log, master)
+    lost = sorted(set(st["master_funcs"]) - funcs)
+    if not ok or lost:
+        print(f"flake report: demotion aborted (ok={ok}, lost={lost})", flush=True)
+        checkout(master)
+        return
+
+    git("add", "--", "src", "include", "config/equiv_seeds.json", cwd=WT)
+    summary = ", ".join(demoted[:3]) + (f" (+{len(demoted) - 3})" if len(demoted) > 3 else "")
+    subprocess.run(
+        ["git", "commit", "-q", "-m", f"equiv: demote reported flaky WBRE_EQUIV ({summary})"],
+        cwd=WT,
+        check=True,
+        env={**os.environ, **IDENT},
+    )
+    demote_sha = git("rev-parse", "HEAD", cwd=WT)
+    if fast_forward(demote_sha, master):
+        st["master"] = demote_sha
+        st["master_funcs"] = sorted(funcs)
+        st["master_equiv"] = sorted(equiv)
+        write_master_snapshot(st)
+        STATE.write_text(json.dumps(st, indent=1))
+        print(f"flake report: committed demotion as {demote_sha[:12]}", flush=True)
+    else:
+        print("flake report: fast-forward blocked by host checkout edits", flush=True)
+        checkout(master)
+
+
 def resolve_conflict(
     name: str,
     conflicted: list[str],
@@ -576,6 +737,7 @@ def tick(
 ) -> None:
     if not FORGE.exists():
         return
+    process_flake_reports(st)
     git("fetch", "-q", "--prune", str(FORGE), "+refs/heads/pr/*:refs/wbre-pr/*")
     refs = git(
         "for-each-ref", "--sort=committerdate", "--format=%(refname) %(objectname)", "refs/wbre-pr/"

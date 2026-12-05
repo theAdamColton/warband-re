@@ -517,7 +517,9 @@ def build_prompt(
             "`uv run tools/gate.py --fix <changed_files>` (5 random Unicorn fuzz trials). Do NOT burn turns chasing exact "
             "byte-MATCH register allocation! **NEVER re-run `gate.py`/`equiv.py` hoping for a lucky seed** and **NEVER hack "
             "code to game the fuzzer**. If `EQUIV` reports `DIFF`, fix the real semantic bug (at most 2 tries), otherwise "
-            "remove the body and move on."
+            "remove the body and move on. If an unrelated pre-existing `WBRE_EQUIV` function on `master` flakes during "
+            "`gate.py`, report it via `uv run tools/report_seed.py <mangled_sym> <seed> [...]` so `mergeq` verifies and "
+            "demotes it on `master`."
         )
         ckpt_label = "`MATCH` or `EQUIV`"
     else:

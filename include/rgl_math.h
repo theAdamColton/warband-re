@@ -29,7 +29,15 @@ struct rglVec3
     float normalize();
 
     // Rotates the x/y part by a (radians, counter-clockwise) about z.
-    void rotate_around_z(float a);
+    // WBRE_EQUIV _ZN7rglVec315rotate_around_zEf: identical rotation math; differs only in operand order of the mul/add pair and the x/y store order (same as rglVec2::rotate_ccw)
+    void rotate_around_z(float a)
+    {
+        float s, c;
+        sincosf(a, &s, &c);
+        float tmp = x * c + y * s;
+        x = s * x - c * y;
+        y = tmp;
+    }
 };
 
 // Component-wise difference of the x/y/z parts (w left unset).

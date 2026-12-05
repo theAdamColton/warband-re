@@ -85,7 +85,7 @@ class rglAI_mesh_edge
     rglAI_mesh_vertex *b;  // 0x10
     rglAI_mesh_face *f_18; // 0x18
     rglAI_mesh_face *f_20; // 0x20
-    int f_28;              // 0x28 edge state
+    int f_28;              // 0x28 attached-face count
     char pad_2c[0x48 - 0x2c];
     int index;  // 0x48
     float f_4c; // 0x4c midpoint x
@@ -113,6 +113,36 @@ class rglAI_mesh_face
     char pad_98[0xa0 - 0x98];
     int f_a0;  // 0xa0
     bool f_a4; // 0xa4
+
+    // Replaces the edge in slot `slot`: the old edge loses this face (the edge
+    // keeps at most two faces) and `edge`, if not null, becomes this face's new
+    // edge.
+    void set_edge(const int &slot, rglAI_mesh_edge *edge)
+    {
+        rglAI_mesh_edge *old = edges[slot];
+        if (old)
+        {
+            if (old->f_18 == this)
+            {
+                old->f_28 -= 1;
+                old->f_18 = old->f_20;
+                old->f_20 = 0;
+            }
+            else if (old->f_20 == this)
+            {
+                old->f_28 -= 1;
+                old->f_20 = 0;
+            }
+            edges[slot] = 0;
+        }
+        if (edge)
+        {
+            edges[slot] = edge;
+            int n = edge->f_28;
+            (&edge->f_18)[n] = this;
+            edge->f_28 = n + 1;
+        }
+    }
 };
 
 template <class T> struct rglAI_mesh_list

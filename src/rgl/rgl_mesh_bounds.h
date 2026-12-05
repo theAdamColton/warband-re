@@ -18,18 +18,18 @@
 inline void rglMesh::recompute_bounding_box()
 {
     rglMesh *mesh = this;
+    f_394.a.x = 100000000.0f;
+    f_394.a.y = 100000000.0f;
+    f_394.a.z = 100000000.0f;
+    f_394.b.x = -100000000.0f;
+    f_394.b.y = -100000000.0f;
+    f_394.b.z = -100000000.0f;
+    f_394.r = 0.0f;
+    f_394.c.x = 0.0f;
+    f_394.c.y = 0.0f;
+    f_394.c.z = 0.0f;
     if (!mesh->has_own_faces)
     {
-        f_394.a.x = 100000000.0f;
-        f_394.a.y = 100000000.0f;
-        f_394.a.z = 100000000.0f;
-        f_394.b.x = -100000000.0f;
-        f_394.b.y = -100000000.0f;
-        f_394.b.z = -100000000.0f;
-        f_394.r = 0.0f;
-        f_394.c.x = 0.0f;
-        f_394.c.y = 0.0f;
-        f_394.c.z = 0.0f;
         do
         {
             mesh = mesh->base_mesh;

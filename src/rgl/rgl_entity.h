@@ -223,6 +223,7 @@ class rglMesh : public rglResource
     rglMesh *create_reference_copy();
     void add_vertex(const rglTrueVec3 &v);
     void scale_vertices(const rglVec3 &scale, bool axis, float factor);
+    void translate_vertices(const rglTrueVec3 &v);
 
     void add_face_corner(int face_id, const rglVec2 &uv, const unsigned int &mat, const rglTrueVec3 &v,
                          const unsigned int &flag);

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstring>
 #include <ctype.h>
 #include <math.h>
 #include <utility>
@@ -11,6 +12,8 @@
 #include "rgl_resource_manager.h"
 #include "rgl_string.h"
 #include "rgl_entity.h"
+#include "rgl_mesh_bounds.h"
+#include "rgl_mesh_lod.h"
 #include "rgl_shader_extra.h"
 #include "rgl_texture.h"
 
@@ -186,6 +189,66 @@ int rglResource_manager::update_resources_on_file(rglString const &name, int con
 {
     process_stream(name, flag, true);
     return 0;
+}
+
+// WBRE_EQUIV _ZN19rglResource_manager30get_free_render_target_textureEii10_D3DFORMATii20_D3DMULTISAMPLE_TYPE: identical test/set/restore order and create path; target keeps the result in a stack slot and the iterator in rbp, ours in registers with a rotated loop condition (register allocation/branch layout only)
+rglTexture *rglResource_manager::get_free_render_target_texture(int w, int h, _D3DFORMAT fmt, int a, int b,
+                                                                _D3DMULTISAMPLE_TYPE ms)
+{
+    rglTexture *result = 0;
+    for (std::vector<rglTexture *>::iterator it = m_render_target_textures.begin();
+         it != m_render_target_textures.end(); ++it)
+    {
+        rglTexture *tex = *it;
+        if (tex->m_level == a && tex->m_at_0xc8 == b && tex->m_at_0xcc == fmt && tex->f_a0 == 0 &&
+            tex->m_at_0xc0 == w && tex->m_at_0xc4 == h && tex->m_at_0xd4 == ms)
+        {
+            tex->f_a0 = 1;
+            if (!tex->m_loaded)
+                tex->restore();
+            result = *it;
+            break;
+        }
+    }
+    if (result)
+        return result;
+
+    rglTexture *tex = new rglTexture[1];
+    tex->m_loaded = 0;
+    tex->m_at_0xb0 = -1;
+    tex->m_level = 0;
+    tex->m_flags = 0;
+    tex->m_num_handles = 0;
+    tex->m_at_0xc0 = 0x80;
+    tex->m_at_0xc4 = 0x80;
+    tex->m_at_0xc8 = 0;
+    tex->m_at_0xcc = 0;
+    tex->m_at_0xd0 = 0;
+    tex->m_at_0xd4 = 0;
+    tex->m_handles = 0;
+    tex->m_depth_stencil = 0xffffffff;
+    tex->m_surface = 0xffffffff;
+    tex->m_cube = 0xffffffff;
+    tex->m_at_0xec = 0;
+    tex->m_at_0xf0 = 0;
+    tex->m_type = 0;
+    tex->m_cur_handle = 0;
+    tex->m_0x100 = 0;
+    tex->m_0x10c = 0;
+    tex->m_at_0x110 = -1;
+    tex->m_name = "render_target";
+    tex->m_at_0xc4 = h;
+    tex->m_level = a;
+    tex->m_at_0xc8 = b;
+    tex->m_at_0xc0 = w;
+    tex->m_at_0xcc = fmt;
+    tex->m_at_0xd4 = ms;
+    m_special_chunks.push_back(tex);
+    m_rt_textures.push_back(tex);
+    tex->f_a0 = 1;
+    tex->restore();
+    m_render_target_textures.push_back(tex);
+    return tex;
 }
 
 rglTexture *rglResource_manager::get_free_depth_stencil_surface(int w, int h, _D3DFORMAT fmt,
@@ -728,8 +791,64 @@ int rglResource_manager::restore_resources(rglOpenGL_effect *effect)
     return 0;
 }
 
-// WBRE_WIP _ZN19rglResource_manager28delete_render_target_textureEP10rglTexture: body not yet reconstructed
-void rglResource_manager::delete_render_target_texture(rglTexture *texture) {}
+// WBRE_EQUIV _ZN19rglResource_manager28delete_render_target_textureEP10rglTexture: identical enter/_delete_Imp/find-erase sequence for m_rt_textures, m_special_chunks and m_render_target_textures then leave; only vector find/erase lowering and register allocation differ
+void rglResource_manager::delete_render_target_texture(rglTexture *texture)
+{
+    directx_buffer_cs.enter(true);
+    texture->_delete_Imp();
+
+    std::vector<rglTexture *>::iterator it = std::find(m_rt_textures.begin(), m_rt_textures.end(), texture);
+    if (it != m_rt_textures.end())
+    {
+        delete[] texture;
+        m_rt_textures.erase(it);
+    }
+
+    for (std::list<rglResource *>::iterator lit = m_special_chunks.begin(); lit != m_special_chunks.end();
+         ++lit)
+    {
+        if (*lit == texture)
+        {
+            m_special_chunks.erase(lit);
+            break;
+        }
+    }
+
+    std::vector<rglTexture *>::iterator it2 =
+        std::find(m_render_target_textures.begin(), m_render_target_textures.end(), texture);
+    if (it2 != m_render_target_textures.end())
+        m_render_target_textures.erase(it2);
+
+    directx_buffer_cs.leave(true);
+}
+
+// WBRE_EQUIV _ZN19rglResource_manager29delete_render_target_materialEP11rglMaterial: identical delete/erase sequence for material, special-chunk list and render-target vector; only vector find/erase lowering and register allocation differ
+void rglResource_manager::delete_render_target_material(rglMaterial *material)
+{
+    if (material->textures[0])
+        delete_render_target_texture(material->textures[0]);
+
+    std::vector<rglMaterial *>::iterator it = std::find(m_materials.begin(), m_materials.end(), material);
+    if (it != m_materials.end())
+    {
+        delete[] material;
+        m_materials.erase(it);
+    }
+
+    for (std::list<rglResource *>::iterator lit = m_special_chunks.begin(); lit != m_special_chunks.end();
+         ++lit)
+    {
+        if (*lit == material)
+        {
+            m_special_chunks.erase(lit);
+            break;
+        }
+    }
+
+    std::vector<rglMaterial *>::iterator it2 = std::find(m_at_0x4c0.begin(), m_at_0x4c0.end(), material);
+    if (it2 != m_at_0x4c0.end())
+        m_at_0x4c0.erase(it2);
+}
 
 // WBRE_WIP _ZN19rglResource_manager38garbage_collect_render_target_texturesEb: register allocation differs (target uses rbx/r12/ebp callee-saved)
 int rglResource_manager::garbage_collect_render_target_textures(bool b)
@@ -820,7 +939,7 @@ rglMaterial *rglResource_manager::get_free_render_target_material(int w, int h, 
         if (tex && tex->m_level == 1 && tex->m_at_0xc8 == x && m->f_a0 == 0 && tex->m_at_0xc0 == w &&
             tex->m_at_0xc4 == h && tex->m_at_0xcc == fmt)
         {
-            if (tex->m_loaded)
+            if (!tex->m_loaded)
             {
                 tex->restore();
                 m = *it;
@@ -865,6 +984,132 @@ void rglResource_manager::update_material_shaders()
 rglSkeleton_model *rglResource_manager::get_skeleton_model(rglString const &name)
 {
     return 0;
+}
+
+// WBRE_EQUIV _ZN19rglResource_manager15get_sphere_meshEv: identical cache check, physics_sphere copy, inlined bounding-box recompute, centre translate and 2/(max-min) scale; target keeps the mesh in rbx and the scale vector on the stack, ours reloads members slightly differently (register/stack allocation only)
+rglMesh *rglResource_manager::get_sphere_mesh()
+{
+    if (m_sphere_mesh)
+        return m_sphere_mesh;
+
+    {
+        rglString name("physics_sphere");
+        m_sphere_mesh = get_mesh(name)->create_copy();
+    }
+    m_sphere_mesh->recompute_bounding_box();
+
+    rglMesh_bounds &bounds = m_sphere_mesh->f_394;
+    rglTrueVec3 center = {-(bounds.a.x + bounds.b.x) * 0.5f, -(bounds.a.y + bounds.b.y) * 0.5f,
+                          -(bounds.a.z + bounds.b.z) * 0.5f};
+    m_sphere_mesh->translate_vertices(center);
+
+    rglVec3 scale = {2.0f / (bounds.b.x - bounds.a.x), 2.0f / (bounds.b.y - bounds.a.y),
+                     2.0f / (bounds.b.z - bounds.a.z)};
+    m_sphere_mesh->scale_vertices(scale, false, 1.0f);
+    return m_sphere_mesh;
+}
+
+// WBRE_WIP _ZN19rglResource_manager5resetEv: full teardown reconstructed; target expands ~rglMeta_mesh inline with a different register/loop layout and keeps `this` in rbx while GCC spills it, so the faulting edge case differs (logic otherwise identical). Needed so the constructor keeps its real reset call.
+void rglResource_manager::reset()
+{
+    if (m_sphere_mesh)
+    {
+        delete m_sphere_mesh;
+        m_sphere_mesh = 0;
+    }
+    if (m_at_0x5e8)
+    {
+        delete m_at_0x5e8;
+        m_at_0x5e8 = 0;
+    }
+
+    m_at_0x744 = 0;
+    for (std::vector<rglMeta_mesh *>::iterator it = m_meta_meshes.begin(); it != m_meta_meshes.end(); ++it)
+    {
+        rglMeta_mesh *meta = *it;
+        if (meta->num_lods > 0)
+        {
+            for (int i = 0; i < meta->num_lods; i++)
+                clear_meshes(meta->lods[i]);
+        }
+        delete meta;
+    }
+    m_meta_meshes.clear();
+
+    for (std::vector<rglMesh *>::iterator it = m_at_0x40.begin(); it != m_at_0x40.end(); ++it)
+        (*it)->material = 0;
+    m_at_0x40.clear();
+    m_at_0x58.clear();
+
+    m_special_chunks.clear();
+
+    m_at_0x470 = 1;
+    memset(m_mesh_index_in_order, 0, sizeof(m_mesh_index_in_order));
+
+    m_rt_textures.clear();
+    m_render_target_textures.clear();
+    m_shader_objects.clear();
+    m_at_0x4c0.clear();
+    m_materials.clear();
+    m_bodies.clear();
+    m_skeleton_models.clear();
+    m_skeleton_anims.clear();
+    m_ondemand_textures.clear();
+    m_at_0x568.clear();
+
+    for (std::vector<void *>::iterator it = m_at_0x778.begin(); it != m_at_0x778.end(); ++it)
+    {
+        char *p = reinterpret_cast<char *>(*it);
+        void *q = *(void **)(p + 0xa0);
+        if (q)
+        {
+            delete[] reinterpret_cast<char *>(q);
+            *(void **)(p + 0xa0) = 0;
+        }
+    }
+    m_at_0x778.clear();
+
+    for (std::vector<void *>::iterator it = m_at_0x790.begin(); it != m_at_0x790.end(); ++it)
+    {
+        char *p = reinterpret_cast<char *>(*it);
+        void *q = *(void **)(p + 0xa0);
+        if (q)
+        {
+            delete[] reinterpret_cast<char *>(q);
+            *(void **)(p + 0xa0) = 0;
+        }
+    }
+    m_at_0x790.clear();
+
+    m_at_0x10.clear();
+
+    m_at_0x580 = 0;
+    m_at_0x588 = 0;
+    m_default_material = 0;
+    m_ui_font_material = 0;
+    m_at_0x5a0 = 0;
+    m_ui_font_background_material = 0;
+    m_at_0x5b0 = 0;
+    m_at_0x5b8 = 0;
+    m_at_0x5c8 = 0;
+    m_fallback_mesh = 0;
+    m_sphere_mesh = 0;
+    m_at_0x5e8 = 0;
+    m_at_0x5f0 = 0;
+    m_at_0x5f8 = 0;
+    m_at_0x600 = 0;
+
+    m_at_0x0 = 1;
+    m_rt_material_index = 1;
+    m_at_0x8 = 1;
+}
+
+rglResource_manager::rglResource_manager()
+{
+    m_at_0x608 = 0;
+    m_sphere_mesh = 0;
+    m_at_0x5e8 = 0;
+    reset();
 }
 
 rglResource_manager::~rglResource_manager() {}

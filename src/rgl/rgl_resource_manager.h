@@ -41,7 +41,9 @@ class rglResource_manager
     friend void directly_exiting();
 
   public:
+    rglResource_manager();
     ~rglResource_manager();
+    void reset();
     void add_full_loaded_texture(rglTexture *texture);
     void return_render_target_texture(rglTexture *texture);
     void return_depth_stencil_surface(rglTexture *texture);
@@ -57,6 +59,7 @@ class rglResource_manager
     void *get_body(rglString const &name);
     void *get_skeleton_anim(rglString const &name);
     void delete_render_target_texture(rglTexture *texture);
+    void delete_render_target_material(rglMaterial *material);
     int invalidate_resources();
     void update_full_loaded_textures();
     int delete_resources();
@@ -68,6 +71,7 @@ class rglResource_manager
     int update_resources_on_file(rglString const &name, int const &flag);
     rglMeta_mesh *create_meta_mesh_copy(rglString const &name, bool b);
     rglMeta_mesh *get_reference_meta_mesh(rglString const &name);
+    rglMesh *get_sphere_mesh();
     rglTexture *get_free_depth_stencil_surface(int w, int h, _D3DFORMAT fmt, _D3DMULTISAMPLE_TYPE ms);
     int get_first_mesh_index_in_order(char const &c);
     int init_resources(int type, rglString const &name, int const &index);
@@ -137,9 +141,10 @@ class rglResource_manager
                                                _D3DMULTISAMPLE_TYPE ms);
     rglMaterial *get_free_render_target_material(int w, int h, _D3DFORMAT fmt, int x);
 
-    char pad_0[0x04];                                   // 0x00
+    int m_at_0x0;                                       // 0x00
     int m_rt_material_index;                            // 0x04 render target material counter
-    char pad_4[0x10 - 0x08];                            // 0x08
+    int m_at_0x8;                                       // 0x08
+    char pad_c[0x10 - 0x0c];                            // 0x0c
     std::vector<rglString> m_at_0x10;                   // 0x10 (24 bytes, ends 0x28)
     std::vector<rglMeta_mesh *> m_meta_meshes;          // 0x28 (24 bytes, ends 0x40)
     std::vector<rglMesh *> m_at_0x40;                   // 0x40 (24 bytes, ends 0x58)
@@ -170,10 +175,18 @@ class rglResource_manager
     void *m_at_0x5c8;                                   // 0x5c8
     char pad_5d0[0x5d8 - 0x5d0];                        // 0x5d0
     rglMesh *m_fallback_mesh;                           // 0x5d8 ("battle_track")
-    char pad_5e0[0x610 - 0x5e0];                        // 0x5e0
+    rglMesh *m_sphere_mesh;                             // 0x5e0
+    rglMesh *m_at_0x5e8;                                // 0x5e8
+    void *m_at_0x5f0;                                   // 0x5f0
+    void *m_at_0x5f8;                                   // 0x5f8
+    void *m_at_0x600;                                   // 0x600
+    char m_at_0x608;                                    // 0x608
+    char pad_609[0x610 - 0x609];                        // 0x609
     rglString m_at_0x610;                               // 0x610
     rglString m_at_0x6a8;                               // 0x6a8 (0x98 bytes, ends 0x740)
-    char pad_740[0x748 - 0x740];                        // 0x740
+    char pad_740[0x744 - 0x740];                        // 0x740
+    int m_at_0x744;                                     // 0x744
+    char pad_748[0x748 - 0x748];                        // 0x748
     std::vector<rglTexture *> m_core_textures;          // 0x748 (24 bytes, ends 0x760)
     std::vector<rglTexture *> m_full_loaded_textures;   // 0x760 (24 bytes, ends 0x778)
     std::vector<void *> m_at_0x778;                     // 0x778 (24 bytes, ends 0x790)

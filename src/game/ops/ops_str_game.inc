@@ -285,3 +285,50 @@ case 2045:
                                                                          &info);
     break;
 }
+
+case 2047:
+{
+    Window_change_info info = {12, -1};
+    _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_((char *)cur_game + 0x818,
+                                                                         &info);
+    break;
+}
+
+case 2048:
+{
+    Window_change_info info = {13, -1};
+    _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_((char *)cur_game + 0x818,
+                                                                         &info);
+    break;
+}
+
+case 2052:
+{
+    Window_change_info info = {17, -1};
+    _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_((char *)cur_game + 0x818,
+                                                                         &info);
+    break;
+}
+
+case 2057:
+{
+    Window_change_info info = {19, -1};
+    _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_((char *)cur_game + 0x818,
+                                                                         &info);
+    break;
+}
+
+case 2058:
+{
+    Window_change_info info = {20, -1};
+    _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_((char *)cur_game + 0x818,
+                                                                         &info);
+    break;
+}
+
+case 2113:
+{
+    long long a = vals[0];
+    set_param(local_variables, a < 0 ? -a : a);
+    break;
+}

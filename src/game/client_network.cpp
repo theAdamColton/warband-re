@@ -62,3 +62,30 @@ void Client_network::client_produce_outputs_to_multiplayer_all()
             network_manager.disconnect();
     }
 }
+
+// The player movement packet the server last sent (read by read_player_movement_data).
+int client_network_0x40f33f8;
+
+// Re-applies the last received movement packet to the local player's agent.
+static void apply_player_movement_data_inner()
+{
+    client_network_0x40f33f8 = 0;
+    int agent_no = cur_mission->player_agent_no;
+    if (agent_no < 0 || !cur_mission->m_59cf8)
+        return;
+    Agent &agent = cur_mission->agents[agent_no];
+    if (agent.horse_agent_no < 0)
+        cur_mission->set_player_position_client(agent_no);
+    else
+        cur_mission->set_player_horse_position_client(agent.horse_agent_no);
+}
+
+// WBRE_WIP _ZN14Client_network26apply_player_movement_dataEv: the original is a
+// 18-byte thunk that jumps to an unnamed out-of-line copy of this body at
+// 0xe91960; our helper is inlined into the thunk instead.
+void Client_network::apply_player_movement_data()
+{
+    if (client_network_0x40f33f8 == 0)
+        return;
+    apply_player_movement_data_inner();
+}

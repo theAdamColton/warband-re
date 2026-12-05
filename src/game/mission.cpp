@@ -592,6 +592,25 @@ void Mission::set_player_horse_position_client(int agent_no)
     set_player_position_client(agent_no);
 }
 
+// Base action ids for the module's actions 0x136..0x17f (-1: none).
+static const short base_action_map[74] = {
+    310, 310, 310, 310, 310, -1,  -1,  -1,  -1,  319, 319, 319, 319, 319, 324, 324, 324, 324, 324,
+    329, 329, 329, 329, 329, 334, 334, 334, 334, 334, 339, 339, 339, 339, 339, 344, 344, 344, 344,
+    344, 349, 349, 349, 349, 349, 354, 354, 354, 354, 354, 359, 359, 359, 359, 359, 364, 364, 364,
+    364, 364, 369, 369, 369, 369, 369, 374, 374, 374, 374, 374, 379, 379, 379, 379, 379,
+};
+
+// WBRE_EQUIV _ZNK7Mission15get_base_actionEi: .rodata table address differs (the original indexes the shared
+// module table at 0x14343c0 directly, so only the reloc differs)
+int Mission::get_base_action(int action_no) const
+{
+    int i = action_no - 0x136;
+    int result = -1;
+    if ((unsigned)i <= 0x49)
+        result = base_action_map[i];
+    return result;
+}
+
 int Mission::get_gap_distance_from_group_class(const int &team_no, const int &group_class)
 {
     int i = group_class < 9 ? group_class : 0;

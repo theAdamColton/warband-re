@@ -112,3 +112,29 @@ void rglMesh::add_pixel_line(const int &orientation, const rglVec2 &pos, const f
     }
     add_line(p0, p1, color, scale);
 }
+
+int rglMesh::get_unique_allocated_size()
+{
+    int size = 0;
+    if (has_own_vertices)
+        size = int((char *)&*deform_weights.end() - (char *)&*deform_weights.begin());
+    if (has_own_faces)
+    {
+        char *first = (char *)&*vertex_groups.begin();
+        char *last = (char *)&*vertex_groups.end();
+        long group_bytes = last - first;
+        size += int((char *)&*corner_skin.end() - (char *)&*corner_skin.begin()) +
+                int((char *)&*mesh_vertices.end() - (char *)&*mesh_vertices.begin()) +
+                int((char *)&*face_corners.end() - (char *)&*face_corners.begin()) + int(group_bytes);
+        if ((group_bytes >> 5) != 0)
+        {
+            rglVertex_group *g = &*vertex_groups.begin();
+            do
+            {
+                size += int(g->f_10 - g->ptr);
+                g++;
+            } while ((char *)g != last);
+        }
+    }
+    return size;
+}

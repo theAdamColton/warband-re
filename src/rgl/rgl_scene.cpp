@@ -59,6 +59,22 @@ void rglScene::remove_entity_without_delete(rglEntity *entity)
     m_static_entities.erase(it, m_static_entities.end());
 }
 
+// WBRE_EQUIV _ZN8rglScene32remove_finished_particle_systemsEv: logic identical; target's particle-count zero test is count*0x8f5c28f5c28f5c29 (count is odd-multiplied, equivalent to count!=0); GCC emits different loop rotation/codegen
+void rglScene::remove_finished_particle_systems()
+{
+    int count = m_particle_systems.size();
+    m_particle_system_count = count;
+    for (int i = 0; i < count; i++)
+    {
+        rglParticle_system *ps = m_particle_systems[i];
+        if (ps->m_0x1b0 > 0 || ((ps->m_data_end - ps->m_data) >> 2) != 0)
+            continue;
+        count--;
+        std::swap(m_particle_systems[i], m_particle_systems[count]);
+        m_particle_system_count = count;
+    }
+}
+
 void rglScene::clear_particles()
 {
     if (m_particle_systems.size() != 0)

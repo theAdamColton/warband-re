@@ -47,8 +47,3 @@ rules = { import-not-found = "ignore" }
 
 [tool.ruff.lint.isort]
 known-first-party = ["wbre_config", "symbols", "elfimage", "compare", "equiv", "lint_src", "build_wbre", "e2e", "tidy", "gate", "mergeq", "ghidra_stages", "ghidra_export", "inspect_fn", "op_slice", "report_seed"]
-
-[tool.pyright]
-pythonVersion = "3.11"
-extraPaths = ["tools"]
-exclude = ["tools/ghidra_stages.py"]

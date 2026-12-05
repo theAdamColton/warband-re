@@ -332,3 +332,36 @@ case 2113:
     set_param(local_variables, a < 0 ? -a : a);
     break;
 }
+
+case 2252:
+    set_param(local_variables,
+              (long long)_ZN4Game16get_random_troopEib(cur_game, (int)vals[1], true));
+    break;
+
+case 2019:
+    if (cur_mission)
+    {
+        cur_mission->cam_lerp_timer_type = (int)vals[0];
+        cur_mission->cam_lerp_start_msec = rgl_cur_msec[cur_mission->cam_lerp_timer_index];
+    }
+    break;
+
+case 2006:
+    if (basic_game.mode && cur_mission)
+        *(bool *)((char *)cur_mission + 0xdbcc) = vals[0] != 0;
+    break;
+
+case 2319:
+    if (check_register_no((int)vals[0]))
+        basic_game.m_2cc0[vals[0]].clear();
+    break;
+
+case 2167:
+    set_param(local_variables,
+              (long long)_ZN4Game29count_item_instances_on_troopEiib(cur_game, -1, (int)vals[1], false));
+    break;
+
+case 2160:
+    set_param(local_variables,
+              (long long)_ZN4Game21count_troops_in_partyEiib(cur_game, (int)vals[1], (int)vals[2], false));
+    break;

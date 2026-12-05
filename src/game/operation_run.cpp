@@ -19,14 +19,16 @@
 #include "../rgl/rgl_keys.h"
 #include "../rgl/rgl_gl_common.h"
 
-extern int script_error_flag;                                            // 0x44df094
-extern int num_script_errors;                                            // 0x44df098
-extern int rgl_full_mode_activated;                                      // 0x19dccf0
-extern int rgl_full_mode_activated7;                                     // 0x40f5b2c
-extern "C" void _ZN4Game16add_xp_as_rewardEi(Game *, int);               // 0x105d1d0
-extern "C" int _ZN4Game16get_random_troopEib(Game *, int, bool);         // 0x105a850
-extern "C" void _ZN7Mission18add_reinforcementsEii(Mission *, int, int); // 0x105c6f0
-extern Conversation_manager conversation_man;                            // 0x2106560
+extern int script_error_flag;                                                       // 0x44df094
+extern int num_script_errors;                                                       // 0x44df098
+extern int rgl_full_mode_activated;                                                 // 0x19dccf0
+extern int rgl_full_mode_activated7;                                                // 0x40f5b2c
+extern "C" void _ZN4Game16add_xp_as_rewardEi(Game *, int);                          // 0x105d1d0
+extern "C" int _ZN4Game16get_random_troopEib(Game *, int, bool);                    // 0x105a850
+extern "C" int _ZN4Game29count_item_instances_on_troopEiib(Game *, int, int, bool); // 0x1059310
+extern "C" int _ZN4Game21count_troops_in_partyEiib(Game *, int, int, bool);         // 0x105d300
+extern "C" void _ZN7Mission18add_reinforcementsEii(Mission *, int, int);            // 0x105c6f0
+extern Conversation_manager conversation_man;                                       // 0x2106560
 // One campaign-map window change queued in Game::conv_begin/conv_end (0x818).
 struct Window_change_info
 {

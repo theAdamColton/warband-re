@@ -151,7 +151,7 @@ void Mission::multiplayer_callback_write_missile_to_buffer(int missile_no, Netwo
     buffer.append_int(missile.f_2054, missile_thirty_two_bits, missile_zero_offset);
 }
 
-// WBRE_EQUIV _ZN7Mission42multiplayer_callback_write_agent_to_bufferEiR14Network_buffer: GCC keeps the agent base in one register across the appends and outlines the two later capacity growths differently; identical field order, item-slot loop and quantised speed/status bits
+// WBRE_WIP _ZN7Mission42multiplayer_callback_write_agent_to_bufferEiR14Network_buffer: GCC keeps the agent base in one register across the appends and outlines the two later capacity growths differently; identical field order, item-slot loop and quantised speed/status bits [demoted seed=0x924c8ef00dc8369a: run #71 (m4:0x44de808=0): call #22 differs: target=_Znam((4,)) vs ours=floorf((1137180672,))]
 int Mission::multiplayer_callback_write_agent_to_buffer(int agent_no, Network_buffer &buffer)
 {
     Agent &agent = agents[(unsigned)agent_no];

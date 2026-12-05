@@ -80,6 +80,9 @@
   "_ZN7Mission23calculate_region_countsEPf": [
     "0x8b35bd3ec3649eb3"
   ],
+  "_ZN7Mission42multiplayer_callback_write_agent_to_bufferEiR14Network_buffer": [
+    "0x924c8ef00dc8369a"
+  ],
   "_ZN7Mission44multiplayer_callback_write_missile_to_bufferEiR14Network_buffer": [
     "0xc47b4f89f55f1752"
   ],

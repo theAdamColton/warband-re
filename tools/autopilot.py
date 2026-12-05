@@ -801,8 +801,29 @@ Available locals inside `switch (op)` in `{inc_rel}`:
             st["stats"]["batches"] += 1
             batches_this_run += 1
             save_state(a.state, st)
-            rc, out, timed_out = run_pi(prompt, a.model, a.thinking, a.timeout, a.session_dir)
-            log(f"  pi finished in {a.timeout if timed_out else '?'}s (rc={rc}, timeout={timed_out})")
+            b_t0 = time.time()
+            pi_cmd = [
+                "pi",
+                "-p",
+                "--no-extensions",
+                "--model",
+                a.model,
+                "--thinking",
+                a.thinking,
+                "--session-dir",
+                str(a.session_dir),
+                prompt,
+            ]
+            timed_out = False
+            rc = -1
+            try:
+                proc = subprocess.run(
+                    pi_cmd, cwd=ROOT, text=True, capture_output=True, timeout=a.timeout, check=False
+                )
+                rc = proc.returncode
+            except subprocess.TimeoutExpired:
+                timed_out = True
+            log(f"  pi finished in {time.time() - b_t0:.0f}s (rc={rc}, timeout={timed_out})")
             new_impl = set(op_slice.implemented_opcodes(ROOT)) - set(base_impl)
             if new_impl:
                 rg = sh(["uv", "run", "tools/gate.py", "--fix", "src/game/operation_run.cpp"])

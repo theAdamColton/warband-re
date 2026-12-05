@@ -19,12 +19,13 @@
 #include "../rgl/rgl_keys.h"
 #include "../rgl/rgl_gl_common.h"
 
-extern int script_error_flag;                              // 0x44df094
-extern int num_script_errors;                              // 0x44df098
-extern int rgl_full_mode_activated;                        // 0x19dccf0
-extern int rgl_full_mode_activated7;                       // 0x40f5b2c
-extern "C" void _ZN4Game16add_xp_as_rewardEi(Game *, int); // 0x105d1d0
-extern Conversation_manager conversation_man;              // 0x2106560
+extern int script_error_flag;                                            // 0x44df094
+extern int num_script_errors;                                            // 0x44df098
+extern int rgl_full_mode_activated;                                      // 0x19dccf0
+extern int rgl_full_mode_activated7;                                     // 0x40f5b2c
+extern "C" void _ZN4Game16add_xp_as_rewardEi(Game *, int);               // 0x105d1d0
+extern "C" void _ZN7Mission18add_reinforcementsEii(Mission *, int, int); // 0x105c6f0
+extern Conversation_manager conversation_man;                            // 0x2106560
 
 #ifdef __PIC__
 extern "C" void *wbre_orig_operation_run;

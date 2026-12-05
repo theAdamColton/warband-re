@@ -33,3 +33,27 @@ case 53: // rgl_config.m_0xd0
 case 78: // clear queued key codes
     *(void **)rgl_keys.pad_c40 = rgl_keys.m_at_0xc38;
     break;
+
+case 37: // mission context is campaign?
+    res = ((context & 0x30001) == 1);
+    break;
+
+case 32: // gt
+    res = (vals[0] > vals[1]);
+    break;
+
+case 61: // conversation active?
+    res = (cur_game->field_14174 != 0);
+    break;
+
+case 417: // multiplayer mode is server?
+    res = (basic_game.mode == 2 || basic_game.mode == 3);
+    break;
+
+case 39: // battle attachments active?
+    res = (*(int *)((char *)cur_game + 0x141c0) != 0);
+    break;
+
+case 42: // inventory window active?
+    res = (game_screen.active_windows().back() == 0xc);
+    break;

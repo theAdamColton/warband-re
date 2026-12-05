@@ -5,7 +5,9 @@
 
 #include "rgl_entity.h"
 #include "rgl_io.h"
+#include "rgl_opengl_effect.h"
 #include "rgl_resource.h"
+#include "rgl_resource_manager.h"
 #include "../../include/agent.h"
 
 class rglOpenGL_effect;
@@ -117,7 +119,58 @@ class rglHLSLTechnique : public rglResource
     {
         return 9;
     }
-    void restore(rglOpenGL_effect *effect);
+    // WBRE_EQUIV _ZN16rglHLSLTechnique7restoreEP16rglOpenGL_effect: same lookup/fallback sequence and -2 table clear; GCC allocates the two table-clear loops' pointers to different registers (rax/rcx vs rdx/rcx) and reorders some stack-string setup, so loop bodies are byte-shifted though values and calls match
+    int restore(rglOpenGL_effect *effect)
+    {
+        rglString str;
+        if (m_restored)
+            return 0;
+        m_flags = 0;
+        int *p = reinterpret_cast<int *>(reinterpret_cast<char *>(this) + 0xcc);
+        for (int i = 0; i < 6; ++i)
+            for (int j = 0; j < 9; ++j)
+                *p++ = -2;
+        for (int i = 0; i < 6; ++i)
+            for (int j = 0; j < 52; ++j)
+                *p++ = -2;
+        str = m_name;
+        m_technique = effect->GetTechniqueByName(str.char_p());
+        if (!m_technique)
+        {
+            rgl_post_warning_line("Unable to get technique with name %s", str.char_p());
+            m_technique =
+                reinterpret_cast<rglHLSLTechnique *>(rgl_rm.m_ondemand_textures.front())->m_technique;
+        }
+        str = m_name;
+        str.append("_SHDW");
+        m_shadow_technique = effect->GetTechniqueByName(str.char_p());
+        if (!m_shadow_technique)
+            m_shadow_technique = m_technique;
+        str = m_name;
+        str.append("_PRESHADED");
+        m_pre_shaded = effect->GetTechniqueByName(str.char_p());
+        if (!m_pre_shaded)
+            m_pre_shaded = m_technique;
+        str = m_name;
+        str.append("_HDR");
+        m_hdr = effect->GetTechniqueByName(str.char_p());
+        if (!m_hdr)
+            m_hdr = m_technique;
+        else
+            m_flags |= 1;
+        str = m_name;
+        str.append("_ALPHATEST");
+        m_alpha_test = effect->GetTechniqueByName(str.char_p());
+        if (!m_alpha_test)
+            m_alpha_test = m_technique;
+        str = m_name;
+        str.append("_ALPHATESTSHDW");
+        m_alpha_test_shadow = effect->GetTechniqueByName(str.char_p());
+        if (!m_alpha_test_shadow)
+            m_alpha_test_shadow = m_technique;
+        m_restored = 1;
+        return 0;
+    }
 
   private:
     unsigned char m_restored;  // 0xac

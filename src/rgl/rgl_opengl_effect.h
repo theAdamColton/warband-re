@@ -35,6 +35,7 @@ class rglOpenGL_effect
     void dump_glsl_to_file(const char *name, const char *data);
     char *load_glsl_from_file(const char *filename);
     void Release();
+    int GetTechniqueByName(char const *name);
     int get_attrib_location(int index);
     ~rglOpenGL_effect();
 

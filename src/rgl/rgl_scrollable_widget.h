@@ -174,6 +174,84 @@ class rglScrollbar_widget : public rglWidget_base
         add_event((rglWindow_event)0x10000);
     }
 
+    // WBRE_EQUIV _ZN19rglScrollbar_widget12handle_eventE15rglWindow_event: same hit-test/drag logic; GCC folds the inlined focus_released()/add_event speculative-devirtualisation tails differently (ours 892B vs target 860B) and reorders the clamp arithmetic, register allocation/instruction scheduling only
+    virtual bool handle_event(rglWindow_event e) override
+    {
+        bool result = false;
+        if (f_6b4 == 0)
+        {
+            if (e == (rglWindow_event)0x10)
+            {
+                rgl_window_manager.play_click_sound();
+                unsigned int axis = f_6a8;
+                float mouse = ((float *)&rgl_window_manager.m_mouse_pos)[axis];
+                if (axis == 0 && rgl_window_manager.m_4ea0 &&
+                    (rgl_window_manager.m_4ea1 || rgl_window_manager.m_feb8 <= 0.5f))
+                {
+                    float ratio = (float)rgl_window_manager.m_c38 /
+                                  ((float)rgl_window_manager.m_client_height / rgl_window_manager.m_c00);
+                    if (ratio < 1.0f)
+                        ratio = 1.0f;
+                    mouse = (mouse - 0.5f) * ratio + 0.5f;
+                }
+                float dim = ((float *)&layout_size)[axis];
+                float base = ((float *)&position)[axis];
+                float range = f_30c - f_308;
+                float val = (value_f - f_308) / range * (dim - f_6ac) + base;
+                if (mouse > val - 0.01f && mouse < val + f_6ac + 0.01f)
+                {
+                    focus_obtained();
+                }
+                else
+                {
+                    f_6b8 = 0;
+                    float newval = (mouse - base) / (dim - f_6ac) * range + f_308;
+                    if (f_308 > newval)
+                        value_f = f_308;
+                    else
+                        value_f = f_30c < newval ? f_30c : newval;
+                    add_event((rglWindow_event)0x10000);
+                }
+                result = true;
+            }
+        }
+        else
+        {
+            if (e == (rglWindow_event)8)
+            {
+                focus_released();
+                result = true;
+            }
+            else
+            {
+                unsigned int axis = f_6a8;
+                float mouse = ((float *)&rgl_window_manager.m_mouse_pos)[axis];
+                if (axis == 0 && rgl_window_manager.m_4ea0 &&
+                    (rgl_window_manager.m_4ea1 || rgl_window_manager.m_feb8 <= 0.5f))
+                {
+                    float ratio = (float)rgl_window_manager.m_c38 /
+                                  ((float)rgl_window_manager.m_client_height / rgl_window_manager.m_c00);
+                    if (ratio < 1.0f)
+                        ratio = 1.0f;
+                    mouse = (mouse - 0.5f) * ratio + 0.5f;
+                }
+                mouse -= f_6b8;
+                float dim = ((float *)&layout_size)[axis];
+                float base = ((float *)&position)[axis];
+                float range = f_30c - f_308;
+                float val = (mouse - base) / (dim - f_6ac) * range + f_308;
+                if (f_308 > val)
+                    value_f = f_308;
+                else
+                    value_f = f_30c < val ? f_30c : val;
+                add_event((rglWindow_event)0x10000);
+            }
+        }
+        if (rglWidget_base::handle_event(e))
+            result = true;
+        return result;
+    }
+
     void scroll_up_down(float param) __attribute__((noinline))
     {
         float dim = ((float *)&layout_size)[f_6a8];

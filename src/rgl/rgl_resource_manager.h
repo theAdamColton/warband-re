@@ -36,6 +36,7 @@ enum rglResource_type
 class rglResource_manager
 {
     friend struct rglRender_postFX_Node;
+    friend class rglHLSLTechnique;
     friend int on_demand_texture_loader(void *);
     friend void rgl_wait_for_all_textures(int);
     friend void directly_exiting();

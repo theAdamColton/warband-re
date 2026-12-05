@@ -156,4 +156,43 @@ inline rglSimple_button *create_custom_size_button(rglContainer_widget *parent, 
     return button;
 }
 
+// A right-pointing arrow button: the "right_arrow" button mesh set, plus a
+// "right_arrow_hl" mesh copy scaled by x / z on the highlight track.
+inline rglWidget_base *create_right_arrow_button(rglContainer_widget *parent, float a2, float a3, float x,
+                                                 float a5, float z)
+{
+    rglWidget_base *button;
+    {
+        button = create_new_button(parent, rglString(""), a2, a3, x, rglString("right_arrow"),
+                                   rglString("right_arrow_down"), a5, z, 0.085f);
+    }
+    rglMesh *mesh;
+    {
+        rglString hl("right_arrow_hl");
+        mesh = rgl_rm.get_mesh(hl)->create_copy();
+    }
+    mesh->scale_vertices(x / z);
+    button->set_raw_mesh((rglWidget_mesh_kind)5, mesh);
+    return button;
+}
+
+// The left-pointing twin of create_right_arrow_button().
+inline rglWidget_base *create_left_arrow_button(rglContainer_widget *parent, float a2, float a3, float x,
+                                                float a5, float z)
+{
+    rglWidget_base *button;
+    {
+        button = create_new_button(parent, rglString(""), a2, a3, x, rglString("left_arrow"),
+                                   rglString("left_arrow_down"), a5, z, 0.085f);
+    }
+    rglMesh *mesh;
+    {
+        rglString hl("left_arrow_hl");
+        mesh = rgl_rm.get_mesh(hl)->create_copy();
+    }
+    mesh->scale_vertices(x / z);
+    button->set_raw_mesh((rglWidget_mesh_kind)5, mesh);
+    return button;
+}
+
 #endif

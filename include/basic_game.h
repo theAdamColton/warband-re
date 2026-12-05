@@ -99,7 +99,8 @@ class Basic_game
     rglString m_1c8;              // 0x01c8
     rglString m_260;              // 0x0260
     rglString m_2f8[8];           // 0x02f8
-    char pad_7b8[0x7c0 - 0x7b8];  // 0x07b8
+    int http_request_count;       // 0x07b8 number of finished async http responses in m_2f8
+    char pad_7bc[0x7c0 - 0x7bc];  // 0x07bc
     long long trigger_params[8];  // 0x07c0 trigger_param_1.. of the running trigger
     long scratch;                 // 0x0800 script result register (read back after run_game_script)
     int fixed_point_multiplier;   // 0x0808 scale of script fixed-point values

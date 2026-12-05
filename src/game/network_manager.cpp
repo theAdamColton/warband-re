@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstring>
 #include <ctime>
+#include <new>
 #include <vector>
 
 #include "../../include/rgl_math.h"
@@ -206,6 +207,7 @@ struct Client_network
 
 struct Server_network
 {
+    Server_network();
     void reset_table_data_to_default(int const &a, int const &b);
 };
 
@@ -241,6 +243,8 @@ extern "C" void mbnet_initialize();
 extern "C" void *mbnet_host_create(int flag);
 extern void *rgl_begin_thread(void *(*fn)(void *arg), unsigned int stack_size, void *arg);
 extern void *communicate_as_server_search(void *arg);
+void *communicate_as_client(void *arg);
+extern unsigned long rgl_cur_msec[5];
 extern int get_num_bits_required_for_unsigned_amount(unsigned int value);
 extern int mbnet_protocol_receive_incoming_commands(void *host, bool *flag);
 extern void mbnet_protocol_send_keep_alives_and_ping(void *host);
@@ -353,6 +357,7 @@ class Request
 class Network_player
 {
   public:
+    void reset();
     void find_packet_size_and_average_dt_to_send_packet();
 
     int status; // 0x000
@@ -469,6 +474,8 @@ class Network_manager
     int get_new_session_id() const;
     void init_num_bits_required();
     void start_server_search(int const &port);
+    bool start_client(unsigned long long const &session_id, rglString const &name, int const &port,
+                      rglString const &password);
     bool send_unreliable_packet_to_player(int const &player, Network_buffer const &buf);
     rglString mbnet_address_to_string(MBNetAddress const &addr);
     rglString send_http_request(rglString const &url);
@@ -512,6 +519,9 @@ class Network_manager
 
     void get_change_gold_event(MPL_event &e, unsigned int const &param);
     void get_viewing_presentation_event(MPL_event &e, unsigned int const &param);
+    void get_create_blood_stains_and_particles_event(MPL_event &e, int const &a, int const &b,
+                                                     rglVec3 const &v1, rglVec3 const &v2, rglVec3 const &v3,
+                                                     float const &f, int const &c);
     void get_delete_mission_object_event(MPL_event &e, int const &param);
     void get_missile_make_invisible_event(MPL_event &e, int const &param);
     void get_missile_stick_on_static_event(MPL_event &e, int const &param, rglMatrix_frame const &m);
@@ -526,6 +536,9 @@ class Network_manager
     void get_pick_up_item_event(MPL_event &e, int const &param);
     void get_shoot_missile_event(MPL_event &e, int const &param);
     void get_delete_agent_event(MPL_event &e, int const &param);
+    void get_agent_dead_event(MPL_event &e, int const &a, int const &b, int const &c,
+                              unsigned int const &death_type, rglVec3 const &v1, int const &d, int e2,
+                              rglVec3 const &v2, int const &f, int const &g, int const &h, int const &i);
     void get_horse_retreat_event(MPL_event &e, int const &param);
     void get_set_horse_speed_event(MPL_event &e, rglVec2 const &param);
     void get_add_kick_event(MPL_event &e, int const &param);
@@ -599,7 +612,9 @@ class Network_manager
     void *ptr_110_;              // 0x110
     char pad_118[16];            // 0x118
     void *ptr_128_;              // 0x128
-    char pad_130[0x180 - 0x130]; // 0x130
+    char pad_130[0x178 - 0x130]; // 0x130
+    bool field_178;              // 0x178
+    char pad_179[0x180 - 0x179]; // 0x179
     char pad_180[0x98];          // 0x180 rglString
     char pad_218[0x98];          // 0x218 rglString
     void *ptr_2b0_;              // 0x2b0
@@ -615,6 +630,8 @@ class Network_manager
     char pad_30c[0x3a8 - 0x30c]; // 0x30c to end
 };
 extern Network_manager network_manager;
+
+extern "C" int SDL_AtomicSet(int *atomic, int value);
 
 int Network_manager::get_new_session_id() const
 {
@@ -650,6 +667,73 @@ void Network_manager::start_server_search(int const &port)
         multiplayer_data.field_54 = 1;
         thread_ = rgl_begin_thread(communicate_as_server_search, 0x40000, arg);
     }
+}
+
+// WBRE_EQUIV _ZN15Network_manager12start_clientERKyRK9rglStringRKiS4_: identical host/player/table reset, client-state
+// initialisation, argument packing and thread start; GCC keeps the extra locals in registers and schedules
+// the first global store after the connected flag, so only register/frame allocation differs.
+bool Network_manager::start_client(unsigned long long const &session_id, rglString const &name,
+                                   int const &port, rglString const &password)
+{
+    network_manager.field_178 = false;
+    connected = true;
+    host_ = mbnet_host_create(0);
+    if (host_ == 0)
+        return false;
+
+    char *mp = reinterpret_cast<char *>(&multiplayer_data);
+    *reinterpret_cast<int *>(mp + 0xfdb2b4) = 0;
+    Network_player *players = reinterpret_cast<Network_player *>(mp + 0x158);
+    for (int i = 0; i < 250; i++)
+        players[i].reset();
+
+    *reinterpret_cast<int *>(mp + 0xf4) = 0;
+    *reinterpret_cast<int *>(mp + 0xf8) = 0;
+    for (int i = 0; i < 4; i++)
+    {
+        int *p = reinterpret_cast<int *>(mp + 0x104) + i * 5;
+        p[0] = 0;
+        p[1] = 0;
+        p[2] = 0;
+        p[3] = 0;
+        p[4] = -1;
+    }
+    for (int i = 0; i < 2; i++)
+    {
+        multiplayer_data.server_tables_[i].clear();
+        multiplayer_data.client_tables_[i].clear();
+    }
+    *reinterpret_cast<int *>(mp + 0x50) = 0;
+
+    *reinterpret_cast<int *>(mp + 0xfdb5c0) = 0xffdc;
+    *reinterpret_cast<int *>(mp + 0xfdb5d8) = 0;
+    *reinterpret_cast<float *>(mp + 0xfdb2d4) = -1.0f;
+    *reinterpret_cast<float *>(mp + 0xfdb2d8) = -1.0f;
+    *reinterpret_cast<unsigned long *>(mp + 0xfdb648) = *reinterpret_cast<unsigned long *>(mp + 0xfdb640);
+    *reinterpret_cast<char *>(mp + 0xfdb758) = 0;
+    *reinterpret_cast<unsigned long *>(mp + 0xfdb6b8) = 0;
+    *reinterpret_cast<int *>(mp + 0xfdb6b4) = -1;
+    *reinterpret_cast<int *>(mp + 0xfdb6b0) = -1;
+    *reinterpret_cast<unsigned long *>(mp + 0xfdb660) = *reinterpret_cast<unsigned long *>(mp + 0xfdb658);
+    *reinterpret_cast<unsigned long *>(mp + 0xfdb678) = *reinterpret_cast<unsigned long *>(mp + 0xfdb670);
+    *reinterpret_cast<unsigned long *>(mp + 0xfdb698) = *reinterpret_cast<unsigned long *>(mp + 0xfdb688);
+    *reinterpret_cast<int *>(mp + 0xfdb6a0) = *reinterpret_cast<int *>(mp + 0xfdb690);
+    *reinterpret_cast<unsigned long *>(mp + 0xfdb2e8) = rgl_cur_msec[*reinterpret_cast<int *>(mp + 0xfdb2e0)];
+    *reinterpret_cast<unsigned long *>(mp + 0xfdb2f8) = rgl_cur_msec[*reinterpret_cast<int *>(mp + 0xfdb2f0)];
+
+    rglString *password_copy = new rglString(password);
+    rglString *name_copy = new rglString(name);
+    char *arg = new char[0x20];
+    *reinterpret_cast<void **>(arg) = name_copy;
+    int *port_copy = new int[1];
+    *port_copy = port;
+    *reinterpret_cast<void **>(arg + 0x10) = password_copy;
+    *reinterpret_cast<void **>(arg + 8) = port_copy;
+    unsigned long long *session_copy = new unsigned long long[1];
+    *reinterpret_cast<void **>(arg + 0x18) = session_copy;
+    *session_copy = session_id;
+    thread_ = rgl_begin_thread(communicate_as_client, 0x40000, arg);
+    return true;
 }
 
 bool Network_manager::network_thread_active()
@@ -1616,6 +1700,57 @@ void Network_manager::get_viewing_presentation_event(MPL_event &e, unsigned int 
     e.append_buffer(buffer);
 }
 
+static int const blood_int_bits = 10;
+static int const blood_num_bits = -1;
+static int const blood_vec_bits = 10;
+static float const blood_vec_scale = -10.0f;
+static float const blood_vec_offset = 0.02f;
+static int const blood_pos_bits = 8;
+static int const blood_flag_bits = 1;
+static int const blood_float_bits = 12;
+static float const blood_float_scale = 0.25f;
+static float const blood_float_offset = 0.0f;
+static int const blood_uint_bits = 2;
+static int const blood_uint_num_bits = 0;
+
+// WBRE_EQUIV _ZN15Network_manager43get_create_blood_stains_and_particles_eventER9MPL_eventRKiS3_RK7rglVec3S6_S6_RKfS3_: identical bit widths/constants, capacity check, position scaling, float and trailing uint; GCC only places the scratch locals 16 bytes lower and uses a smaller frame.
+void Network_manager::get_create_blood_stains_and_particles_event(MPL_event &e, int const &a, int const &b,
+                                                                  rglVec3 const &v1, rglVec3 const &v2,
+                                                                  rglVec3 const &v3, float const &f,
+                                                                  int const &c)
+{
+    e.flag_21c_ = 4;
+    Network_buffer buffer;
+    e.type = 0x1c;
+
+    buffer.append_int(a, blood_int_bits, blood_num_bits);
+    buffer.append_int(b, blood_int_bits, blood_num_bits);
+    buffer.append_vec3(v1, blood_vec_bits, blood_vec_scale, blood_vec_offset);
+    buffer.append_vec3(v2, blood_vec_bits, blood_vec_scale, blood_vec_offset);
+
+    int needed = buffer.num_bits_ + 17;
+    buffer.ensure_capacity(needed);
+    unsigned int flag = 0;
+    if (0.0f > v3.z)
+        flag = 1;
+    unsigned int x = (unsigned int)((v3.x + 1.02f) / 0.01f);
+    unsigned int y = (unsigned int)((v3.y + 1.02f) / 0.01f);
+    unsigned int z = (unsigned int)((v3.z + 1.02f) / 0.01f);
+    unsigned int bits = blood_pos_bits;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.ptr_, buffer.bit_state_, x, bits);
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.ptr_, buffer.bit_state_, y, bits);
+    bits = blood_flag_bits;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.ptr_, buffer.bit_state_, flag, bits);
+    buffer.num_bits_ += 17;
+
+    int float_bits = blood_float_bits;
+    buffer.append_float(f, float_bits, blood_float_offset, blood_float_scale);
+    int uint_bits = blood_uint_bits;
+    int uint_num_bits = blood_uint_num_bits;
+    buffer.append_uint((unsigned int)c, uint_bits, uint_num_bits);
+    e.append_buffer(buffer);
+}
+
 static __attribute__((noinline, cold)) void network_buffer_grow(Network_buffer &buffer, int const &needed)
 {
     if (needed > buffer.f1_)
@@ -1724,6 +1859,62 @@ void Network_manager::get_delete_agent_event(MPL_event &e, int const &param)
     unsigned int value = (unsigned int)param + 1;
     append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, 10);
     buffer.num_bits_ += 10;
+    e.append_buffer(buffer);
+}
+
+static int const dead_int_bits = 10;
+static int const dead_int_num_bits = -1;
+static int const dead_uint_bits = 2;
+static int const dead_uint_num_bits = 0;
+static int const dead_extra_bits = 7;
+static int const dead_extra_num_bits = -3;
+static int const dead_two_bits = 9;
+static int const dead_three_bits = 7;
+static float const dead_vec_scale = -50.0f;
+static float const dead_vec_offset = 0.05f;
+
+// WBRE_EQUIV _ZN15Network_manager20get_agent_dead_eventER9MPL_eventRKiS3_S3_RKjRK7rglVec3S3_iS8_S3_S3_S3_S3_: identical field/width sequence, death-type switch and vector payloads; GCC lays the independent blocks out differently and keeps more locals in the frame.
+void Network_manager::get_agent_dead_event(MPL_event &e, int const &a, int const &b, int const &c,
+                                           unsigned int const &death_type, rglVec3 const &v1, int const &d,
+                                           int e2, rglVec3 const &v2, int const &f, int const &g,
+                                           int const &h, int const &i)
+{
+    e.type = 0x0d;
+    Network_buffer buffer;
+
+    buffer.append_int(a, dead_int_bits, dead_int_num_bits);
+    buffer.append_int(b, dead_int_bits, dead_int_num_bits);
+
+    int bits = 5;
+    int num_bits = 0;
+    buffer.append_uint((unsigned int)c, bits, num_bits);
+    buffer.append_uint(death_type, dead_uint_bits, dead_uint_num_bits);
+    bits = 1;
+    num_bits = 0;
+    buffer.append_uint((unsigned int)f, bits, num_bits);
+
+    if (f != 0)
+    {
+        buffer.append_int(g, dead_extra_bits, dead_extra_num_bits);
+        buffer.append_int(h, dead_extra_bits, dead_extra_num_bits);
+        buffer.append_int(i, dead_extra_bits, dead_extra_num_bits);
+    }
+
+    if (death_type == 1)
+    {
+        bits = 11;
+        buffer.append_vec3(v1, bits, dead_vec_scale, dead_vec_offset);
+    }
+    else if (death_type == 2)
+    {
+        buffer.append_int(d, dead_two_bits, dead_int_num_bits);
+    }
+    else if (death_type == 3)
+    {
+        buffer.append_int(e2, dead_three_bits, dead_int_num_bits);
+        bits = 11;
+        buffer.append_vec3(v2, bits, dead_vec_scale, dead_vec_offset);
+    }
     e.append_buffer(buffer);
 }
 

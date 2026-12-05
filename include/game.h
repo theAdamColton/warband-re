@@ -13,6 +13,7 @@
 #include "../src/rgl/rgl_snprintf.h"
 #include "../src/rgl/rgl_gl_common.h"
 #include "../src/rgl/rgl_vec4_to_argb.h"
+#include "../src/rgl/rgl_widget.h"
 #include "achievement_manager.h"
 
 #include "basic_game.h"
@@ -1238,6 +1239,30 @@ class Game
         game_sounds.play_sound_code(5, &props, 0);
     }
 
+    // Take a quest: stamp the giver troop and the campaign start time, then -
+    // while the quest is not taken yet (or is completed) - log its name and
+    // play the "new quest" sound.
+    // WBRE_EQUIV _ZN4Game11start_questEii: body byte-identical from cvtsi2ss on; the target stores m_d74 before it reads rgl_cur_msec[field_14488], so a trapping clock index leaves the quest page dirty on the target side. GCC 5.4 otherwise hoists the clock load above the store; the signal fence (no emitted code) pins the source order so the fault-visible write order matches.
+    void start_quest(int quest_no, int giver_troop)
+    {
+        extern unsigned long rgl_cur_msec[];
+        Quest &quest = quests[quest_no];
+        quest.m_d74 = giver_troop;
+        __atomic_signal_fence(__ATOMIC_SEQ_CST);
+        quest.m_d78 = (float)(long)(rgl_cur_msec[field_14488] - field_14490) / 100000.0f;
+        if ((quest.m_2f8 & 2) || (quest.m_398 & 0x100) == 0)
+        {
+            rglString name = quest.m_260;
+            char buf[512];
+            rgl_snprintf(buf, sizeof buf, language_manager.get_text(rglString("ui_new_quest_taken")).char_p(),
+                         name.char_p());
+            rgl_window_manager.post_message_line(rglString(buf), 0xffd0f0c8, false);
+            rglSound_properties props;
+            game_sounds.play_sound_code(2, &props, 0);
+            quest.m_398 = 0x100;
+        }
+    }
+
     // How many instances of item_id troop_no carries: over its inventory
     // slots (a hero's count depends on its skill level, everyone else uses the
     // flat 0x5a), plus its ten equipment slots when `equipment` is set.
@@ -1443,6 +1468,39 @@ class Game
         entity->compute_radius();
     }
 
+    // Rebuilds the floating info text of a strategic entity's mesh: empties
+    // the mesh's dynamic parts and adds `text` with rgl_default_font. When
+    // `flag` is set the text is scaled by field_14444 * scale.
+    // WBRE_EQUIV _ZN4Game13set_info_meshEP7rglMeshRK9rglStringbjRKf: identical logic and stack-slot layout; GCC 5.4 gives the -f negation xmm0 (target xmm1), stores the two call-argument constants 0.1/0.3 in the opposite order, and flips the vertex-group loop's cmp operands - pure codegen.
+    void set_info_mesh(rglMesh *mesh, const rglString &text, bool flag, unsigned int color,
+                       const float &scale)
+    {
+        rglVec2 size;
+        size.x = 0.2f;
+        size.y = 0.2f;
+        float pos = 0.05f;
+        float layout = 0.95f;
+        unsigned int flags = 0;
+        if (flag)
+        {
+            float f = field_14444 * scale;
+            flags = 0x10;
+            layout = f;
+            size.x = 0.6f * f;
+            size.y = 0.6f * f;
+            pos = -f;
+        }
+        rglFont *font = rgl_default_font;
+        float x = 0.1f;
+        float opacity = 0.3f;
+        mesh->corner_skin.resize(0);
+        mesh->mesh_vertices.resize(0);
+        mesh->deform_weights.resize(0);
+        mesh->face_corners.resize(0);
+        mesh->vertex_groups.resize(0);
+        font->add_text(text, x, size, *mesh, color, pos, layout, flags, opacity);
+    }
+
     // Price of an item after skill, faction relation and modifier scaling.
     // WBRE_EQUIV _ZN4Game14get_item_priceERK4Itemibbb: target keeps Item::max_ammo out of line; GCC 5.4 inlines it here and assigns the bools/item pointers to different callee-saved registers, so only codegen differs.
     int get_item_price(const Item &item, int troop_no, bool param_3, bool param_4, bool param_5)
@@ -1619,7 +1677,8 @@ class Game
     long long field_142f0; // 0x142f0
     char pad_142f8[0x14308 - 0x142f8];
     bool field_14308; // 0x14308
-    char pad_14309[0x14448 - 0x14309];
+    char pad_14309[0x14444 - 0x14309];
+    float field_14444; // 0x14444 info-mesh text scale
     float field_14448; // 0x14448
     int field_1444c;   // 0x1444c
     int field_14450;   // 0x14450
@@ -1632,7 +1691,9 @@ class Game
     int field_1446c; // 0x1446c
     int field_14470; // 0x14470
     int field_14474; // 0x14474
-    char pad_14478[0x14490 - 0x14478];
+    char pad_14478[0x14488 - 0x14478];
+    int field_14488; // 0x14488 rgl_cur_msec timer type of the campaign clock
+    char pad_1448c[0x14490 - 0x1448c];
     long long field_14490; // 0x14490
     int field_14498;       // 0x14498
     int field_1449c;       // 0x1449c

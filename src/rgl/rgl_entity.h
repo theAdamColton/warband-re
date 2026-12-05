@@ -36,8 +36,8 @@ struct rglCorner
 
 struct rglCorner_skin_data
 {
-    char d[5]; // 5 bytes
-}; // 5
+    char d[20]; // 20 bytes (Warband: per-corner skin weights)
+}; // 20
 
 struct rglMesh_vertex
 {

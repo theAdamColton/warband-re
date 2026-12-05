@@ -26,7 +26,10 @@ class Quest
     int m_398; // 0x398 quest state flags
     char pad_39c[0x3e0 - 0x39c];
     rglString m_3e0[16];
-    char pad_d60[0xd88 - 0xd60];
+    char pad_d60[0xd74 - 0xd60];
+    int m_d74;   // 0xd74 quest giver troop id
+    float m_d78; // 0xd78 quest start time, seconds since campaign start
+    char pad_d7c[0xd88 - 0xd7c];
     void *m_d88;
     char pad_d90[0xda0 - 0xd90];
 };

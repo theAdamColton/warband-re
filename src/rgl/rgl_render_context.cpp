@@ -128,7 +128,7 @@ void rglRender_context::update_sun_visibility()
     m_sun_visibility = result;
 }
 
-// WBRE_EQUIV _ZN17rglRender_context28set_as_active_render_contextEv: identical viewport/clear/projection/save-restore/colour-buffer logic; differs only in block reordering (GCC merged the duplicated clear checks), frame layout (0x68 vs 0x50, rbp vs r12) and the store_frame_color helper being inlined
+// WBRE_WIP _ZN17rglRender_context28set_as_active_render_contextEv: fails fuzz --runs 1500 --seed 0xdaa66d2c7ddf743f (run #522): call #2 before fault differs: target=glDepthMask(('; was EQUIV: identical viewport/clear/projection/save-restore/colour-buffer logic; differs only in block reordering (GCC merged the duplicated clear checks), frame layout (0x68 vs 0x50, rbp vs r12) and the store_frame_color helper being inlined
 void rglRender_context::set_as_active_render_context()
 {
     bool postfx = m_at_0x60 != 0 && (rgl_DOF_mode_selected || rgl_HDR_mode_selected);

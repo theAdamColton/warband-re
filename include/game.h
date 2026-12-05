@@ -614,7 +614,7 @@ class Game
     // items are dropped when there are not enough empty slots, the inventory is
     // compacted, then the remaining items are ordered by kind and modifier
     // price (most valuable first).
-    // WBRE_EQUIV _ZN4Game22ensure_inventory_spaceEii: identical slots,
+    // WBRE_WIP _ZN4Game22ensure_inventory_spaceEii: fails fuzz --runs 1500 --seed 0x3c6ef372fe94f82a (run #253): stop mismatch: target=steps vs ours=ret; was EQUIV: identical slots,
     // random-drop, compaction and selection-sort logic; GCC 5.4 keeps the
     // skill level/index in different registers and lays out the loops with a
     // different induction-variable schedule.
@@ -1384,7 +1384,7 @@ class Game
     // Take a quest: stamp the giver troop and the campaign start time, then -
     // while the quest is not taken yet (or is completed) - log its name and
     // play the "new quest" sound.
-    // WBRE_EQUIV _ZN4Game11start_questEii: body byte-identical from cvtsi2ss on; the target stores m_d74 before it reads rgl_cur_msec[field_14488], so a trapping clock index leaves the quest page dirty on the target side. GCC 5.4 otherwise hoists the clock load above the store; the signal fence (no emitted code) pins the source order so the fault-visible write order matches.
+    // WBRE_WIP _ZN4Game11start_questEii: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #432): written pages differ: target_only=['0x111248000'] ours_only=[]; was EQUIV: body byte-identical from cvtsi2ss on; the target stores m_d74 before it reads rgl_cur_msec[field_14488], so a trapping clock index leaves the quest page dirty on the target side. GCC 5.4 otherwise hoists the clock load above the store; the signal fence (no emitted code) pins the source order so the fault-visible write order matches.
     void start_quest(int quest_no, int giver_troop)
     {
         extern unsigned long rgl_cur_msec[];

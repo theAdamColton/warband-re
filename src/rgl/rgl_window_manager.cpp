@@ -102,7 +102,7 @@ void rglWindow_manager::init()
     basic_game.m_81d0 = true;
 }
 
-// WBRE_EQUIV _ZN17rglWindow_manager25set_overlay_mesh_positionERK7rglVec2i: same clamps, bounding-box
+// WBRE_WIP _ZN17rglWindow_manager25set_overlay_mesh_positionERK7rglVec2i: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #523): memory write differs at 0x30004e78: target=ffffffff; was EQUIV: same clamps, bounding-box
 // adjustments and flag-1/2 mode store; GCC hoists the mode=1 store and constant loads and
 // allocates the scaling block's registers differently (615 vs 629 bytes)
 void rglWindow_manager::set_overlay_mesh_position(const rglVec2 &pos, int flag)

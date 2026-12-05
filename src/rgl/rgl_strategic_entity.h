@@ -246,7 +246,7 @@ class rglStrategic_entity : public rglEntity
     // physics body and particle systems.
     void apply_body_movement(float const &dt);
 
-    // WBRE_EQUIV _ZN19rglStrategic_entity4tickEf: same guards (composite-shape moveable optimisation, 0x800000/frame_changed gate, unit-scale split, radius growth, physics active refresh, frame_changed -> apply_body_movement), the same stores and call order; only codegen differs -- the target devirtualises radius()/set_radius()/frame_changed() behind vtable guards and inlines the base set_radius body (ours has no body for it and emits the virtual call), and keeps the shape pointer in rbp instead of rdi
+    // WBRE_WIP _ZN19rglStrategic_entity4tickEf: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #585): stop mismatch: target=ret vs ours=calls; was EQUIV: same guards (composite-shape moveable optimisation, 0x800000/frame_changed gate, unit-scale split, radius growth, physics active refresh, frame_changed -> apply_body_movement), the same stores and call order; only codegen differs -- the target devirtualises radius()/set_radius()/frame_changed() behind vtable guards and inlines the base set_radius body (ours has no body for it and emits the virtual call), and keeps the shape pointer in rbp instead of rdi
     // Advances the entity one frame: scales the collision shape's frame by the
     // entity scale (composite shapes skip it unless they ask for movement or
     // the frame changed), refreshes the bounding box from the shape, ticks the

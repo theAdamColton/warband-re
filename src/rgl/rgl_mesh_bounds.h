@@ -73,7 +73,7 @@ inline void rglMesh::recompute_bounding_box()
     }
 }
 
-// WBRE_EQUIV _ZNK7rglMesh20compute_bounding_boxER7rglVec3S1_b: same base-mesh walk, same 1e7/-1e7 seeds, same per-vertex min/max over the frame-transformed (flag) or raw vertex; the target keeps the min/max operands in registers (movss+minss) and hoists the has_own_faces test above the seed stores, while GCC 5.4 here uses memory-operand minss/maxss and lays the blocks out differently (434 vs 420 bytes)
+// WBRE_WIP _ZNK7rglMesh20compute_bounding_boxER7rglVec3S1_b: fails fuzz --runs 1500 --seed 0x3c6ef372fe94f82a (run #13): memory write differs at 0x30100000: target=00ffffff00ffffff vs ; was EQUIV: same base-mesh walk, same 1e7/-1e7 seeds, same per-vertex min/max over the frame-transformed (flag) or raw vertex; the target keeps the min/max operands in registers (movss+minss) and hoists the has_own_faces test above the seed stores, while GCC 5.4 here uses memory-operand minss/maxss and lays the blocks out differently (434 vs 420 bytes)
 // Expands [min, max] (both seeded outside every possible coordinate) over the
 // vertices of the first mesh in the base chain that has faces of its own; with
 // `flag` the vertices are taken through this mesh's placement frame.

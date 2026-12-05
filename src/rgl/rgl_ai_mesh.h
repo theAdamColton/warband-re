@@ -395,7 +395,7 @@ class rglAI_mesh
             ::operator delete(m_at_8);
     }
 
-    // WBRE_EQUIV _ZN10rglAI_mesh18get_path_bwn_facesEP15rglAI_mesh_faceS1_PS1_P12rglPath_edgeRiS5_RKiRKf: same heap setup, A* expansion and path collapse; GCC 5.4 schedules the priority-queue and edge-interpolation float temporaries in different SSE registers
+    // WBRE_WIP _ZN10rglAI_mesh18get_path_bwn_facesEP15rglAI_mesh_faceS1_PS1_P12rglPath_edgeRiS5_RKiRKf: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #500): stop mismatch: target=fault:0x800003f8000a4 vs ours=; was EQUIV: same heap setup, A* expansion and path collapse; GCC 5.4 schedules the priority-queue and edge-interpolation float temporaries in different SSE registers
     bool get_path_bwn_faces(rglAI_mesh_face *start, rglAI_mesh_face *goal, rglAI_mesh_face **path_faces,
                             rglPath_edge *path_edges, int &path_length, int &iterations, int const &side,
                             float const &t)

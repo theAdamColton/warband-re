@@ -83,7 +83,7 @@ static inline void report_script_error(const char *msg)
 extern "C" void *wbre_orig_operation_run;
 #endif
 
-// WBRE_EQUIV _ZN9Operation3runEPxRKiRi: sharded per-opcode switch verified by gate.py per implemented opcode
+// WBRE_WIP _ZN9Operation3runEPxRKiRi: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #0): call #0 differs: target=_Z12rgl_snprintfPcmPKcz((('stack', b''), ; was EQUIV: sharded per-opcode switch verified by gate.py per implemented opcode
 bool Operation::run(long long *local_variables, const int &context, int &error)
 {
     num_script_errors = 0;

@@ -200,7 +200,7 @@ class Terrain_generator
     // grid, average the direction vectors of the marked neighbours (those whose
     // flags pass `mask`), remember the result in `marked`, and finally OR
     // `add_flags` into every marked cell.
-    // WBRE_EQUIV _ZN17Terrain_generator17step_enlarge_pathEiii: same statements, calls, loop
+    // WBRE_WIP _ZN17Terrain_generator17step_enlarge_pathEiii: fails fuzz --runs 1500 --seed 0xdaa66d2c7ddf743f (run #751): stop mismatch: target=pages vs ours=ret; was EQUIV: same statements, calls, loop
     // bounds and float operation order; GCC 5.4 keeps the two grid pointers in different
     // callee-saved registers, spills four xmm registers around the sqrtf() call instead of
     // three (frame 0x3d8e8 vs 0x3d8c8), encodes the neighbour bounds test as two branches

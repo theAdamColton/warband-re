@@ -661,7 +661,7 @@ class Mission
     void add_new_player_animation_record(int, const int &, const int &);
     void calculate_region_counts(float *counts);
 
-    // WBRE_EQUIV _ZN7Mission13get_equipmentEiiiiPibRb: target calls Troop::can_put_item_into_equipment_slot out of line, but in the standalone header TU GCC 5.4 inlines it (~400B larger); identical control flow and logic
+    // WBRE_WIP _ZN7Mission13get_equipmentEiiiiPibRb: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #82): stop mismatch: target=steps vs ours=pages; was EQUIV: target calls Troop::can_put_item_into_equipment_slot out of line, but in the standalone header TU GCC 5.4 inlines it (~400B larger); identical control flow and logic
     // Returns the packed (item id | amount << 32) that the given troop would
     // carry in `slot`: when `slot_mask` has the slot's bit (or the slot is the
     // companion-horse slot and the troop's current mount is a companion item),
@@ -914,7 +914,7 @@ class Mission
     // Swaps the backup copy of `old_item` for `new_item` (an agent's item whose
     // modifier has just changed). Only the extra slots and then the item slots
     // are searched.
-    // WBRE_EQUIV _ZN7Mission23update_backup_equipmentERK4ItemS2_: identical search/replace logic (same two arrays, same match and ammunition rules, same writes); only codegen differs (ours keeps a single inlined loop pair with a hoisted type test and index-based addressing, the target duplicates the type test around the call and keeps the slot pointer in a register)
+    // WBRE_WIP _ZN7Mission23update_backup_equipmentERK4ItemS2_: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #599): stop mismatch: target=fault:0xcb0 vs ours=ret; was EQUIV: identical search/replace logic (same two arrays, same match and ammunition rules, same writes); only codegen differs (ours keeps a single inlined loop pair with a hoisted type test and index-based addressing, the target duplicates the type test around the call and keeps the slot pointer in a register)
     void update_backup_equipment(const Item &old_item, const Item &new_item)
     {
         if (!((field_d77c >> 8) & 1))
@@ -1025,7 +1025,7 @@ inline void Mission::delete_mission_object(int instance_no, bool const &broadcas
 }
 // Removes an agent from the mission, its physics world and agent grid, tells
 // the network peers, and recycles its stable-vector id.
-// WBRE_EQUIV _ZN7Mission12delete_agentEiRKb: identical control flow/state changes;
+// WBRE_WIP _ZN7Mission12delete_agentEiRKb: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #361): stop mismatch: target=ret vs ours=fault:0xfffffbb1272fc; was EQUIV: identical control flow/state changes;
 // GCC 5 schedules the grid unlink, refcount CAS and stable-vector push differently
 // (register allocation and block layout), which accounts for the whole diff.
 inline void Mission::delete_agent(int agent_no, bool const &broadcast)

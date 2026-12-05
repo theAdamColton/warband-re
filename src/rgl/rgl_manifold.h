@@ -102,7 +102,7 @@ class rglManifold
         return -1;
     }
 
-    // WBRE_EQUIV _ZN11rglManifold14add_extra_faceEiPK7rglVec3: identical resizes,
+    // WBRE_WIP _ZN11rglManifold14add_extra_faceEiPK7rglVec3: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #500): written pages differ: target_only=['0xf00000000'] ou; was EQUIV: identical resizes,
     // cross/normalise math (1e-10 test, isnan sqrtf path, (0,1,0) fallback), the
     // packed vertex stores and the face neighbour/centroid writes; only register
     // allocation and the polarity/layout of the cold normal-scaling block differ.

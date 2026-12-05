@@ -164,7 +164,7 @@ class Troop
             health = (float)max_health;
     }
 
-    // WBRE_EQUIV _ZN5Troop14sort_inventoryEv: same compaction, selection and bubble sort; GCC keeps the slot count in a stack spill and reloads it where the target used a register copy
+    // WBRE_WIP _ZN5Troop14sort_inventoryEv: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #391): stop mismatch: target=steps vs ours=fault:0xdf41; was EQUIV: same compaction, selection and bubble sort; GCC keeps the slot count in a stack spill and reloads it where the target used a register copy
     void sort_inventory()
     {
         int count = inv_count();

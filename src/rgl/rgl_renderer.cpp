@@ -272,7 +272,7 @@ void rglRenderer::prepare_render_contexts(unsigned int const &count)
     }
 }
 
-// WBRE_EQUIV _ZN11rglRenderer23restore_PostFX_PipelineEP17rglRender_contextR20_D3DMULTISAMPLE_TYPE: identical call/branch structure for the postFX render-target recreate, MSAA fallback, retry loop and disable paths; GCC orders the parameter saves, frame scratch and several blocks differently
+// WBRE_WIP _ZN11rglRenderer23restore_PostFX_PipelineEP17rglRender_contextR20_D3DMULTISAMPLE_TYPE: fails fuzz --runs 1500 --seed 0x3c6ef372fe94f82a (run #49): stop mismatch: target=ret vs ours=fault:0x30000000800c0; was EQUIV: identical call/branch structure for the postFX render-target recreate, MSAA fallback, retry loop and disable paths; GCC orders the parameter saves, frame scratch and several blocks differently
 void rglRenderer::restore_PostFX_Pipeline(rglRender_context *ctx, _D3DMULTISAMPLE_TYPE &msaa)
 {
     int prev = m_cacc;

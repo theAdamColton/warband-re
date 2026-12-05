@@ -903,7 +903,7 @@ bool Network_manager::network_thread_active()
     return thread_ != 0;
 }
 
-// WBRE_EQUIV _ZN15Network_manager17update_statisticsEv: identical fields, loop bounds, arithmetic and
+// WBRE_WIP _ZN15Network_manager17update_statisticsEv: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #538): memory write differs at 0x3137884: target=000000409a9; was EQUIV: identical fields, loop bounds, arithmetic and
 // calls; register allocation, frame layout and the rotated per-player loop differ (target keeps the
 // player pointer in rbx/r13 and the total in r14; ours reorders the status check and the update blocks).
 void Network_manager::update_statistics()
@@ -1979,7 +1979,7 @@ static float const blood_float_offset = 0.0f;
 static int const blood_uint_bits = 2;
 static int const blood_uint_num_bits = 0;
 
-// WBRE_EQUIV _ZN15Network_manager43get_create_blood_stains_and_particles_eventER9MPL_eventRKiS3_RK7rglVec3S6_S6_RKfS3_: identical bit widths/constants, capacity check, position scaling, float and trailing uint; GCC only places the scratch locals 16 bytes lower and uses a smaller frame.
+// WBRE_WIP _ZN15Network_manager43get_create_blood_stains_and_particles_eventER9MPL_eventRKiS3_RK7rglVec3S6_S6_RKfS3_: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #343): call #7 differs: target=_ZN14Network_buffer12append_floatERKfR; was EQUIV: identical bit widths/constants, capacity check, position scaling, float and trailing uint; GCC only places the scratch locals 16 bytes lower and uses a smaller frame.
 void Network_manager::get_create_blood_stains_and_particles_event(MPL_event &e, int const &a, int const &b,
                                                                   rglVec3 const &v1, rglVec3 const &v2,
                                                                   rglVec3 const &v3, float const &f,

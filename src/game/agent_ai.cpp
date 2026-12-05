@@ -255,7 +255,7 @@ int Agent::select_nearest_cached_enemy()
 // 0x200 only higher ids, 0x2000 must be visible, 0x1000 must be roughly in
 // front of us) and lies within max_dist (when max_dist >= 0). dist receives the
 // distance to it.
-// WBRE_EQUIV _ZN5Agent10test_agentEijfRf: target copies look_dir through a 16-byte stack temporary (adds a stack canary and spills); 642 vs 792 bytes
+// WBRE_WIP _ZN5Agent10test_agentEijfRf: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #508): return (i32) differs: target=0x1 vs ours=0x0; was EQUIV: target copies look_dir through a 16-byte stack temporary (adds a stack canary and spills); 642 vs 792 bytes
 bool Agent::test_agent(int agent_no, unsigned int flags, float max_dist, float &dist)
 {
     Agent &other = cur_mission->agents[agent_no];

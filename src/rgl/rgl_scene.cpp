@@ -172,7 +172,7 @@ int rglScene::pre_process_for_textures(const rglVec3 &pos)
     return result;
 }
 
-// WBRE_EQUIV _ZN8rglScene9do_removeEj: same static/dynamic search, grid-cell unlink, physics removal and chained removal; GCC lays out the two search loops and iterator temporaries differently (785 vs 787 bytes)
+// WBRE_WIP _ZN8rglScene9do_removeEj: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #757): stop mismatch: target=fault:0xfffebd8000048 vs ours=; was EQUIV: same static/dynamic search, grid-cell unlink, physics removal and chained removal; GCC lays out the two search loops and iterator temporaries differently (785 vs 787 bytes)
 void rglScene::do_remove(unsigned int index)
 {
     for (;;)

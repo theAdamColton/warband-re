@@ -37,7 +37,7 @@ class rglSlider_widget : public rglWidget_base
         }
     }
 
-    // WBRE_EQUIV _ZN16rglSlider_widget4tickEf: same size/alpha/position animation maths, the two mesh rescales, calculate_size_from_meshes + set_size(0.25*x, size_min.y) and the set_text_color calls; the target reaches the color setter through a runtime vtable-slot comparison against rglWidget_base::set_text_color (inlining the base store on the taken path) which no source-level call reproduces
+    // WBRE_WIP _ZN16rglSlider_widget4tickEf: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #39): memory write differs at 0x3f000167: target=010000803f000080 vs ; was EQUIV: same size/alpha/position animation maths, the two mesh rescales, calculate_size_from_meshes + set_size(0.25*x, size_min.y) and the set_text_color calls; the target reaches the color setter through a runtime vtable-slot comparison against rglWidget_base::set_text_color (inlining the base store on the taken path) which no source-level call reproduces
     virtual void tick(float time)
     {
         (void)time;

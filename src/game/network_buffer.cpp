@@ -45,7 +45,7 @@ rglVec3 Network_buffer::read_position(int const &unused, int const &bits, float 
 // The inverse of read_position: the first parameter is unused; at 32 bits the
 // whole block is copied raw (only its first 12 bytes matter), otherwise each
 // component is quantised to (value - min) / scale.
-// WBRE_EQUIV _ZN14Network_buffer15append_positionERKiRK7rglVec3S1_RKfS6_: register allocation (r13/rbp
+// WBRE_WIP _ZN14Network_buffer15append_positionERKiRK7rglVec3S1_RKfS6_: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #632): memory write differs at 0x4c00e003: target=00000000000000; was EQUIV: register allocation (r13/rbp
 // swap) and instruction scheduling of the quantisation and bit writes differ; identical logic
 void Network_buffer::append_position(int const &unused, rglVec3 const &v, int const &bits, float const &min,
                                      float const &scale)

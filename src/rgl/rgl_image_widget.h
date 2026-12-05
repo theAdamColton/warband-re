@@ -25,7 +25,7 @@ class rglImage_widget : public rglWidget_base
         return 4;
     }
 
-    // WBRE_EQUIV _ZN15rglImage_widget4tickEf: identical prologue (first 0xb2 bytes are the same instructions),
+    // WBRE_WIP _ZN15rglImage_widget4tickEf: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #222): written pages differ: target_only=['0x100000000'] ours_only=[]; was EQUIV: identical prologue (first 0xb2 bytes are the same instructions),
     // same timer sampling, size/colour/alpha/position animation branches, rounding and mesh colour / size /
     // set_position writes; only scheduling and register allocation differ (the remainder/inverse and the
     // rounded channels land in different registers, giving a smaller frame and cmov variants).

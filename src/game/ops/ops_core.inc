@@ -46,6 +46,14 @@ case 32: // gt
     res = (vals[0] > vals[1]);
     break;
 
+case 33: // is_between
+    res = (vals[0] >= vals[1] && vals[0] < vals[2]);
+    break;
+
+case 50: // store_repeat_object
+    set_param(local_variables, (long long)cur_game->conv_sentence_option);
+    break;
+
 case 61: // conversation active?
     res = (cur_game->field_14174 != 0);
     break;
@@ -125,6 +133,46 @@ case 475: // set_param network_manager.m_at_0x20
 
 case 476: // set_param network_manager.m_at_0x24
     set_param(local_variables, *(int *)((char *)&network_manager + 0x24));
+    break;
+
+case 451: // set team slot field at multiplayer_data+0x108
+{
+    unsigned team_no = (unsigned)vals[0];
+    if (basic_game.mode == 0 || team_no > 1)
+    {
+        char buf[0x200];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT WARNING ON OPCODE %d: Invalid Team ID: %d", current_opcode,
+                     team_no);
+        report_script_error(buf);
+    }
+    else
+        *(int *)((char *)&multiplayer_data + (long long)vals[0] * 0x14 + 0x108) = (int)vals[1];
+    break;
+}
+
+case 456: // set team slot field at multiplayer_data+0x110
+{
+    unsigned team_no = (unsigned)vals[0];
+    if (basic_game.mode == 0 || team_no > 1)
+    {
+        char buf[0x200];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT WARNING ON OPCODE %d: Invalid Team ID: %d", current_opcode,
+                     team_no);
+        report_script_error(buf);
+    }
+    else
+        *(int *)((char *)&multiplayer_data + (long long)vals[0] * 0x14 + 0x110) = (int)vals[1];
+    break;
+}
+
+case 477: // set network_manager.m_at_0x2c
+    if (basic_game.mode != 0 && (unsigned long long)vals[0] <= 1)
+        *(int *)((char *)&network_manager + 0x2c) = (int)vals[0];
+    break;
+
+case 486: // set network_manager.m_at_0x18
+    if (basic_game.mode != 0)
+        *(int *)((char *)&network_manager + 0x18) = (vals[0] != 0);
     break;
 
 case 371: // set achievement stat

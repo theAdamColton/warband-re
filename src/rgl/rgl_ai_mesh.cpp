@@ -78,12 +78,12 @@ void rglAI_mesh::safe_remove_face(rglAI_mesh_face *face)
     }
 
     // Unlink the face from the mesh's live list and put it on the free list.
-    rglAI_mesh_face *head = m_faces.head;
+    rglAI_mesh_face *head = m_faces.m_head;
     if (face == head)
     {
-        m_faces.head = face->next;
-        if (face == m_faces.tail)
-            m_faces.tail = 0;
+        m_faces.m_head = face->next;
+        if (face == m_faces.m_tail)
+            m_faces.m_tail = 0;
     }
     else if (head != 0)
     {
@@ -93,16 +93,16 @@ void rglAI_mesh::safe_remove_face(rglAI_mesh_face *face)
         if (prev == 0)
             return;
         prev->next = face->next;
-        if (face == m_faces.tail)
-            m_faces.tail = prev;
+        if (face == m_faces.m_tail)
+            m_faces.m_tail = prev;
     }
     else
     {
         return;
     }
 
-    rglAI_mesh_face *pool = (rglAI_mesh_face *)m_faces.pool;
+    rglAI_mesh_face *pool = (rglAI_mesh_face *)m_faces.m_pool;
     face->next = pool->next;
     pool->next = face;
-    m_faces.count--;
+    m_faces.m_count--;
 }

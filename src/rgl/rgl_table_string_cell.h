@@ -1,7 +1,4 @@
 // rglTable_string_cell: a table cell that holds a text value.
-// WBRE_WIP _ZN20rglTable_string_cellD0Ev: vptr reset to rglTable_cell vtable missing (inherited from rglWidget_base in our source)
-// WBRE_WIP _ZN20rglTable_string_cellD1Ev: vptr reset to rglTable_cell vtable missing (inherited from rglWidget_base in our source)
-// WBRE_WIP _ZN20rglTable_string_cellD2Ev: vptr reset to rglTable_cell vtable missing (inherited from rglWidget_base in our source)
 
 #ifndef WBRE_RGL_TABLE_STRING_CELL_H
 #define WBRE_RGL_TABLE_STRING_CELL_H
@@ -12,7 +9,7 @@
 #include "rgl_table_cell.h"
 #include "rgl_widget.h"
 
-class rglTable_string_cell : public rglWidget_base
+class rglTable_string_cell : public rglTable_cell
 {
   public:
     ~rglTable_string_cell() {}
@@ -32,7 +29,6 @@ class rglTable_string_cell : public rglWidget_base
         return m_text;
     }
 
-    char pad_314[0x318 - 0x314];
     rglString m_text; // 0x318
 };
 

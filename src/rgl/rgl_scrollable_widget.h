@@ -10,6 +10,8 @@
 #include "rgl_container_widget.h"
 #include "rgl_entity.h"
 #include "rgl_render_context.h"
+#include "rgl_table_cell.h"
+#include "rgl_table_string_cell.h"
 #include "rgl_widget.h"
 
 #include "../../include/rgl_window_manager.h"
@@ -23,7 +25,7 @@ class rglTable_row : public rglContainer_widget
     void set_selected(bool const &selected);
     void set_alternating_style(bool const &alternating);
 
-    char pad_3cc[0x3d0 - 0x3cc];
+    int f_3cc;  // 0x3cc: index of the next free column
     bool f_3d0; // 0x3d0
 };
 
@@ -213,14 +215,64 @@ class rglTable_widget : public rglContainer_widget
         inner->add_event((rglWindow_event)0x10000);
     }
 
+    // Out of line in the original (vtable slot 45 for handle_event); bodies not reconstructed yet.
+    void sort_values(const int &column);
+    virtual bool handle_event(rglWindow_event e) override;
+
+    rglTable_cell *row_add_cell(rglTable_row *row)
+    {
+        float width = layout_size.x - f_1790 - (f_1794 + f_1794);
+        int column = row->f_3cc;
+        float x = f_172c[column] * width;
+        float w = f_1730[column] * width - x;
+        rglTable_cell *cell;
+        switch (f_16e0[column])
+        {
+        case 0:
+            cell = new rglTable_bool_cell();
+            break;
+        case 1:
+            cell = new rglTable_int_cell();
+            break;
+        case 2:
+            cell = new rglTable_uint64_cell();
+            break;
+        case 3:
+            cell = new rglTable_string_cell;
+            break;
+        case 4:
+            cell = new rglTable_player_count_cell();
+            break;
+        }
+        char *row_p = (char *)row;
+        cell->set_text_flags(*(unsigned int *)(row_p + 0x2dc));
+        cell->set_text_size(*(rglVec2 *)(row_p + 0x2d0));
+        cell->set_position(rglVec2{x, 0.0f});
+        cell->set_size(rglVec2{w, 0.03f});
+        row->add_child(cell);
+        row->f_3cc += 1;
+        return cell;
+    }
+
   private:
     char pad_3cc[0x3d0 - 0x3cc];
     rglScrollable_widget *f_3d0; // 0x3d0
-    char pad_3d8[0x3e0 - 0x3d8];
+    int f_3d8;                   // 0x3d8
+    char pad_3dc[0x3e0 - 0x3dc];
     rglString f_3e0[16]; // 0x3e0
     rglString f_d60[16]; // 0xd60
-    char pad_16e0[0x1770 - 0x16e0];
+    int f_16e0[19];      // 0x16e0: per-column cell kind
+    float f_172c[1];     // 0x172c: per-column x offset (fraction)
+    float f_1730[1];     // 0x1730: per-column width (fraction)
+    char pad_1734[0x1770 - 0x1734];
     std::vector<rglWidget_base *> f_1770; // 0x1770
+    int f_1788;                           // 0x1788
+    char pad_178c[4];
+    float f_1790;            // 0x1790
+    float f_1794;            // 0x1794
+    rglWidget_base **f_1798; // 0x1798
+    char pad_17a0[0x1818 - 0x17a0];
+    rglWidget_base *f_1818; // 0x1818
 };
 
 class rglScrollbar_widget : public rglWidget_base

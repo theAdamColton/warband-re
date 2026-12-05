@@ -483,7 +483,7 @@ class rglWidget_base
   public:
     void *f_2f0; // 0x2f0
 
-  protected:
+  public:
     int value_i;   // 0x2f8
     int f_2fc;     // 0x2fc
     int f_300;     // 0x300

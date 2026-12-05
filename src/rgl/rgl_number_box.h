@@ -39,7 +39,14 @@ class rglNumber_box : public rglContainer_widget
     virtual bool handle_event(rglWindow_event e);
 
     char pad_3cc[0x3d0 - 0x3cc];
-    rglWidget_base *m_widget; // 0x3d0
+    rglWidget_base *m_widget;      // 0x3d0
+    rglWidget_base *m_button_up;   // 0x3d8
+    rglWidget_base *m_button_down; // 0x3e0
+    bool m_pressed;                // 0x3e8
+    char pad_3e9[0x3f0 - 0x3e9];
+    int m_msec_type;           // 0x3f0
+    unsigned long m_last_msec; // 0x3f8
+    float m_elapsed;           // 0x400
 };
 
 #endif

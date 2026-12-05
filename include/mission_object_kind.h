@@ -1,6 +1,6 @@
 // Mission_object_kind: a kind descriptor for mission scene props. Inherits
 // rglString. Owns a rglMeta_mesh*, a polymorphic object at 0xe0, and a
-// growable array of 0xc0-byte elements at 0x108. 0x110 bytes.
+// growable array of 0xc0-byte elements at 0x108. 0x118 bytes.
 
 #ifndef WBRE_MISSION_OBJECT_KIND_H
 #define WBRE_MISSION_OBJECT_KIND_H

@@ -4,18 +4,25 @@
 #ifndef WBRE_MOB_KIND_H
 #define WBRE_MOB_KIND_H
 
+#include <cstdint>
+
 #include "simple_trigger.h"
 
-// A list of simple (event id -> consequence) triggers; 0x10 bytes.
+// A list of simple (event id -> consequence) triggers; 0x18 bytes. The trigger
+// array is a raw new[] allocation with the count in the 8-byte header before it.
+// read() is only declared here and defined in simple_trigger_list.h so that
+// TUs including just this header (e.g. mission_object_kind.h) keep the
+// out-of-line call the original binary has.
 class Simple_trigger_list
 {
   public:
-    void read(rglIO_Stream &stream, char const *name, int trigger_no);
+    int read(rglIO_Stream &stream, char const *name, int trigger_no);
     void tick(int event);
 
     int num_triggers;         // 0x00
     char pad_4[0x8 - 0x4];    // 0x04
-    Simple_trigger *triggers; // 0x08
+    Simple_trigger *triggers; // 0x08 array (count at -8)
+    int timer_type;           // 0x10 clock the trigger timers run on
 };
 
 #include "../src/rgl/rgl_string.h"
@@ -28,7 +35,6 @@ struct Mob_kind
     unsigned char flags_99;       // 0x099 bit 0x40 invisible outside edit mode
     char pad_9a[0x100 - 0x9a];    // 0x09a
     Simple_trigger_list triggers; // 0x100
-    char pad_110[0x118 - 0x110];  // 0x110
 };
 
 extern Mob_kind *mob_kinds;

@@ -10,6 +10,7 @@
 #include "rgl_math.h"
 #include "rgl_window_manager.h"
 #include "../src/rgl/rgl_io.h"
+#include "../src/rgl/rgl_renderer.h"
 
 class Map_window : public Game_window
 {
@@ -18,6 +19,14 @@ class Map_window : public Game_window
     virtual bool full_screen()
     {
         return true;
+    }
+    // WBRE_EQUIV _ZN10Map_window13mouse_visibleEv: same tests; GCC inverts the
+    // m_4ea1 branch and keeps the float compare cold, giving 56 vs 67 bytes
+    virtual bool mouse_visible()
+    {
+        if (!rgl_renderer.m_d6ac)
+            return true;
+        return rgl_window_manager.m_4ea0 && (rgl_window_manager.m_4ea1 || rgl_window_manager.m_feb8 <= 0.5f);
     }
     virtual void deactivate()
     {

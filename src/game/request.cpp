@@ -39,6 +39,17 @@ class Request
     static bool ValidHostChar(char c);
 };
 
+// WBRE_EQUIV _ZN7Request13ValidHostCharEc: same branches; target zero-extends the result
+// byte into edx before the epilogue, we materialise it in eax after it
+bool Request::ValidHostChar(char c)
+{
+    if (isalpha(c))
+        return true;
+    if ((unsigned int)(c - '0') <= 9)
+        return true;
+    return (unsigned char)(c - '-') <= 1 || c == ':';
+}
+
 int Request::GetHostAddress(const char *name)
 {
     hostent *h = gethostbyname(name);

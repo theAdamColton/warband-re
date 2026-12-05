@@ -80,10 +80,17 @@ struct Basic_game
 
 extern Basic_game basic_game;
 
+struct MBNetAddress
+{
+    char pad[0x10];
+};
+
 class Network_player
 {
   public:
     void set_active_state(int state);
+    void reset();
+    void reset_bought_item_ids();
 
     int status;                      // 0x0000
     char pad_4[0x20 - 0x04];         // 0x0004
@@ -103,6 +110,8 @@ class Multiplayer_data
 
   public:
     void init_server_name();
+    int add_new_player(const unsigned int &id, const MBNetAddress &addr);
+    void init_for_new_map();
     void edit_server_value_without_update(const int &a, const int &b, const int &c, const int &val);
     void edit_server_value_without_update(const int &a, const int &b, const int &c, const rglVec3 &v);
     rglVec3 get_server_vec3_value(const int &a, const int &b, const int &c) const;
@@ -489,4 +498,117 @@ bool Multiplayer_data::activate_player(const unsigned long long &id, const unsig
 
     init_team_groups((char *)cur_mission + 8 + ((long long)player_idx + 0x537) * 0x20, player_idx);
     return true;
+}
+
+// WBRE_EQUIV _ZN16Multiplayer_data14add_new_playerERKjRK12MBNetAddress: two-pass slot search with identical
+// reset/timer/set_active_state tails; only codegen differs (callee-saved set, loop-exit form pointer vs counter,
+// maxss ordering, prologue scheduling).
+int Multiplayer_data::add_new_player(const unsigned int &id, const MBNetAddress &addr)
+{
+    float best = -10000000.0f;
+    char *slot = (char *)this + 0x158;
+    for (int i = 0; i < 250; i++, slot += 0x103c8)
+    {
+        if (*(int *)slot != 0)
+            continue;
+        float t =
+            (float)((long long)rgl_cur_msec[*(int *)(slot + 8)] - *(long long *)(slot + 0x10)) / 100000.0f;
+        if (t >= 0.0f)
+        {
+            char *dst = (char *)this + (long long)i * 0x103c8;
+            ((Network_player *)slot)->reset();
+            double *stamp = (double *)(dst + 0xf628);
+            *stamp = DXUtil_Timer(TIMER_GETAPPTIME);
+            stamp[1] = DXUtil_Timer(TIMER_GETAPPTIME);
+            ((Network_player *)slot)->set_active_state(1);
+            *(char *)(dst + 0x178) = 0;
+            *(unsigned int *)(dst + 0x1ac) = id;
+            *(unsigned long long *)(dst + 0x1b0) = *(unsigned long long *)&addr;
+            return i;
+        }
+        if (t > best)
+            best = t;
+    }
+    float limit = best - 0.1f;
+    slot = (char *)this + 0x158;
+    for (int i = 0; i < 250; i++, slot += 0x103c8)
+    {
+        if (*(int *)slot != 0)
+            continue;
+        float t =
+            (float)((long long)rgl_cur_msec[*(int *)(slot + 8)] - *(long long *)(slot + 0x10)) / 100000.0f;
+        if (t < limit)
+            continue;
+        char *dst = (char *)this + (long long)i * 0x103c8;
+        ((Network_player *)slot)->reset();
+        double *stamp = (double *)(dst + 0xf628);
+        *stamp = DXUtil_Timer(TIMER_GETAPPTIME);
+        stamp[1] = DXUtil_Timer(TIMER_GETAPPTIME);
+        ((Network_player *)slot)->set_active_state(1);
+        *(char *)(dst + 0x178) = 0;
+        *(unsigned int *)(dst + 0x1ac) = id;
+        *(unsigned long long *)(dst + 0x1b0) = *(unsigned long long *)&addr;
+        return i;
+    }
+    return -1;
+}
+
+// WBRE_EQUIV _ZN16Multiplayer_data16init_for_new_mapEv: per-slot field writes, packet-queue clear and tail copies
+// verified instruction-for-instruction; remaining gap is codegen (loop-exit form pointer bound vs counter,
+// prologue scheduling and store order around the slot advance).
+void Multiplayer_data::init_for_new_map()
+{
+    char *slot = (char *)this;
+    for (int count = 250; count != 0; count--, slot += 0x103c8)
+    {
+        *(unsigned short *)(slot + 0xf668) = 0;
+        *(char *)(slot + 0xf4d9) = 0;
+        *(char *)(slot + 0xf6b0) = 0;
+        *(int *)(slot + 0xf4dc) = -1;
+        *(char *)(slot + 0xf4e0) = 0;
+        *(int *)(slot + 0xf4e4) = 2;
+        *(int *)(slot + 0xf4e8) = -1;
+        *(int *)(slot + 0xf4ec) = 0;
+        *(int *)(slot + 0xf4f0) = 0;
+        *(int *)(slot + 0xf4f4) = 0;
+        *(unsigned short *)(slot + 0xf66a) = 0;
+        *(unsigned short *)(slot + 0xf66c) = 0;
+        *(int *)(slot + 0xf640) = 0;
+        *(int *)(slot + 0xf644) = 0;
+        *(int *)(slot + 0xf648) = 0;
+        *(int *)(slot + 0xf650) = 0;
+        *(int *)(slot + 0xf654) = 0;
+        *(int *)(slot + 0xf658) = 0;
+        ((Network_player *)(slot + 0x158))->reset_bought_item_ids();
+
+        // Detach the queued packets (one entry per 0xc8 bytes, string at +0x10).
+        unsigned long long begin = *(unsigned long long *)(slot + 0xf488);
+        unsigned long long finish = *(unsigned long long *)(slot + 0xf490);
+        *(unsigned long long *)(slot + 0xf550) = *(unsigned long long *)(slot + 0xf548);
+        *(unsigned long long *)(slot + 0xf478) = *(unsigned long long *)(slot + 0xf470);
+        for (Packet_queue_entry *e = (Packet_queue_entry *)begin; e != (Packet_queue_entry *)finish; e++)
+            ((rglString *)((char *)e + 0x10))->~rglString();
+        *(unsigned long long *)(slot + 0xf490) = begin;
+        *(unsigned long long *)(slot + 0xf478) = *(unsigned long long *)(slot + 0xf470);
+    }
+
+    unsigned long long *server_tables = (unsigned long long *)((char *)&multiplayer_data + 0xfdb300);
+    server_tables[1] = server_tables[0];
+    unsigned long long *client_tables = (unsigned long long *)((char *)&multiplayer_data + 0xfdb330);
+    client_tables[1] = client_tables[0];
+    for (int i = 0; i < 4; i++)
+    {
+        int *group = (int *)((char *)this + 0x104 + i * 0x14);
+        group[4] = -1;
+        group[0] = 0;
+        group[1] = 0;
+        group[2] = 0;
+        group[3] = 0;
+    }
+    *(char *)((char *)this + 0xfdb2d0) = 0;
+    *(int *)((char *)this + 0x114) = *(int *)((char *)this + 0xfdb2c8);
+    *(int *)((char *)this + 0x128) = *(int *)((char *)this + 0xfdb2cc);
+    *(int *)((char *)this + 0xfdb2a8) = *(int *)((char *)this + 0xfdb2bc);
+    *(int *)((char *)this + 0xfdb2ac) = *(int *)((char *)this + 0xfdb2c0);
+    *(int *)((char *)this + 0xfdb2b8) = *(int *)((char *)this + 0xfdb2c4);
 }

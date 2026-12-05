@@ -24,6 +24,17 @@ class rglSkeleton_model;
 class rglShader;
 struct rglRender_postFX_Node;
 
+// A file read wholesale into memory for the on-demand texture loader: a
+// loaded flag, the source name, and the buffer its bytes live in.
+struct InMemoryFileData
+{
+    char is_loaded;    // 0x00
+    char pad_01[7];    // 0x01
+    rglString name;    // 0x08
+    void *data;        // 0xa0
+    unsigned int size; // 0xa8 file length in bytes
+};
+
 enum rglResource_type
 {
     RGL_RESOURCE_TYPE_NONE = 0,
@@ -70,7 +81,7 @@ class rglResource_manager
     int texture_deleter_step(long long const &delta_msec);
     int delete_resources();
     void load_module();
-    void texture_loader_step();
+    int texture_loader_step();
     rglMesh *new_mesh(rglString const &name);
     unsigned long long get_total_rt_memory_usage(rglIO_text_stream &stream);
     void update_shader_quality_Imp();
@@ -83,6 +94,8 @@ class rglResource_manager
     // Shares the 0x5e0 cache slot with get_sphere_mesh() (the target reads and
     // writes the same member from both).
     rglMesh *get_detailed_sphere_mesh();
+    rglMesh *get_detailed_cylinder_mesh();
+    rglMesh *get_capsule_mesh();
     rglTexture *get_free_depth_stencil_surface(int w, int h, _D3DFORMAT fmt, _D3DMULTISAMPLE_TYPE ms);
     int get_first_mesh_index_in_order(char const &c);
     int init_resources(int type, rglString const &name, int const &index);
@@ -212,8 +225,8 @@ class rglResource_manager
     char pad_748[0x748 - 0x748];                        // 0x748
     std::vector<rglTexture *> m_core_textures;          // 0x748 (24 bytes, ends 0x760)
     std::vector<rglTexture *> m_full_loaded_textures;   // 0x760 (24 bytes, ends 0x778)
-    std::vector<void *> m_at_0x778;                     // 0x778 (24 bytes, ends 0x790)
-    std::vector<void *> m_at_0x790;                     // 0x790
+    std::vector<InMemoryFileData *> m_at_0x778;         // 0x778 queued files (24 bytes, ends 0x790)
+    std::vector<InMemoryFileData *> m_at_0x790;         // 0x790 files being loaded
     float m_delete_accum;  // 0x7a8 (the target keeps its deleter accumulator here)
     char pad_7ac[0x8];     // 0x7ac
     float m_physics_accum; // 0x7b4 physics accumulator (simulate_physics)

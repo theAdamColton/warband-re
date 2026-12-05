@@ -1313,6 +1313,58 @@ rglMesh *rglResource_manager::get_detailed_sphere_mesh()
     return m_sphere_mesh;
 }
 
+// The two other physics primitives: same shape as the sphere pair (cached in
+// the 0x5e8 slot, bounding volume recomputed over the copied mesh, recentred on
+// the origin and normalised to a unit extent), only the resource name differs.
+// WBRE_EQUIV _ZN19rglResource_manager26get_detailed_cylinder_meshEv: identical cache check, physics_cylinder_detailed
+// copy, inlined bounding-volume recompute (same seeds, base-mesh walk, branchy min/max, centre/radius), recentring
+// translate and 2/(max-min) scale; only register allocation, loop-counter choice and block placement differ
+rglMesh *rglResource_manager::get_detailed_cylinder_mesh()
+{
+    if (m_at_0x5e8)
+        return m_at_0x5e8;
+
+    {
+        rglString name("physics_cylinder_detailed");
+        m_at_0x5e8 = get_mesh(name)->create_copy();
+    }
+    m_at_0x5e8->recompute_bounding_box();
+
+    rglMesh_bounds &bounds = m_at_0x5e8->f_394;
+    rglTrueVec3 center = {-(bounds.a.x + bounds.b.x) * 0.5f, -(bounds.a.y + bounds.b.y) * 0.5f,
+                          -(bounds.a.z + bounds.b.z) * 0.5f};
+    m_at_0x5e8->translate_vertices(center);
+
+    rglVec3 scale = {2.0f / (bounds.b.x - bounds.a.x), 2.0f / (bounds.b.y - bounds.a.y),
+                     2.0f / (bounds.b.z - bounds.a.z)};
+    m_at_0x5e8->scale_vertices(scale, false, 1.0f);
+    return m_at_0x5e8;
+}
+
+// WBRE_EQUIV _ZN19rglResource_manager16get_capsule_meshEv: same body as get_detailed_cylinder_mesh apart from the
+// resource name; identical operations, differing only in register allocation/loop codegen
+rglMesh *rglResource_manager::get_capsule_mesh()
+{
+    if (m_at_0x5e8)
+        return m_at_0x5e8;
+
+    {
+        rglString name("physics_capsule");
+        m_at_0x5e8 = get_mesh(name)->create_copy();
+    }
+    m_at_0x5e8->recompute_bounding_box();
+
+    rglMesh_bounds &bounds = m_at_0x5e8->f_394;
+    rglTrueVec3 center = {-(bounds.a.x + bounds.b.x) * 0.5f, -(bounds.a.y + bounds.b.y) * 0.5f,
+                          -(bounds.a.z + bounds.b.z) * 0.5f};
+    m_at_0x5e8->translate_vertices(center);
+
+    rglVec3 scale = {2.0f / (bounds.b.x - bounds.a.x), 2.0f / (bounds.b.y - bounds.a.y),
+                     2.0f / (bounds.b.z - bounds.a.z)};
+    m_at_0x5e8->scale_vertices(scale, false, 1.0f);
+    return m_at_0x5e8;
+}
+
 // The engine's "find by name" idiom: the found pointer is tested before the end of the list, and the
 // .dds/.jpg/.tga suffixes are retried in order before the warning + cursor fallback.
 // WBRE_EQUIV _ZN19rglResource_manager11get_textureERK9rglStringb: identical four rotated same_as scans over the texture
@@ -1430,7 +1482,7 @@ void rglResource_manager::reset()
     m_ondemand_textures.clear();
     m_at_0x568.clear();
 
-    for (std::vector<void *>::iterator it = m_at_0x778.begin(); it != m_at_0x778.end(); ++it)
+    for (std::vector<InMemoryFileData *>::iterator it = m_at_0x778.begin(); it != m_at_0x778.end(); ++it)
     {
         char *p = reinterpret_cast<char *>(*it);
         void *q = *(void **)(p + 0xa0);
@@ -1442,7 +1494,7 @@ void rglResource_manager::reset()
     }
     m_at_0x778.clear();
 
-    for (std::vector<void *>::iterator it = m_at_0x790.begin(); it != m_at_0x790.end(); ++it)
+    for (std::vector<InMemoryFileData *>::iterator it = m_at_0x790.begin(); it != m_at_0x790.end(); ++it)
     {
         char *p = reinterpret_cast<char *>(*it);
         void *q = *(void **)(p + 0xa0);
@@ -1486,3 +1538,88 @@ rglResource_manager::rglResource_manager()
 }
 
 rglResource_manager::~rglResource_manager() {}
+
+// The on-demand texture loader's step: takes at most 16 files off the front of
+// the queue (the room left in the in-flight list), reads each one into memory
+// and hands the buffer to the loading list.
+extern rglCritical_section texture_create_critical_section;
+
+// WBRE_WIP _ZN19rglResource_manager19texture_loader_stepEv: logic reconstructed (queue trim, backwards per-file
+// load loop, critical-section guarded push_back, trailing resize) but the target's resize() growth branch calls the
+// out-of-line weak std::vector<InMemoryFileData*>::_M_default_append (0xe48020) while GCC 5.4 here inlines it
+// (1402 vs 1038 bytes), and the Unicorn trials then diverge in the vector-growth region. Needed by the matching
+// on_demand_texture_loader.
+int rglResource_manager::texture_loader_step()
+{
+    int count = (int)(m_at_0x778.end() - m_at_0x778.begin());
+    int processed = count;
+    int start = 0;
+    size_t keep = 0;
+    bool limited = false;
+
+    if (module_ini_options.m_at_0x27c != 0 && m_at_0x744 == 0)
+    {
+        int room = 16 - (int)(m_at_0x790.end() - m_at_0x790.begin());
+        if (room > 15)
+            room = 15;
+        if (room < 0)
+            room = 0;
+        limited = count > room;
+        if (limited)
+        {
+            processed = room;
+            start = count - room;
+            keep = start;
+        }
+    }
+
+    if (!limited)
+    {
+        if (count == 0)
+            return count;
+        if (m_at_0x744 > 0)
+            m_at_0x744--;
+        start = 0;
+        keep = 0;
+    }
+
+    for (int i = count - 1; start <= i; --i)
+    {
+        InMemoryFileData *file_data = m_at_0x778[i];
+        struct _IO_FILE *stream = fcaseopen(file_data->name.char_p(), "rb");
+        file_data->is_loaded = 0;
+        if (stream == 0)
+        {
+            rgl_warning("Couldn't load \"%s\"", file_data->name.char_p());
+            file_data->data = 0;
+            file_data->size = 0;
+        }
+        else
+        {
+            fseek(stream, 0, SEEK_END);
+            file_data->size = ftell(stream);
+            fseek(stream, 0, SEEK_SET);
+            file_data->data = 0;
+            try
+            {
+                file_data->data = new char[file_data->size + 1];
+                fread(file_data->data, file_data->size, 1, stream);
+            }
+            catch (...)
+            {
+                rgl_log << "\nMEMORY ERROR!: InMemoryFileData: allocation failed!\n";
+            }
+            fclose(stream);
+            file_data->is_loaded = 1;
+        }
+
+        if (rgl_config.m_at_0xb0 != 0)
+            texture_create_critical_section.enter(true);
+        m_at_0x790.push_back(file_data);
+        if (rgl_config.m_at_0xb0 != 0)
+            texture_create_critical_section.leave(true);
+    }
+
+    m_at_0x778.resize(keep);
+    return processed;
+}

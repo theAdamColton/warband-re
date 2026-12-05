@@ -3,6 +3,7 @@
 #ifndef WBRE_RGL_COMBO_BUTTON_H
 #define WBRE_RGL_COMBO_BUTTON_H
 
+#include <algorithm>
 #include <vector>
 
 #include "../../include/rgl_window_manager.h"

@@ -1,6 +1,7 @@
 // rglContainer_widget: out-of-line members.
 
 #include "rgl_container_widget.h"
+#include "rgl_popup.h"
 
 #include "../../include/rgl_window_manager.h"
 
@@ -50,7 +51,7 @@ bool rglContainer_widget::is_over_widget(const rglWidget_base *child, const rglV
 }
 
 // Shared container event handling (rglContainer_widget::handle_event's body).
-bool rgl_container_dispatch_event(rglContainer_widget *self, rglWindow_event e)
+char rgl_container_dispatch_event(rglContainer_widget *self, rglWindow_event e)
 {
     bool result = false;
     if ((e & 7) == 0)
@@ -106,4 +107,16 @@ bool rglContainer_widget::handle_event(rglWindow_event e)
     if (flags & 3)
         return false;
     return rgl_container_dispatch_event(this, e);
+}
+
+bool rglPopup::handle_event(rglWindow_event e)
+{
+    if (rglContainer_widget::handle_event(e))
+        return true;
+    if (!f_3cc)
+        return false;
+    if (!(e & 0x10))
+        return false;
+    rgl_window_manager.m_4e99 = true;
+    return true;
 }

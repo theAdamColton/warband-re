@@ -59,7 +59,7 @@ class Tactical_window : public Game_window
     // Id of the camera-attachable agent closest to the camera target, or -1
     // when there is none. In multiplayer (network_manager.field_0 >= 2) only
     // agents of the local player's team count.
-    // WBRE_EQUIV _ZN15Tactical_window36find_closest_camera_attachable_agentEv: same skip-first-valid scan,
+    // WBRE_WIP _ZN15Tactical_window36find_closest_camera_attachable_agentEv: fails gate --seed 0x3c6ef372fe94f82a (run #33): stop mismatch: target=pages vs ours=fault:0x8; was EQUIV: same skip-first-valid scan,
     // per-iteration num reload, team gate and distance update; the target keeps the agent pointer in r12
     // across the camera_attachable call and peels the first valid check, while our GCC keeps only the id and
     // recomputes the chunk address after the call (codegen only).

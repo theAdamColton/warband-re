@@ -309,7 +309,7 @@ static int picked_up_item_capacity(int item_id, unsigned char modifier)
     return diff;
 }
 
-// WBRE_EQUIV _ZN14Network_player35save_picked_up_items_for_next_spawnEv: identical logic, field
+// WBRE_WIP _ZN14Network_player35save_picked_up_items_for_next_spawnEv: fails gate --seed 0x78dde6e5fd29f054 (run #42): memory write differs at 0x3000f3a8: target=ffffffffffffffff vs ours=04000000ffffffff; was EQUIV: identical logic, field
 // offsets and calls; the target lays the capacity switch out as two duplicated branch-block chains
 // around its use sites and keeps the agent/troop pointers live across the script call (1414B),
 // while ours factors the switch into one shared inlined helper GCC compiles as a cmove chain

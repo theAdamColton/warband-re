@@ -32,7 +32,7 @@ class rglShadowmap
     // (Re)initialise the shadow map for scene: derive the shadow frame from the
     // scene lights, reset the scene bounds, and drop the render-target resources
     // when the configured shadow-map quality changed.
-    // WBRE_EQUIV _ZN12rglShadowmap4initEP8rglScene: same bounds/light accumulation/frame build and quality-change cleanup; only SSE register allocation, loop block layout, sqrt fallback placement and w-component elision differ
+    // WBRE_WIP _ZN12rglShadowmap4initEP8rglScene: fails gate --seed 0x3c6ef372fe94f82a (run #69): memory write differs at 0x30100323: target=7fffffff7fffffff vs ours=ffffffff7fffffff; was EQUIV: same bounds/light accumulation/frame build and quality-change cleanup; only SSE register allocation, loop block layout, sqrt fallback placement and w-component elision differ
     inline void init(rglScene *scene)
     {
         m_scene = scene;

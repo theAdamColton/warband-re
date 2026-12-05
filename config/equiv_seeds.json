@@ -38,17 +38,32 @@
   "_ZN12rglMeta_mesh12set_materialEP11rglMaterial": [
     "0xc6e2a0568cb55e27"
   ],
+  "_ZN12rglShadowmap4initEP8rglScene": [
+    "0x3c6ef372fe94f82a"
+  ],
   "_ZN13Face_instance19enforce_constraintsEiPf": [
     "0xc262a7103d192d70"
   ],
+  "_ZN13Steam_manager14OnGSClientDenyEP14GSClientDeny_t": [
+    "0x9e3779b97f4a7c15"
+  ],
+  "_ZN13Steam_manager14OnGSClientKickEP14GSClientKick_t": [
+    "0x9e3779b97f4a7c15"
+  ],
   "_ZN14Client_network25read_player_movement_dataER14Network_buffer": [
     "0x5833fe5c34fdaaf4"
+  ],
+  "_ZN14Network_player35save_picked_up_items_for_next_spawnEv": [
+    "0x78dde6e5fd29f054"
   ],
   "_ZN14Network_player5resetEv": [
     "0xa10369de4f40b496"
   ],
   "_ZN15Tableau_manager27setup_game_tableau_code_mapEv": [
     "0xbbdfd3c7fb5333aa"
+  ],
+  "_ZN15Tactical_window36find_closest_camera_attachable_agentEv": [
+    "0x3c6ef372fe94f82a"
   ],
   "_ZN15rglCombo_button11set_value_iEi": [
     "0x64d8fa638d8c802e"

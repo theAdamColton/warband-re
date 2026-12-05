@@ -2287,6 +2287,45 @@ def audit_repo(
                     except KeyError:
                         continue
                     rem_ms = max(50.0, min(budget_ms, (deadline - time.perf_counter()) * 1000.0))
+                    if sym == "_ZN9Operation3runEPxRKiRi":
+                        import op_slice
+
+                        impl_ops = list(op_slice.implemented_opcodes(root))
+                        secrets.SystemRandom().shuffle(impl_ops)
+                        for op in impl_ops[:6]:
+                            if time.perf_counter() >= deadline:
+                                break
+                            rem_ms = max(50.0, min(budget_ms, (deadline - time.perf_counter()) * 1000.0))
+                            seed_key = f"{sym}#op={op}"
+                            res = check_equiv(
+                                fn,
+                                tgt,
+                                ea,
+                                sz,
+                                syms=syms_idx,
+                                runs=runs,
+                                budget_ms=rem_ms,
+                                seed_base=None,
+                                seeds_file=seeds_path,
+                                opcode=op,
+                            )
+                            checked += 1
+                            if res.status == "EQUIV":
+                                passed += 1
+                            else:
+                                prob = res.problems[0] if res.problems else res.status
+                                failed.append(
+                                    {
+                                        "file": p.relative_to(root).as_posix(),
+                                        "symbol": seed_key,
+                                        "status": res.status,
+                                        "seed": f"{res.seed_base:#x}",
+                                        "problem": prob,
+                                    }
+                                )
+                                if demote and res.status in ("DIFF", "ERROR"):
+                                    record_regression_seed(seed_key, res.seed_base, seeds_path)
+                        continue
                     res = check_equiv(
                         fn,
                         tgt,

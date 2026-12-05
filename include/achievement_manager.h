@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "../src/rgl/rgl_string.h"
+#include "callback.h"
 
 // Minimal Steam interface: ISteamUserStats. Vtable offsets must match:
 //   vfunc 0 (0x00): RequestCurrentStats
@@ -98,18 +99,21 @@ class Achievement_manager
     void OnAchievementStored(UserAchievementStored_t *s);
     void OnUserStatsReceived(UserStatsReceived_t *r);
     int get_sum_of_bool_array(int a);
-    ~Achievement_manager();
     bool set_achievement_stat_of_bool_array(int a, int b, int c);
     void check_combinational_achievements();
     void store_stats();
 
   private:
-    char m_head[0x78];
-    Achievement_entry m_achievements[81]; // 0x78
-    uint64_t m_game_id;                   // 0x3d38
-    ISteamUser *m_user;                   // 0x3d40
-    ISteamUserStats *m_ptr;               // 0x3d48
-    bool m_flag;                          // 0x3d50
+    CCallback<Achievement_manager, UserStatsReceived_t, false> m_cb_received;     // 0x00
+    CCallback<Achievement_manager, UserStatsStored_t, false> m_cb_stored;         // 0x28
+    CCallback<Achievement_manager, UserAchievementStored_t, false> m_cb_achieved; // 0x50
+    Achievement_entry m_achievements[81];                                         // 0x78
+    uint64_t m_game_id;                                                           // 0x3d38
+    ISteamUser *m_user;                                                           // 0x3d40
+    ISteamUserStats *m_ptr;                                                       // 0x3d48
+    bool m_flag;                                                                  // 0x3d50
+
+    inline ~Achievement_manager() {}
 };
 
 extern Achievement_manager achievement_manager;

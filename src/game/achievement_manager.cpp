@@ -272,6 +272,35 @@ void Achievement_manager::initialize()
     request_stats();
 }
 
+// WBRE_EQUIV _ZN19Achievement_manager34set_achievement_stat_of_bool_arrayEiii: identical mask/rol/store sequences and returns; GCC 5.4 inverts branch polarity (set-path fall-through vs target's clear-path) and block layout
+bool Achievement_manager::set_achievement_stat_of_bool_array(int a, int b, int c)
+{
+    int index = b / 30;
+    int shift = b % 30;
+    if (shift < 0)
+        shift += 30;
+    uint32_t v = (uint32_t)m_achievements[a].stats[index];
+    if (c == 0)
+    {
+        v &= 0x3fffffffu;
+        v &= (0xfffffffeu << shift) | (0xfffffffeu >> (32 - shift));
+        m_achievements[a].stats[index] = (int)v;
+        m_achievements[a].achieved_dirty = true;
+        store_stats();
+        return true;
+    }
+    else
+    {
+        v |= 1u << shift;
+        if ((int)v < 0)
+            return false;
+        m_achievements[a].stats[index] = (int)v;
+        m_achievements[a].achieved_dirty = true;
+        store_stats();
+        return true;
+    }
+}
+
 template size_t CCallback<Achievement_manager, UserAchievementStored_t, false>::GetCallbackSizeBytes();
 template size_t CCallback<Achievement_manager, UserStatsReceived_t, false>::GetCallbackSizeBytes();
 template size_t CCallback<Achievement_manager, UserStatsStored_t, false>::GetCallbackSizeBytes();

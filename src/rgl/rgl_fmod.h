@@ -55,15 +55,14 @@ struct FMOD_GUID
     unsigned char Data4[8];
 };
 
+// The target mangles the exinfo parameter as the bare global name
+// FMOD_CREATESOUNDEXINFO (see PLT _ZN4FMOD6System11createSound...P22FMOD_...).
+struct FMOD_CREATESOUNDEXINFO;
+
 namespace FMOD
 {
 class Channel;
 class Sound;
-
-struct CREATESOUNDEXINFO
-{
-    char pad_0[0x88];
-};
 
 class Sound
 {
@@ -96,9 +95,9 @@ class System
     FMOD_RESULT getDriverInfo(int id, char *name, int *length, int *system, FMOD_GUID *guid);
     FMOD_RESULT getDriverCaps(int id, unsigned int *output, int *minfreq, int *maxfreq,
                               FMOD_SPEAKERMODE *sourcetype);
-    FMOD_RESULT createSound(char const *filename, unsigned int length, CREATESOUNDEXINFO *exinfo,
+    FMOD_RESULT createSound(char const *filename, unsigned int length, FMOD_CREATESOUNDEXINFO *exinfo,
                             Sound **sound);
-    FMOD_RESULT createStream(char const *filename, unsigned int length, CREATESOUNDEXINFO *exinfo,
+    FMOD_RESULT createStream(char const *filename, unsigned int length, FMOD_CREATESOUNDEXINFO *exinfo,
                              Sound **sound);
     FMOD_RESULT playSound(FMOD_CHANNELINDEX channel_id, Sound *sound, bool paused, Channel **channel);
     FMOD_RESULT getChannel(int channel_id, Channel **channel);

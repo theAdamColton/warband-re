@@ -1,5 +1,11 @@
 // rglSound_manager: FMOD-backed sound manager.
 
+// The target's error helper calls the engine's out-of-line rgl_snprintf
+// symbol directly; reference it the same way here instead of pulling in the
+// header's inline copy (which would emit a weak definition in this TU).
+#define WBRE_RGL_SNPRINTF_H
+int rgl_snprintf(char *buf, unsigned long size, const char *fmt, ...);
+
 #include <cstring>
 #include <ctime>
 #include <new>
@@ -74,7 +80,7 @@ class rglSound
     int flags;             // 0x04
     float duration;        // 0x08
     char pad_c[4];         // 0x0c
-    char pad_10[0x98];     // 0x10
+    rglString name;        // 0x10
     float frequency;       // 0xa8
     int num_sample_points; // 0xac
 };
@@ -110,7 +116,7 @@ class rglSound_manager
     void play_sound(rglString const &name, rglSound_properties const &props);
     void check_streams();
     void read_track(rglIO_Stream &stream, rglString const &name);
-    void load_sound(rglString const &name, bool stream);
+    int load_sound(rglString const &name, bool stream);
     static FMOD_RESULT channel_callback(FMOD_CHANNEL *channel, FMOD_CHANNEL_CALLBACKTYPE type, void *userdata,
                                         void *userdata2);
 
@@ -169,6 +175,30 @@ rglSound_manager::rglSound_manager()
     cs.initialize();
     system = nullptr;
     reset();
+}
+
+// WBRE_EQUIV _ZN16rglSound_managerD1Ev: byte-identical except the second loop's back-edge test (GCC flips the cmp operand order/branch polarity: `cmp i,count; jb` vs target `cmp count,i; ja`); same delete+nullify loops, same clear() stores, same member-vector frees
+// WBRE_EQUIV _ZN16rglSound_managerD2Ev: same function as D1Ev (alias), same reason
+rglSound_manager::~rglSound_manager()
+{
+    for (size_t i = 0; i < sounds.size(); i++)
+    {
+        if (sounds[i])
+        {
+            delete (rglSound *)sounds[i];
+            sounds[i] = 0;
+        }
+    }
+    for (size_t i = 0; i < music_tracks.size(); i++)
+    {
+        if (music_tracks[i])
+        {
+            delete music_tracks[i];
+            music_tracks[i] = 0;
+        }
+    }
+    sounds.clear();
+    music_tracks.clear();
 }
 
 void rglSound_manager::initialize()
@@ -593,4 +623,27 @@ FMOD_RESULT rglSound_manager::channel_callback(FMOD_CHANNEL *channel, FMOD_CHANN
                                                void *userdata, void *userdata2)
 {
     return 0;
+}
+
+static int sound_file_not_found(rglString const &name)
+{
+    char buf[512];
+    rgl_snprintf(buf, sizeof buf, "Sound file could not be found: %s", name.char_p());
+    rgl_log.write(buf);
+    return -1;
+}
+
+// WBRE_EQUIV _ZN16rglSound_manager10load_soundERK9rglStringb: identical logic (mode = stream ? 0x110 : 0x108 via sbb/and/add, createSound, error helper, set3DMinMaxDistance(2,80), push_back fast/grow paths, return (int)size-1); GCC allocates `this` to rbp instead of rbx (mask to ebx instead of ebp) and lays out the error/3D/grow cold blocks with different alignment padding (269 vs 287 bytes)
+int rglSound_manager::load_sound(rglString const &name, bool stream)
+{
+    FMOD::Sound *sound = 0;
+    FMOD_RESULT result = system->createSound(name.char_p(), stream ? 0x110 : 0x108, 0, &sound);
+    if (result == 0 && sound != 0)
+    {
+        if (stream)
+            sound->set3DMinMaxDistance(2.0f, 80.0f);
+        tracks.push_back(sound);
+        return (int)tracks.size() - 1;
+    }
+    return sound_file_not_found(name);
 }

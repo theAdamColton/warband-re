@@ -215,3 +215,12 @@ void *Item_kind::get_meta_mesh_for_modifier(int modifier)
     meta_mesh_ptrs[best] = mesh;
     return mesh;
 }
+
+// WBRE_EQUIV _ZNK9Item_kind16is_auto_refilledEv: only branch polarity/scheduling differs (branchless setbe/sete/or vs branches), logic identical
+bool Item_kind::is_auto_refilled() const
+{
+    unsigned t = properties & 0xff;
+    if (t - 5 <= 2 || t == 0xa)
+        return (properties >> 34 & 1) ^ 1;
+    return 0;
+}

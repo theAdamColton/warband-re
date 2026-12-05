@@ -103,6 +103,30 @@ case 269: // rgl_config.m_at_0x50
         rgl_config.m_at_0x50 = (int)vals[0];
     break;
 
+case 264: // set_param rgl_config.m_at_0x48
+    set_param(local_variables, rgl_config.m_at_0x48);
+    break;
+
+case 266: // set_param rgl_config.m_at_0x4c
+    set_param(local_variables, rgl_config.m_at_0x4c);
+    break;
+
+case 268: // set_param rgl_config.m_at_0x50
+    set_param(local_variables, rgl_config.m_at_0x50);
+    break;
+
+case 424: // set_param rgl_config.m_at_0x4c
+    set_param(local_variables, rgl_config.m_at_0x4c);
+    break;
+
+case 475: // set_param network_manager.m_at_0x20
+    set_param(local_variables, *(int *)((char *)&network_manager + 0x20));
+    break;
+
+case 476: // set_param network_manager.m_at_0x24
+    set_param(local_variables, *(int *)((char *)&network_manager + 0x24));
+    break;
+
 case 371: // set achievement stat
     achievement_manager.set_achievement_stat((int)vals[0], (int)vals[1], (int)vals[2]);
     break;

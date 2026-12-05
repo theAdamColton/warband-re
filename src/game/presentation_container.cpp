@@ -4,6 +4,7 @@
 
 #include "../rgl/rgl_container_widget.h"
 #include "../rgl/rgl_image_button_widget.h"
+#include "../rgl/rgl_game_button_widget.h"
 #include "../rgl/rgl_image_widget.h"
 #include "../rgl/rgl_scrollable_widget.h"
 
@@ -170,5 +171,35 @@ __attribute__((weak)) int Presentation_container::add_image_button_object(int me
 
     std::vector<rglWidget_base *> &objects = *reinterpret_cast<std::vector<rglWidget_base *> *>(this);
     objects.emplace_back(std::move(widget));
+    return (int)objects.size() - 1;
+}
+
+// WBRE_EQUIV _ZN22Presentation_container25add_in_game_button_objectERK9rglString: identical widget
+// construction, field stores, mesh loads/copies, setter order, add_child and emplace_back; our PIC build
+// keeps rgl_rm's GOT address in a callee-saved register and compares the devirtualised slots through the
+// GOT, while the target used direct absolute addresses, so only register allocation/cold-block layout differ.
+int Presentation_container::add_in_game_button_object(rglString const &text)
+{
+    rglGame_button_widget *widget = new rglGame_button_widget();
+    widget->set_position(rglVec2{0.0f, 0.0f});
+    widget->set_text_flags(0x10);
+
+    rglMesh *mesh = rgl_rm.get_mesh(rglString("mp_inventory_button"))->create_copy();
+    widget->set_raw_mesh(RGL_WIDGET_MESH_4, mesh);
+    mesh = rgl_rm.get_mesh(rglString("mp_inventory_button"))->create_copy();
+    widget->set_raw_mesh((rglWidget_mesh_kind)3, mesh);
+    widget->set_highlight_text_color(0xff00ff00);
+    widget->set_size(rglVec2{0x1.b2ca58p-3f, 0x1.47ae14p-5f});
+    widget->set_text(text);
+    widget->size = rglVec2{0x1.53ae14p+2f, 1.0f};
+
+    rglContainer_widget *container = m_40 < 0 ? m_38 : ((rglScrollable_widget *)m_0[m_40])->f_830;
+    typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+    add_child_fn add_child = ((add_child_fn *)(*(void ***)container))[0x1e8 / sizeof(void *)];
+    add_child(container, widget);
+
+    std::vector<rglWidget_base *> &objects = *reinterpret_cast<std::vector<rglWidget_base *> *>(this);
+    rglWidget_base *object = widget;
+    objects.emplace_back(std::move(object));
     return (int)objects.size() - 1;
 }

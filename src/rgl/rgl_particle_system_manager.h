@@ -11,7 +11,11 @@ class rglParticle_system;
 class Particle_system_manager
 {
   public:
+    char *systems;   // 0x00 particle-system instance array
+    int num_systems; // 0x08
+
     rglParticle_system *create_particle_system_instance(const int &tag, const rglVec3 &pos, const int &owner);
+    void fill_particle_system_instance(rglParticle_system *, int, const rglVec3 &);
 };
 
 extern Particle_system_manager psys_manager;

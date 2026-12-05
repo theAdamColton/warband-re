@@ -41,6 +41,7 @@ class rglScene
     int check_point_can_see_point(const rglVec3 &a, const rglVec3 &b, float max_dist, rglBody_part **blocker);
     int pre_process_for_textures(const rglVec3 &pos);
     rglEntity *add_entity(int type);
+    rglParticle_system *get_empty_burst_particle_system();
     void add_body(rglBody_part *body, const rglMatrix_frame &frame, bool flag);
     void render(rglRender_context *ctx, bool flag);
 
@@ -87,7 +88,13 @@ class rglScene
     rglMatrix_frame shadow_frame; // 0x320
 
   private:
-    char pad_360[0x3d0 - 0x360]; // 0x360
+    char pad_360[0x3c0 - 0x360]; // 0x360
+
+  public:
+    rglVec3 m_at_0x3c0; // 0x3c0
+
+  private:
+    char pad_3d0[0x3d0 - 0x3d0];
 
   public:
     std::vector<rglParticle_system *> m_particle_systems; // 0x3d0

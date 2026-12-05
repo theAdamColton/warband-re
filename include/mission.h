@@ -200,7 +200,9 @@ class Mission
     rglEntity *edit_object;                                  // 0xd870 map-editor object entity
     char pad_d878[0xd8cc - 0xd878];                          // 0xd878
     int weather_mode;                                        // 0xd8cc 1: agents move 10% slower
-    char pad_d8d0[0xd990 - 0xd8d0];                          // 0xd8d0
+    char pad_d8d0[0xd8d4 - 0xd8d0];                          // 0xd8d0
+    int skybox_no;                                           // 0xd8d4
+    char pad_d8d8[0xd990 - 0xd8d8];                          // 0xd8d8
     rglStable_vector<Mission_object> mission_objects;        // 0xd990
     char pad_d9c8[0xdac8 - 0xd9c8];                          // 0xd9c8
     rglEntity *edit_marker_entity;                           // 0xdac8
@@ -419,10 +421,13 @@ class Mission
     float get_swing_power(const int &agent_no, const int &target_agent_no, bool flag) const;
     void multiplayer_callback_write_missile_to_buffer(int missile_no, Network_buffer &buffer);
     void multiplayer_callback_create_missile_from_buffer(int, Network_buffer &, bool const &, bool const &);
-    void add_missile_aux(bool const &, rglVec3 const &, rglVec3 const &, rglVec3 const &, Item const &,
-                         Item const &, int, float, int);
+    unsigned int add_missile_aux(bool const &, rglVec3 const &, rglVec3 const &, rglVec3 const &,
+                                 Item const &, Item const &, int, float, int);
+    unsigned int add_missile(bool const &, rglVec3 const &, rglVec3 const &, Item const &, Item const &, int);
+    rglParticle_system *add_particle_system_burst(int, rglMatrix_frame const &, int);
 
     bool is_enemy(const int &a, const int &b) const;
+    void display_order_message(int const &team_no, int const &order, int const &agent_no, int const &value);
     int get_hold_fire_order_from_group_class(const int &team_no, const int &group_class);
     bool is_there_a_listening_group_class_whose_fire_order_is_fire_at_will();
     bool is_friend(const int &a, const int &b) const;

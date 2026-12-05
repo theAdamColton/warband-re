@@ -8,7 +8,9 @@
 #define WBRE_NO_MISSION_DELETE_OBJECT_DEF
 #include "../../include/mission.h"
 #include "../../include/game_keys.h"
+#include "../../include/multiplayer_data.h"
 #include "../rgl/rgl_entity.h"
+#include "../rgl/rgl_particle_system_manager.h"
 #include "../rgl/rgl_scene.h"
 
 #include <cmath>
@@ -57,12 +59,45 @@ static __attribute__((noinline)) void network_buffer_ensure_capacity(Network_buf
     }
 }
 
+struct MPL_event;
+
 struct Network_manager
 {
     char pad_0[0x48];
     int item_bits; // 0x48
+
+    void get_create_new_missile_event(MPL_event &event, int const &missile_no);
 };
 extern Network_manager network_manager;
+
+// Server half of the network manager, embedded at +0xf0.
+struct Server_network
+{
+    void broadcast_event_to_players_on_map(MPL_event const &event);
+};
+
+struct MPL_event
+{
+    MPL_event();
+    char pad_0[0x228];
+};
+
+// Same layout as the copy in combat_message.cpp; the calls bind to its methods.
+class Combat_message
+{
+  public:
+    Combat_message() : x(-1), y(-1), z(2), count(0) {}
+
+    void init_combat_message(const int &a, const int &b, const int &c);
+    void add_message_value(const int &v);
+    void display_message();
+
+    int x;              // 0x0
+    int y;              // 0x4
+    int z;              // 0x8
+    int values[32];     // 0xc
+    unsigned int count; // 0x8c
+};
 
 static int const missile_position_bits = 17;
 static float const missile_position_scale = -50.0f;
@@ -158,6 +193,201 @@ bool Mission::is_friend(const int &a, const int &b) const
     if (a < 0 || b < 0)
         return false;
     return agents.chunks[(unsigned)a >> 4][a & 15].is_friend(agents.chunks[(unsigned)b >> 4][b & 15]);
+}
+
+// WBRE_EQUIV _ZN7Mission21display_order_messageERKiS1_S1_S1_: local layout and register allocation differ (standalone header TUs keep the message at a different stack base); identical calls, group scans and order clamping
+// Builds and shows the combat line for an order given to a group.
+void Mission::display_order_message(int const &team_no, int const &order, int const &agent_no,
+                                    int const &value)
+{
+    Combat_message message;
+    Agent &agent = agents[(unsigned)agent_no];
+    int player_no = agent.player_no;
+    int none;
+    const int *from = &agent.player_no;
+    if (player_no < 0 || multiplayer_data.players[player_no].status != 2)
+    {
+        none = -1;
+        from = &none;
+    }
+    int one = 1;
+    message.init_combat_message(*from, agent_no, one);
+    message.add_message_value(value);
+    if (order < 0)
+    {
+        Group_orders *groups = teams[team_no].groups;
+        Group_orders *groups_end = teams[team_no].groups_end;
+        int group = 0;
+        if (basic_game.mode == 0)
+        {
+            Group_orders *p = groups;
+            while (p != groups + 9 && p->field_0 == agent_no)
+                p++;
+            if (p == groups + 9)
+            {
+                group = -1;
+                message.add_message_value(group);
+            }
+            else
+            {
+                long num_groups = groups_end - groups;
+                for (int i = 0; (unsigned long)i < (unsigned long)num_groups; i++)
+                    if (groups[i].field_0 == agent_no)
+                        message.add_message_value(i);
+            }
+        }
+        else if (groups[0].field_0 == agent_no && groups[1].field_0 == agent_no &&
+                 groups[2].field_0 == agent_no)
+        {
+            group = -1;
+            message.add_message_value(group);
+        }
+        else
+        {
+            for (int i = 0; i < 3; i++)
+                if (groups[i].field_0 == agent_no)
+                    message.add_message_value(i);
+        }
+    }
+    else if (order < 9)
+    {
+        message.add_message_value(order);
+    }
+    else
+    {
+        int none = -1;
+        message.add_message_value(none);
+    }
+    message.display_message();
+}
+
+// WBRE_EQUIV _ZN7Mission11add_missileERKbRK7rglVec3S4_RK4ItemS7_i: register allocation and stack-slot reuse differ (the horse kick velocity and the network event share target slots); identical velocity formula, calls and broadcast guard
+// Spawns a missile shot from the given agent (or with a plain direction when
+// there is no agent) and tells the clients when hosting.
+unsigned int Mission::add_missile(bool const &flag, rglVec3 const &position, rglVec3 const &direction,
+                                  Item const &item1, Item const &item2, int agent_no)
+{
+    rglVec3 local;
+    float speed;
+    if (agent_no < 0)
+    {
+        local.x = 0.0f;
+        local.y = 0.0f;
+        local.z = 0.0f;
+        if (item1.item_id < 0)
+            speed = 0.0f;
+        else
+            speed = (float)item_kinds[item1.item_id].horse_speed;
+    }
+    else
+    {
+        Agent &agent = agents[(unsigned)agent_no];
+        int horse_no = agent.horse_agent_no;
+        rglVec3 velocity;
+        if (horse_no < 0)
+        {
+            velocity.x = agent.kick_vel_x;
+            velocity.y = agent.kick_vel_y;
+        }
+        else
+        {
+            velocity.x = agents[(unsigned)horse_no].kick_vel_x;
+            velocity.y = agents[(unsigned)horse_no].kick_vel_y;
+        }
+        velocity.z = 0.0f;
+        local = ((rglMat3 &)agent.input->frame).transform_to_parent(velocity);
+        speed = agent.get_shoot_speed();
+    }
+    rglVec3 dir = direction;
+    dir.normalize();
+    float dot = local.y * dir.y + local.x * dir.x + local.z * dir.z;
+    rglVec3 shot;
+    shot.x = dot * dir.x + (local.x - dot * dir.x) * 0.1f + dir.x * speed;
+    shot.y = dir.y * speed + (dot * dir.y + (local.y - dot * dir.y) * 0.1f);
+    shot.z = dir.z * speed + (dot * dir.z + (local.z - dot * dir.z) * 0.1f);
+    float length = shot.normalize();
+    int missile_no = add_missile_aux(flag, position, shot, direction, item1, item2, agent_no, length, -1);
+    if ((unsigned)(basic_game.mode - 2) <= 1)
+    {
+        MPL_event event;
+        network_manager.get_create_new_missile_event(event, missile_no);
+        ((Server_network *)((char *)&network_manager + 0xf0))->broadcast_event_to_players_on_map(event);
+    }
+    return missile_no;
+}
+
+// One loaded skybox: the ambient colour at 0x140 and its additive twin at 0x150.
+struct Skybox_entry
+{
+    char pad_0[0x140];
+    float f_140;
+    float f_144;
+    float f_148;
+    char pad_14c[0x150 - 0x14c];
+    float f_150;
+    float f_154;
+    float f_158;
+};
+extern Skybox_entry *skyboxes;
+
+// WBRE_EQUIV _ZN7Mission25add_particle_system_burstEiRK15rglMatrix_framei: the target keeps transformed axes in stack slots and stores them after all four calls; GCC here writes each directly to the particle system. Identical calls, distance/density guards and field writes
+// Creates a burst particle system of the given kind at the frame and returns
+// it; distant bursts above the sea get the skybox ambient colour and half the
+// requested count, and kinds with the per-system flag always spawn.
+rglParticle_system *Mission::add_particle_system_burst(int kind, rglMatrix_frame const &frame, int count)
+{
+    rglScene *sc = scene;
+    rglParticle_system *ps;
+    char *systems = psys_manager.systems;
+    if ((*(unsigned char *)(systems + (long)kind * 0x1e0 + 0x9a) & 2) != 0)
+    {
+        float dx = frame.o.x - sc->m_at_0x3c0.x;
+        float dy = frame.o.y - sc->m_at_0x3c0.y;
+        float dz = frame.o.z - sc->m_at_0x3c0.z;
+        if (dx * dx + dy * dy + dz * dz > 625.0f)
+        {
+            float density = *(float *)(systems + (long)kind * 0x1e0 + 0x32c);
+            if (!(density > 0.0f))
+                return 0;
+            ps = sc->get_empty_burst_particle_system();
+            rglVec3 zero;
+            zero.x = 0.0f;
+            zero.y = 0.0f;
+            zero.z = 0.0f;
+            psys_manager.fill_particle_system_instance(ps, kind + 1, zero);
+            count = count / 2;
+            goto done;
+        }
+    }
+    {
+        ps = sc->get_empty_burst_particle_system();
+        rglVec3 zero;
+        zero.x = 0.0f;
+        zero.y = 0.0f;
+        zero.z = 0.0f;
+        psys_manager.fill_particle_system_instance(ps, kind, zero);
+    }
+done:
+    rglVec3 a = frame.transform_to_parent(ps->m_178);
+    rglVec3 c = ((rglMat3 &)frame).transform_to_parent(ps->m_168);
+    rglVec3 b = ((rglMat3 &)frame).transform_to_parent(ps->m_158);
+    rglVec3 d = ((rglMat3 &)frame).transform_to_parent(ps->m_148);
+    ps->m_108 = d;
+    ps->m_118 = b;
+    ps->m_128 = c;
+    ps->m_138 = a;
+    if (ps->m_entity && (((unsigned char *)ps->m_entity)[0xb0] & 0x40))
+    {
+        Skybox_entry *sky = (Skybox_entry *)((char *)skyboxes + (long)skybox_no * 0x170);
+        ps->f_f4 = sky->f_148 * 0.3f + sky->f_158;
+        ps->f_f0 = sky->f_144 * 0.3f + sky->f_154;
+        ps->f_ec = sky->f_140 * 0.3f + sky->f_150;
+    }
+    ps->m_flags &= ~1u;
+    ps->m_0x1b4 = count;
+    ps->m_0x1b0 = count;
+    ps->m_0x1b8 = 0;
+    return ps;
 }
 
 // WBRE_EQUIV _ZN7Mission20store_last_key_pressEv: block layout of the unrolled Game_keys::clicked differs (the flag is set late in the original)

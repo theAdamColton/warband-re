@@ -75,11 +75,13 @@ class rglRender_callback
 };
 
 class rglRenderer;
+class rglScrollable_widget;
 
 class rglRender_context
 {
     friend class rglRenderer;
     friend class rglShadowmap;
+    friend class rglScrollable_widget;
 
   public:
     rglRender_context() noexcept;

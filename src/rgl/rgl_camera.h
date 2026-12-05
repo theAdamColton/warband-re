@@ -117,7 +117,7 @@ static inline rglVec3 camera_vneg(const rglVec3 &a)
 }
 
 // WBRE_EQUIV _ZN9rglCamera19compute_clip_planesEv: same reference build_planes logic (all six planes and the four perspective normals, normalised the same way); GCC only differs in load/register scheduling and spills (1772 vs 1756 bytes), first at +0xa
-inline void rglCamera::compute_clip_planes()
+__attribute__((noinline)) inline void rglCamera::compute_clip_planes()
 {
     if (perspective)
     {

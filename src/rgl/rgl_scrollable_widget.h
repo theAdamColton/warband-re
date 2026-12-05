@@ -3,10 +3,13 @@
 #ifndef WBRE_RGL_SCROLLABLE_WIDGET_H
 #define WBRE_RGL_SCROLLABLE_WIDGET_H
 
+#include <cmath>
 #include <vector>
 
+#include "rgl_camera.h"
 #include "rgl_container_widget.h"
 #include "rgl_entity.h"
+#include "rgl_render_context.h"
 #include "rgl_widget.h"
 
 #include "../../include/rgl_window_manager.h"
@@ -40,13 +43,105 @@ class rglScrollable_widget : public rglContainer_widget
         child->position.x = x;
         if (child == f_830)
         {
-            child->position.x -= f_838;
-            child->position.y -= f_83c;
+            child->position.x -= f_838.x;
+            child->position.y -= f_838.y;
         }
         child->update_children();
     }
 
+    // WBRE_EQUIV _ZN20rglScrollable_widget6renderEP17rglRender_contextRfRK7rglVec2S5_: same teardown loop, viewport/camera setup, clip-plane builds, camera copy and base render; GCC uses a pointer loop rather than index for the callback queue clear, emits the ratio clamp as a branch rather than the cmpltss blend, and duplicates the shared camera-finalise/memcpy tail per branch (1400 vs 1324 bytes)
+    virtual void render(rglRender_context *ctx, float &time, const rglVec2 &a, const rglVec2 &b) override
+    {
+        (void)ctx;
+        rglRender_context &c = *reinterpret_cast<rglRender_context *>(reinterpret_cast<char *>(this) + 0x3d0);
+        rglCamera *cam = reinterpret_cast<rglCamera *>(reinterpret_cast<char *>(this) + 0x6f0);
+
+        c.m_rt_0x38 = nullptr;
+        c.m_rt_0x48 = nullptr;
+        c.m_at_0x50 = -1;
+        c.m_at_0x240 = 0;
+        c.m_at_0x298 = 0;
+        for (rglRender_callback **it = c.m_at_0x278; it != c.m_at_0x280; ++it)
+            (*it)->clear_queues();
+
+        float width = (float)rgl_window_manager.m_c38;
+        float height = (float)rgl_window_manager.m_client_height;
+        float w = layout_size.x;
+        float h = layout_size.y;
+        c.m_viewport_x = (int)(position.x * width);
+        c.m_viewport_y = (int)((0.75f - (position.y + h)) * 1.3333334f * height);
+        c.m_viewport_w = (int)(width * w);
+        c.m_viewport_h = (int)(1.3333334f * h * height);
+        c.m_at_0x21c |= 0x1000;
+        c.m_at_0x90 = 0;
+        c.m_at_0x94 = 1.0f;
+        c.m_at_0x98 = rgl_window_manager.m_client_height;
+
+        float ox = position.x + w * 0.5f;
+        float oy = position.y + h * 0.5f;
+        if (rgl_window_manager.m_4ea0 && (rgl_window_manager.m_4ea1 || rgl_window_manager.m_feb8 <= 0.5f))
+        {
+            float inv_ratio = height / rgl_window_manager.m_c00;
+            float ratio = width / inv_ratio;
+            ratio = ratio < 1.0f ? 1.0f : ratio;
+            cam->perspective = 0;
+            cam->farz = 501.0f;
+            cam->top = h * 0.5f;
+            cam->nearz = 0;
+            cam->left = -w * 0.5f * ratio;
+            cam->right = w * 0.5f * ratio;
+            cam->bottom = -h * 0.5f;
+            cam->compute_clip_planes();
+            if (rgl_window_manager.m_4ea3 == 0)
+            {
+                ox = (ox - 0.5f) * ratio + 0.5f;
+            }
+            else
+            {
+                c.m_viewport_x = (int)((width - inv_ratio) * 0.5f) + (int)(inv_ratio * position.x);
+                ox = position.x + w * 0.5f * ratio;
+            }
+        }
+        else
+        {
+            cam->perspective = 0;
+            cam->farz = 501.0f;
+            cam->top = h * 0.5f;
+            cam->nearz = 0;
+            cam->left = -w * 0.5f;
+            cam->right = w * 0.5f;
+            cam->bottom = -h * 0.5f;
+            cam->compute_clip_planes();
+        }
+
+        cam->frame.identity();
+        cam->frame.o.x = ox;
+        cam->frame.o.y = oy;
+        cam->frame.o.z = 400.0f;
+        cam->compute_clip_planes();
+
+        __builtin_memcpy(reinterpret_cast<char *>(&c) + 0xb8, cam, 0x128);
+        time += 1.0f;
+        rglContainer_widget::render(&c, time, a, b);
+    }
+
+    static inline int rgl_scrollable_round_half_down(float f)
+    {
+        float floored = floorf(f);
+        int result = (int)floored;
+        if (!(f - floored <= 0.5f))
+            result++;
+        return result;
+    }
+
     void presentation_set_alpha(unsigned int alpha);
+    virtual ~rglScrollable_widget()
+    {
+        reinterpret_cast<rglRender_context *>(reinterpret_cast<char *>(this) + 0x3d0)->~rglRender_context();
+    }
+
+    virtual void tick(float dt) override;
+
     void update_sliders() __attribute__((noinline));
     void do_updates_for_size_change();
 
@@ -55,8 +150,7 @@ class rglScrollable_widget : public rglContainer_widget
     rglScrollbar_widget *f_818[2]; // 0x818
     int f_828[2];                  // 0x828
     rglContainer_widget *f_830;    // 0x830
-    float f_838;                   // 0x838
-    float f_83c;                   // 0x83c
+    rglVec2 f_838;                 // 0x838
 };
 
 class rglTable_widget : public rglContainer_widget
@@ -412,6 +506,141 @@ inline void rglContainer_widget::update_child(rglWidget_base *child)
             if (b < size_min[i])
                 size_min[i] = b;
         }
+    }
+}
+
+// WBRE_EQUIV _ZN20rglScrollable_widget4tickEf: same slider/scroll-offset update,
+// size/colour/alpha/position animation blending, shared alpha-tail update, board/child
+// relocation and final tooltip+child tick; GCC orders the slider and update-child
+// out-of-line blocks differently, allocates the animation xmm registers/spills
+// differently and shares the alpha tail via a boolean instead of a jmp (ours 2247 vs
+// target 2286 bytes). The timer subtraction is cast to signed because rgl_cur_msec is
+// signed in the original.
+inline void rglScrollable_widget::tick(float dt)
+{
+    tick_tooltip();
+    rglContainer_widget *board = f_830;
+    f_838 = board->size_min;
+    for (int i = 0; i < 2; i++)
+    {
+        if (f_818[i] == nullptr || f_828[i] == 0)
+            continue;
+        float v = f_818[i]->get_value_f();
+        board = f_830;
+        float range = board->layout_size[i] - board->size_min[i];
+        f_838[i] = board->size_min[i] + (range - layout_size[i]) * v;
+    }
+    update_child(f_830);
+
+    float t_color =
+        (float)((long long)rgl_cur_msec[anim_timer.type] - (long long)anim_timer.start_msec) / 100000.0f;
+    float t_alpha =
+        (float)((long long)rgl_cur_msec[timer_28.type] - (long long)timer_28.start_msec) / 100000.0f;
+    float t_size =
+        (float)((long long)rgl_cur_msec[size_timer.type] - (long long)size_timer.start_msec) / 100000.0f;
+    float t_pos =
+        (float)((long long)rgl_cur_msec[position_timer.type] - (long long)position_timer.start_msec) /
+        100000.0f;
+
+    float dur = size_anim_duration;
+    if (dur > t_size)
+    {
+        float inv = 1.0f / dur;
+        float x = (t_size * size_anim_target.x + (dur - t_size) * size_anim_source.x) * inv;
+        float y = (t_size * size_anim_target.y + (dur - t_size) * size_anim_source.y) * inv;
+        f_830->m_children.front()->set_text_size(rglVec2{x * 0.02f, y * 0.02f});
+        size.x = x;
+        size.y = y;
+        do_updates_for_size_change();
+    }
+    else if (size_animating)
+    {
+        size_animating = false;
+        f_830->m_children.front()->set_text_size(
+            rglVec2{size_anim_target.x * 0.02f, size_anim_target.y * 0.02f});
+        size = size_anim_target;
+        do_updates_for_size_change();
+    }
+
+    dur = color_anim_duration;
+    if (dur > t_color)
+    {
+        float inv = 1.0f / dur;
+        float rem = dur - t_color;
+        unsigned int src = color_anim_source;
+        unsigned int tgt = color_anim_target;
+        int r =
+            rgl_scrollable_round_half_down(((float)(src & 0xff) * rem + (float)(tgt & 0xff) * t_color) * inv);
+        int g = rgl_scrollable_round_half_down(
+            ((float)((src >> 8) & 0xff) * rem + (float)((tgt >> 8) & 0xff) * t_color) * inv);
+        int b = rgl_scrollable_round_half_down(
+            ((float)((src >> 16) & 0xff) * rem + (float)((tgt >> 16) & 0xff) * t_color) * inv);
+        rglWidget_base *child = f_830->m_children.front();
+        child->set_text_color((color | child->color) & 0xff000000 | (unsigned int)(r | (g << 8) | (b << 16)));
+        child->update_text();
+    }
+
+    dur = f_7c;
+    bool update_alpha = false;
+    unsigned int alpha = 0;
+    if (dur > t_alpha)
+    {
+        float inv = 1.0f / dur;
+        float rem = dur - t_alpha;
+        unsigned int src = alpha_anim_source;
+        unsigned int tgt = alpha_anim_target;
+        int a = rgl_scrollable_round_half_down(
+            ((float)((src >> 24) & 0xff) * rem + (float)((tgt >> 24) & 0xff) * t_alpha) * inv);
+        alpha = (unsigned int)a << 24;
+        update_alpha = true;
+    }
+    else if (f_d1)
+    {
+        f_d1 = false;
+        alpha = (alpha_anim_target >> 24) << 24;
+        update_alpha = true;
+    }
+    if (update_alpha)
+    {
+        rglWidget_base *child = f_830->m_children.front();
+        child->set_text_color((child->color & 0xffffff) | alpha);
+        child->update_text();
+        f_818[1]->meshes[0]->color = (meshes[0]->color & 0xffffff) | alpha;
+        f_818[1]->meshes[4]->color = (meshes[4]->color & 0xffffff) | alpha;
+    }
+
+    dur = position_anim_duration;
+    if (dur > t_pos)
+    {
+        float inv = 1.0f / dur;
+        float x = (t_pos * position_anim_target.x + (dur - t_pos) * position_anim_source.x) * inv;
+        float y = (t_pos * position_anim_target.y + (dur - t_pos) * position_anim_source.y) * inv;
+        local_position.x = x;
+        local_position.y = y;
+        if (parent != nullptr)
+            parent->update_child(this);
+        else
+            position = local_position;
+        update_children();
+        do_updates_for_size_change();
+    }
+    else if (position_animating)
+    {
+        local_position = position_anim_target;
+        if (parent != nullptr)
+            parent->update_child(this);
+        else
+            position = local_position;
+        update_children();
+        do_updates_for_size_change();
+        position_animating = false;
+    }
+
+    if (!(flags & 1))
+    {
+        tick_tooltip();
+        for (std::vector<rglWidget_base *>::iterator it = m_children.begin(); it != m_children.end(); ++it)
+            (*it)->tick(dt);
     }
 }
 

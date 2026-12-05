@@ -200,7 +200,10 @@ class rglWidget_base
         return value_i;
     }
     virtual void _vpad16() {}
-    virtual void _vpad17() {}
+    virtual float get_value_f()
+    {
+        return value_f;
+    }
     // vtable slot 23 (+0xa8) in the target binary (was an unidentified _vpad18 stub).
     virtual bool check_event(rglWindow_event e)
     {
@@ -397,11 +400,6 @@ class rglWidget_base
     void set_value_f(float v)
     {
         value_f = v;
-    }
-
-    float get_value_f()
-    {
-        return value_f;
     }
 
     void set_text_is_password(const bool &v)

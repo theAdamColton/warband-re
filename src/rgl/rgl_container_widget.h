@@ -100,7 +100,8 @@ class rglContainer_widget : public rglWidget_base
     // GCC swaps the callee-saved registers holding a and time, schedules the child-render
     // max into the loop body differently, and lays the loop-exit store block out before rather
     // than after the child-call block (438 vs 436 bytes).
-    virtual void render(rglRender_context *ctx, float &time, const rglVec2 &a, const rglVec2 &b)
+    __attribute__((noinline)) virtual void render(rglRender_context *ctx, float &time, const rglVec2 &a,
+                                                  const rglVec2 &b)
     {
         if (flags & 1)
             return;

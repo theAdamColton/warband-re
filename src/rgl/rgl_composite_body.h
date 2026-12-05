@@ -15,6 +15,7 @@ class rglScene_map;
 class rglComposite_body : public rglBody_part
 {
     friend class rglScene_map;
+    friend class rglBody;
 
   public:
     virtual ~rglComposite_body()

@@ -518,15 +518,17 @@ def main(argv: list[str] | None = None) -> int:
         extra_link_objs.append(stubs_o)
 
     so = out / "libwbre.so"
-    if shared_objects:
-        # Keep all functions local (never interpose on exe), but leave global data objects
-        # that already exist in the target exe dynamic so ld.so binds our GOT entries to
-        # the target exe's single true copy (e.g. TiXmlString::nullrep_, application, vtables).
+    # Keep all functions local (never interpose on exe), but leave:
+    # - global data objects that already exist in the target exe dynamic (so ld.so binds
+    #   our GOT entries to the target exe's single true copy), and
+    # - --defsym absolute symbols (data_defs / unresolved_syms) global so GNU ld keeps
+    #   them as SHN_ABS (R_X86_64_GLOB_DAT / R_X86_64_64) instead of folding them into
+    #   R_X86_64_RELATIVE (which ld.so would rebase by libwbre.so's load address!).
+    global_syms = shared_objects | set(data_defs) | unresolved_syms
+    if global_syms:
         vmap = out / "wbre.map"
         vmap.write_text(
-            "{\n  global:\n"
-            + "".join(f"    {sym};\n" for sym in sorted(shared_objects))
-            + "  local: *;\n};\n"
+            "{\n  global:\n" + "".join(f'    "{sym}";\n' for sym in sorted(global_syms)) + "  local: *;\n};\n"
         )
     else:
         vmap = ROOT / "hook" / "wbre.map"

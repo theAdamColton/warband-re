@@ -200,6 +200,68 @@ int rglString::begins_with(const rglString &other) const
     return 1;
 }
 
+// Grows the buffer so `n` characters plus the NUL fit, copying the current
+// contents; the new capacity is the larger of capacity+0x80 and 2*capacity,
+// rounded so (need & ~7) + 8 bytes are allocated.
+void rglString::ensure_length_impl(unsigned int n) noexcept
+{
+    unsigned int need = n + 1;
+    if ((unsigned int)capacity >= need)
+        return;
+    unsigned int grow = capacity + 0x80;
+    unsigned int doubled = (unsigned int)(2.0f * (float)capacity);
+    if (doubled >= grow)
+        grow = doubled;
+    if (need < grow)
+        need = grow;
+    unsigned int size = (need & 0xfffffff8u) + 8;
+    char *new_data = (char *)malloc(size);
+    memcpy(new_data, data, length + 1);
+    if (data != inline_storage)
+        free(data);
+    data = new_data;
+    capacity = (int)size;
+}
+
+// Same growth, but the contents are not copied and length is reset: callers
+// that fill the buffer themselves use this.
+void rglString::ensure_length_discard_impl(unsigned int n) noexcept
+{
+    unsigned int need = n + 1;
+    if ((unsigned int)capacity >= need)
+        return;
+    unsigned int grow = capacity + 0x80;
+    unsigned int doubled = (unsigned int)(2.0f * (float)capacity);
+    if (doubled >= grow)
+        grow = doubled;
+    if (need < grow)
+        need = grow;
+    unsigned int size = need + ((0u - need) & 7u);
+    char *new_data = (char *)malloc(size);
+    if (data != inline_storage)
+        free(data);
+    data = new_data;
+    capacity = (int)size;
+    length = 0;
+    data[0] = 0;
+}
+
+// WBRE_EQUIV _ZN9rglString13ensure_lengthEj: identical zero-check + tail call to ensure_length_impl; GCC 5.4 inverts the branch polarity (jne-over vs je-over) and pads the layout, 21B vs 18B
+void rglString::ensure_length(unsigned int n)
+{
+    if (n == 0)
+        return;
+    ensure_length_impl(n);
+}
+
+// WBRE_EQUIV _ZN9rglString21ensure_length_discardEj: identical zero-check + tail call to ensure_length_discard_impl; GCC 5.4 inverts the branch polarity (jne-over vs je-over) and pads the layout, 21B vs 18B
+void rglString::ensure_length_discard(unsigned int n)
+{
+    if (n == 0)
+        return;
+    ensure_length_discard_impl(n);
+}
+
 void rglString::clear()
 {
     length = 0;

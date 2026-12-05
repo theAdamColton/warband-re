@@ -48,3 +48,62 @@ bool rglContainer_widget::is_over_widget(const rglWidget_base *child, const rglV
            pos.x < child->position.x + child->layout_size.x &&
            pos.y >= child->position.y + child->size_min.y && pos.y < child->position.y + child->layout_size.y;
 }
+
+// Shared container event handling (rglContainer_widget::handle_event's body).
+bool rgl_container_dispatch_event(rglContainer_widget *self, rglWindow_event e)
+{
+    bool result = false;
+    if ((e & 7) == 0)
+    {
+        for (int i = (int)self->m_children.size() - 1; i >= 0; i--)
+        {
+            rglWidget_base *child = self->m_children[i];
+            if ((child->flags & 3) == 0 && self->is_over_widget(child, rgl_window_manager.m_mouse_pos))
+            {
+                result = child->handle_event(e);
+                if (result)
+                    break;
+            }
+        }
+    }
+    else
+    {
+        bool over_children = (((unsigned int)e >> 2) ^ 1) & 1;
+        for (std::vector<rglWidget_base *>::iterator it = self->m_children.begin();
+             it != self->m_children.end(); ++it)
+        {
+            rglWidget_base *child = *it;
+            if (child->flags & 3)
+                continue;
+            bool over = self->is_over_widget(child, rgl_window_manager.m_mouse_pos);
+            if (!over_children || !over)
+            {
+                if (child->highlighted)
+                {
+                    child->handle_event((rglWindow_event)4);
+                    child->highlighted = false;
+                }
+            }
+            else if (!child->highlighted)
+            {
+                child->handle_event((rglWindow_event)2);
+                child->highlighted = true;
+            }
+            else
+            {
+                child->handle_event((rglWindow_event)1);
+            }
+        }
+    }
+    if (self->rglWidget_base::handle_event(e))
+        result = true;
+    return result;
+}
+
+// WBRE_EQUIV _ZN19rglContainer_widget12handle_eventE15rglWindow_event: same logic (skip children, run the container event impl, else return false); GCC inverts the flags&3 branch polarity and the tail-jmp targets the shared impl symbol instead of 0xdcd850
+bool rglContainer_widget::handle_event(rglWindow_event e)
+{
+    if (flags & 3)
+        return false;
+    return rgl_container_dispatch_event(this, e);
+}

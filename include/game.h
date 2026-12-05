@@ -366,6 +366,42 @@ class Troop;
 
 extern "C" char *__strcpy_chk(char *dest, const char *src, unsigned long long size);
 
+// One campaign-map track (the marker trail a party leaves behind); 0x5c bytes.
+struct Track
+{
+    rglVec3 pos;  // 0x00 map position of the track
+    float radius; // 0x10 track radius
+    int f14;      // 0x14
+    int flags;    // 0x18 track flags (member count, party kind, random bits)
+    char pad_1c[0x5c - 0x1c];
+};
+
+// The target inlines rglHash_vector<Party>::operator[] at attach_party_to_party's
+// first lookup (the probe and the end_id check end up inside the function) while
+// its later lookups keep the call; this mirrors the operator[] body so that first
+// site stays inline here too.
+static inline Party &game_party_ref(rglHash_vector<Party> &parties, unsigned int id)
+{
+    if (id >= (unsigned)parties.end_id)
+        rgl_error("Hash vector failed at index %d", id);
+    int index;
+    if (id <= 10006 && parties.hash_table[id].id == id)
+        index = parties.hash_table[id].index;
+    else
+    {
+        int h = id % 10007;
+        int tries = 0;
+        while (parties.hash_table[h].id != id && tries < 1000)
+        {
+            h = (h + 79) % 10007;
+            tries++;
+        }
+        index = (tries < 1000) ? parties.hash_table[h].index : -1;
+    }
+    Party *const *chunks = parties.items.chunks.data();
+    return chunks[index >> 4][index & 15];
+}
+
 class Game
 {
   public:
@@ -420,8 +456,30 @@ class Game
     // The map quad under a position, or the containing one when the stored
     // quad is stale; defined out of line.
     rglQuad *get_quad_at_point(const rglVec2 &pos, rglQuad *quad);
-    // Attaches party_a to party_b; defined out of line.
-    void attach_party_to_party(int party_a, int party_b);
+    // Attaches party_a to party_b: re-parents it when it is not already
+    // attached to party_b (detaching it from its current leader first) and
+    // lists it among party_b's followers.
+    // WBRE_EQUIV _ZN4Game21attach_party_to_partyEii: identical lookups, branches and stores; the target inlines the first rglHash_vector<Party>::operator[] probe and calls it for the rest (and keeps std::vector<int>::push_back's slow path as a call), so only codegen differs
+    __attribute__((noinline)) void attach_party_to_party(int party_a, int party_b)
+    {
+        Party &party = game_party_ref(parties, party_a);
+        if (party.f2a8 != party_b)
+        {
+            if (parties[party_a].f2a8 >= 0)
+                detach_party(party_a);
+            parties[party_a].f2a8 = party_b;
+            parties[party_b].attached_parties.push_back(party_a);
+            parties[party_b].flag_288 = 1;
+        }
+    }
+    // Combined strength of a party and of every party attached to it; defined
+    // inline in game_party_strength.h (it reads the campaign options).
+    float get_total_party_strength(int party_no);
+    // Adds a track at pos with the given radius for party_no; its frame (the
+    // animated sprite sheet cell) is derived by get_track_frame. Declared,
+    // defined out of line elsewhere.
+    void add_track(int party_no, const rglVec3 &pos, const float &radius);
+    void get_track_frame(Track &track);
 
     // Detaches a party from its current attachment, then re-attaches it to
     // one of the special parties (main/first/second) or sets its flag.
@@ -1164,6 +1222,22 @@ class Game
         quest.m_398 = (quest.m_398 & ~0x100) | 0x200;
     }
 
+    // Mark a quest as concluded (the concluded bit), show its name in the
+    // message log and play the conclusion sound.
+    void conclude_quest(int quest_no)
+    {
+        Quest &quest = quests[quest_no];
+        quest.m_398 |= 0x1000;
+        rglString name = quest.m_260;
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf,
+                     language_manager.get_text(rglString("ui_quest_concluded_value")).char_p(),
+                     name.char_p());
+        rgl_window_manager.post_qued_msg_line(rglString(buf), 0xffd02028);
+        rglSound_properties props;
+        game_sounds.play_sound_code(5, &props, 0);
+    }
+
     // How many instances of item_id troop_no carries: over its inventory
     // slots (a hero's count depends on its skill level, everyone else uses the
     // flat 0x5a), plus its ten equipment slots when `equipment` is set.
@@ -1538,8 +1612,9 @@ class Game
     Site *sites; // 0x14208
     char pad_14210[0x14218 - 0x14210];
     Quest *quests; // 0x14218 base of the 0xda0-stride quest table
-    char pad_14220[0x14250 - 0x14220];
-    rglString field_14250; // 0x14250
+    char pad_14220[0x14238 - 0x14220];
+    std::vector<Track> tracks; // 0x14238 the campaign-map tracks
+    rglString field_14250;     // 0x14250
     char pad_142e8[0x142f0 - 0x142e8];
     long long field_142f0; // 0x142f0
     char pad_142f8[0x14308 - 0x142f8];

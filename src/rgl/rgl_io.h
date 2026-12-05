@@ -682,7 +682,32 @@ class rglIO_text_stream : public rglIO_Stream
         v = (unsigned char)strtol(buffer, nullptr, 10);
         return *this;
     }
-    rglIO_text_stream &operator>>(int &);
+    // WBRE_EQUIV _ZN17rglIO_text_streamrsERi: same token parse loop; GCC 5.4 folds the i<15 latch test to i<=14 and indexes the buffer through a pre-incremented pointer, while the target walks the pointer from buffer[0] and tests i==15
+    rglIO_text_stream &operator>>(int &v)
+    {
+        check_has_tokens();
+        char buffer[0x2000];
+        int count;
+        m_b.next_token(buffer, count);
+        bool neg = false;
+        int r = 0;
+        int i = 0;
+        char c = buffer[0];
+        if (c > 0)
+        {
+            do
+            {
+                if (c == '-' && i == 0)
+                    neg = true;
+                else
+                    r = r * 10 + (c - '0');
+                i++;
+                c = buffer[i];
+            } while (i < 15 && c > 0);
+        }
+        v = neg ? -r : r;
+        return *this;
+    }
     rglIO_text_stream &operator>>(long long &v)
     {
         check_has_tokens();
@@ -778,7 +803,19 @@ class rglIO_text_stream : public rglIO_Stream
         v = (float)strtod(buffer, nullptr);
         return *this;
     }
-    rglIO_text_stream &operator>>(rglIO_Stream &);
+    rglIO_text_stream &operator>>(rglIO_Stream &s)
+    {
+        int count;
+        *this >> count;
+        s.clear();
+        for (int i = 0; i < count; i++)
+        {
+            char c = m_b.data[m_b.cursor];
+            m_b.cursor++;
+            s.m_b.append(c);
+        }
+        return *this;
+    }
 };
 
 // Input binary file stream with caching. operator<< operations are no-ops

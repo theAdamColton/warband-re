@@ -130,6 +130,7 @@ class rglSound_manager
 {
   public:
     rglSound *get_sound(int const &id);
+    void read_sound(rglIO_Stream &stream, rglString const &name, int const &id);
 };
 
 extern rglSound_manager rgl_sound_manager;
@@ -359,4 +360,28 @@ void Game_sounds::setup_sound_code_map()
             sound_array[k] = found;
         }
     }
+}
+
+// Loads a module's sound file: a variant count, the variants themselves, then
+// the sound entries and the code map built from their names.
+void Game_sounds::read(rglIO_Stream &stream, const int &id, int, const rglString &name)
+{
+    if (m_8)
+    {
+        delete[] m_8;
+        m_8 = nullptr;
+    }
+
+    int num_variants;
+    stream >> num_variants;
+    rglString unused_name;
+    for (int i = 0; i < num_variants; i++)
+        rgl_sound_manager.read_sound(stream, name, id);
+
+    stream >> m_0;
+    m_8 = new sound_entry[m_0];
+    for (int i = 0; i < m_0; i++)
+        ((Game_sound *)&m_8[i])->read(stream, id);
+
+    setup_sound_code_map();
 }

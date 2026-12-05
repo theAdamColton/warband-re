@@ -4,6 +4,7 @@
 #ifndef WBRE_GAME_SOUNDS_H
 #define WBRE_GAME_SOUNDS_H
 
+#include "../src/rgl/rgl_io.h"
 #include "../src/rgl/rgl_string.h"
 #include "rgl_math.h"
 
@@ -59,6 +60,7 @@ class Game_sounds
     void play_sound_no(int sound_id, rglSound_properties *props, const int &id);
     void play_sound_code(int code, rglSound_properties *props, const int &id);
     void setup_sound_code_map();
+    void read(rglIO_Stream &stream, const int &id, int unused, const rglString &name);
 
   private:
     int m_0;              // 0x00

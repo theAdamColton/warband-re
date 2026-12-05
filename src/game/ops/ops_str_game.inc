@@ -191,3 +191,48 @@ case 2130:
 case 2381:
     set_param(local_variables, (long long)cur_mission->compute_normalized_count(0));
     break;
+
+case 2393:
+{
+    void *material = *(void **)0x40ff1e0;
+    if (material)
+    {
+        void *texture = *(void **)((char *)material + 0x170);
+        if (texture)
+            *(int *)((char *)texture + 0x110) = -1;
+    }
+    break;
+}
+
+case 2318:
+{
+    bool check_register_no(int reg_no); // 0x1029b40
+    if (check_register_no((int)vals[0]))
+        res = basic_game.m_2cc0[vals[0]].length == 0;
+    break;
+}
+
+case 2221:
+    *(float *)((char *)cur_mission + 0x428) =
+        (float)vals[0] / (float)*(const int *)0x40f6368;
+    break;
+
+case 2380:
+    set_param(local_variables, (long long)cur_mission->compute_normalized_count(1));
+    break;
+
+case 2110:
+{
+    int a = (int)vals[0];
+    int b = (int)vals[1];
+    set_param(local_variables, (long long)(a < b ? a : b));
+    break;
+}
+
+case 2111:
+{
+    int a = (int)vals[0];
+    int b = (int)vals[1];
+    set_param(local_variables, (long long)(a > b ? a : b));
+    break;
+}

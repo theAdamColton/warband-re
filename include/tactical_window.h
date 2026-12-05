@@ -5,6 +5,9 @@
 #include "game.h"
 #include "game_window.h"
 #include "mission.h"
+#include "rgl_window_manager.h"
+
+extern void *cur_presentation_container;
 
 class Pointer_array
 {
@@ -23,6 +26,28 @@ class Tactical_window : public Game_window
 {
   public:
     ~Tactical_window() {}
+    void deactivate()
+    {
+        for (size_t i = 0; i < (size_t)((long)((char *)widgets.end - (char *)widgets.start) >> 3); i++)
+        {
+            void *entry = ((void **)widgets.start)[i];
+            cur_presentation_container = 0;
+            *(void **)((char *)entry + 8) = *(void **)entry;
+            entry = ((void **)widgets.start)[i];
+            if (entry)
+            {
+                void *inner = *(void **)entry;
+                *(void **)((char *)entry + 8) = inner;
+                if (inner)
+                    ::operator delete(inner);
+                ::operator delete(entry);
+            }
+        }
+        widgets.end = widgets.start;
+        cur_presentation_container = 0;
+        rgl_window_manager.clear_all();
+    }
+
     bool full_screen()
     {
         return true;

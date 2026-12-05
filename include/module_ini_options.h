@@ -22,6 +22,8 @@ class Module_ini_options
     char pad_1bc[0x24c - 0x1bc]; // 0x1bc
     int m_24c;                   // 0x24c
     int m_250;                   // 0x250
+    char pad_254[0x268 - 0x254]; // 0x254
+    int m_268;                   // 0x268 attribute divisor for learning skills
 };
 
 #endif

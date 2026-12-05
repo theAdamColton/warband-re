@@ -28,6 +28,7 @@ class rglShadowmap;
 class rglScene
 {
     friend class rglShadowmap;
+    friend class Agent;
 
   public:
     ~rglScene();

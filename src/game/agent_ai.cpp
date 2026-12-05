@@ -10,6 +10,7 @@
 #include "../../include/rgl_skeleton_frames.h"
 #include "../rgl/rgl_capsule.h"
 #include "../rgl/rgl_scene.h"
+#include "../rgl/rgl_scene_ai_face.h"
 
 #include <math.h>
 
@@ -485,6 +486,109 @@ void Agent::select_destination(rglVec3 &dest, rglQuad *&quad, const rglVec3 &cen
             found = false;
         tries++;
     } while (tries != 32 && !found);
+}
+
+// Picks a random point within radius of pos (shrinking the radius by 10% on
+// every out-of-bounds try, at most 32 of them) inside the scene bounds and
+// sends the agent towards it, preferring AI faces next to the current move
+// target.
+// WBRE_EQUIV _ZN5Agent26select_and_set_destinationERK7rglVec3RKf: same random-point loop, inside/plane tests and neighbour search; GCC differs in register allocation (cur_mission/bounds kept live vs reloaded), loop rotation and frame layout
+void Agent::select_and_set_destination(const rglVec3 &pos, const float &radius)
+{
+    float r = radius;
+    rglVec3 dest;
+    dest.z = pos.z;
+    int tries = 32;
+    while (1)
+    {
+        dest.x = pos.x + (r + r) * ((float)(vc_rand() % 15817) / 15817.0f - 0.5f);
+        dest.y = pos.y + (r + r) * ((float)(vc_rand() % 15817) / 15817.0f - 0.5f);
+        if (dest.x >= cur_mission->bounds_min_x && dest.x < cur_mission->bounds_max_x &&
+            dest.y >= cur_mission->bounds_min_y && dest.y < cur_mission->bounds_max_y)
+            break;
+        if (--tries == 0)
+            break;
+        r *= 0.9f;
+    }
+    float dy = move_target.y - dest.y;
+    float dx = move_target.x - dest.x;
+    float dz = move_target.z - dest.z;
+    if (1e-6f > dz * dz + (dy * dy + dx * dx))
+    {
+        field_8b6c = 1;
+        return;
+    }
+    rglAI_mesh_face *face = move_target_face;
+    if (!face)
+    {
+        rglAI_mesh_face *nearest = cur_mission->scene->get_nearest_ai_mesh_face_for_position(dest);
+        set_ai_move_target_point(dest, nearest);
+        return;
+    }
+    int n = face->vertex_count;
+    int i;
+    for (i = 0; i < n; i++)
+    {
+        rglAI_mesh_vertex *a = face->vertices[i];
+        rglAI_mesh_vertex *b = face->vertices[(i + 1) % n];
+        if ((b->f_8 - a->f_8) * (dest.y - a->f_c) - (b->f_c - a->f_c) * (dest.x - a->f_8) < 0.0f)
+            break;
+    }
+    if (i >= n)
+    {
+        rglAI_mesh_vertex *v = face->vertices[0];
+        float d =
+            fabsf(dest.z -
+                  (v->f_10 - ((dest.x - v->f_8) * face->f_44 + (dest.y - v->f_c) * face->f_48) / face->f_4c));
+        if (1.5f > d)
+        {
+            set_ai_move_target_point(dest, face);
+            return;
+        }
+    }
+    rglScene *scene = cur_mission->scene;
+    rglAI_mesh *mesh = (rglAI_mesh *)scene->m_ai_mesh_stamp;
+    mesh->advance_stamp();
+    int limit = 2;
+    float best = 100000.0f;
+    rglAI_mesh_face *best_face = 0;
+    for (i = 0; i < n && !best_face; i++)
+    {
+        rglAI_mesh_face *neighbour = face->neighbours[i];
+        if (!neighbour || !neighbour->f_a4 || face->f_28 >= *scene->m_ai_mesh_stamp)
+            continue;
+        neighbour->f_28 = *scene->m_ai_mesh_stamp;
+        int j;
+        for (j = 0; j < neighbour->vertex_count; j++)
+        {
+            rglAI_mesh_vertex *a = neighbour->vertices[j];
+            rglAI_mesh_vertex *b = neighbour->vertices[(j + 1) % neighbour->vertex_count];
+            if ((b->f_8 - a->f_8) * (dest.y - a->f_c) - (b->f_c - a->f_c) * (dest.x - a->f_8) < 0.0f)
+                break;
+        }
+        if (j >= neighbour->vertex_count)
+        {
+            rglAI_mesh_vertex *v = neighbour->vertices[0];
+            float d =
+                fabsf(dest.z -
+                      (v->f_10 - ((dest.x - v->f_8) * neighbour->f_44 + (dest.y - v->f_c) * neighbour->f_48) /
+                                     neighbour->f_4c));
+            if (d < 1.5f && d < best)
+            {
+                best = d;
+                best_face = neighbour;
+            }
+        }
+        if (!best_face && limit > 0)
+            scene->get_neighbour_ai_mesh_face_for_position_aux(dest, neighbour, limit, 1, best_face, best);
+    }
+    if (best_face)
+        set_ai_move_target_point(dest, best_face);
+    else
+    {
+        rglAI_mesh_face *nearest = scene->get_nearest_ai_mesh_face_for_position(dest);
+        set_ai_move_target_point(dest, nearest);
+    }
 }
 
 // Our horizontal velocity (the mount's when riding), rotated into the body

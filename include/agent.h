@@ -738,6 +738,7 @@ class Agent
     void set_ai_move_target_agent(int agent_no);
     void set_ai_move_target_point(const rglVec3 &target, rglAI_mesh_face *face);
     void select_and_set_formation_pos(const rglVec3 &pos, const float &radius);
+    void select_and_set_destination(const rglVec3 &pos, const float &radius);
     void select_and_set_destination_with_limit(const rglVec3 &pos, const float &radius, rglAI_mesh_face *face,
                                                const int &limit);
     void set_foot_action_for_client();

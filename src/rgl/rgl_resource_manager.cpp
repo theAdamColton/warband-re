@@ -240,6 +240,93 @@ void rglResource_manager::update_shader_quality_Imp()
     set_rgl_need_to_reset_device(true);
 }
 
+// dir + name + ext, with the extension held in a named temporary (the pack
+// loader builds the .trf and then the .brf name the same way).
+static rglString __attribute__((always_inline))
+rgl_process_stream_path(rglString const &dir, rglString const &name, char const *ext)
+{
+    rglString ext_str(ext);
+    rglString const &e = ext_str;
+    return dir + name + e;
+}
+
+// Loads a resource pack. `flag` picks the pack directory (0 = the common one
+// below the base path, otherwise the module's Resource/ tree) and `b` suppresses
+// the .brf load, which is what an in-place resource update wants: the .trf is
+// re-read and, unless suppressed, written back out as the .brf.
+// WBRE_WIP _ZN19rglResource_manager14process_streamERK9rglStringib: reconstructed operation for operation (same pack
+// name building with the same temporary lifetimes, the same m_at_0x568 truncate, the two __xstat + difftime freshness
+// test, the same open/read_file/fclose/strchr warning, the create_resources_from_stream pair and the export tail),
+// but the `!done && !b` guard cannot be lowered the way the target does: the target computes b ^ 1 into a register and
+// compares the two bytes, so a non-canonical `bool` argument (the fuzzer's bool spec is i8, e.g. b = 2) still loads the
+// pack there, while GCC 5.4 tests the parameter's low byte and skips it. Every seed with b >= 2 therefore diverges.
+void rglResource_manager::process_stream(rglString const &name, int flag, bool b)
+{
+    rglString dir;
+    if (flag == 0)
+    {
+        {
+            rglString base(get_base_path());
+            dir.append(base);
+        }
+        {
+            rglString common("CommonRes/");
+            dir.append(common);
+        }
+    }
+    else
+    {
+        dir = m_at_0x610;
+        {
+            rglString resource("Resource/");
+            dir.append(resource);
+        }
+    }
+
+    rglString trf = rgl_process_stream_path(dir, name, ".trf");
+    rglString brf = rgl_process_stream_path(dir, name, ".brf");
+
+    m_at_0x568.resize(0);
+
+    bool done = false;
+    if (rgl_config.edit_mode != 0)
+    {
+        struct stat st_trf;
+        struct stat st_brf;
+        if (stat(trf.char_p(), &st_trf) != -1 && stat(brf.char_p(), &st_brf) != -1 &&
+            difftime(st_trf.st_atim.tv_sec, st_brf.st_atim.tv_sec) > 0.0)
+        {
+            rglInput_text_file_stream trf_stream;
+            if (trf_stream.try_open(trf.char_p()))
+            {
+                if (strchr(trf_stream.m_b.char_p(), ',') != 0)
+                    rgl_warning("make sure trf files exported without comma(,); use point(.) floating point "
+                                "seperator ");
+                create_resources_from_stream(trf_stream, brf, flag, b);
+                trf_stream.f_150 = true;
+                done = true;
+                if (!b)
+                {
+                    rglOutput_binary_file_stream brf_stream;
+                    brf_stream.open(brf.char_p());
+                    export_recent_resources_to_stream(brf_stream);
+                    if (brf_stream.f_151 && !brf_stream.flush())
+                        fclose(brf_stream.m_file);
+                    brf_stream.f_150 = true;
+                    brf_stream.f_151 = false;
+                }
+            }
+        }
+    }
+
+    if (!b && !done)
+    {
+        rglInput_binary_file_stream brf_stream;
+        brf_stream.open(brf.char_p());
+        create_resources_from_stream(brf_stream, brf, flag, false);
+    }
+}
+
 int rglResource_manager::update_resources_on_file(rglString const &name, int const &flag)
 {
     process_stream(name, flag, true);

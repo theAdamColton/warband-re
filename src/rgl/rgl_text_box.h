@@ -376,7 +376,63 @@ class rglText_box_simple : public rglText_box
     {
         return 7;
     }
-    virtual void set_text_box_width(const float &w);
+
+    // Drops the four border/cursor meshes and rebuilds them from the current
+    // text size: the box is 1.3x the text height tall, the left/right borders
+    // are a quarter of that width each and the cursor sits on the left edge.
+    // WBRE_EQUIV _ZN18rglText_box_simple18set_text_box_widthERKf: same four mesh deletes, the devirtualised
+    // set_text_position/set_size/set_mesh/set_mesh_repeat_x calls with identical vec operands; GCC schedules the
+    // border computation around the rglString temporary differently (reloads it from [rsp+4], 16B larger frame)
+    virtual void set_text_box_width(const float &w)
+    {
+        if (meshes[RGL_WIDGET_MESH_1])
+        {
+            delete meshes[RGL_WIDGET_MESH_1];
+            meshes[RGL_WIDGET_MESH_1] = 0;
+        }
+        if (meshes[RGL_WIDGET_MESH_2])
+        {
+            delete meshes[RGL_WIDGET_MESH_2];
+            meshes[RGL_WIDGET_MESH_2] = 0;
+        }
+        if (meshes[RGL_WIDGET_MESH_0])
+        {
+            delete meshes[RGL_WIDGET_MESH_0];
+            meshes[RGL_WIDGET_MESH_0] = 0;
+        }
+        if (meshes[RGL_WIDGET_MESH_8])
+        {
+            delete meshes[RGL_WIDGET_MESH_8];
+            meshes[RGL_WIDGET_MESH_8] = 0;
+        }
+
+        float const text_h = text_size.x;
+        float const height = text_h * 1.3f;
+        set_text_position(rglVec2{text_h * 0.15f, text_h * 0.45f});
+        set_size(rglVec2{w - text_h * 0.3f, height});
+
+        float const border = height * 0.25f;
+        {
+            rglString name("text_box_border_l");
+            set_mesh(RGL_WIDGET_MESH_1, rgl_rm.get_mesh(name)->create_copy(), rglVec2{0.0f, 0.0f},
+                     rglVec2{border, height});
+        }
+        {
+            rglString name("text_box_border_r");
+            set_mesh(RGL_WIDGET_MESH_2, rgl_rm.get_mesh(name)->create_copy(), rglVec2{w - border, 0.0f},
+                     rglVec2{w, height});
+        }
+        {
+            rglString name("text_box_border_m");
+            set_mesh_repeat_x(RGL_WIDGET_MESH_0, rgl_rm.get_mesh(name)->create_copy(), rglVec2{border, 0.0f},
+                              rglVec2{w - border, height});
+        }
+        {
+            rglString name("text_box_cursor");
+            set_mesh(RGL_WIDGET_MESH_8, rgl_rm.get_mesh(name)->create_copy(), rglVec2{0.0f, 0.0f},
+                     rglVec2{border, height});
+        }
+    }
 };
 
 #endif

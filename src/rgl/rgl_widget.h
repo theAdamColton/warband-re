@@ -24,8 +24,11 @@ extern float rgl_measure_text_width(float scale, const rglFont *font, const rglS
 enum rglWidget_mesh_kind
 {
     RGL_WIDGET_MESH_0 = 0,
+    RGL_WIDGET_MESH_1 = 1,
+    RGL_WIDGET_MESH_2 = 2,
     RGL_WIDGET_MESH_4 = 4,
-    RGL_WIDGET_MESH_6 = 6
+    RGL_WIDGET_MESH_6 = 6,
+    RGL_WIDGET_MESH_8 = 8
 };
 
 class rglWidget_base

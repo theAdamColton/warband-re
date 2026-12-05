@@ -424,6 +424,139 @@ class Game
         }
     }
 
+    // Clamps the upgradeable member count of every stack to its current
+    // strength, then removes the empty stacks from the end of the party (the
+    // main party also shifts its member-seed grid) and re-derives the party's
+    // aggregate state.
+    // WBRE_EQUIV _ZN4Game12process_deadEi: the target calls the split-off
+    // hash lookup (0xebaf00) for is_valid; standalone GCC inlines it, so only
+    // code size and the validity-lookup instructions differ.
+    void process_dead(int party_no)
+    {
+        if ((unsigned)party_no >= (unsigned)parties.end_id)
+            return;
+        if (!parties.is_valid(party_no))
+            return;
+        Party &party = parties[party_no];
+        for (int i = 0; i < party.num_stacks; i++)
+        {
+            Party_stack &stack = party.stacks[i];
+            if (stack.num_upgradeable > stack.cur)
+                stack.num_upgradeable = stack.cur;
+        }
+        for (int i = party.num_stacks - 1; i >= 0; i--)
+        {
+            if (party.stacks[i].cur <= 0)
+                party.remove_stack(i, party_no == main_party ? &member_seeds : 0);
+        }
+        party.check_sanity();
+    }
+
+    // Frees at least `needed` inventory slots of a troop: random non-quest
+    // items are dropped when there are not enough empty slots, the inventory is
+    // compacted, then the remaining items are ordered by kind and modifier
+    // price (most valuable first).
+    // WBRE_EQUIV _ZN4Game22ensure_inventory_spaceEii: identical slots,
+    // random-drop, compaction and selection-sort logic; GCC 5.4 keeps the
+    // skill level/index in different registers and lays out the loops with a
+    // different induction-variable schedule.
+    void ensure_inventory_space(int troop_no, int needed)
+    {
+        Troop_kind &troop = troop_kinds[troop_no];
+        unsigned long long flags = troop.flags;
+        int slots;
+        if (flags & 0x10)
+        {
+            int level = troop.get_skill_level(12);
+            int max = skills[12].max_level;
+            if (level > max)
+                level = max;
+            slots = (level >= 0 && level <= 10) ? k_hero_inv_slots[level] : 0x60;
+            if (slots <= 0)
+                slots = 0x60;
+        }
+        else
+            slots = 0x5a;
+        int empty = 0;
+        for (int i = 0; i < slots; i++)
+            if (troop.inv[i].item_id == -1)
+                empty++;
+        if (empty < needed)
+        {
+            bool rand_used = false;
+            int tries = 0;
+            unsigned int seed = vc_rand_seed;
+            do
+            {
+                int index = 0;
+                if (slots > 1)
+                {
+                    rand_used = true;
+                    seed = seed * 0x343fd + 0x269ec3;
+                    index = (int)((seed >> 16) & 0x7fff) % slots;
+                }
+                Item &item = troop.inv[index];
+                if (item.item_id != -1 && !(item_kinds[item.item_id].properties & 0x1000))
+                {
+                    item.item_id = -1;
+                    empty++;
+                }
+                tries++;
+            } while (tries < 200 && empty < needed);
+            if (rand_used)
+                vc_rand_seed = seed;
+        }
+        if (flags & 0x10)
+        {
+            int level = troop.get_skill_level(12);
+            int max = skills[12].max_level;
+            if (level > max)
+                level = max;
+            slots = (level >= 0 && level <= 10) ? k_hero_inv_slots[level] : 0x60;
+            if (slots <= 0)
+                slots = 0x60;
+        }
+        else
+            slots = 0x5a;
+        int first_empty = 0;
+        while (first_empty < slots && troop.inv[first_empty].item_id != -1)
+            first_empty++;
+        int count = first_empty;
+        for (int i = first_empty + 1; i < slots; i++)
+        {
+            if (troop.inv[i].item_id != -1)
+            {
+                troop.inv[count] = troop.inv[i];
+                troop.inv[i].item_id = -1;
+                count++;
+            }
+        }
+        for (int i = 0; i + 1 < count; i++)
+        {
+            int best = i;
+            for (int j = i + 1; j < count; j++)
+            {
+                int best_id = troop.inv[best].item_id;
+                int cur_id = troop.inv[j].item_id;
+                if (cur_id > best_id)
+                {
+                    best = j;
+                    continue;
+                }
+                if (cur_id == best_id)
+                {
+                    float best_price = item_modifiers[troop.inv[best].kind].price;
+                    float cur_price = item_modifiers[troop.inv[j].kind].price;
+                    if (best_price < cur_price)
+                        best = j;
+                }
+            }
+            Item tmp = troop.inv[i];
+            troop.inv[i] = troop.inv[best];
+            troop.inv[best] = tmp;
+        }
+    }
+
     // Adds count troops of the given kind to a party and returns how many
     // troops that party gained. Newly created members of the main party get a
     // fresh random appearance seed in the per-member table.

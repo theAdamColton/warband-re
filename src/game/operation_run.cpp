@@ -30,8 +30,9 @@ extern "C" void _ZN17rglWindow_manager23set_tutorial_message_bgEP7rglMesh(rglWin
 extern "C" void _ZN12Meta_mission11select_sideEi(void *, int);
 extern "C" rglIO_text_stream &_ZN17rglIO_text_streamlsEPKc(rglIO_text_stream *, const char *);
 extern "C" void _ZN4Game12remove_partyEi(Game *, int);
-bool check_party_no(int party_no); // 0x1029c20
-extern int current_operation_no;   // 0x44df09c
+extern "C" void _ZN4Game22ensure_inventory_spaceEii(Game *, int, int); // 0x105b810
+bool check_party_no(int party_no);                                     // 0x1029c20
+extern int current_operation_no;                                       // 0x44df09c
 void post_message_to_screen(const rglString &text, const int &color);
 
 // Reports a script error the way the interpreter's (stripped) 0x1029770 helper

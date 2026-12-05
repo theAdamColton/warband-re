@@ -333,6 +333,12 @@ class Troop
     void *f_1058;
 };
 
+inline const rglString *Troop::get_plural_name() const
+{
+    const rglString *text = language_manager.get_data_text(f_1d0 + rglString("_pl"));
+    return text ? text : &f_a0;
+}
+
 // WBRE_EQUIV _ZN4Game24setup_slot_troop_overlayERK5TroopRK7rglVec2i: same source; GCC hoists the fallback-pointer move before the null test and inverts the branch polarity of the get_data_text fallback
 inline void Game::setup_slot_troop_overlay(const Troop &troop, const rglVec2 &pos, int price)
 {

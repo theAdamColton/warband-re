@@ -5,25 +5,34 @@
 
 #include <vector>
 
-struct rglVec3;
+#include <math.h>
+
+#include "../../include/rgl_math.h"
+#include "rgl_vec.h"
 
 struct rglManifold_vertex
 {
-    float x;
-    float y;
-    float z;
+    rglVec3 pos;    // 0x00
+    rglVec3 normal; // 0x10 face normal (w unused)
+    float f_20;     // 0x20
 };
 
 struct rglManifold_face
 {
     int vertex_count;  // 0x00
-    int vertices[8];   // 0x04
+    int vertices[4];   // 0x04 polygon vertex indices
+    int edges[4];      // 0x14 per-edge tag
     int flags;         // 0x24
-    int neighbours[8]; // 0x28
+    int neighbours[4]; // 0x28 neighbouring regions per edge
+    int weights[4];    // 0x38 per-edge weight
     int f_48;          // 0x48
     int f_4c;          // 0x4c
     int f_50;          // 0x50
-    char pad_0x54[0x90 - 0x54];
+    char pad_0x54[0x68 - 0x54];
+    int f_68; // 0x68
+    char pad_0x6c[0x74 - 0x6c];
+    rglVec3 centroid; // 0x74 sum of the face's vertex positions
+    char pad_0x84[0x90 - 0x84];
 };
 
 class rglManifold
@@ -91,6 +100,150 @@ class rglManifold
                 return result;
         }
         return -1;
+    }
+
+    // WBRE_EQUIV _ZN11rglManifold14add_extra_faceEiPK7rglVec3: identical resizes,
+    // cross/normalise math (1e-10 test, isnan sqrtf path, (0,1,0) fallback), the
+    // packed vertex stores and the face neighbour/centroid writes; only register
+    // allocation and the polarity/layout of the cold normal-scaling block differ.
+    // Appends a face over `vertex_count` consecutive points (each an rglVec3
+    // whose x/y/z are the vertex position); the face normal is the cross
+    // product of the first two edges.
+    void add_extra_face(int vertex_count, rglVec3 const *points)
+    {
+        int base = (int)vertices.size();
+        vertices.resize(base + vertex_count);
+
+        rglVec3 a = points[1] - points[0];
+        rglVec3 b = points[2] - points[0];
+        rglVec3 n = cross(a, b);
+        float len2 = n.x * n.x + n.y * n.y + n.z * n.z;
+        float len = std::isnan(len2) ? sqrtf(len2) : sqrtf(len2);
+        if (len > 1e-10f)
+        {
+            float inv = 1.0f / len;
+            n.x *= inv;
+            n.y *= inv;
+            n.z *= inv;
+        }
+        else
+        {
+            n.x = 0.0f;
+            n.y = 1.0f;
+            n.z = 0.0f;
+        }
+
+        float sum_x = 0.0f;
+        float sum_y = 0.0f;
+        float sum_z = 0.0f;
+        rglManifold_vertex *dst = &vertices[base];
+        rglVec3 const *src = points;
+        for (int i = 0; i < vertex_count; ++i)
+        {
+            dst->pos = *src;
+            dst->normal = n;
+            dst->f_20 = 0.0f;
+            sum_x += src->x;
+            sum_y += src->y;
+            sum_z += src->z;
+            ++dst;
+            ++src;
+        }
+
+        int index = (int)faces.size();
+        faces.resize(index + 1);
+        rglManifold_face &face = faces[index];
+        face.centroid.x = sum_x;
+        face.vertex_count = vertex_count;
+        face.centroid.y = sum_y;
+        face.centroid.z = sum_z;
+        face.flags = 0;
+        face.f_68 = 0;
+        for (int i = 0; i < vertex_count; ++i)
+        {
+            face.neighbours[i] = -1;
+            face.weights[i] = 0;
+            face.vertices[i] = base + i;
+        }
+    }
+
+    // WBRE_EQUIV _ZN11rglManifold22line_to_point_is_clearEi7rglVec2iRKS0_ii: same region walk, edge tests and returns; only register allocation/block order differ.
+    // Walks the face graph from `region` towards `region_to`, testing each face's
+    // edges against the segment from `from` to `to`. Returns false when the
+    // segment leaves the allowed `mask` region tags or the walk runs out of
+    // steps.
+    bool line_to_point_is_clear(int region, rglVec2 from, int region_to, rglVec2 const &to, int mask,
+                                int max_steps)
+    {
+        bool result = regions_are_same(region, region_to, true);
+        if (!result)
+            return result;
+        if (region < 0)
+            return region_to == -1;
+        if (region_to < 0)
+            return region_to == -1;
+
+        float dy = to.y - from.y;
+        float dx = to.x - from.x;
+        if (dx * dx + dy * dy < 0.0001f)
+            return result;
+        bool by_x = dx <= -0.001f || dx >= 0.001f;
+        if (region == region_to)
+            return result;
+        if (max_steps <= 0)
+            return false;
+
+        int last_edge = -1;
+        int steps = 0;
+        int cur = region;
+        for (;;)
+        {
+            ++steps;
+            rglManifold_face const &face = faces[cur];
+            int count = face.vertex_count;
+            int best = -1;
+            int edge = 1;
+            for (int i = 0; i < count; ++i, ++edge)
+            {
+                if (face.edges[i] == last_edge)
+                    continue;
+                rglManifold_vertex const &a = vertices[face.vertices[i]];
+                rglManifold_vertex const &b = vertices[face.vertices[edge % count]];
+                float t = ((from.x - a.pos.x) * dy - (from.y - a.pos.y) * dx) /
+                          (dy * (b.pos.x - a.pos.x) - dx * (b.pos.y - a.pos.y));
+                float hit = by_x ? ((a.pos.x - from.x) + (b.pos.x - a.pos.x) * t) / dx
+                                 : ((a.pos.y - from.y) + (b.pos.y - a.pos.y) * t) / dy;
+                if (t < 0.07f)
+                    continue;
+                if (t > 0.93f)
+                    continue;
+                if (hit >= 0.0f && hit <= 1.0f)
+                {
+                    best = i;
+                    break;
+                }
+                if (hit >= -0.1f)
+                    best = i;
+            }
+            if (best < 0)
+                return region_to == cur;
+            int next = face.neighbours[best];
+            last_edge = face.edges[best];
+            if (next < 0)
+                return region_to == cur;
+            if ((float)face.weights[best] > 100.0f)
+                return region_to == cur;
+            if ((faces[next].flags & mask) == mask)
+            {
+                if (region_to == next)
+                    return result;
+                if (max_steps <= steps)
+                    return false;
+                cur = next;
+                continue;
+            }
+            return region_to == cur;
+        }
     }
 
     std::vector<rglManifold_vertex> vertices;

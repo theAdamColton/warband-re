@@ -207,6 +207,7 @@ class rglMesh : public rglResource
     void set_base_mesh(rglMesh *m);
     void set_material(rglMaterial *m);
     void check_deform_to_time();
+    void tick_particle_systems(rglEntity *entity, float const &dt, rglMatrix_frame const &frame);
     void ensure_local();
     void set_mesh_render_state() const;
     int get_unique_allocated_size();
@@ -372,6 +373,9 @@ class rglMeta_mesh
     void start_deform_animation(int state, float a, float b, float period);
     float get_current_deform_animation_progress();
     void clear_mesh_links_nomaterial();
+    void tick_particle_systems(rglEntity *entity, float const &dt, rglMatrix_frame const &frame);
+    void render(rglRender_context *ctx, rglMatrix_frame const &frame);
+    void set_base_to_morph(float const &time);
 
     float m_deform_a;      // 0x00
     float m_deform_b;      // 0x04

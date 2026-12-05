@@ -4,6 +4,14 @@
 
 #include "rgl_gl_common.h"
 
+#include "rgl_render_context.h"
+
+#include "../../include/rgl_skeleton_frames.h"
+
+#include "../../include/basic_game.h"
+#include "../../include/mission.h"
+#include "../../include/mob_kind.h"
+
 extern unsigned long rgl_cur_msec[5]; // per timer type
 
 // clear_mesh_links_nomaterial() is declared but not yet reconstructed: the
@@ -30,6 +38,67 @@ void rglMeta_mesh::start_deform_animation(int state, float a, float b, float per
         m_deform_a = a > 0.0f ? a : 0.0f;
         m_deform_b = b > 0.0f ? b : 0.0f;
         m_deform_start = (float)(long long)rgl_cur_msec[2] / 100000.0f;
+    }
+}
+
+// WBRE_EQUIV _ZN12rglMeta_mesh21tick_particle_systemsEP9rglEntityRKfRK15rglMatrix_frame: same deform-state machine, trigger dispatch and per-LOD loops; GCC uses an index induction variable for the mesh store loop where the original uses a pointer (628 vs 649 bytes)
+void rglMeta_mesh::tick_particle_systems(rglEntity *entity, float const &dt, rglMatrix_frame const &frame)
+{
+    if (m_deform_state > 0)
+    {
+        float now = (float)(long long)rgl_cur_msec[2] / 100000.0f;
+        float elapsed = now - m_deform_start;
+        if (m_deform_state == 2)
+        {
+            while (elapsed >= m_deform_period)
+            {
+                m_deform_start += m_deform_period;
+                if (entity->owner_no >= 0)
+                {
+                    Mission_object &mo = cur_mission->mission_objects[entity->owner_no];
+                    basic_game.trigger_params[0] = mo.no;
+                    mob_kinds[mo.sub_kind_no].triggers.tick(-76);
+                }
+                elapsed = now - m_deform_start;
+            }
+        }
+
+        float value;
+        if (elapsed == 0.0f)
+            value = m_deform_a;
+        else if (elapsed >= m_deform_period)
+        {
+            m_deform_state = 0;
+            if (entity->owner_no >= 0)
+            {
+                Mission_object &mo = cur_mission->mission_objects[entity->owner_no];
+                basic_game.trigger_params[0] = mo.no;
+                mob_kinds[mo.sub_kind_no].triggers.tick(-76);
+            }
+            value = m_deform_b;
+        }
+        else
+            value = (m_deform_period - elapsed) * m_deform_a / m_deform_period +
+                    elapsed * m_deform_b / m_deform_period;
+
+        for (int i = 0; i < num_lods; i++)
+        {
+            std::vector<rglMesh *> &meshes = lods[i].meshes;
+            for (size_t j = 0; j < meshes.size(); j++)
+                meshes[j]->deform_time_b = value;
+        }
+    }
+
+    for (size_t i = 0; i < lods[cur_lod].meshes.size(); i++)
+        lods[cur_lod].meshes[i]->tick_particle_systems(entity, dt, frame);
+}
+
+void rglMeta_mesh::render(rglRender_context *ctx, rglMatrix_frame const &frame)
+{
+    if ((ctx->m_at_0x244 & visibility_mask) != 0 && cur_lod < num_lods)
+    {
+        rglMatrix_frame transformed = frame.transform_to_parent(this->frame);
+        lods[cur_lod].render(ctx, transformed);
     }
 }
 

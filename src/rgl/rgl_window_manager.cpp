@@ -6,6 +6,7 @@
 #include "rgl_mesh_lod.h"
 #include "rgl_popup.h"
 #include "rgl_font.h"
+#include "rgl_resource_manager.h"
 
 // Unnamed .data int 0x10 bytes past the section base: set by
 // set_overlay_mesh_position, read back when flag == 2.
@@ -226,12 +227,12 @@ void rglWindow_manager::clear_all()
     m_c78 = 0;
     m_4e94 = 0;
     m_4e99 = false;
-    m_4d28 = 0;
+    m_tutorial_message_mesh.render_flags = 0;
     m_tutorial_message_bg.render_flags = 0;
     m_4ea1 = false;
     m_4ea2 = false;
     m_4ea0 = rgl_config.m_0x150 != 0;
-    m_26c = 0;
+    m_render_context_050.m_at_0x21c = 0;
     m_4ea3 = true;
     m_c49 = true;
     m_c58 = -1.0f;

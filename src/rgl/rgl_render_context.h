@@ -82,6 +82,7 @@ class rglRender_context
     friend class rglRenderer;
     friend class rglShadowmap;
     friend class rglScrollable_widget;
+    friend class rglWindow_manager;
 
   public:
     rglRender_context() noexcept;

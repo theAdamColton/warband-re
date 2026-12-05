@@ -121,7 +121,7 @@ int Presentation_container::add_text_box_simple_object()
     return (int)objects.size() - 1;
 }
 
-// WBRE_EQUIV _ZN22Presentation_container15add_mesh_objectEi: same logic; the target keeps the
+// WBRE_WIP _ZN22Presentation_container15add_mesh_objectEi: same logic; the target keeps the [demoted seed=0xed59cc02b576f465: insufficient coverage: only 1/17 target blocks executed]
 // set_raw_mesh function pointer in r14 and the emplace slot address in r13 and compares the two
 // devirtualised slots against their base-function addresses, while our GCC spills the widget to
 // the frame and uses a null test for the same guard.

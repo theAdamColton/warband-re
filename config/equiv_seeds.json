@@ -11,6 +11,9 @@
   "_ZN11rglManifold37find_region_with_tag_for_joker_regionERKiS1_PiRiS1_S1_S1_": [
     "0x6fecf86cb435c756"
   ],
+  "_ZN12Group_window8activateEv": [
+    "0x9fbeb7a13d2e2a1a"
+  ],
   "_ZN15rglCombo_button11set_value_iEi": [
     "0x64d8fa638d8c802e"
   ],
@@ -40,6 +43,9 @@
   ],
   "_ZN19rglResource_manager31get_free_render_target_materialEii10_D3DFORMATi": [
     "0x677945e1d918900"
+  ],
+  "_ZN22Presentation_container15add_mesh_objectEi": [
+    "0xed59cc02b576f465"
   ],
   "_ZN22Presentation_container17add_slider_objectEii": [
     "0x55f5a76f9e4b835b"

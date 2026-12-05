@@ -28,7 +28,7 @@ class Group_window : public Game_window
         rgl_window_manager.m_4e99 = true;
     }
 
-    // WBRE_EQUIV _ZN12Group_window8activateEv: same calls/stores/branches; GCC lays the
+    // WBRE_WIP _ZN12Group_window8activateEv: same calls/stores/branches; GCC lays the [demoted seed=0x9fbeb7a13d2e2a1a: run #12 (eq1): call #23 differs: target=_ZNSt6vectorIP8rglPopupSaIS1_EE19_M_emplace_back_auxIIRKS1_EEEvDpOT_((34275808, ]
     // frame out 0x10 bytes larger with the set_size vector at rsp+0x20 (ours rsp+0x10)
     // and therefore shifts every temp slot/register allocation, nothing semantic.
     void activate()

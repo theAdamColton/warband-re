@@ -811,7 +811,8 @@ class Game
     int trace_scripts;                 // 0x194f4 log runs of the script named trace_script_name
     rglString trace_script_name;       // 0x194f8
     int trace_flags;                   // 0x19590 low half of a traced script run's trace argument
-    char pad_19594[0x19634 - 0x19594]; // 0x19594
+    char pad_19594[0x19630 - 0x19594]; // 0x19594
+    int m_19630;                       // 0x19630
     int m_19634;                       // 0x19634 map-editor active flag
     char pad_19638[0x1963c - 0x19638]; // 0x19638
     int m_1963c;                       // 0x1963c map-editor realtime flag

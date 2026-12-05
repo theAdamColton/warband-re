@@ -8,6 +8,7 @@
 #include "../src/rgl/rgl_resource_manager.h"
 #include "../src/rgl/rgl_simple_button.h"
 #include "../src/rgl/rgl_string.h"
+#include "../src/rgl/rgl_text_box.h"
 #include "../src/rgl/rgl_widget.h"
 
 #include "rgl_window_manager.h"
@@ -53,6 +54,10 @@ inline rglWidget_base *create_simple_text(rglContainer_widget *parent, const rgl
 
 extern rglWidget_base *create_new_button(rglContainer_widget *, const rglString &, float, float, float,
                                          const rglString &, const rglString &, float, float, float);
+
+rglText_box_simple *widget_create_text_box_simple(rglContainer_widget *parent, rglString const &name,
+                                                  rglString const &text, float const &f1, float const &f2,
+                                                  float const &f3, float const &f4, int const &unknown);
 
 // WBRE_EQUIV _Z20create_longer_buttonP19rglContainer_widgetRK9rglStringfff: GCC 5.4 picks a different
 // register allocation (r12/r13 + cached leas vs rbp/rbx + rematerialised leas), swaps the two string

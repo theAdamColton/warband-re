@@ -6,6 +6,19 @@ case 2061:
     cur_game->pad_164e0[0] = 1;
     break;
 
+case 2018:
+    if (cur_mission)
+        *(int *)((char *)cur_mission + 0xdb88) = -1;
+    break;
+
+case 2020:
+    cur_game->field_198ac = (int)vals[0];
+    break;
+
+case 2021:
+    *(int *)((char *)cur_game + 0x198a8) = (int)vals[0];
+    break;
+
 case 2071:
     set_param(local_variables, *(const long long *)0x40f6320);
     break;
@@ -20,6 +33,15 @@ case 2073:
 
 case 2075:
     *(long long *)0x40f6360 = vals[0];
+    break;
+
+case 2124:
+    if (vals[0] > 0)
+        *(int *)0x40f6368 = (int)vals[0];
+    break;
+
+case 2133:
+    set_param(local_variables, vals[1]);
     break;
 
 case 2222:

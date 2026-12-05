@@ -176,6 +176,9 @@ template <class T> class rglHash_vector
                 return p->id;
         }
     }
+    // Allocates a new chunk of 16 slots; defined elsewhere (weak, reconstructed
+    // separately).
+    void add_new_chunk();
     // Advance id to the next id in use.
     void next(int &id);
 

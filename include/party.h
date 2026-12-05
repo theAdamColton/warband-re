@@ -213,7 +213,9 @@ class Party : public rglGame_object
     }
 
     // WBRE_EQUIV _ZN5Party4initEv: codegen only; same body as _rgl_construct_obj with target-specific store scheduling and constant CSE
-    void init()
+    // Out of line at the call site: Game::create_party_from_template keeps the
+    // target's call to init() instead of inlining the body.
+    __attribute__((noinline)) void init()
     {
         visibility = -1;
         f234 = 0;

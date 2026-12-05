@@ -24,11 +24,19 @@ struct Party_template_stack
     int flags; // 0x0c bit 0
 };
 
-// One element of the global party_templates table; 0x1c8 bytes. Only the
-// stack array used by party_add_template is reconstructed here.
+// One element of the global party_templates table; 0x1c8 bytes. The name and
+// data-text key strings, the party flags and the stack array used by
+// party_add_template / create_party_from_template are reconstructed here.
 struct Party_template_data
 {
-    char pad_0[0x150];
+    rglString name;           // 0x00 untranslated party name (fallback for data_name)
+    rglString data_name;      // 0x98 data-text key of the party name
+    unsigned long long flags; // 0x130 copied into Party::flags
+    int f138;                 // 0x138 copied into Party::f238
+    int f13c;                 // 0x13c copied into Party::f214
+    int f140;                 // 0x140 copied into Party::f218
+    int count;                // 0x144 parties created from this template
+    char pad_148[0x150 - 0x148];
     Party_template_stack stacks[6]; // 0x150
     char pad_1b0[0x1c8 - 0x1b0];
 };
@@ -70,6 +78,99 @@ inline void Game::party_add_template(int party_no, int template_no, int param_3)
         i++;
         pi += 4;
     } while (i != 6);
+}
+
+// Creates a new party from party template template_no at position pos: takes a
+// slot from the party hash vector's free list (adding a chunk when empty),
+// inserts the id into the hash table, initialises the party, copies the
+// template's name/flags, gives it a random facing, adds the six template
+// stacks, attaches it to the scene and counts it on the template.
+// WBRE_EQUIV _ZN4Game26create_party_from_templateE7rglVec2i: identical free-list
+// pop, hash insert, per-statement parties[party_id] lookups (the target makes
+// 14 operator[] calls, ours 21 because the facing/pos/hero-flag statements are
+// split differently), the same random facing rotation and stack-count rounding;
+// only block layout, inlining and store grouping differ.
+inline int Game::create_party_from_template(rglVec2 pos, int template_no)
+{
+    if (parties.items.free_ids.empty())
+        parties.add_new_chunk();
+    int slot = parties.items.free_ids.back();
+    parties.items.free_ids.pop_back();
+
+    int party_id = parties.end_id;
+    // The slot index is used unsigned for the chunk lookup (the target shifts
+    // it logically, so a negative garbage slot still addresses a chunk).
+    unsigned uslot = slot;
+    Party &sp = parties.items.chunks[uslot >> 4][uslot & 15];
+    sp.valid = 1;
+    sp.id = party_id;
+
+    int h = party_id % 10007;
+    while (parties.hash_table[h].id != -1)
+        h = (h + 79) % 10007;
+    parties.hash_table[h].index = slot;
+    parties.hash_table[h].id = party_id;
+    parties.items.num++;
+    parties.end_id = party_id + 1;
+
+    Party_template_data *tmpl = party_templates + template_no;
+    parties[party_id].init();
+    parties[party_id].f234 = template_no;
+    parties[party_id].map_pos_x = pos.x;
+    parties[party_id].map_pos_y = pos.y;
+    vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+    int r = (vc_rand_seed >> 16) & 0x7fff;
+    parties[party_id].f158 = 1.0f;
+    parties[party_id].f15c = 0.0f;
+    float x = (float)r / 15817.0f;
+    x += x;
+    x *= 3.14159274f;
+    float s, c;
+    sincosf(x, &s, &c);
+    float a = parties[party_id].f158;
+    float b = parties[party_id].f15c;
+    parties[party_id].f15c = s * a + c * b;
+    parties[party_id].f158 = a * c - b * s;
+
+    const rglString *name = language_manager.get_data_text(tmpl->data_name);
+    if (!name)
+        name = &tmpl->name;
+    parties[party_id].str_10 = *name;
+    parties[party_id].f_a8 = 1;
+    parties[party_id].str_b0 = tmpl->data_name;
+    parties[party_id].flags = tmpl->flags;
+    parties[party_id].f238 = tmpl->f138;
+    parties[party_id].f214 = tmpl->f13c;
+    parties[party_id].f218 = tmpl->f140;
+    parties[party_id].f2c4 = 2;
+    parties[party_id].f2cc = pos.x;
+    parties[party_id].f2d0 = pos.y;
+    Party *pp = &parties[party_id];
+    for (int i = 0; i < 6; i++)
+    {
+        int troop = tmpl->stacks[i].troop;
+        if (troop >= 0)
+        {
+            vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+            r = (vc_rand_seed >> 16) & 0x7fff;
+            int lo = field_14458;
+            int hi = field_1445c;
+            float fx = ((float)(r % 0x3dc9) / 15817.0f) * (float)(hi - lo) + (float)lo;
+            fx *= 0.01f;
+            fx *= (float)(tmpl->stacks[i].max - tmpl->stacks[i].min);
+            float fl = floorf(fx);
+            float diff = fx - fl;
+            // The target rounds up when the fractional part exceeds 0.5, and
+            // its ucomiss/adc sequence also rounds up on an unordered
+            // (NaN) comparison.
+            int count = (int)fl + tmpl->stacks[i].min + ((0.5f < diff) || (diff != diff));
+            if (count > 0)
+                pp->add_member(troop, count, tmpl->stacks[i].flags & 1, 0, false);
+        }
+    }
+    add_party_to_scene(party_id);
+    tmpl->count++;
+    return party_id;
 }
 
 #endif // WBRE_GAME_PARTY_TEMPLATE_H

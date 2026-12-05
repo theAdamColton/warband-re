@@ -123,6 +123,9 @@ class rglResource_manager
     std::vector<rglMesh *> get_mesh_and_lods_with_name(rglString const &name);
     std::vector<rglMesh *> get_meshes_with_base_name(rglString const &name);
 
+#ifdef WBRE_NO_INLINE_GET_DEFAULT_MATERIAL
+    __attribute__((noinline))
+#endif
     rglMaterial *get_default_material()
     {
         if (!m_default_material)

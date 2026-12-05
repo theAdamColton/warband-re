@@ -878,9 +878,18 @@ class Game
         return removed;
     }
 
+    // The terrain material of the given kind; each kind looks its material up
+    // once and caches the pointer. Unknown kinds get the default material.
+    // Defined inline in game_terrain_material.h: its guard keeps the
+    // get_default_material call out of line, as in the target.
+    rglMaterial *get_terrain_material(int type);
+
     // Creates a party from party template 3 holding a single hero of the given
     // troop kind and returns its id; pos is only forwarded to the template call.
     int create_party_from_template(rglVec2 pos, int template_no);
+    // Attaches the party party_no to the campaign-map scene; defined elsewhere
+    // (weak, reconstructed separately).
+    void add_party_to_scene(int party_no);
     // WBRE_EQUIV _ZN4Game17create_hero_partyEi7rglVec3: identical template call, hero-name
     // selection (data text or the untranslated name), three inline parties[party_no] lookups
     // (name + hero flag, f214, add_member) and the same stores; only block layout and register

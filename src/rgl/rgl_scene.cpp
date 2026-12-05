@@ -311,3 +311,119 @@ rglEntity *rglScene::add_entity(int type)
     e->m_scene = this;
     return e;
 }
+
+// Hands out the next pooled particle system: the m_particle_system_count-th
+// entry of the system vector while it lasts, otherwise a freshly allocated and
+// fully initialised one appended to the vector. The count advances on every
+// call; the field at 0x3ec is copied into each new system's 0x1cc.
+// WBRE_EQUIV _ZN8rglScene31get_empty_burst_particle_systemEv: identical pool hand-off, the ~90 field-init stores in the same order, the inlined push_back (fast path plus the _M_emplace_back_aux cold call), the count bump and the return; GCC 5.4 sinks the single ps->rsp stack store (the by-ref argument materialisation) to right after operator new where the target keeps it in rax and stores it only after all the init stores, just before the finish/end load, so one 4-byte store changes position and everything after it shifts.
+rglParticle_system *rglScene::get_empty_burst_particle_system()
+{
+    rglParticle_system *ps = 0;
+    if (m_particle_system_count < m_particle_systems.size())
+    {
+        ps = m_particle_systems[m_particle_system_count];
+    }
+    else
+    {
+        ps = new rglParticle_system;
+        ps->m_data = 0;
+        ps->m_data_end = 0;
+        ps->m_at_0x28 = 0;
+        ps->m_mesh = 0;
+        ps->m_entity = 0;
+        ps->f_0x1cc = m_f_0x3ec;
+        ps->m_0x104 = 0;
+        ps->f_0x198 = 0.0f;
+        ps->f_0x19c = 0.0f;
+        ps->f_0x1a0 = 1.0f;
+        ps->f_0x1a8 = 1.0f;
+        ps->f_0x1ac = 0.0f;
+        ps->m_0x1b0 = 0;
+        ps->m_0x1b4 = 0;
+        ps->m_0x1b8 = 0;
+        ps->m_0x100 = 0;
+        ps->m_148.x = 1.0f;
+        ps->m_148.y = 0.0f;
+        ps->m_148.z = 0.0f;
+        ps->m_158.x = 0.0f;
+        ps->m_158.y = 1.0f;
+        ps->m_158.z = 0.0f;
+        ps->m_168.x = 0.0f;
+        ps->m_168.y = 0.0f;
+        ps->m_168.z = 1.0f;
+        ps->m_178.x = 0.0f;
+        ps->m_178.y = 0.0f;
+        ps->m_178.z = 0.0f;
+        ps->m_108.x = 1.0f;
+        ps->m_108.y = 0.0f;
+        ps->m_108.z = 0.0f;
+        ps->m_118.x = 0.0f;
+        ps->m_118.y = 1.0f;
+        ps->m_118.z = 0.0f;
+        ps->m_128.x = 0.0f;
+        ps->m_128.y = 0.0f;
+        ps->m_128.z = 1.0f;
+        ps->m_138.x = 0.0f;
+        ps->m_138.y = 0.0f;
+        ps->m_138.z = 0.0f;
+        ps->f_0x188 = 0.0f;
+        ps->f_0x18c = 0.0f;
+        ps->f_0x190 = 0.0f;
+        ps->m_flags = 1;
+        ps->f_0xb8 = 1.0f;
+        ps->f_0xbc = 0.0f;
+        ps->f_0xc0 = 0.0f;
+        ps->m_u.x = 0.0f;
+        ps->m_u.y = 0.0f;
+        ps->m_u.z = 1.0f;
+        ps->f_0x8c = 0.5f;
+        ps->f_0x90 = 0.5f;
+        ps->f_0x3c = 0.0f;
+        ps->f_0x40 = 1.0f;
+        ps->f_0x44 = 1.0f;
+        ps->f_0x48 = 0.0f;
+        ps->f_0x4c = 0.0f;
+        ps->f_0x50 = 1.0f;
+        ps->f_0x54 = 1.0f;
+        ps->f_0x58 = 1.0f;
+        ps->f_0x5c = 0.0f;
+        ps->f_0x60 = 1.0f;
+        ps->f_0x64 = 1.0f;
+        ps->f_0x68 = 1.0f;
+        ps->f_0x6c = 0.0f;
+        ps->f_0x70 = 1.0f;
+        ps->f_0x74 = 1.0f;
+        ps->f_0x78 = 1.0f;
+        ps->f_0x7c = 0.0f;
+        ps->f_0x80 = 1.0f;
+        ps->f_0x84 = 1.0f;
+        ps->f_0x88 = 1.0f;
+        ps->f_0xd8 = 0.0f;
+        ps->f_0xdc = 0.0f;
+        ps->f_0xe0 = -9.8f;
+        ps->f_0xe8 = 1.0f;
+        ps->f_0x94 = 1.0f;
+        ps->f_0x98 = 1.0f;
+        ps->f_0x9c = 0.0f;
+        ps->f_0xa0 = 1.0f;
+        ps->f_0xa4 = 0.0f;
+        ps->f_0xa8 = 0.0f;
+        ps->f_0xac = 1.0f;
+        ps->f_0xb0 = 0.0f;
+        ps->f_0x34 = 0.0f;
+        ps->f_0x30 = 1.0f;
+        ps->f_0x38 = 0.5f;
+        ps->m_at_0x10 = 0;
+        ps->m_tag = -1;
+        ps->f_0x1c0 = 0;
+        ps->f_0x1c4 = 0;
+        ps->f_0x1c8 = 0;
+        ps->f_ec = 1.0f;
+        ps->f_f0 = 1.0f;
+        ps->f_f4 = 1.0f;
+        m_particle_systems.push_back(ps);
+    }
+    m_particle_system_count++;
+    return ps;
+}

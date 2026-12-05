@@ -133,6 +133,95 @@ class rglScene
         return m_lights;
     }
 
+    // Accumulates the lighting of every scene light at pos into light_dir and
+    // light_color. flags bit 1 restricts the loop to point lights, bit 2 to the
+    // ones without the light's own bit 2, bit 0 skips the visibility check.
+    // Point lights contribute inverse-square attenuated colour and a direction
+    // weighted by the light's total colour; directional lights use their fixed
+    // direction and the given intensity.
+    // WBRE_EQUIV _ZN8rglScene21get_lighting_at_pointE7rglVec3S0_RS0_S1_if: identical flags gating, delta/normalise, facing test, visibility check and per-light accumulation; the target's rglVec3 by-value arguments arrive split across two SSE registers each (the original 12-byte vector ABI) while this header's rglVec3 is 16 bytes, so only register allocation and spill layout differ
+    inline void get_lighting_at_point(rglVec3 pos, rglVec3 dir, rglVec3 &light_dir, rglVec3 &light_color,
+                                      int flags, float intensity)
+    {
+        light_dir.x = 0.0f;
+        light_dir.y = 0.0f;
+        light_dir.z = 0.0f;
+        light_color.x = 0.0f;
+        light_color.y = 0.0f;
+        light_color.z = 0.0f;
+        for (rglLight **it = &*m_lights.begin(); it < &*m_lights.end(); ++it)
+        {
+            rglLight *light = *it;
+            rglVec3 delta;
+            float dist;
+            float atten;
+            if (flags & 2)
+            {
+                if (light->m_type == 2)
+                    continue;
+                if (flags & 4)
+                    continue;
+                delta.x = pos.x - light->m_position.x;
+                delta.y = pos.y - light->m_position.y;
+                delta.z = pos.z - light->m_position.z;
+                dist = delta.normalize();
+            }
+            else if (light->m_type == 2)
+            {
+                delta = light->m_direction;
+                dist = 1000.0f;
+                atten = intensity;
+            }
+            else if (flags & 4)
+                continue;
+            else
+            {
+                delta.x = pos.x - light->m_position.x;
+                delta.y = pos.y - light->m_position.y;
+                delta.z = pos.z - light->m_position.z;
+                dist = delta.normalize();
+            }
+            float facing = -(dir.y * delta.y) - dir.x * delta.x - dir.z * delta.z;
+            if (facing > 0.0f)
+            {
+                rglVec3 target = light->m_position;
+                if (light->m_type == 2)
+                {
+                    target.x = pos.x - delta.x * dist;
+                    target.y = pos.y - delta.y * dist;
+                    target.z = pos.z - delta.z * dist;
+                }
+                else
+                {
+                    if (!(light->m_range > dist))
+                        continue;
+                    atten = 1.0f / (dist * dist);
+                }
+                if ((flags & 1) == 0)
+                {
+                    rglVec3 eye;
+                    eye.x = pos.x - delta.x * 0.05f;
+                    eye.y = pos.y - delta.y * 0.05f;
+                    eye.z = pos.z - delta.z * 0.05f;
+                    if (check_point_can_see_point(eye, target, 150.0f, 0) == 0)
+                        continue;
+                }
+                if (light->m_flags & 1)
+                    atten *= 0.5f;
+                float facing_term = facing * 0.9f + 0.1f;
+                float w = facing_term * atten;
+                float sum = light->m_color.x + light->m_color.y + light->m_color.z;
+                light_color.x += w * light->m_color.x;
+                light_color.y += w * light->m_color.y;
+                light_color.z += w * light->m_color.z;
+                light_dir.x += sum * ((facing_term * (atten * delta.x)) * 0.33f);
+                light_dir.y += (((delta.y * atten) * facing_term) * 0.33f) * sum;
+                light_dir.z += (((delta.z * atten) * facing_term) * 0.33f) * sum;
+            }
+        }
+        light_dir.normalize();
+    }
+
     // Appends a default-initialised light (direction (0, 1, 0), attenuation (0, 1, 0))
     // to the scene's light list and returns it.
     // WBRE_EQUIV _ZN8rglScene9add_lightEv: identical new/init/push_back/return; the target inlines _M_emplace_back_aux's cold path (calling _M_check_len/_M_allocate directly, light kept in rbx, no frame) while GCC 5.4 calls the out-of-line weak _M_emplace_back_aux with the light spilled to a canaried frame
@@ -253,7 +342,7 @@ class rglScene
 
   private:
     int m_particle_system_count; // 0x3e8
-    char pad_3ec[0x3f0 - 0x3ec]; // 0x3ec
+    int m_f_0x3ec;               // 0x3ec copied into each new particle system's 0x1cc
 
   public:
     void remove_finished_particle_systems();

@@ -115,13 +115,30 @@ extern std::vector<long long> ban_player_ids;
 extern std::vector<bool> ban_player_bits;
 extern unsigned long rgl_cur_msec[5];
 
+struct Server_data_cell
+{
+    int f00;
+    int f04;
+    int f08;
+    int f0c;
+    int f10;
+    int f14;
+    char pad_18[4];
+    int f1c;
+    int f20;
+    int f24;
+    char pad_28[4];
+    int f2c;
+};
+
 struct Multiplayer_data
 {
     char pad_0[0xf0];            // 0x000
     int local_player_no;         // 0x0f0
     char pad_f4[0x158 - 0xf4];   // 0x0f4
     Network_player players[250]; // 0x158
-    char pad_tail[0xfdb5c4 - 0xfdb1a8];
+    char pad_tail[0xfdb300 - 0xfdb2a8];
+    std::vector<Server_data_cell> server_tables_[2]; // 0xfdb300
 };
 extern Multiplayer_data multiplayer_data;
 extern Network_player network_players[251];
@@ -370,6 +387,121 @@ void Server_network::disconnect_player_immediate(const int &player_no)
     }
 }
 
+// WBRE_EQUIV _ZN14Server_network27reset_table_data_to_defaultERKiS1_: identical entry store, a==0 remainder switch (mapping verified against the 29-entry jump table at 0x141d7d0) and a==1 parity stores; block order/branch polarity inverted and jump table locally emitted vs the shared .rodata table (247 vs 262 bytes)
+void Server_network::reset_table_data_to_default(const int &a, const int &b)
+{
+    multiplayer_data.server_tables_[a][b].f2c = 0;
+    if (a == 0)
+    {
+        int r = b % basic_game.server_table_widths[0];
+        if ((unsigned int)r <= 28)
+        {
+            Server_data_cell &cell = multiplayer_data.server_tables_[0][b];
+            switch (r)
+            {
+            case 0:
+                cell.f0c = 0;
+                cell.f10 = 0;
+                cell.f14 = 0;
+                break;
+            case 1:
+                cell.f04 = 0;
+                break;
+            case 2:
+                cell.f04 = 0;
+                break;
+            case 3:
+                cell.f00 = 1;
+                break;
+            case 4:
+                cell.f00 = -2;
+                break;
+            case 5:
+                cell.f00 = -2;
+                break;
+            case 6:
+                cell.f04 = 0;
+                break;
+            case 7:
+                cell.f04 = 0;
+                break;
+            case 8:
+                cell.f00 = -1;
+                break;
+            case 9:
+                cell.f00 = -1;
+                break;
+            case 10:
+                cell.f00 = 0;
+                break;
+            case 11:
+                cell.f00 = 0;
+                break;
+            case 12:
+                cell.f00 = 0;
+                break;
+            case 13:
+                cell.f00 = 0;
+                break;
+            case 14:
+                cell.f00 = 0;
+                break;
+            case 15:
+                cell.f00 = 0;
+                break;
+            case 16:
+                cell.f00 = 0;
+                break;
+            case 17:
+                cell.f00 = 0;
+                break;
+            case 18:
+                cell.f00 = -1;
+                break;
+            case 19:
+                cell.f00 = -1;
+                break;
+            case 20:
+                cell.f00 = -1;
+                break;
+            case 21:
+                cell.f00 = -1;
+                break;
+            case 22:
+                cell.f00 = 0;
+                break;
+            case 23:
+                cell.f00 = 0;
+                break;
+            case 24:
+                cell.f00 = 0;
+                break;
+            case 25:
+                cell.f00 = 0;
+                break;
+            case 26:
+                cell.f00 = 0;
+                break;
+            case 27:
+                cell.f00 = -1;
+                break;
+            case 28:
+                cell.f00 = 0;
+                break;
+            }
+        }
+    }
+    else if (a == 1)
+    {
+        int t = (unsigned int)b >> 31;
+        int r = ((b + t) & 1) - t;
+        if (r == 0)
+            multiplayer_data.server_tables_[1][b].f00 = 0;
+        else if (r == 1)
+            multiplayer_data.server_tables_[1][b].f08 = 0;
+    }
+}
+
 void Server_network::broadcast_event_to_players_on_map(const MPL_event &event)
 {
     for (Network_player *p = network_players; p != network_players + 249; p++)
@@ -402,6 +534,41 @@ void Server_network::broadcast_event_to_players_on_map_with_distance(const MPL_e
         i++;
         p++;
     }
+}
+
+rglVec3 Server_network::get_player_position(const int &player_no) const
+{
+    Network_player &p = multiplayer_data.players[player_no];
+    int agent_no = p.agent_no;
+    if (agent_no >= 0 && agent_no < cur_mission->agents.num_allocated)
+    {
+        Agent &agent = cur_mission->agents[agent_no];
+        if (*(int *)((char *)&agent + 0x08) != 0 && *(int *)((char *)&agent + 0x34) == 1)
+            return *(rglVec3 *)((char *)&agent + 0x44);
+    }
+    return p.position;
+}
+
+// WBRE_EQUIV _ZN14Server_network23force_kill_player_agentER14Network_player: identical guards, byte store and become_dead args; only local layout/store order differs (arg ints split 0xc/0x10 + 0x1c..0x24 vs contiguous 0x14..0x24, vec3 stored before vs interleaved with the int inits)
+void Server_network::force_kill_player_agent(Network_player &p)
+{
+    int agent_no = p.agent_no;
+    if (agent_no < 0 || agent_no >= cur_mission->agents.num_allocated)
+        return;
+    Agent &agent = cur_mission->agents[agent_no];
+    if (!*(int *)((char *)&agent + 0x08) || *(int *)((char *)&agent + 0x34) != 1)
+        return;
+    int arg_a = -1;
+    unsigned int arg_b = 0;
+    int arg_c = -10000;
+    int arg_d = -10000;
+    int arg_e = -10000;
+    rglVec3 arg_vec;
+    arg_vec.x = 0.0f;
+    arg_vec.y = 0.0f;
+    arg_vec.z = 0.0f;
+    *(char *)((char *)&agent + 0x92b0) = 0;
+    agent.become_dead(arg_a, arg_b, arg_c, arg_d, arg_e, -1, arg_vec, -1);
 }
 
 float Server_network::get_network_player_priority_multiplier(const int &a, const int &b) const
@@ -539,6 +706,23 @@ void Server_network::broadcast_event_to_all_players(const MPL_event &event)
         if (!p.disconnecting && (basic_game.mode == 1 || p.status != 0))
             p.events.push_back(event);
     }
+}
+
+// WBRE_EQUIV _ZN14Server_network25process_team_change_eventERKiS1_: identical guards, store order, broadcast loop and force_kill call; target hoists a/b into rbp/edi and spills the param pointers at entry while ours reloads them from the spill slots (227 vs 223 bytes)
+void Server_network::process_team_change_event(const int &a, const int &b)
+{
+    Network_player &p = multiplayer_data.players[a];
+    if (p.team_no == b || b > 3)
+        return;
+    bool was_mode1 = basic_game.mode == 1;
+    p.team_no = b;
+    if (was_mode1)
+        return;
+    MPL_event event;
+    network_manager.get_notify_change_team_event(event, a, b);
+    for (Network_player *q = multiplayer_data.players + 1; q != multiplayer_data.players + 250; q++)
+        q->add_event_to_send(event);
+    force_kill_player_agent(multiplayer_data.players[a]);
 }
 
 void Server_network::process_server_settings_change_event(const int &a, const int &b, const int &c)

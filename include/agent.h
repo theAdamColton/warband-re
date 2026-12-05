@@ -353,6 +353,8 @@ class Agent
     void set_stand_action();
     void fix_movement_flags_for_allies_nearby();
     void become_knocked_down(const int &killer_agent_no);
+    void become_dead(int const &, unsigned int const &, int const &, int const &, int const &, int,
+                     rglVec3 const &, int);
     void ragdoll_recursive_add_force(const rglVec3 &force, const int &bone, const int &prev);
     void handle_combat_actions_melee_client(const float &dt);
     void set_human_ride_animation();

@@ -42,6 +42,8 @@ class rglConfig
     char pad_e0[4];
     int m_at_0xe4; // 0xe4
     int m_at_0xe8; // 0xe8
+    char pad_ec[0x148 - 0xec];
+    int m_at_0x148; // 0x148
 };
 extern rglConfig rgl_config;
 
@@ -203,6 +205,72 @@ rglSound_manager::~rglSound_manager()
     }
     sounds.clear();
     music_tracks.clear();
+}
+
+// WBRE_WIP _ZN16rglSound_manager17init_audio_deviceEj: identical call order/args, loop bounds and return value
+// (the Unicorn call traces agree on every trial); only codegen differs: GCC 5.4 devirtualises and inlines
+// `rgl_log << output_type` (sprintf/append/flush body, 6 flush copies) where the target keeps the vtable call
+// (slot 6), so the two garbage-vtable faults land on different addresses. Needed by initialize() in this TU.
+bool rglSound_manager::init_audio_device(unsigned int)
+{
+    FMOD_System_Create(&system);
+    system->setHardwareChannels(0);
+    int num_drivers;
+    system->getNumDrivers(&num_drivers);
+    if (num_drivers != 0)
+    {
+        FMOD_SPEAKERMODE source_speakers;
+        unsigned int driver_flags;
+        system->getDriverCaps(0, &driver_flags, 0, &source_speakers);
+        system->setSpeakerMode(source_speakers);
+        if (driver_flags & 2)
+            system->setDSPBufferSize(0x400, 10);
+        char driver_name[512];
+        system->getDriverInfo(0, driver_name, 0x100, 0);
+        if (strstr(driver_name, "SigmaTel") != 0)
+            system->setSoftwareFormat(48000, (FMOD_SOUND_FORMAT)5, 0, 0, (FMOD_DSP_RESAMPLER)1);
+    }
+    if (rgl_config.m_at_0x148)
+        system->setOutput((FMOD_OUTPUTTYPE)7);
+    FMOD_RESULT result = system->init(100, 2, 0);
+    if (result == 0x38)
+    {
+        system->setSpeakerMode((FMOD_SPEAKERMODE)2);
+        result = system->init(100, 2, 0);
+    }
+    if (result != 0)
+    {
+        rgl_log.write("WARNING: Audio System initialize error: Auto-detecting new audio output type\n");
+        system->setOutput(FMOD_OUTPUTTYPE_AUTOMATIC);
+        result = system->init(100, 2, 0);
+        if (result != 0)
+        {
+            rgl_config.m_at_0x148 = 1;
+            rgl_log.write("WARNING: Audio System initialize error: WINMM output is set\n");
+            int output_type = 6;
+            do
+            {
+                rgl_log.write("Trying sound output(100):");
+                rgl_log << output_type << "\n";
+                system->setOutput((FMOD_OUTPUTTYPE)output_type);
+                result = system->init(100, 2, 0);
+                output_type = output_type + 1;
+            } while (output_type <= 27 && result != 0);
+            if (result != 0)
+            {
+                output_type = 6;
+                do
+                {
+                    rgl_log.write("Trying sound output(30):");
+                    rgl_log << output_type << "\n";
+                    system->setOutput((FMOD_OUTPUTTYPE)output_type);
+                    result = system->init(32, 0, 0);
+                    output_type = output_type + 1;
+                } while (output_type <= 27 && result != 0);
+            }
+        }
+    }
+    return true;
 }
 
 void rglSound_manager::initialize()

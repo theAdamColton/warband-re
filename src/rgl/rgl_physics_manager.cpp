@@ -6,6 +6,7 @@
 
 #include "rgl_body_part.h"
 #include "rgl_io.h"
+#include "rgl_resource_manager.h"
 
 rglPhysicsManager::rglPhysicsManager()
 {
@@ -17,7 +18,7 @@ rglPhysicsManager::~rglPhysicsManager() {}
 
 void rglPhysicsManager::create_tree_collision()
 {
-    m_vec60.clear();
+    m_tree_vertices.clear();
 }
 
 void rglPhysicsManager::create_tree_collision_end() {}
@@ -188,6 +189,109 @@ void rglPhysicsManager::end_havok()
     }
     hkBaseSystem::quit();
     hkMemoryInitUtil::quit();
+}
+
+// WBRE_EQUIV _ZN17rglPhysicsManager17end_physics_worldEb: identical logic (same
+// end_world sweep, ragdoll-vector destroy loop, world teardown order); codegen
+// differs in register allocation/scheduling and in the refcount CAS retry form
+// (cmp+branch vs the target's direct cmpxchg flag use), as in end_world.
+void rglPhysicsManager::end_physics_world(bool b)
+{
+    f_50 = 0;
+    f_58 = 0;
+    m_vec38.resize(0);
+    for (size_t i = 0; i < m_ragdolls.size(); i++)
+        end_world((int)i);
+    m_ragdolls.clear();
+    if (f_30)
+    {
+        m_vec78.clear();
+        m_vec90.clear();
+        m_vecA8.clear();
+        m_vecC0.clear();
+        ((hkpWorld *)f_30)->removeAll();
+        char *world = (char *)f_30;
+        if (*(rgl_u16 *)(world + 0xa))
+        {
+            rgl_u32 *count = (rgl_u32 *)(world + 8);
+            rgl_u32 cur;
+            rgl_u32 next;
+            do
+            {
+                cur = *count;
+                next = ((cur - 1) & 0xffffu) | (cur & 0xffff0000u);
+            } while (__sync_val_compare_and_swap(count, cur, next) != cur);
+            if (((cur - 1) & 0xffffu) == 0)
+            {
+                typedef void (*release_fn)(void *);
+                ((release_fn *)world)[4](world);
+            }
+        }
+        f_30 = 0;
+    }
+}
+
+// The monitor stream the physics thread records into (thread-local in the
+// target, whose TLS offset is filled in by the loader).
+static hkMonitorStream *rgl_hk_monitor_stream;
+
+// WBRE_EQUIV _ZN17rglPhysicsManager16simulate_physicsERKfRKb: same accumulate/clamp-to-0.1,
+// step selection and sub-step loop (store f_1c, sweep ragdolls, step the world, reset the
+// monitor stream); only codegen differs -- the target duplicates the <0.1 / step branches
+// (skipping the pre-loop f_1c = 0 when the accumulator is clamped and b is set, which the
+// loop overwrites anyway) and reaches the monitor stream through an indirect TLS offset.
+// Appends the face's vertices to the collision tree's vertex list; a quad is
+// split into the two triangles of a fan around its first vertex.
+void rglPhysicsManager::tree_collision_add_face(int vertex_count, float const *vertices)
+{
+    if (vertex_count == 3)
+    {
+        m_tree_vertices.emplace_back(rglVec3{vertices[0], vertices[1], vertices[2], 1.0f});
+        m_tree_vertices.emplace_back(rglVec3{vertices[3], vertices[4], vertices[5], 1.0f});
+        m_tree_vertices.emplace_back(rglVec3{vertices[6], vertices[7], vertices[8], 1.0f});
+    }
+    else if (vertex_count == 4)
+    {
+        m_tree_vertices.emplace_back(rglVec3{vertices[0], vertices[1], vertices[2], 1.0f});
+        m_tree_vertices.emplace_back(rglVec3{vertices[3], vertices[4], vertices[5], 1.0f});
+        m_tree_vertices.emplace_back(rglVec3{vertices[6], vertices[7], vertices[8], 1.0f});
+        m_tree_vertices.emplace_back(rglVec3{vertices[0], vertices[1], vertices[2], 1.0f});
+        m_tree_vertices.emplace_back(rglVec3{vertices[6], vertices[7], vertices[8], 1.0f});
+        m_tree_vertices.emplace_back(rglVec3{vertices[9], vertices[10], vertices[11], 1.0f});
+    }
+}
+
+// Advances the simulation by the accumulated frame time in fixed sub-steps,
+// checking every ragdoll for runaway velocities after each one.
+void rglPhysicsManager::simulate_physics(float const &delta_time, bool const &b)
+{
+    float accum = delta_time + rgl_rm.m_physics_accum;
+    if (accum < 0.0f)
+    {
+        rgl_rm.m_physics_accum = 0.0f;
+        f_1c = 0;
+        return;
+    }
+    if (accum >= 0.1f)
+        accum = 0.1f;
+    rgl_rm.m_physics_accum = accum;
+    float step = b ? 0.005f : 0.025f;
+    f_1c = 0;
+    int steps = 0;
+    if (accum > step)
+    {
+        do
+        {
+            steps++;
+            accum -= step;
+            f_1c = steps;
+            rgl_rm.m_physics_accum = accum;
+            for (size_t i = 0; i < m_ragdolls.size(); i++)
+                check_ragdoll((int)i);
+            ((hkpWorld *)f_30)->stepDeltaTime(step);
+            rgl_hk_monitor_stream->reset();
+        } while (rgl_rm.m_physics_accum > step);
+    }
 }
 
 void rglPhysicsManager::ragdoll_initialize_end(int index)

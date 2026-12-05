@@ -41,6 +41,7 @@ class rglResource_manager
     friend int on_demand_texture_loader(void *);
     friend void rgl_wait_for_all_textures(int);
     friend void directly_exiting();
+    friend class rglPhysicsManager;
 
   public:
     rglResource_manager();
@@ -204,8 +205,9 @@ class rglResource_manager
     std::vector<rglTexture *> m_full_loaded_textures;   // 0x760 (24 bytes, ends 0x778)
     std::vector<void *> m_at_0x778;                     // 0x778 (24 bytes, ends 0x790)
     std::vector<void *> m_at_0x790;                     // 0x790
-    float m_delete_accum;                               // 0x7a8 (first byte past the object; the
-                                                        // target keeps its deleter accumulator here)
+    float m_delete_accum;  // 0x7a8 (the target keeps its deleter accumulator here)
+    char pad_7ac[0x8];     // 0x7ac
+    float m_physics_accum; // 0x7b4 physics accumulator (simulate_physics)
 };
 
 // The global resource manager; cleanup() returns textures to it.

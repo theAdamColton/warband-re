@@ -92,9 +92,17 @@ class hkpEntity
     void activate();
 };
 
+class hkMonitorStream
+{
+  public:
+    void reset();
+};
+
 class hkpWorld
 {
   public:
+    void removeAll();
+    void stepDeltaTime(float delta_time);
     void removeEntity(hkpEntity *entity);
     void removePhysicsSystem(const hkpPhysicsSystem *system);
     void addPhysicsSystem(const hkpPhysicsSystem *system);
@@ -125,13 +133,14 @@ class rglPhysicsManager
     std::vector<void *> m_vec38;               // 0x38
     void *f_50;                                // 0x50
     void *f_58;                                // 0x58
-    std::vector<void *> m_vec60;               // 0x60
+    std::vector<rglVec3> m_tree_vertices;      // 0x60 collision tree vertices
     std::vector<void *> m_vec78;               // 0x78
     std::vector<void *> m_vec90;               // 0x90
     std::vector<void *> m_vecA8;               // 0xa8
     std::vector<void *> m_vecC0;               // 0xc0
 
     void create_tree_collision();
+    void tree_collision_add_face(int vertex_count, float const *vertices);
     void create_tree_collision_end();
     void start_havok();
     bool check_world_frozen(int index);
@@ -143,6 +152,7 @@ class rglPhysicsManager
     void set_entity_filter_with_body_flags(void *entity, int flags);
     void set_character_position(hkpCharacterProxy *proxy, rglVec3 pos, bool b);
     void end_physics_world(bool b);
+    void simulate_physics(float const &delta_time, bool const &b);
     void ragdoll_initialize_end(int index);
     void end_havok();
 

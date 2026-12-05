@@ -12,6 +12,7 @@
 #include "language_manager.h"
 #include "rgl_window_manager.h"
 
+class rglImage_button_widget;
 class rglInventory_slot_widget;
 
 class Inventory_window : public Game_window
@@ -27,6 +28,70 @@ class Inventory_window : public Game_window
     void deactivate()
     {
         rgl_window_manager.clear_all();
+    }
+
+    // Creates (or refreshes) the character image: a shadow widget plus the image
+    // button itself, configured from the module ini, attached to the inventory
+    // container, and carrying the character tableau mesh (record game_tableaus[1]).
+    // Not reconstructed: the body calls the original TU's local ini-setup helper
+    // (0xebb570, an out-of-scope local symbol the EQUIV fuzzer cannot resolve),
+    // and the residual delta is codegen-only (register allocation / cold-block
+    // layout), so it can be neither MATCHed nor EQUIV'd here. Declared only so
+    // the class interface matches the target.
+    void create_character_image(rglImage_button_widget *&image, rglWidget_base *&widget,
+                                rglString const &button_name, rglString const &shadow_name, int a, int b);
+
+    // Checks whether the item was bought/sold against the troop's inventory or
+    // equipment slot flags and, if so, posts the matching reclaim message.
+    // WBRE_EQUIV _ZN16Inventory_window23check_reclaim_violationER4Itemii: identical guards, item-kind test, troop/count selection (inv_count inlined to the same table), both slot loops and the posted message; only codegen differs: the target peels the inv loops with the increment duplicated for the && and keeps one shared epilogue block, while our GCC duplicates the early-return epilogue, rotates the loops the other way and lays the cold blocks out differently (817 vs 842 bytes).
+    void check_reclaim_violation(Item &item, int row, int slot)
+    {
+        int id = item.item_id;
+        if (id == -1)
+            return;
+        int flag = row < 2 ? m_7c0[row][slot] : m_e70[row - 2][slot];
+        if (flag & 1)
+            return;
+        if ((item_kinds[id].properties & 0xff) != 0xb)
+            return;
+        bool found = false;
+        if (row == 1)
+        {
+            int t = m_18;
+            int count;
+            if (t == cur_game->field_750 && m_8 == 0)
+                count = 9;
+            else
+                count = cur_game->troop_kinds[t].inv_count();
+            for (int i = 0; i < count; i++)
+                if (cur_game->troop_kinds[t].inv[i].item_id == id && (m_7c0[1][i] & 1))
+                    found = true;
+            if (found)
+            {
+                rglString msg("ui_reclaim_your_sold_goods");
+                rgl_window_manager.post_message_line(language_manager.get_text(msg), -1, false);
+            }
+        }
+        else
+        {
+            int t = cur_game->player_troop;
+            int count;
+            if (t == cur_game->field_750 && m_8 == 0)
+                count = 9;
+            else
+                count = cur_game->troop_kinds[t].inv_count();
+            for (int i = 0; i < count; i++)
+                if (cur_game->troop_kinds[t].inv[i].item_id == id && (m_7c0[0][i] & 1))
+                    found = true;
+            for (int i = 0; i < 10; i++)
+                if (cur_game->troop_kinds[t].f_1008[i].item_id == id && (m_e70[0][i] & 1))
+                    found = true;
+            if (found)
+            {
+                rglString msg("ui_return_your_bought_goods");
+                rgl_window_manager.post_message_line(language_manager.get_text(msg), -1, false);
+            }
+        }
     }
 
     static void get_item_type_string(char *buf, int item_id)

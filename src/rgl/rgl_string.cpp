@@ -802,3 +802,45 @@ void rglString::next_token(char *out, int &count)
         n = 0x1fff;
     out[n] = 0;
 }
+
+// WBRE_EQUIV _ZNK9rglString9subdivideERKcRi: compiler codegen only - equivalent split/append logic, target uses length-1 pointer bound and different register allocation
+rglString *rglString::subdivide(const char &c, int &count) const
+{
+    int n = 0;
+    if (length > 0)
+    {
+        const char *end = data + length - 1;
+        for (const char *p = data; p <= end; p++)
+        {
+            if (*p == c)
+                n++;
+        }
+    }
+    count = n + 1;
+    rglString *result = new rglString[count];
+    int start = 0;
+    int out = 0;
+    int i = 0;
+    while (i < length)
+    {
+        if (data[i] == c)
+        {
+            rglString piece;
+            for (int j = start; j < i; j++)
+                piece.append(data[j]);
+            result[out] = piece;
+            out++;
+            start = i + 1;
+            i++;
+            if (start >= length)
+                break;
+        }
+        else
+            i++;
+    }
+    rglString piece;
+    for (int j = start; j < length; j++)
+        piece.append(data[j]);
+    result[out] = piece;
+    return result;
+}

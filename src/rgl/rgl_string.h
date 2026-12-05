@@ -67,6 +67,8 @@ class rglString
     rglString replace(const char &c, const rglString &other);
     void replace_new_line_codes_with_new_lines();
     void trim();
+    rglString *subdivide(const char &c, int &count) const;
+    rglString remove_capped_parts_except_img() const;
     // Path helpers: the part after the last c (or "" when there is none), the
     // part before it (or the whole string), and the part after the last of
     // any separator in sep (or the whole string).

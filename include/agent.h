@@ -846,7 +846,9 @@ class Agent
     bool has_relation_overrides;      // 0x0188
     std::vector<int> relation_agents; // 0x0190 agents with an overridden relation
     std::vector<int> relations;       // 0x01a8 their relation (-1 enemy, 0 neutral, 1 friend)
-    char pad_1c0[0x1d0 - 0x1c0];      // 0x01c0
+    int item_use_timer_type;          // 0x01c0 rgl_cur_msec index for the scene-prop use
+    char pad_1c4[0x1c8 - 0x1c4];      // 0x01c4
+    unsigned long item_use_msec;      // 0x01c8 when the current scene-prop use ends
     int attack_dir;                   // 0x01d0 direction of the attack being started
     char pad_1d4[0x1dc - 0x1d4];      // 0x01d4
     int field_1dc;                    // 0x01dc nonzero: an attack release can't be cancelled into a parry
@@ -1034,7 +1036,7 @@ class Agent
     char pad_91d1[0x91f4 - 0x91d1];     // 0x91d1
     float speed_multiplier;             // 0x91f4
     float field_91f8;                   // 0x91f8
-    char pad_91fc[0x9200 - 0x91fc];     // 0x91fc
+    float field_91fc;                   // 0x91fc movement modifier sent to clients
     rglVec3 vel;                        // 0x9200
     rglVec3 pos_vel;                    // 0x9210
     rglVec3 field_9220;                 // 0x9220 copied to formation_target of agents following this one

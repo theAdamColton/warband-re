@@ -76,7 +76,11 @@ class Network_player
     std::vector<Packet_contents_rec *> unacked_packets; // 0x0f458
     char pad_f470[0xf4e8 - 0xf470];                     // 0x0f470
     rglVec3 position;                                   // 0x0f4e8
-    char pad_f4f8[0xf56c - 0xf4f8];                     // 0x0f4f8
+    char pad_f4f8[0xf510 - 0xf4f8];                     // 0x0f4f8
+    short field_f510;                                   // 0x0f510
+    char pad_f512[0xf516 - 0xf512];                     // 0x0f512
+    unsigned short field_f516;                          // 0x0f516
+    char pad_f518[0xf56c - 0xf518];                     // 0x0f518
     int resent_packet_count;                            // 0x0f56c
     char pad_f570[0x103c8 - 0xf570];                    // 0x0f570
 };
@@ -88,6 +92,8 @@ class Network_manager
     void get_notify_change_troop_event(MPL_event &e, int const &a, int const &b);
     void get_notify_change_team_event(MPL_event &e, int const &a, int const &b);
     void get_player_quit_event(MPL_event &e, int const &param);
+    void get_item_use_approve_event(MPL_event &e, int const &param);
+    void ensure_server_table_size(int const &a, int const &b);
 
     int f0;
     int f4;
@@ -137,8 +143,15 @@ struct Multiplayer_data
     int local_player_no;         // 0x0f0
     char pad_f4[0x158 - 0xf4];   // 0x0f4
     Network_player players[250]; // 0x158
-    char pad_tail[0xfdb300 - 0xfdb2a8];
+    char pad_tail[0xfdb2d8 - 0xfdb2a8];
+    int item_use_field; // 0xfdb2d8
+    char pad_fdb2dc[0xfdb2f0 - 0xfdb2dc];
+    int item_use_timer_type; // 0xfdb2f0
+    char pad_fdb2f4[4];
+    unsigned long item_use_msec;                     // 0xfdb2f8
     std::vector<Server_data_cell> server_tables_[2]; // 0xfdb300
+    char pad_fdb330[0xfdb5c0 - 0xfdb330];
+    int game_state_counter; // 0xfdb5c0
 };
 extern Multiplayer_data multiplayer_data;
 extern Network_player network_players[251];
@@ -174,6 +187,8 @@ class Server_network
     void process_drop_item_event(const int &param);
     void disconnect_player_immediate(const int &player_no);
     void reset_table_data_to_default(const int &a, const int &b);
+    void process_start_stop_using_item_event(const int &agent_no, const int &instance_no, const int &stop);
+    void update_server_game_state(const rglStable_vector<Agent> &agents, const Network_player *player);
     void update_server_confirmed_sent_data(Network_player &player, const unsigned int *ids, const int &count);
 
   private:
@@ -309,6 +324,121 @@ void Server_network::process_drop_item_event(const int &param)
     }
 }
 
+// Starting a scene-prop use from the local player also schedules its network
+// approval delay on the global timer.
+void server_begin_player_item_use(int const &instance_no)
+{
+    Agent *agent = &cur_mission->agents[cur_mission->player_agent_no];
+    unsigned long long mask = 0xff0000000ULL;
+    agent->set_currently_being_used_item_id(instance_no);
+    float speed = *(float *)((char *)agent + 0x91fc);
+    Mob_kind *kinds = mob_kinds;
+    int kind_no =
+        *(int *)((char *)&cur_mission->mission_objects[agent->get_currently_being_used_item_id()] + 0x1b8);
+    float use_time =
+        (float)((*(unsigned long long *)((char *)&kinds[kind_no] + 0x98) & mask) >> 0x1c) / speed;
+    if (use_time > 0.0f)
+    {
+        speed = *(float *)((char *)agent + 0x91fc);
+        Mob_kind *used_kinds = mob_kinds;
+        int used = agent->get_currently_being_used_item_id();
+        int used_kind = *(int *)((char *)&cur_mission->mission_objects[used] + 0x1b8);
+        unsigned long long use_value =
+            (*(unsigned long long *)((char *)&used_kinds[used_kind] + 0x98) & mask) >> 0x1c;
+        unsigned long now = rgl_cur_msec[multiplayer_data.item_use_timer_type];
+        multiplayer_data.item_use_field = 0;
+        now -= (long)(int)(-((float)use_value / speed) * 100000.0f);
+        multiplayer_data.item_use_msec = now;
+    }
+    *(char *)((char *)cur_game + 0x768) = 0;
+}
+
+// WBRE_EQUIV _ZN14Server_network35process_start_stop_using_item_eventERKiS1_S1_: identical validation,
+// trigger search, agent/item checks, timer math and approval event; GCC lays the two agent scans and
+// the helper call out with a different register allocation and frame size (933 vs 1084 bytes).
+void Server_network::process_start_stop_using_item_event(const int &agent_no, const int &instance_no,
+                                                         const int &stop)
+{
+    if (instance_no < 0 || instance_no >= cur_mission->mission_objects.num_allocated)
+        return;
+    Mission_object &object = cur_mission->mission_objects[instance_no];
+    if (!*(int *)((char *)&object + 0x08))
+        return;
+    if (agent_no < 0 || agent_no >= cur_mission->agents.num_allocated)
+        return;
+    Agent &agent = cur_mission->agents[agent_no];
+    if (!*(int *)((char *)&agent + 0x08))
+        return;
+
+    Mob_kind &kind = mob_kinds[*(int *)((char *)&object + 0x1b8)];
+    bool found = false;
+    for (int i = 0; i < kind.triggers.num_triggers; i++)
+    {
+        Simple_trigger &trigger = kind.triggers.triggers[i];
+        float interval = trigger.interval;
+        float floor_value = floorf(interval);
+        int event_no = (int)floor_value;
+        if (interval - floor_value > 0.5f)
+            event_no++;
+        if (event_no == -0x2c)
+        {
+            found = true;
+            break;
+        }
+    }
+    if (!found)
+        return;
+
+    if (*(int *)((char *)&agent + 0x34) != 1 || *(int *)((char *)&agent + 0x2c) != 0)
+        return;
+
+    if (stop)
+    {
+        int none = -1;
+        *(unsigned long *)((char *)&agent + 0x1c8) = rgl_cur_msec[*(int *)((char *)&agent + 0x1c0)];
+        agent.set_currently_being_used_item_id(none);
+        return;
+    }
+
+    float elapsed = (float)(long)(rgl_cur_msec[*(int *)((char *)&object + 0x1a0)] -
+                                  *(unsigned long *)((char *)&object + 0x1a8)) /
+                    100000.0f;
+    if (elapsed < 0.0f)
+        return;
+    if (!agent.can_use_item(instance_no))
+        return;
+
+    for (int i = 0; i < cur_mission->agents.num; i++)
+    {
+        Agent &other = cur_mission->agents[i];
+        if (*(int *)((char *)&other + 0x08) && other.get_currently_being_used_item_id() == instance_no)
+            return;
+    }
+
+    int kind_no = *(int *)((char *)&cur_mission->mission_objects[instance_no] + 0x1b8);
+    unsigned long long use_value =
+        (*(unsigned long long *)((char *)&mob_kinds[kind_no] + 0x98) & 0xff0000000ULL) >> 0x1c;
+    float use_time = (float)use_value / *(float *)((char *)&agent + 0x91fc);
+    *(unsigned long *)((char *)&agent + 0x1c8) =
+        rgl_cur_msec[*(int *)((char *)&agent + 0x1c0)] - (long)(int)(-use_time * 100000.0f);
+    agent.set_currently_being_used_item_id(instance_no);
+
+    if (cur_mission->player_agent_no == agent_no)
+    {
+        if (*(char *)((char *)cur_game + 0x768) == 0)
+            return;
+        server_begin_player_item_use(instance_no);
+        return;
+    }
+
+    if (basic_game.mode == 0)
+        return;
+    MPL_event event;
+    network_manager.get_item_use_approve_event(event, instance_no);
+    Agent &a = cur_mission->agents[agent_no];
+    multiplayer_data.players[*(int *)((char *)&a + 0x3c)].add_event_to_send(event);
+}
+
 static inline float disconnect_trigger_elapsed(int timer_type, unsigned long msec)
 {
     return (float)(long long)(rgl_cur_msec[timer_type] - msec) / 100000.0f;
@@ -384,6 +514,83 @@ void Server_network::disconnect_player_immediate(const int &player_no)
     {
         p.reset();
         *(unsigned long *)((char *)&p + 0x10) = rgl_cur_msec[*(int *)((char *)&p + 8)] + 5000000;
+    }
+}
+
+static inline void set_server_value(Server_data_cell &cell, int value, int stamp)
+{
+    if (cell.f00 != value)
+    {
+        cell.f00 = value;
+        cell.f2c = stamp;
+    }
+}
+
+static inline void set_server_value_f08(Server_data_cell &cell, int value, int stamp)
+{
+    if (cell.f08 != value)
+    {
+        cell.f08 = value;
+        cell.f2c = stamp;
+    }
+}
+
+// WBRE_EQUIV _ZN14Server_network24update_server_game_stateERK16rglStable_vectorI5AgentEPK14Network_player: identical table writes, width-gated alt stance and 250-player two-slot update; register allocation and loop tails differ (1035 vs 1099 bytes)
+void Server_network::update_server_game_state(const rglStable_vector<Agent> &agents,
+                                              const Network_player *player)
+{
+    multiplayer_data.game_state_counter++;
+    int start = 0;
+    int count = agents.num * basic_game.server_table_widths[0];
+    network_manager.ensure_server_table_size(start, count);
+
+    int row_offset = 0;
+    for (int i = 0; i < agents.num; i++)
+    {
+        if (agents.is_valid(i))
+        {
+            const Agent &agent = agents[i];
+            int stamp = multiplayer_data.game_state_counter;
+            Server_data_cell *row = &multiplayer_data.server_tables_[0][row_offset + 3];
+            set_server_value(row[0], *(int *)((char *)&agent + 0x308), stamp);
+            set_server_value(row[5], agent.get_wielded_item(0), stamp);
+            set_server_value(row[6], agent.get_wielded_item(1), stamp);
+            set_server_value(row[7], *(int *)((char *)&agent + 0x9260), stamp);
+            set_server_value(row[8], *(int *)((char *)&agent + 0x9264), stamp);
+            set_server_value(row[9], *(int *)((char *)&agent + 0x925c), stamp);
+            set_server_value(row[10], *(int *)((char *)&agent + 0x92ac), stamp);
+            set_server_value(row[11], *(int *)((char *)&agent + 0x9a8), stamp);
+            set_server_value(row[12], *(int *)((char *)&agent + 0x9b0), stamp);
+            set_server_value(row[13], *(int *)((char *)&agent + 0x9b8), stamp);
+            set_server_value(row[14], *(int *)((char *)&agent + 0x9c0), stamp);
+            set_server_value(row[15], *(int *)((char *)&agent + 0x9a4), stamp);
+            set_server_value(row[16], *(int *)((char *)&agent + 0x9ac), stamp);
+            set_server_value(row[17], *(int *)((char *)&agent + 0x9b4), stamp);
+            set_server_value(row[18], *(int *)((char *)&agent + 0x9bc), stamp);
+            set_server_value(row[19], *(int *)((char *)&agent + 0xa14), stamp);
+            set_server_value(row[20], *(int *)((char *)&agent + 0xa18), stamp);
+            set_server_value(row[21], *(int *)((char *)&agent + 0xa1c), stamp);
+            set_server_value(row[22], *(int *)((char *)&agent + 0xa20), stamp);
+            set_server_value(row[23], *(int *)((char *)&agent + 0x368), stamp);
+            set_server_value(row[24], *(int *)((char *)&agent + 0x984), stamp);
+            if (basic_game.server_table_widths[0] > 0x1c)
+                set_server_value(row[25], *(unsigned char *)((char *)&agent + 0x138), stamp);
+        }
+        row_offset += basic_game.server_table_widths[0];
+    }
+
+    int one = 1;
+    int table_size = 500;
+    network_manager.ensure_server_table_size(one, table_size);
+
+    Server_data_cell *cells = &multiplayer_data.server_tables_[1][0];
+    for (int i = 0; i < 250; i++)
+    {
+        const Network_player &p = player[i];
+        int stamp = multiplayer_data.game_state_counter;
+        set_server_value(cells[0], p.field_f510, stamp);
+        set_server_value_f08(cells[1], p.field_f516, stamp);
+        cells += 2;
     }
 }
 
@@ -649,7 +856,7 @@ void Server_network::item_use_approved(const int &param)
 {
     if (*(char *)((char *)cur_game + 0x768) == 0)
         return;
-    item_use_action(param);
+    server_begin_player_item_use(param);
 }
 
 // Living players see team messages from living teammates only; dead players

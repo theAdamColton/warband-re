@@ -1311,9 +1311,16 @@ class rglIO_Input_text_file_stream : public rglIO_text_stream
 
 // Text file output stream. operator>> operations are no-ops
 // (cannot read from an output stream).
-class rglOutput_text_file_stream : public rglIO_text_stream
+class rglOutput_text_file_stream : public rglIO_Output_text_file_stream
 {
   public:
+    // WBRE_EQUIV _ZN26rglOutput_text_file_streamD1Ev: the target's D1 is byte-identical to the base
+    // rglIO_Output_text_file_stream D1 (the derived class adds nothing); our codegen of that body is
+    // the same one already recorded for the base (5 pushes + duplicated fclose/flag tails vs the
+    // target's merged single call). Branches, calls and field effects are identical.
+    // WBRE_EQUIV _ZN26rglOutput_text_file_streamD2Ev: same function as D1 (alias in the target).
+    ~rglOutput_text_file_stream() {}
+
     rglOutput_text_file_stream &operator>>(rglStream_manip const &)
     {
         return *this;

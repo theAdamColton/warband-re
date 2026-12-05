@@ -24,6 +24,7 @@ class Language_Manager
     // which most users never include: the original always calls them.
     const rglString &get_text(const rglString &id);
     const rglString *get_data_text(const rglString &id);
+    void load_csv_file(const rglString &path);
 
     std::vector<rglString> ids[NUM_BUCKETS];    // 0x00000
     std::vector<rglString> texts[NUM_BUCKETS];  // 0x14ec8

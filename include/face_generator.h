@@ -9,6 +9,8 @@
 
 #include "face_instance.h"
 
+extern unsigned long long _rgl_two_to_the_power_table[64];
+
 class Face_generator
 {
   public:
@@ -42,6 +44,48 @@ class Face_generator
             value = b[v % count];
         }
         fi->build_meta_mesh(m1, m2, m3, weights, field_4, field_0, material, value, scale_x, scale_y, p2);
+    }
+
+    // WBRE_EQUIV _ZN14Face_generator15set_numeric_keyEPKy: identical unpack/clamp/weights logic (same header bitfields,
+    // same clamps, same key[1]/key[2] 3-bit chunks); only the loop transformation differs: the target rotates the loop
+    // and recomputes word/(i-21)*3 at the back edge, ours strength-reduces the shift into a +3 induction variable with
+    // a top-of-loop branch (register allocation / scheduling choices only).
+    void set_numeric_key(const unsigned long long *key)
+    {
+        unsigned long long k = *key;
+        unsigned long long mask = _rgl_two_to_the_power_table[6] - 1;
+        Face_instance &fi = skins[skins_index];
+        int beard = (int)((k >> 6) & mask) - 1;
+        int hair = (int)(k & mask) - 1;
+        int mat = (int)((k >> 12) & mask);
+        int tex = (int)((k >> 18) & mask);
+        material = mat;
+        variant = tex;
+        field_4 = hair;
+        field_0 = beard;
+        if (hair >= fi.n_hair)
+            field_4 = -1;
+        if (beard >= fi.n_beard)
+            field_0 = -1;
+        if (mat >= fi.n_face_tex)
+            material = 0;
+        if (tex >= fi.n_hair_tex)
+            variant = 0;
+        scale_y = (float)(int)((k >> 24) & mask) / 63.0f;
+        scale_x = (float)(int)((k >> 30) & mask) / 63.0f;
+        int n = fi.num_faces;
+        unsigned long long wmask = _rgl_two_to_the_power_table[3] - 1;
+        for (int i = 0; i < n; ++i)
+        {
+            int w = 1;
+            int sh = i * 3;
+            if (sh >= 63)
+            {
+                w = 2;
+                sh -= 63;
+            }
+            weights[i] = (float)(int)((key[w] >> sh) & wmask) / 7.0f;
+        }
     }
 
     int field_0;          // 0x00

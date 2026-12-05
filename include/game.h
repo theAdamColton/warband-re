@@ -138,46 +138,81 @@ struct Troop_kind
 // The stream header a Site writes into the head of each of its two scene
 // buffers: the header slot of a scene byte stream (rglIO_Stream's own).
 static const unsigned long k_site_stream_header = 0x141bc48UL;
+// The header of the binary scene streams a Site holds (rglIO_binary_stream's).
+static const unsigned long k_site_binary_stream_header = 0x142e970UL;
 
 typedef rglString rglString_alias __attribute__((__may_alias__));
 
-// One element of Site::scene_entries; 0x2b8 bytes, released through its
-// virtual destructor (a scene object) when the site is torn down.
-class Site_entry
+// CRC helper; defined out of line in src/game/crc32.cpp.
+class CCrc32Static
 {
   public:
-    void *vptr; // 0x00
+    static int StringCrc32(const char *str, unsigned int &crc);
+};
+
+// One element of Site::scene_entries; 0x2b8 bytes, released through its
+// virtual destructor (a scene object) when the site is torn down. The
+// destructor stays declared only: the release goes through the element's own
+// vtable, and an inline body would make GCC null-check the vtable slot.
+class Site_entry_base
+{
+  public:
+    virtual ~Site_entry_base();
+};
+
+class Site_entry : public Site_entry_base
+{
+  public:
     char pad_8[0x2b8 - 0x8];
+};
+
+// One of the Site's two scene byte streams: a header slot (rewritten with the
+// stream's own vtable when its buffers are set) over the shared rglIO_Stream
+// buffer/position base.
+struct Site_stream
+{
+    void *header;         // 0x00 stream vtable slot
+    rglString m_a;        // 0x08 file name
+    int f_a0;             // 0xa0
+    bool m_auto_flush;    // 0xa4
+    int m_flushed_length; // 0xa8 bytes of m_b already written out
+    bool f_ac;            // 0xac
+    rglString m_b;        // 0xb0 byte buffer
 };
 
 // A scene (site); 0x8328 bytes. The tail holds the scene streams (byte streams
 // whose header slot is rewritten when their buffers are set) and the scene map.
 struct Site : public rglSimple_game_object
 {
-    char pad_0[0x28 - sizeof(rglSimple_game_object)]; // base vptr ends at 0x08
-    rglString f_28;                                   // 0x28 name of the scene entry
-    rglString f_c0;                                   // 0xc0
-    unsigned int flags;                               // 0x158 bit 0: indoors
+    char pad_8[0x18 - 0x8];            // base vptr ends at 0x08
+    unsigned long long scene_checksum; // 0x18 cached scene checksum (0: not computed)
+    char pad_20[0x28 - 0x20];
+    rglString f_28;     // 0x28 name of the scene entry
+    rglString f_c0;     // 0xc0
+    unsigned int flags; // 0x158 bit 0: indoors
     char pad_15c[0x160 - 0x15c];
-    rglString f_160; // 0x160
-    rglString f_1f8; // 0x1f8
-    float f_290;     // 0x290
-    float f_294;     // 0x294
-    float f_298;     // 0x298
-    float f_29c;     // 0x29c
-    float f_2a0;     // 0x2a0
-    rglString f_2a8; // 0x2a8
-    char pad_340[0x344 - 0x340];
-    int f_344[16]; // 0x344
-    int f_384;     // 0x384 number of entries in f_344
-    int f_388[16]; // 0x388
-    int f_3c8;     // 0x3c8 number of entries in f_388
+    rglString f_160;           // 0x160
+    rglString f_1f8;           // 0x1f8
+    float f_290;               // 0x290
+    float f_294;               // 0x294
+    float f_298;               // 0x298
+    float f_29c;               // 0x29c
+    float f_2a0;               // 0x2a0
+    rglString f_2a8;           // 0x2a8
+    bool scene_objects_loaded; // 0x340 scene objects are loaded
+    int f_344[16];             // 0x344
+    int f_384;                 // 0x384 number of entries in f_344
+    int f_388[16];             // 0x388
+    int f_3c8;                 // 0x3c8 number of entries in f_388
     char pad_3cc[0x3d0 - 0x3cc];
-    Site_entry **scene_entries;     // 0x3d0 begin/end/capacity of the entry vector
-    Site_entry **scene_entries_end; // 0x3d8
-    Site_entry **scene_entries_cap; // 0x3e0
-    char pad_3e8[0x8290 - 0x3e8];   // 0x3e8 the scene map and scene streams
-    rglString f_8290;               // 0x8290
+    Site_entry *scene_entries;     // 0x3d0 begin/end/capacity of the entry vector
+    Site_entry *scene_entries_end; // 0x3d8
+    Site_entry *scene_entries_cap; // 0x3e0
+    char pad_3e8[0x7fe8 - 0x3e8];  // 0x3e8 the scene map
+    Site_stream scene_stream2;     // 0x7fe8 scene byte stream (header/m_a/m_b)
+    Site_stream scene_stream1;     // 0x8130 scene byte stream (header/m_a/m_b)
+    char pad_8278[0x8290 - 0x8278];
+    rglString f_8290; // 0x8290
 
     // Serialises the site into the text form the scene files use.
     rglString get_file_string()
@@ -203,6 +238,24 @@ struct Site : public rglSimple_game_object
         result.append(f_8290);
         return result;
     }
+
+    // The CRC32 of the site's text form, cached in scene_checksum (0: not yet
+    // computed).
+    // WBRE_EQUIV _ZN4Site18get_scene_checksumEv: GCC 5.4 codegen only: target
+    //   frames 16B larger (result rglString at rsp+0x40 vs ours +0x30, buf at
+    //   +0x100 vs +0xf0), keeps the cache load in rax for the early return vs
+    //   our rbx, and swaps rbp/ebx roles; same calls, order and semantics
+    unsigned long long get_scene_checksum()
+    {
+        if (scene_checksum)
+            return scene_checksum;
+        rglString s = get_file_string();
+        CCrc32Static::StringCrc32(s.char_p(), *reinterpret_cast<unsigned int *>(&scene_checksum));
+        return scene_checksum;
+    }
+
+    // Releases the loaded scene objects and resets the two scene streams.
+    void unload_scene_objects();
 
     // WBRE_WIP _ZN4SiteD1Ev: base-subobject destructor, same body as ~Site
     // WBRE_WIP _ZN4SiteD2Ev: complete-object destructor, same body as ~Site

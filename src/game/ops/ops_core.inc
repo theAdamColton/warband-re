@@ -26,6 +26,10 @@ case 418: // multiplayer mode is client?
     res = (basic_game.mode == 2);
     break;
 
+case 419: // multiplayer mode is active?
+    res = (basic_game.mode != 0);
+    break;
+
 case 53: // rgl_config.m_0xd0
     res = (rgl_config.m_0xd0 != 0);
     break;
@@ -66,14 +70,37 @@ case 400: // set_param constant 250
     set_param(local_variables, 0xfa);
     break;
 
+case 260: // rgl_config.m_at_0x54
+    set_param(local_variables, (long long)rgl_config.m_at_0x54);
+    break;
+
 case 261: // rgl_config.m_at_0x54
     if ((unsigned long long)vals[0] <= 2)
         rgl_config.m_at_0x54 = (int)vals[0];
     break;
 
+case 262: // rgl_config.m_at_0x58
+    set_param(local_variables, (long long)rgl_config.m_at_0x58);
+    break;
+
 case 263: // rgl_config.m_at_0x58
     if ((unsigned long long)vals[0] <= 2)
         rgl_config.m_at_0x58 = (int)vals[0];
+    break;
+
+case 265: // rgl_config.m_at_0x48
+    if ((unsigned long long)vals[0] <= 2)
+        rgl_config.m_at_0x48 = (int)vals[0];
+    break;
+
+case 267: // rgl_config.m_at_0x4c
+    if ((unsigned long long)vals[0] <= 2)
+        rgl_config.m_at_0x4c = (int)vals[0];
+    break;
+
+case 269: // rgl_config.m_at_0x50
+    if ((unsigned long long)vals[0] <= 4)
+        rgl_config.m_at_0x50 = (int)vals[0];
     break;
 
 case 371: // set achievement stat

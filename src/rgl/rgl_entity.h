@@ -217,6 +217,7 @@ class rglMesh : public rglResource
     void compute_bounding_box(rglVec3 &min, rglVec3 &max, bool flag) const;
     void recompute_bounding_box();
     void rescale_mesh_2d_repeat_x(const rglVec2 &a, const rglVec2 &b, const float &scale, const int &flag);
+    void rescale_mesh_2d_repeat_y(const rglVec2 &a, const rglVec2 &b, const float &scale, const int &flag);
     // Both defined inline in their own headers (rgl_mesh_ctor.h,
     // rgl_mesh_copy.h): the original calls the constructor everywhere,
     // create_copy included, so the copy's header never sees its body.

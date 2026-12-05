@@ -1,10 +1,12 @@
 // rglWidget_base: UI widget base class.
+#include <algorithm>
 
 #ifndef WBRE_RGL_WIDGET_H
 #define WBRE_RGL_WIDGET_H
 
 #include "rgl_entity.h"
 #include "rgl_font.h"
+#include "rgl_resource_manager.h"
 #include "rgl_string.h"
 #include "rgl_timer.h"
 #include "rgl_vec.h"
@@ -270,7 +272,8 @@ class rglWidget_base
                                                          const rglString &begin, const rglString &mid,
                                                          const rglString &end, const rglVec2 &a,
                                                          const rglVec2 &b);
-    virtual void _vpad37() {}
+    virtual void set_mesh_as_frame(const rglWidget_mesh_kind &kind, const rglString &begin,
+                                   const rglString &mid, const rglVec2 &a, const rglVec2 &b, const float &c);
     virtual bool handle_event(rglWindow_event e);
     virtual void handle_tasks();
     virtual void focus_released();
@@ -444,6 +447,46 @@ class rglWidget_base
   public:
     float f_310; // 0x310
 };
+
+// WBRE_EQUIV _ZN14rglWidget_base17set_mesh_as_frameERK19rglWidget_mesh_kindRK9rglStringS5_RK7rglVec2S8_RKf: same four copies, the four repeat_x/repeat_y edge rescales, the three add_mesh_aux calls and the deletion order; only vector-argument evaluation order and stack frame allocation differ (1071 vs 1103 bytes)
+inline void rglWidget_base::set_mesh_as_frame(const rglWidget_mesh_kind &kind, const rglString &begin,
+                                              const rglString &mid, const rglVec2 &a, const rglVec2 &b,
+                                              const float &c)
+{
+    rglMesh *left_mesh = rgl_rm.get_mesh(mid)->create_copy();
+    rglMesh *right_mesh = rgl_rm.get_mesh(mid)->create_copy();
+    rglMesh *bottom_mesh = rgl_rm.get_mesh(begin)->create_copy();
+    rglMesh *top_mesh = rgl_rm.get_mesh(begin)->create_copy();
+    left_mesh->recompute_bounding_box();
+    right_mesh->recompute_bounding_box();
+    bottom_mesh->recompute_bounding_box();
+    top_mesh->recompute_bounding_box();
+
+    top_mesh->rescale_mesh_2d_repeat_x(rglVec2{a.x + c, a.y}, rglVec2{b.x - c, a.y + c}, c, 0);
+    bottom_mesh->rescale_mesh_2d_repeat_x(rglVec2{a.x + c, b.y - c}, rglVec2{b.x - c, b.y}, c, 1);
+    left_mesh->rescale_mesh_2d_repeat_y(rglVec2{a.x, a.y + c}, rglVec2{a.x + c, b.y - c}, c, 0);
+    right_mesh->rescale_mesh_2d_repeat_y(rglVec2{b.x - c, a.y + c}, rglVec2{b.x, b.y - c}, c, 1);
+
+    {
+        rglMatrix_frame frame;
+        frame.identity();
+        top_mesh->add_mesh_aux(bottom_mesh, frame, -1, 0xffffffff, false);
+    }
+    {
+        rglMatrix_frame frame;
+        frame.identity();
+        top_mesh->add_mesh_aux(left_mesh, frame, -1, 0xffffffff, false);
+    }
+    {
+        rglMatrix_frame frame;
+        frame.identity();
+        top_mesh->add_mesh_aux(right_mesh, frame, -1, 0xffffffff, false);
+    }
+    set_raw_mesh(kind, top_mesh);
+    delete left_mesh;
+    delete right_mesh;
+    delete bottom_mesh;
+}
 
 // WBRE_EQUIV _ZN14rglWidget_base13set_text_sizeERK7rglVec2: register allocation and spill ordering of the update_text result differ; same calls and values
 inline void rglWidget_base::set_text_size(const rglVec2 &s)

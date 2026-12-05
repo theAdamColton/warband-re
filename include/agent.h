@@ -237,6 +237,7 @@ struct rglSkeleton
     char pad_94[0xa4 - 0x94];
     int field_a4; // 0xa4 zero: frames come from setup_frames_dynamic
 
+    rglQuat get_global_quat(int const &anim_channel, int const &bone);
     void setup_frames();
     void setup_frames_dynamic();
     void reloc_meta_mesh_to_bone(int const &bone, rglMeta_mesh *mesh, rglMatrix_frame const &frame);

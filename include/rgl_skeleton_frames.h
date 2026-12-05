@@ -307,9 +307,10 @@ struct rglSkeleton_anim_channel
     float weight; // 0x00
     char pad_04[4];
     unsigned long long active_mask; // 0x08
-    char pad_10[0xc];
-    char field_1c; // 0x1c
-    char field_1d; // 0x1d
+    char pad_10[8];
+    float field_18; // 0x18 interpolation time
+    char field_1c;  // 0x1c
+    char field_1d;  // 0x1d
     char pad_1e[2];
     int field_20;   // 0x20
     int field_24;   // 0x24
@@ -381,6 +382,29 @@ struct rglSkeleton_anim_channel
     }
 };
 
+// One bone's keyframe channel inside an animation mesh: the frame numbers and
+// the 16-byte (w, x, y, z) quaternions.
+struct rglSkeleton_anim_keys
+{
+    rglQuat *rotations; // 0x00
+    int *frames;        // 0x08
+    int count;          // 0x10
+    char pad_14[0x24];
+};
+
+struct rglSkeleton_anim_mesh
+{
+    char pad_b0[0xb0];
+    rglSkeleton_anim_keys *bones; // 0xb0 indexed by bone
+};
+
+struct rglSkeleton_anim_range
+{
+    char pad_10[0x10];
+    int start; // 0x10
+    int end;   // 0x14
+};
+
 inline void rglSkeleton::attach_anim_channels(int const &channels)
 {
     if (anim_channels != 0)
@@ -401,4 +425,188 @@ inline void rglSkeleton::attach_anim_channels(int const &channels)
         else
             channel.ref = 0;
     }
+}
+
+// Global (skeleton-space) orientation of a bone in an animation channel,
+// interpolated between its two surrounding keyframes and composed with the
+// parent bone's orientation.
+// WBRE_WIP _ZN11rglSkeleton15get_global_quatERKiS1_: keyframe selection, quaternion blend and parent composition reconstructed from the disassembly; GCC recursively inlines one level of the self call and Unicorn fuzz diverges only on cyclic/aliased parent chains
+inline rglQuat rglSkeleton::get_global_quat(int const &anim_channel, int const &bone_index)
+{
+    int channel_index = anim_channel;
+    rglBone *bone = bones + bone_index;
+    rglSkeleton_anim_channel *channel = anim_channels + channel_index;
+    rglSkeleton_anim_mesh *mesh = (rglSkeleton_anim_mesh *)channel->field_50;
+
+    float qw;
+    float qx;
+    float qy;
+    float qz;
+
+    if (mesh == 0)
+    {
+        qw = 0.0f;
+        qx = 0.0f;
+        qy = 1.0f;
+        qz = 0.0f;
+    }
+    else
+    {
+        rglSkeleton_anim_range *range = (rglSkeleton_anim_range *)channel->field_a0;
+        rglSkeleton_anim_keys *keys = mesh->bones + bone_index;
+        int *frames = keys->frames;
+        int count = keys->count;
+        int const cached_index = *(int *)((char *)bone + 0x14c + channel_index * 8);
+
+        float time = (float)range->start + 0.0f + channel->field_18 * (float)(range->end - range->start);
+
+        float clamped = (float)frames[0];
+        if (clamped <= time)
+        {
+            float last = (float)frames[count - 1];
+            clamped = (last <= time) ? last : time;
+        }
+
+        int key = 0;
+        int next = 0;
+        int key_frame = 0;
+        int next_frame = 0;
+        float key_time = 0.0f;
+        bool search = true;
+
+        if (cached_index >= 0)
+        {
+            if (cached_index < count - 1)
+            {
+                int a = frames[cached_index];
+                if ((float)a <= clamped)
+                {
+                    int b = frames[cached_index + 1];
+                    key = cached_index;
+                    next = cached_index + 1;
+                    key_frame = a;
+                    next_frame = b;
+                    key_time = (float)a;
+                    search = false;
+                    if ((float)b <= clamped)
+                    {
+                        if (cached_index >= count - 2 || (float)frames[cached_index + 2] <= clamped)
+                            search = true;
+                        else
+                        {
+                            key = cached_index + 1;
+                            next = key + 1;
+                            key_frame = b;
+                            next_frame = frames[cached_index + 2];
+                            key_time = (float)b;
+                        }
+                    }
+                }
+                else if (cached_index >= 1 && !(clamped < (float)frames[cached_index - 1]))
+                {
+                    key = cached_index - 1;
+                    next = key + 1;
+                    key_frame = frames[key];
+                    next_frame = a;
+                    key_time = (float)key_frame;
+                    search = false;
+                }
+            }
+        }
+
+        if (search)
+        {
+            int lo = 0;
+            int high = count - 1;
+            int limit = count - 2;
+            while (lo < limit)
+            {
+                int mid = (high + lo) >> 1;
+                if ((float)frames[mid] <= clamped)
+                    lo = mid;
+                else
+                {
+                    limit = mid - 1;
+                    high = mid;
+                }
+            }
+            key = lo;
+            next = key + 1;
+            key_frame = frames[key];
+            next_frame = frames[key + 1];
+            key_time = (float)key_frame;
+        }
+
+        float blend = (clamped - key_time) / (float)(next_frame - key_frame);
+
+        if (cached_index != key ||
+            mesh != *(rglSkeleton_anim_mesh **)((char *)bone + 0x160 + channel_index * 8))
+        {
+            *(int *)((char *)bone + 0x14c + channel_index * 8) = key;
+
+            int const updated_bone = bone_index;
+            int const updated_channel = anim_channel;
+            bone = bones + updated_bone;
+            channel_index = updated_channel;
+            *(rglSkeleton_anim_mesh **)((char *)bone + 0x160 + channel_index * 8) = mesh;
+
+            rglQuat *rotations = (mesh->bones + updated_bone)->rotations;
+            char *dst = (char *)bone + channel_index * 0x20;
+            unsigned long long lo = ((unsigned long long *)rotations)[key * 2];
+            unsigned long long hi = ((unsigned long long *)rotations)[key * 2 + 1];
+            *(unsigned long long *)(dst + 0x178) = hi;
+            *(unsigned long long *)(dst + 0x170) = lo;
+            lo = ((unsigned long long *)rotations)[next * 2];
+            hi = ((unsigned long long *)rotations)[next * 2 + 1];
+            *(unsigned long long *)(dst + 0x1b8) = hi;
+            *(unsigned long long *)(dst + 0x1b0) = lo;
+        }
+
+        rglQuat *q0 = (rglQuat *)((char *)bone + 0x170 + channel_index * 0x20);
+        rglQuat *q1 = (rglQuat *)((char *)bone + 0x1b0 + channel_index * 0x20);
+
+        float dot = q0->y * q1->y + q0->x * q1->x + q0->z * q1->z + q0->w * q1->w;
+        float sign = dot < 0.0f ? -1.0f : 1.0f;
+
+        float base = 1.0f - blend;
+        blend *= sign;
+        qz = q0->z * base + q1->z * blend;
+        qx = q0->x * base + q1->x * blend;
+        qy = q0->y * base + q1->y * blend;
+        qw = q0->w * base + blend * q1->w;
+    }
+
+    if (bone->parent != -1)
+    {
+        rglQuat parent = get_global_quat(anim_channel, bone->parent);
+
+        float const pw = parent.w;
+        float const px = parent.x;
+        float const py = parent.y;
+        float const pz = parent.z;
+
+        float const t30 = py * qz;
+        float const t31 = pz * qx;
+        float const t26 = px * qw;
+        float const t27 = px * qz;
+        float const t28 = py * qw;
+        float const t29 = pz * qw;
+
+        float const nw = pw * qw - (qz * pz + px * qx + qy * py);
+        float const nz = (px * qy - py * qx) + pw * qz + t29;
+        float const nx = (t30 - pz * qy) + pw * qx + t26;
+        float const ny = (t31 - t27) + pw * qy + t28;
+
+        qw = nw;
+        qx = nx;
+        qy = ny;
+        qz = nz;
+    }
+
+    rglQuat result;
+    result.w = qw;
+    result.x = qx;
+    result.y = qy;
+    result.z = qz;
+    return result;
 }

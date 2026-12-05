@@ -10,6 +10,22 @@
 // rglMatrix_frame (rows 0x10 apart, 0x40 per frame in Basic_game's position
 // registers) and in Agent (4 bytes after its facing vector before the next
 // member).
+// Quaternion in the engine's memory order: the scalar w comes first.
+struct rglQuat
+{
+    union
+    {
+        struct
+        {
+            float w; // 0x00
+            float x; // 0x04
+            float y; // 0x08
+            float z; // 0x0c
+        };
+        float q[4];
+    };
+};
+
 struct rglVec3
 {
     union

@@ -126,7 +126,8 @@ class Basic_game
     rglString m_8138; // 0x8138
     bool m_81d0;      // 0x81d0
     bool m_81d1;      // 0x81d1
-    char pad_81d2[0x829c - 0x81d2];
+    char pad_81d2[2];
+    int char_buffer[50];        // 0x81d4 pending input characters (UTF-32, zero terminated)
     int server_table_widths[2]; // 0x829c cells per table row (reset_table_data_to_default)
     char pad_82a4[0x82a8 - 0x82a4];
     std::vector<rglString> vec_82a8; // 0x82a8

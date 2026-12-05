@@ -317,6 +317,10 @@ static float const setup_float_scale = 0.01f;
 static float const setup_else_offset = -3000.0f;
 static float const setup_else_scale = 0.01f;
 
+// Combat-message event serialisation constants (values from the target .rodata).
+static int const combat_int_num_bits = -1;
+static int const combat_uint_constants[4] = {0, 5, 0, 5};
+
 // Per-team serialization table: five ints per team (sent via get_team_data_event,
 // received by the client's network event handler).
 extern int team_data[][5];
@@ -346,6 +350,98 @@ class Request
                         bool https);
 };
 
+class Network_player
+{
+  public:
+    void find_packet_size_and_average_dt_to_send_packet();
+
+    int status; // 0x000
+    char pad_4[0xf544 - 0x4];
+    int field_f544; // 0xf544 packet size in bytes
+    char pad_f548[0xf55c - 0xf548];
+    int field_f55c; // 0xf55c bytes sent in the last interval
+    int field_f560; // 0xf560 bytes per second
+    int field_f564; // 0xf564
+    int field_f568; // 0xf568
+    int field_f56c; // 0xf56c
+    char pad_f570[0x103c8 - 0xf570];
+};
+
+struct Basic_game_statistics
+{
+    char pad_0[0x7e30];
+    int mode;                   // 0x7e30
+    unsigned int bit_masks[33]; // 0x7e34 (1 << n) - 1
+};
+extern Basic_game_statistics basic_game;
+
+// Inline copies of the Network_buffer bit writer and capacity growth used by the
+// combat-message element loop (the target inlines both there).
+static inline void network_buffer_append_bits_inline(unsigned int *buffer, int &pos,
+                                                     unsigned int const &value, unsigned int const &bits)
+{
+    unsigned int word = pos >> 5;
+    unsigned int shift = pos & 0x1f;
+    if (shift == 0)
+        buffer[word] = value;
+    else
+    {
+        int n = 32 - shift;
+        if (n > (int)bits)
+            n = bits;
+        buffer[word] = (~(basic_game.bit_masks[(unsigned int)n] << shift) & buffer[word]) | (value << shift);
+        if ((unsigned int)n < bits)
+        {
+            unsigned int mask = basic_game.bit_masks[bits - n];
+            unsigned int hi = value & (mask << n);
+            hi >>= n;
+            buffer[word + 1] = (buffer[word + 1] & ~mask) | hi;
+        }
+    }
+    pos += bits;
+}
+
+static inline void network_buffer_append_uint32_inline(Network_buffer &buffer, unsigned int const &value,
+                                                       int const &bits, int const &offset)
+{
+    int needed = buffer.num_bits_ + bits;
+    if (needed > buffer.f1_)
+    {
+        while (needed > buffer.f1_)
+            buffer.f1_ += buffer.f1_;
+        unsigned char *p = new unsigned char[buffer.f1_ >> 3];
+        int bytes = buffer.num_bits_ >> 3;
+        if (buffer.num_bits_ & 7)
+            bytes++;
+        memcpy(p, buffer.ptr_, bytes);
+        if (buffer.data_)
+            operator delete(buffer.data_);
+        buffer.data_ = p;
+        buffer.ptr_ = p;
+    }
+    unsigned int nbits = bits;
+    if (offset != 0)
+    {
+        unsigned int v = value - offset;
+        network_buffer_append_bits_inline((unsigned int *)buffer.ptr_, buffer.bit_state_, v, nbits);
+    }
+    else
+        network_buffer_append_bits_inline((unsigned int *)buffer.ptr_, buffer.bit_state_, value, nbits);
+    buffer.num_bits_ += bits;
+}
+
+enum TIMER_COMMAND
+{
+    TIMER_RESET,
+    TIMER_START,
+    TIMER_STOP,
+    TIMER_ADVANCE,
+    TIMER_GETABSOLUTETIME,
+    TIMER_GETAPPTIME,
+    TIMER_GETELAPSEDTIME
+};
+extern double DXUtil_Timer(TIMER_COMMAND command);
+
 class Network_manager
 {
   public:
@@ -367,6 +463,7 @@ class Network_manager
         pthread_mutex_destroy(reinterpret_cast<pthread_mutex_t *>(reinterpret_cast<char *>(this) + 0x68));
     }
     void disconnect();
+    void update_statistics();
     void stop_network_and_server_search();
     bool network_thread_active();
     int get_new_session_id() const;
@@ -383,6 +480,8 @@ class Network_manager
     void ensure_client_table_size(int const &table, int const &size);
 
     void get_clear_scene_event(MPL_event &e);
+    void get_combat_message_event(MPL_event &e, int const &param2, unsigned int const &param3,
+                                  int const *param4, unsigned int const &param5);
     void get_damage_done_event(MPL_event &e);
     void get_server_disconnect_event(MPL_event &e);
     void get_server_kick_event(MPL_event &e);
@@ -495,7 +594,8 @@ class Network_manager
     void *host_;                 // 0xd0
     char pad_d8[16];             // 0xd8
     void *thread_;               // 0xe8
-    char pad_f0[16];             // 0xf0
+    int field_f0;                // 0xf0
+    char pad_f4[0x1c];           // 0xf4
     void *ptr_110_;              // 0x110
     char pad_118[16];            // 0x118
     void *ptr_128_;              // 0x128
@@ -505,8 +605,14 @@ class Network_manager
     void *ptr_2b0_;              // 0x2b0
     char pad_2b8[0x2d0 - 0x2b8]; // 0x2b8
     void *ptr_2d0_;              // 0x2d0
-    char pad_2d8[0x2f8 - 0x2d8]; // 0x2d8
-    char pad_300[0x3a8 - 0x300]; // 0x300 to end
+    char pad_2d8[0x2f0 - 0x2d8]; // 0x2d8
+    double field_2f0;            // 0x2f0 last statistics timestamp
+    char pad_2f8[0x2fc - 0x2f8]; // 0x2f8
+    int field_2fc;               // 0x2fc
+    int field_300;               // 0x300
+    int field_304;               // 0x304
+    int field_308;               // 0x308
+    char pad_30c[0x3a8 - 0x30c]; // 0x30c to end
 };
 extern Network_manager network_manager;
 
@@ -549,6 +655,75 @@ void Network_manager::start_server_search(int const &port)
 bool Network_manager::network_thread_active()
 {
     return thread_ != 0;
+}
+
+// WBRE_EQUIV _ZN15Network_manager17update_statisticsEv: identical fields, loop bounds, arithmetic and
+// calls; register allocation, frame layout and the rotated per-player loop differ (target keeps the
+// player pointer in rbx/r13 and the total in r14; ours reorders the status check and the update blocks).
+void Network_manager::update_statistics()
+{
+    double now = DXUtil_Timer(TIMER_GETAPPTIME);
+    if (now - field_2f0 > 1.0)
+    {
+        if (basic_game.mode != 1)
+        {
+            int total = 0;
+            Network_player *end = (Network_player *)0x40f30c8;
+            for (Network_player *p = (Network_player *)0x3128340; p != end; ++p)
+            {
+                if (p->status == 2)
+                {
+                    int old_f564 = p->field_f564;
+                    p->field_f564 = 0;
+                    int old_f56c = p->field_f56c;
+                    p->field_f56c = 0;
+                    int old_f568 = p->field_f568;
+                    p->field_f568 = old_f564;
+                    float ratio = (float)old_f56c / (float)old_f568;
+                    p->field_f560 = (int)((double)(float)(unsigned int)p->field_f55c / (now - field_2f0));
+                    if (ratio <= 0.3f)
+                    {
+                        if ((float)p->field_f544 * 0.8f < (float)p->field_f560)
+                            p->field_f544 += 1000;
+                    }
+                    else
+                    {
+                        int size = (int)((float)p->field_f544 * 0.9f);
+                        if (size < 3000)
+                            size = 3000;
+                        p->field_f544 = size;
+                    }
+                    p->find_packet_size_and_average_dt_to_send_packet();
+                    total += p->field_f544;
+                    p->field_f55c = 0;
+                }
+            }
+            if (total > field_f0)
+            {
+                float scale = (float)field_f0 / (float)total;
+                for (Network_player *p = (Network_player *)0x3128340; p != end; ++p)
+                {
+                    if (p->status == 2)
+                    {
+                        int size = (int)((float)p->field_f544 * scale);
+                        if (size < 3000)
+                            size = 3000;
+                        p->field_f544 = size;
+                        p->find_packet_size_and_average_dt_to_send_packet();
+                    }
+                }
+            }
+        }
+        crit_.enter(true);
+        int value_300 = field_300;
+        field_300 = 0;
+        field_308 = value_300;
+        crit_.leave(true);
+        int value_2fc = field_2fc;
+        field_2fc = 0;
+        field_2f0 = now;
+        field_304 = value_2fc;
+    }
 }
 
 void Network_manager::init_num_bits_required()
@@ -697,6 +872,23 @@ bool Network_manager::send_unreliable_packet_to_player(int const &player, Networ
 void Network_manager::get_clear_scene_event(MPL_event &e)
 {
     e.type = 0x29;
+}
+
+// WBRE_EQUIV _ZN15Network_manager24get_combat_message_eventER9MPL_eventRKiRKjPS2_S5_: identical constant
+// widths and per-element 32-bit inlined bit appends; register/frame allocation and the inlined
+// capacity-growth block's scheduling differ from the target.
+void Network_manager::get_combat_message_event(MPL_event &e, int const &param2, unsigned int const &param3,
+                                               int const *param4, unsigned int const &param5)
+{
+    e.type = 0x28;
+    Network_buffer buffer;
+    e.flag_218_ = 1;
+    buffer.append_int(param2, nb_0xfb_, combat_int_num_bits);
+    buffer.append_uint(param3, combat_uint_constants[3], combat_uint_constants[2]);
+    buffer.append_uint(param5, combat_uint_constants[1], combat_uint_constants[0]);
+    for (unsigned int i = 0; i < param5; ++i)
+        network_buffer_append_uint32_inline(buffer, (unsigned int)param4[i], 32, 0);
+    e.append_buffer(buffer);
 }
 
 void Network_manager::get_damage_done_event(MPL_event &e)

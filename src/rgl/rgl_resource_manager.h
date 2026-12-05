@@ -63,6 +63,7 @@ class rglResource_manager
     void delete_render_target_material(rglMaterial *material);
     int invalidate_resources();
     void update_full_loaded_textures();
+    int texture_deleter_step(long long const &delta_msec);
     int delete_resources();
     void load_module();
     void texture_loader_step();
@@ -192,6 +193,8 @@ class rglResource_manager
     std::vector<rglTexture *> m_full_loaded_textures;   // 0x760 (24 bytes, ends 0x778)
     std::vector<void *> m_at_0x778;                     // 0x778 (24 bytes, ends 0x790)
     std::vector<void *> m_at_0x790;                     // 0x790
+    float m_delete_accum;                               // 0x7a8 (first byte past the object; the
+                                                        // target keeps its deleter accumulator here)
 };
 
 // The global resource manager; cleanup() returns textures to it.

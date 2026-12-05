@@ -31,6 +31,47 @@ extern Module_ini_options module_ini_options;
 // Forward declaration of the global HLSL mode flag.
 extern int rgl_HLSL_mode;
 
+// Frame timers (per timer type); the deleter step uses timer 0.
+extern float rgl_dt[5];
+extern unsigned long rgl_cur_msec[5];
+
+// WBRE_EQUIV _ZN19rglResource_manager20texture_deleter_stepERKx: identical accumulate/zero, >100 && >10.0s or negative-delta gate, delete_full loop with begin/end reloads and rebuild-on-delete; only register allocation, shift folding and branch polarity differ
+int rglResource_manager::texture_deleter_step(long long const &delta_msec)
+{
+    float accum = rgl_dt[0] + rgl_rm.m_delete_accum;
+    rgl_rm.m_delete_accum = accum;
+    rglTexture **first = &*m_full_loaded_textures.begin();
+    rglTexture **last = &*m_full_loaded_textures.end();
+    int count = (int)(last - first);
+    if ((count > 100 && accum > 10.0f) || delta_msec < 0)
+    {
+        rgl_rm.m_delete_accum = 0.0f;
+        if (count != 0)
+        {
+            int deleted = 0;
+            unsigned long now = rgl_cur_msec[0];
+            size_t i = 0;
+            do
+            {
+                rglTexture *texture = first[i];
+                if (delta_msec < (long long)(now - texture->m_0x100))
+                {
+                    texture->delete_full();
+                    deleted++;
+                    first = &*m_full_loaded_textures.begin();
+                    last = &*m_full_loaded_textures.end();
+                }
+                i++;
+            } while (i < (size_t)(last - first));
+            rgl_rm.m_delete_accum = 0.0f;
+            if (deleted)
+                update_full_loaded_textures();
+            return deleted;
+        }
+    }
+    return 0;
+}
+
 // The current DirectX effect (HLSL techniques are restored against it).
 extern rglOpenGL_effect *g_pEffect;
 
@@ -42,6 +83,18 @@ void set_rgl_need_to_reset_device(bool b);
 
 // Forward declaration of the free function for image loading.
 void clear_image_loading_memory_pool();
+
+// WBRE_EQUIV _ZN19rglResource_manager27update_full_loaded_texturesEv: same clear()+filter+push_back sequence over m_rt_textures; only branch polarity, flag-test encoding (0xb9/0x10 vs 0xbb/0x10) and stack-slot placement of the pushed pointer differ
+void rglResource_manager::update_full_loaded_textures()
+{
+    m_full_loaded_textures.clear();
+    for (auto it = m_rt_textures.begin(); it != m_rt_textures.end(); ++it)
+    {
+        rglTexture *texture = *it;
+        if (texture->m_level == 0 && (texture->m_flags & 0x10000000) && texture->m_type == 2)
+            m_full_loaded_textures.push_back(texture);
+    }
+}
 
 void rglResource_manager::add_full_loaded_texture(rglTexture *texture)
 {

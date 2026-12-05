@@ -166,7 +166,30 @@ class rglTable_widget : public rglContainer_widget
     {
         value_i = v;
         for (unsigned i = 0; i < f_1770.size(); ++i)
-            f_1770[i]->set_selected(i == v);
+            ((rglTable_row *)f_1770[i])->set_selected(i == v);
+    }
+
+    // WBRE_EQUIV _ZN15rglTable_widgetD0Ev: same size (482B) and same instruction set/order; only
+    // GCC codegen differs: two cmp operand swaps and the children-clear store / rows-begin load
+    // scheduled the other way round (17 bytes differ).
+    // WBRE_EQUIV _ZN15rglTable_widgetD1Ev: same size (466B) and same instruction set; only GCC
+    // codegen differs: two cmp operand swaps and the children-clear store / rows-begin load
+    // scheduled the other way round (17 bytes differ).
+    // WBRE_EQUIV _ZN15rglTable_widgetD2Ev: same size (466B) and same instruction set; only GCC
+    // codegen differs: two cmp operand swaps and the children-clear store / rows-begin load
+    // scheduled the other way round (17 bytes differ).
+    virtual ~rglTable_widget()
+    {
+        rglContainer_widget *inner = 0;
+        if (f_3d0)
+            inner = f_3d0->f_830;
+        if (inner)
+            inner->clear_all();
+        else
+            for (std::vector<rglWidget_base *>::iterator it = f_1770.begin(); it != f_1770.end(); ++it)
+                if (*it)
+                    delete *it;
+        f_1770.clear();
     }
 
     void scroll_up_down(int const &dy)
@@ -193,8 +216,11 @@ class rglTable_widget : public rglContainer_widget
   private:
     char pad_3cc[0x3d0 - 0x3cc];
     rglScrollable_widget *f_3d0; // 0x3d0
-    char pad_3d8[0x1770 - 0x3d8];
-    std::vector<rglTable_row *> f_1770; // 0x1770
+    char pad_3d8[0x3e0 - 0x3d8];
+    rglString f_3e0[16]; // 0x3e0
+    rglString f_d60[16]; // 0xd60
+    char pad_16e0[0x1770 - 0x16e0];
+    std::vector<rglWidget_base *> f_1770; // 0x1770
 };
 
 class rglScrollbar_widget : public rglWidget_base

@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "../../include/rgl_math.h"
+#include "rgl_camera.h"
 
 class rglTexture;
 class rglMesh;
@@ -86,11 +87,12 @@ class rglRender_context
     friend class rglWindow_manager;
 
   public:
-    rglRender_context() noexcept;
+    __attribute__((noinline)) rglRender_context() noexcept;
     ~rglRender_context();
     void cleanup();
     void pre_process_for_textures(bool const &b);
     void update_sun_visibility();
+    void set_as_active_render_context();
 
     rglTexture *m_rt_0x00; // 0x00
     rglTexture *m_rt_0x08; // 0x08
@@ -99,7 +101,8 @@ class rglRender_context
 
   private:
     void *m_at_0x20;       // 0x20
-    char pad1_[0x10];      // 0x28
+    void *m_at_0x28;       // 0x28
+    void *m_at_0x30;       // 0x30
     rglTexture *m_rt_0x38; // 0x38
     rglTexture *m_rt_0x40; // 0x40
     rglTexture *m_rt_0x48; // 0x48
@@ -122,18 +125,20 @@ class rglRender_context
     rglRender_callback *m_at_0x78; // 0x78
 
   public:
-    int m_viewport_x;   // 0x80
-    int m_viewport_y;   // 0x84
-    int m_viewport_w;   // 0x88
-    int m_viewport_h;   // 0x8c
-    int m_at_0x90;      // 0x90
-    float m_at_0x94;    // 0x94
-    int m_at_0x98;      // 0x98
-    int m_at_0x9c;      // 0x9c
-    char pad5a1_[0x04]; // 0xa0
-    int m_at_0xa4;      // 0xa4
-    int m_at_0xa8;      // 0xa8
-    char pad5a2_[0x0c]; // 0xac
+    int m_viewport_x; // 0x80
+    int m_viewport_y; // 0x84
+    int m_viewport_w; // 0x88
+    int m_viewport_h; // 0x8c
+    float m_at_0x90;  // 0x90
+    float m_at_0x94;  // 0x94
+    int m_at_0x98;    // 0x98
+    int m_at_0x9c;    // 0x9c
+    int m_at_0xa0;    // 0xa0
+    int m_at_0xa4;    // 0xa4
+    int m_at_0xa8;    // 0xa8
+    float m_at_0xac;  // 0xac
+    float m_at_0xb0;  // 0xb0
+    int m_at_0xb4;    // 0xb4
 
   public:
     unsigned char m_perspective; // 0xb8
@@ -148,13 +153,20 @@ class rglRender_context
   private:
     char pad5b_[0x08];        // 0x1d8
     unsigned char m_at_0x1e0; // 0x1e0
-    char pad5c_[0x07];        // 0x1e1
+  private:
+    unsigned char m_at_0x1e1; // 0x1e1
+    unsigned char m_at_0x1e2; // 0x1e2
+    unsigned char m_at_0x1e3; // 0x1e3
+    int m_at_0x1e4;           // 0x1e4
   public:
     unsigned char m_at_0x1e8; // 0x1e8
     unsigned char m_at_0x1e9; // 0x1e9
     unsigned char m_at_0x1ea; // 0x1ea
   private:
-    char pad5c2_[0x31]; // 0x1eb
+    char pad5c2_;     // 0x1eb
+    rglVec3 m_v0x1ec; // 0x1ec
+    rglVec3 m_v0x1fc; // 0x1fc
+    rglVec3 m_v0x20c; // 0x20c
   public:
     union
     {
@@ -172,7 +184,7 @@ class rglRender_context
     char pad5d_[0x04];        // 0x224
     void **m_at_0x228;        // 0x228 (light array begin)
     void **m_at_0x230;        // 0x230 (light array end)
-    char pad6a_[0x08];        // 0x238
+    void *m_at_0x238;         // 0x238
     unsigned char m_at_0x240; // 0x240
     unsigned char m_at_0x241; // 0x241
     char pad6c_[2];           // 0x242
@@ -187,11 +199,11 @@ class rglRender_context
     void *m_at_0x250;                // 0x250
     void **m_at_0x258;               // 0x258 (scene array begin)
     void **m_at_0x260;               // 0x260 (scene array end)
-    char pad7_[0x08];                // 0x268
+    void **m_at_0x268;               // 0x268 (scene array storage end)
     rglScene *m_at_0x270;            // 0x270
     rglRender_callback **m_at_0x278; // 0x278 (callback array begin)
     rglRender_callback **m_at_0x280; // 0x280 (callback array end)
-    char pad8_[0x08];                // 0x288
+    void **m_at_0x288;               // 0x288
 
   public:
     float m_sun_visibility; // 0x290
@@ -271,4 +283,89 @@ class rglRender_context
     }
 };
 
-#endif
+// The target keeps the constructor out of line at call sites (rglScene_widget
+// calls it instead of inlining), so noinline keeps the weak body standalone.
+__attribute__((noinline)) inline rglRender_context::rglRender_context() noexcept
+{
+    m_at_0x20 = 0;
+    m_at_0x28 = 0;
+    m_at_0x30 = 0;
+    m_viewport_x = 0;
+    m_viewport_y = 0;
+    m_at_0x90 = 0.0f;
+    m_at_0x94 = 1.0f;
+    m_viewport_w = 0;
+    m_viewport_h = 0;
+    m_at_0xac = 0.0f;
+    m_at_0x98 = -1;
+    m_at_0xb0 = 1.0f;
+    m_at_0x9c = 0;
+    m_at_0xa0 = 0;
+    m_at_0xa4 = 0;
+    m_at_0xa8 = 0;
+    m_at_0xb4 = -1;
+    rglCamera &camera = *reinterpret_cast<rglCamera *>(reinterpret_cast<char *>(this) + 0xb8);
+    camera.frame.identity();
+    camera.perspective = 1;
+    camera.right = 1.0f;
+    camera.left_handed = 0;
+    camera.top = 1.0f;
+    camera.farz = 1000.0f;
+    camera.nearz = 1.0f;
+    camera.left = -1.0f;
+    camera.bottom = -1.0f;
+    camera.compute_clip_planes();
+    m_v0x1fc.x = 1.0f;
+    m_at_0x228 = 0;
+    m_at_0x230 = 0;
+    m_v0x1fc.y = 1.0f;
+    m_at_0x238 = 0;
+    m_v0x1fc.z = 1.0f;
+    m_at_0x258 = 0;
+    m_v0x1fc.w = 1.0f;
+    m_at_0x260 = 0;
+    m_v0x1ec.x = 0.0f;
+    m_at_0x268 = 0;
+    m_at_0x278 = 0;
+    m_v0x1ec.y = 0.0f;
+    m_at_0x280 = 0;
+    m_v0x1ec.z = 0.0f;
+    m_at_0x288 = 0;
+    m_v0x1ec.w = 0.0f;
+    m_at_0x244 = 1;
+    m_rt_0x40 = 0;
+    m_at_0x68 = 0;
+    m_at_0x1e1 = 0;
+    m_at_0x1e0 = 0;
+    m_at_0x1e2 = 0;
+    m_at_0x1e3 = 0;
+    m_at_0x1e4 = 0;
+    m_at_0x220 = 0;
+    m_v0x20c = m_v0x1fc;
+    m_rt_0x48 = 0;
+    m_at_0x70 = 0.0f;
+    m_at_0x270 = 0;
+    m_at_0x21c = 0;
+    m_at_0x74 = 0.0f;
+    m_at_0x1e8 = 0;
+    m_sun_visibility = 0.0f;
+    m_at_0x250 = 0;
+    m_at_0x241 = 0;
+    m_at_0x1e9 = 0;
+    m_at_0x1ea = 0;
+    m_at_0x248 = 1;
+    m_at_0x249 = 1;
+    m_rt_0x38 = 0;
+    m_at_0x240 = 0;
+    m_at_0x298 = 0;
+    m_at_0x50 = -1;
+    m_at_0x60 = 0;
+    m_flag = 0;
+    m_rt_0x00 = 0;
+    m_rt_0x08 = 0;
+    m_rt_0x10 = 0;
+    m_rt_0x18 = 0;
+    m_at_0x78 = 0;
+}
+
+#endif // WBRE_RGL_RENDER_CONTEXT_H

@@ -213,7 +213,21 @@ class rglScene
     unsigned char m_at_0x19c;                    // 0x19c
     char pad_19d[0x1a0 - 0x19d];                 // 0x19d
     unsigned long long m_at_0x1a0;               // 0x1a0
-    char pad_1a8[0x2d0 - 0x1a8];                 // 0x1a8
+
+  public:
+    unsigned char m_shadow_ortho; // 0x1a8 skip shadow projection normalisation
+    char pad_1a9[0x270 - 0x1a9];  // 0x1a9
+    rglVec3 m_shadow_s;           // 0x270 shadow projection row (u)
+    rglVec3 m_shadow_t;           // 0x280 shadow projection row (v)
+    rglVec3 m_shadow_b;           // 0x290 shadow projection row (w)
+    rglVec3 m_shadow_o;           // 0x2a0 shadow projection origin
+    float m_shadow_u0;            // 0x2b0 u range
+    float m_shadow_u1;            // 0x2b4
+    float m_shadow_v0;            // 0x2b8 v range
+    float m_shadow_v1;            // 0x2bc
+    float m_shadow_w0;            // 0x2c0 w range
+    float m_shadow_w1;            // 0x2c4
+    char pad_2c8[0x2d0 - 0x2c8];  // 0x2c8
 
   public:
     rglVec3 bb_min;               // 0x2d0

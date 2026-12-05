@@ -21,6 +21,8 @@ class rglScene;
 
 class rglShadowmap
 {
+    friend class rglRender_context;
+
   public:
     inline ~rglShadowmap()
     {
@@ -330,7 +332,7 @@ class rglShadowmap
   private:
     rglMaterial *m_material; // 0x00 shadow render-target material
     rglTexture *m_depth;     // 0x08 shadow depth/stencil surface
-    char pad_10_[4];         // 0x10
+    int m_at_0x10;           // 0x10 shadow pass enable flag
     int m_width;             // 0x14 shadow map width
     int m_height;            // 0x18 shadow map height
     char pad_1c_[4];         // 0x1c

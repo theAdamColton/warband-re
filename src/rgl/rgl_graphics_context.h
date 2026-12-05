@@ -37,10 +37,12 @@ extern bool rgl_HDR_mode_selected;
 extern bool rgl_DOF_mode_selected;
 
 class rglShadowmap;
+class rglRender_context;
 
 class rglGraphics_context
 {
     friend class rglShadowmap;
+    friend class rglRender_context;
 
   public:
     ~rglGraphics_context();
@@ -74,7 +76,9 @@ class rglGraphics_context
     void update_supported_pure_msaa_array();
 
   private:
-    char pad_0[0x08];         // 0x00
+    char pad_0[0x05];         // 0x00
+    unsigned char m_at_0x05;  // 0x05 fog/state saved flag
+    char pad_5a[0x08 - 0x06]; // 0x06
     int m_at_0x08;            // 0x08
     int m_at_0x0c;            // 0x0c
     int m_at_0x10;            // 0x10
@@ -82,7 +86,9 @@ class rglGraphics_context
     int m_alpha_test_mode;    // 0x48
     char pad_4c[0x6c - 0x4c]; // 0x4c
     bool m_at_0x6c;           // 0x6c
-    char pad_6d[0xe0 - 0x6d]; // 0x6d
+    char pad_6d[0x78 - 0x6d]; // 0x6d
+    int m_at_0x78;            // 0x78 active render pass mode (2/3)
+    char pad_7c[0xe0 - 0x7c]; // 0x7c
 
   public:
     int m_e0; // 0xe0
@@ -131,7 +137,11 @@ class rglGraphics_context
     void *m_pure_msaa;                    // 0x2a8
     char pad_d_[0x510 - 0x2b0];           // 0x2b0
     float m_alpha_ref;                    // 0x510
-    char pad_514[0xb50 - 0x514];          // 0x514
+    char pad_514[0x558 - 0x514];          // 0x514
+    void *m_at_0x558;                     // 0x558 lazily-allocated 0x40 colour buffer
+    char pad_560[0x590 - 0x560];          // 0x560
+    float m_at_0x590;                     // 0x590 saved value of m_at_0xf8
+    char pad_594[0xb50 - 0x594];          // 0x594
     float m_shadow_inv_size;              // 0xb50
     char pad_b54[0xb90 - 0xb54];          // 0xb54
     float m_shadow_size;                  // 0xb90

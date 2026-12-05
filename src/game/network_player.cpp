@@ -11,11 +11,66 @@
 
 struct Multiplayer_data
 {
-    char pad_0[0xf4];
-    int active_players;    // 0xf4
-    int connected_players; // 0xf8
+    char pad_0[0xf0];
+    int selected_player_no; // 0xf0 -1 = none
+    int active_players;     // 0xf4
+    int connected_players;  // 0xf8
 };
 extern Multiplayer_data multiplayer_data;
+
+// Raw view of the events vector's libstdc++ internals (std::vector hides them).
+struct MPL_event_vector_raw
+{
+    MPL_event *start;  // 0x00 _M_start
+    MPL_event *finish; // 0x08 _M_finish
+    MPL_event *end;    // 0x10 _M_end_of_storage
+};
+
+// _M_emplace_back_aux is protected in std::vector; reach it through inheritance.
+struct MPL_event_vector_aux : std::vector<MPL_event>
+{
+    void grow(MPL_event const &event)
+    {
+        _M_emplace_back_aux(event);
+    }
+};
+
+// WBRE_EQUIV _ZN14Network_player17add_event_to_sendERK9MPL_event: identical logic and calls; GCC 5.4
+// specializes the null-slot path into a direct store of 0x228 (target shares the reload/add/store
+// tail across both paths) and uses lea for the increment (target: add); block layout/scheduling only.
+void Network_player::add_event_to_send(MPL_event const &event)
+{
+    if (disconnecting)
+        return;
+    if (basic_game.mode == 1)
+    {
+        int player_no = multiplayer_data.selected_player_no;
+        if (player_no < 0)
+            return;
+        if (((Network_player *)0x3117f78)[player_no].team_chat_state != 1)
+            return;
+    }
+    else
+    {
+        if (status != 2)
+            return;
+        if (team_chat_state != 1)
+            return;
+    }
+    MPL_event_vector_raw *events_raw = (MPL_event_vector_raw *)&events;
+    MPL_event *slot = events_raw->finish;
+    if (slot == events_raw->end)
+    {
+        ((MPL_event_vector_aux *)&events)->grow(event);
+        return;
+    }
+    if (slot)
+    {
+        *slot = event;
+        slot = events_raw->finish;
+    }
+    events_raw->finish = slot + 1;
+}
 
 void Network_player::buy_item(int const &a, int const &b)
 {

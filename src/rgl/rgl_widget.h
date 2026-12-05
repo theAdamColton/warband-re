@@ -288,7 +288,14 @@ class rglWidget_base
     }
     virtual double set_text(const rglString &text);
     virtual void _vpad45() {}
-    virtual float get_text_width() const;
+    virtual float get_text_width() const
+    {
+        const rglFont *font = m_font;
+        float scale = text_size.x;
+        if (font)
+            return rgl_measure_text_width(scale, font, &text);
+        return rgl_measure_text_width(scale, rgl_default_font, &text);
+    }
     virtual void add_extra_text(const rglString &text, const rglVec2 &pos);
     virtual void hide()
     {

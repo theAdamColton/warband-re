@@ -114,7 +114,7 @@ static __attribute__((noinline)) void network_buffer_ensure_capacity(Network_buf
 // Appends `bits` bits taken from the low end of the `data` byte block at bit
 // position pos. Byte-aligned payloads are copied whole; otherwise the bits are
 // shifted into place one sub-byte run at a time.
-// WBRE_EQUIV _Z21append_bits_to_bufferPhRiPKvi: identical bit-copy algorithm, but GCC keeps the run count
+// WBRE_WIP _Z21append_bits_to_bufferPhRiPKvi: identical bit-copy algorithm, but GCC keeps the run count [demoted seed=0x3bf5b2373681cfb1: run #171 (m4:0x30100000=1): return (i32) differs: target=0x0 vs ours=0x3]
 // in a different register (r9 vs r13/edx copies), folds the mask load into the shift operands differently
 // and makes the memcpy length branchless (cmp/sbb) where the target branches; state updates are the same
 inline void append_bits_to_buffer(unsigned char *buffer, int &pos, void const *data, int bits)

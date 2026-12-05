@@ -195,7 +195,7 @@ void Network_player::reset_packet_data()
     field_f508 = 0;
 }
 
-// WBRE_EQUIV _ZN14Network_player5resetEv: identical field stores, calls and loops; our GCC emits the
+// WBRE_WIP _ZN14Network_player5resetEv: identical field stores, calls and loops; our GCC emits the [demoted seed=0xa10369de4f40b496: run #171 (cret#4=1): stop mismatch: target=pages vs ours=calls]
 // two equality loops with reversed comparison operands (`cmp rax,rdx` vs target `cmp rdx,rax`), omits the
 // target's loop-alignment nop padding and uses the PIC address form for rgl_cur_msec (codegen only).
 void Network_player::reset()

@@ -9,7 +9,7 @@
 
 #include <math.h>
 
-// WBRE_EQUIV _ZN19Simple_trigger_list4tickEi: same control flow and semantics; only codegen differs (ours
+// WBRE_WIP _ZN19Simple_trigger_list4tickEi: same control flow and semantics; only codegen differs (ours [demoted seed=0x38185bb39a6574a5: run #171 (m4:0x40118040=1): stop mismatch: target=calls vs ours=pages]
 // hoists the loop-invariant event & 1 into r15 and lays the two shared run_aux call sites out differently).
 void Simple_trigger_list::tick(int event)
 {

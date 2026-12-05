@@ -13,7 +13,7 @@ class rglCombo_label_widget : public rglContainer_widget
   public:
     ~rglCombo_label_widget() {}
 
-    // WBRE_EQUIV _ZN21rglCombo_label_widget11set_value_iEi: same clamp/branch logic; target carries a stack canary and 0x18 frame plus block-reordered bounds checks (97B vs 142B), ours keeps value_i/store order identical
+    // WBRE_WIP _ZN21rglCombo_label_widget11set_value_iEi: same clamp/branch logic; target carries a stack canary and 0x18 frame plus block-reordered bounds checks (97B vs 142B), ours keeps value_i/store order identical [demoted seed=0x4aa52eabfbd65c9d: run #0 (zero): return (i32) differs: target=0x0 vs ours=0x30000000]
     virtual void set_value_i(int v) __attribute__((noinline))
     {
         if (v < f_300)

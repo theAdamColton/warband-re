@@ -88,7 +88,7 @@ struct rglScene_ai_grid_cell
 // penalty, at most 10 and below the running best); the first cell that yields
 // a candidate wins. Kept noinline so the caller below keeps a real call site
 // (as in the original build), mirroring rglScene_map::insert_body_aux.
-// WBRE_EQUIV _ZNK8rglScene48get_nearest_ai_mesh_face_for_position_using_gridERK7rglVec3: identical centre-cell fast path, 3x3 neighbour scan, crossing/penalty cost and first-candidate-wins semantics; GCC 5.4 keeps idx in a stack array and iterates the nine offsets through a switch loop where the target unrolls a nine-way jump table over hand-computed cell addresses, so only register allocation, block layout and the (behaviour-free) re-scan of stale cell pointers differ
+// WBRE_WIP _ZNK8rglScene48get_nearest_ai_mesh_face_for_position_using_gridERK7rglVec3: identical centre-cell fast path, 3x3 neighbour scan, crossing/penalty cost and first-candidate-wins semantics; GCC 5.4 keeps idx in a stack array and iterates the nine offsets through a switch loop where the target unrolls a nine-way jump table over hand-computed cell addresses, so only register allocation, block layout and the (behaviour-free) re-scan of stale cell pointers differ [demoted seed=0x5533fc0976be7538: run #184 (m4:0x3f000044=0): stop mismatch: target=ret vs ours=fault:0x13130326b6f7e]
 __attribute__((noinline)) inline rglAI_mesh_face *
 rglScene::get_nearest_ai_mesh_face_for_position_using_grid(const rglVec3 &pos) const
 {

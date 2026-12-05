@@ -42,7 +42,7 @@ void store_frame_color(void **dst, const rglFrame_color &src)
 }
 } // namespace
 
-// WBRE_EQUIV _ZN17rglRender_context21update_sun_visibilityEv: identical light/sun-dir, shadow-projection u/v/w, weight-tap and lerp/clamp logic; differs only in block layout (shadow block inline vs out-of-line), register allocation (acc in xmm1 vs xmm0) and compare polarity (skip-taken inverted)
+// WBRE_WIP _ZN17rglRender_context21update_sun_visibilityEv: identical light/sun-dir, shadow-projection u/v/w, weight-tap and lerp/clamp logic; differs only in block layout (shadow block inline vs out-of-line), register allocation (acc in xmm1 vs xmm0) and compare polarity (skip-taken inverted) [demoted seed=0x20e6b81897fd426a: run #173 (m1:0x3e0a6286=0): memory write differs at 0x30000292: target=0000000000400000 vs ours=803f000000400000]
 void rglRender_context::update_sun_visibility()
 {
     rglVec3 pos = m_camera_pos;

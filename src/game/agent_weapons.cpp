@@ -340,7 +340,7 @@ bool Agent::can_equip(const Item &item) const
     }
     return false;
 }
-// WBRE_EQUIV _ZNK5Agent18get_weapon_qualityERK4Itemfbb: register allocation and block order differ
+// WBRE_WIP _ZNK5Agent18get_weapon_qualityERK4Itemfbb: register allocation and block order differ [demoted seed=0xebb35b6a30fb7f9a: run #1 (small): return (xmm01) differs: target=0x3fa66666000000003f800000 vs ours=0x3f800000]
 float Agent::get_weapon_quality(const Item &item, float dist, bool a, bool b) const
 {
     const Item_kind &kind = item_kinds[item.item_id];

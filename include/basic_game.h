@@ -18,7 +18,7 @@
 class Custom_data
 {
   public:
-    // WBRE_EQUIV _ZN11Custom_data11ensure_sizeERKi: identical pow2-rounding resize+zero logic; -fkeep-inline-functions forces vector::_M_default_append out of line in ours while the target inlined it
+    // WBRE_WIP _ZN11Custom_data11ensure_sizeERKi: identical pow2-rounding resize+zero logic; -fkeep-inline-functions forces vector::_M_default_append out of line in ours while the target inlined it [demoted seed=0xa2eeeab446b5a25: run #0 (zero): return (i64) differs: target=0xfffffffff4000000 vs ours=0x60000000]
     // Grow data to at least size entries.
     void ensure_size(const int &size)
     {

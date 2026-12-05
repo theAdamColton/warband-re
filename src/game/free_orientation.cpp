@@ -4,7 +4,7 @@
 
 #include "../../include/rgl_math.h"
 
-// WBRE_EQUIV _Z32get_dir_from_orienation_look_dirRK7rglVec3RKfS1_: same math
+// WBRE_WIP _Z32get_dir_from_orienation_look_dirRK7rglVec3RKfS1_: same math [demoted seed=0xdb197c358890c2f6: run #257 (cret#1=-1): return (xmm01) differs: target=0x0 vs ours=0xffffffffffffffff]
 // and control flow; the target spills v.x/v.y across the sincosf call and
 // hoists the second sqrtf differently, and inverts the 1e-10 branch (register
 // allocation / scheduling only).

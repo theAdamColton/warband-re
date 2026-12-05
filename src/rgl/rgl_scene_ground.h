@@ -68,7 +68,7 @@ inline rglBody_part *rglScene::get_first_quad_part_for_ground()
 // bounding box covers pos.x/pos.y, keep the quads whose edges all wind one way
 // around pos, and intersect pos's vertical line with the quad's first-vertex
 // plane.
-// WBRE_EQUIV _ZNK8rglScene20get_ground_height_atERK7rglVec3RfRP7rglQuad: identical grid-index/cell-scan/bounding-box/winding/plane/pending-selection logic; GCC 5.4 keeps the axis loop rolled (target unrolls it), uses a 0x10038 frame (target 0x10048), and calls box_max/box_min through a loaded vtable slot with a null fallback instead of a direct virtual call
+// WBRE_WIP _ZNK8rglScene20get_ground_height_atERK7rglVec3RfRP7rglQuad: identical grid-index/cell-scan/bounding-box/winding/plane/pending-selection logic; GCC 5.4 keeps the axis loop rolled (target unrolls it), uses a 0x10038 frame (target 0x10048), and calls box_max/box_min through a loaded vtable slot with a null fallback instead of a direct virtual call [demoted seed=0x212d34c6ef1cc6b9: run #15 (float): return (xmm01) differs: target=0x4e82400000000000c95bba00 vs ours=0x4e8240000000000043480000]
 inline void rglScene::get_ground_height_at(const rglVec3 &pos, float &height, rglQuad *&quad) const
 {
     height = -1000000.0f;

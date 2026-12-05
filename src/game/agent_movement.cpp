@@ -811,7 +811,7 @@ static inline int agent_grid_cell(float v, float cell_size, unsigned int mask)
 // A sideways swing (left or right only) that would hit a friendly human
 // standing within weapon reach on that side is turned into an overhead swing
 // (or a thrust when overheads aren't possible).
-// WBRE_EQUIV _ZN5Agent36fix_movement_flags_for_allies_nearbyEv: register allocation and block layout differ
+// WBRE_WIP _ZN5Agent36fix_movement_flags_for_allies_nearbyEv: register allocation and block layout differ [demoted seed=0x1ec5239e7ba24f22: run #198 (m8:0x48008000=ptr): return (i32) differs: target=0x4000 vs ours=0x0]
 void Agent::fix_movement_flags_for_allies_nearby()
 {
     unsigned int high = agent_flags >> 32;

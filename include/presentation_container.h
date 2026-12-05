@@ -606,7 +606,7 @@ class Presentation_container
             *(float *)(p + 0x304) = vb;
     }
 
-    // WBRE_EQUIV _ZN22Presentation_container24set_object_mesh_rotationEiRK7rglMat3: same five guarded
+    // WBRE_WIP _ZN22Presentation_container24set_object_mesh_rotationEiRK7rglMat3: same five guarded [demoted seed=0xfa408d42f6a13fb9: run #4 (ptr): return (xmm01) differs: target=0x400e4140 vs ours=0x0]
     // frame writes (meshes 0/4/3/5/6, rotation copied, origin zeroed); the target stages the 0x30-byte
     // rotation in a stack buffer up front and re-stores it per block (stack-protector buffer), while our
     // GCC keeps the frame in registers/store slots per block (codegen/register allocation only).

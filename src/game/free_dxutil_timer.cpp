@@ -27,7 +27,7 @@ extern int average_sb_check_interval[];       // 0x19dcd48
 #define TIMER_I(i) (((int *)pre_target_agent_position)[(i)])
 #define ADVANCE_FLAG average_sb_check_interval[1]
 
-// WBRE_EQUIV _Z12DXUtil_Timer13TIMER_COMMAND: identical statements, globals and call sequence; GCC 5.4
+// WBRE_WIP _Z12DXUtil_Timer13TIMER_COMMAND: identical statements, globals and call sequence; GCC 5.4 [demoted seed=0xba46567f13df10c3: run #5 (zero): return (xmm01) differs: target=0xa00000000000000000000000 vs ours=0x0]
 // combines the counter/value selection into sete/or + cmove instead of three separate branches, keeps the
 // uninitialised value in xmm1 across the SDL_GetTicks call instead of spilling 0.0 to a stack slot, and
 // drops the 0x10-byte frame entirely.

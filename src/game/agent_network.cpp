@@ -183,7 +183,7 @@ void Agent::set_look_dir_z_server(const float &z)
 }
 // Client side of set_look_dir_z_server: the pitch change is also taken
 // off the pending look pitch.
-// WBRE_EQUIV _ZN5Agent21set_look_dir_z_clientERKf: the target has a stack guard and a different block layout
+// WBRE_WIP _ZN5Agent21set_look_dir_z_clientERKf: the target has a stack guard and a different block layout [demoted seed=0x1b853d0d5446f549: run #55 (small): return (i32) differs: target=0x0 vs ours=0x3]
 void Agent::set_look_dir_z_client(const float &z)
 {
     look_pitch += look_dir.z - z;

@@ -161,7 +161,7 @@ int Agent::defend_dir_to_movement_flag(const int &dir) const
 // Kill message icon for a blow with its weapon: 2 bare hands, 0 a headshot by
 // a thrown/ranged weapon (or a horse hit in the neck), else by the weapon kind
 // and damage type, a couched lance 1; overridden by the item's own icon bits.
-// WBRE_EQUIV _ZNK5Agent19fill_blow_kill_infoER4Blow: block layout differs
+// WBRE_WIP _ZNK5Agent19fill_blow_kill_infoER4Blow: block layout differs [demoted seed=0x948a81fee55432d: run #3 (float): return (i64) differs: target=0x0 vs ours=0x700000000000000]
 void Agent::fill_blow_kill_info(Blow &blow) const
 {
     blow.kill_info = -1;
@@ -535,7 +535,7 @@ void Agent::add_stun(float duration)
 // auto-blocking players choose it; otherwise the one requested over the
 // network) unless it is already current. An attack being released can only
 // be cancelled early in its release (and not when field_1dc is set).
-// WBRE_EQUIV _ZN5Agent18start_parry_actionEi: register allocation and block layout differ
+// WBRE_WIP _ZN5Agent18start_parry_actionEi: register allocation and block layout differ [demoted seed=0x45149cac2cbdcd6c: run #7 (small): return (f32) differs: target=0xf vs ours=0x3ecccccd]
 void Agent::start_parry_action(int current)
 {
     switch (action_slot[1].state)
@@ -705,7 +705,7 @@ weapon:
     add_stun((float)stun * 0.25f + 0.02f);
 }
 
-// WBRE_EQUIV _ZN7Mission22register_blow_to_agentERKiS1_R4Blow: identical control flow, calls and
+// WBRE_WIP _ZN7Mission22register_blow_to_agentERKiS1_R4Blow: identical control flow, calls and [demoted seed=0x5c16df90926de08a: run #1 (small): return (f32) differs: target=0xffffffff vs ours=0x40000000]
 // stores; only codegen differs (ours reloads the three network counters and lets GCC duplicate the
 // attacker register_blow call sites instead of the target's shared tails, 751 vs 849 bytes)
 // Records a blow landed on agent agent_no by the agent attacker_no: friends take

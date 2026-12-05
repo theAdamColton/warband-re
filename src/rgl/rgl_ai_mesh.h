@@ -836,7 +836,7 @@ class rglAI_mesh
         }
     }
 
-    // WBRE_EQUIV _ZN10rglAI_mesh14subdivide_edgeEv: same edge search, midpoint construction and per-face re-triangulation; GCC 5.4 inlines set_edge at every call site and lays out the rectangle-splitting loop differently
+    // WBRE_WIP _ZN10rglAI_mesh14subdivide_edgeEv: same edge search, midpoint construction and per-face re-triangulation; GCC 5.4 inlines set_edge at every call site and lays out the rectangle-splitting loop differently [demoted seed=0xcf5046fcb946be1: run #218 (m8:0x30000070=0): stop mismatch: target=fault:0x0 vs ours=steps]
     bool subdivide_edge()
     {
         rglAI_mesh_edge *edge = 0;

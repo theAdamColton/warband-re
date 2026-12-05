@@ -432,7 +432,7 @@ void Multiplayer_data::edit_server_value_without_update(const int &a, const int 
     network_manager.crit_.leave(true);
 }
 
-// WBRE_EQUIV _ZN16Multiplayer_data15activate_playerERKyPKhRKiS5_S5_RKxRK9rglStringRKjS5_Pyjj: same
+// WBRE_WIP _ZN16Multiplayer_data15activate_playerERKyPKhRKiS5_S5_RKxRK9rglStringRKjS5_Pyjj: same [demoted seed=0x7e7f5195ee8c9048: run #240 (m8:0x3000f488=ptr): memory write differs at 0x3000f550: target=0000000000000000 vs ours=2900000029000000]
 // mode gates, player-slot writes, string copies, RNG draws and two queue clears; GCC uses a different
 // callee-saved set/prologue and the local team-reset helper's stack layout differs.
 bool Multiplayer_data::activate_player(const unsigned long long &id, const unsigned char *name,

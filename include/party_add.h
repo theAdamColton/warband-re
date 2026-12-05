@@ -9,7 +9,7 @@
 
 #include "party.h"
 
-// WBRE_EQUIV _ZN5Party10add_memberEiiiib: codegen only; GCC keeps num_stacks in a different register, folds the equal-capacity vector branch and orders the failure block differently
+// WBRE_WIP _ZN5Party10add_memberEiiiib: codegen only; GCC keeps num_stacks in a different register, folds the equal-capacity vector branch and orders the failure block differently [demoted seed=0x5a70a58fca4da1ea: run #4 (ptr): written pages differ: target_only=[] ours_only=['0x7c824000']]
 // Append a stack of the given troop or merge into the existing stack of the
 // same troop/kind. Returns its index, or -1 when the party has no room.
 inline int Party::add_member(int troop, int count, int kind, int wounded, bool no_limit)

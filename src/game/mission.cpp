@@ -937,7 +937,7 @@ void Mission::set_use_only_ranged_weapons(const int &team_no, const int &group_c
     }
 }
 
-// WBRE_EQUIV _ZN7Mission13set_hold_fireERKiS1_S1_: target clamps the client group class with a branch (cmovae) where GCC uses cmovbe and keeps the option-1 scan bound in a different register; identical fire-order encoding and agent scans
+// WBRE_WIP _ZN7Mission13set_hold_fireERKiS1_S1_: target clamps the client group class with a branch (cmovae) where GCC uses cmovbe and keeps the option-1 scan bound in a different register; identical fire-order encoding and agent scans [demoted seed=0xe992ad6f89bda04a: run #1 (small): return (i32) differs: target=0x0 vs ours=0x60030000]
 void Mission::set_hold_fire(const int &team_no, const int &group_class, const int &hold_fire)
 {
     Group_orders *g = *(Group_orders **)((char *)this + ((long)team_no + 0x537) * 32 + 16);
@@ -1179,7 +1179,7 @@ static float mission_swing_ramp(float p, float lo, float mid, float high_start, 
     return t;
 }
 
-// WBRE_EQUIV _ZNK7Mission15get_swing_powerERKiS1_b: register allocation and block layout of the shared piecewise ramp differ; identical bounds checks, normalize alignment and constants
+// WBRE_WIP _ZNK7Mission15get_swing_powerERKiS1_b: register allocation and block layout of the shared piecewise ramp differ; identical bounds checks, normalize alignment and constants [demoted seed=0x66ff523d04dba5cf: run #12 (eq1): return (xmm01) differs: target=0x3f800000000000003f800000 vs ours=0x3cb979d6000000003f800000]
 float Mission::get_swing_power(const int &agent_no, const int &target_agent_no, bool flag) const
 {
     if (agent_no < 0)

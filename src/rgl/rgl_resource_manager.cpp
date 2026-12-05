@@ -1403,7 +1403,7 @@ rglMesh *rglResource_manager::get_detailed_sphere_mesh()
 // The two other physics primitives: same shape as the sphere pair (cached in
 // the 0x5e8 slot, bounding volume recomputed over the copied mesh, recentred on
 // the origin and normalised to a unit extent), only the resource name differs.
-// WBRE_EQUIV _ZN19rglResource_manager26get_detailed_cylinder_meshEv: identical cache check, physics_cylinder_detailed
+// WBRE_WIP _ZN19rglResource_manager26get_detailed_cylinder_meshEv: identical cache check, physics_cylinder_detailed [demoted seed=0xf0ecb6d5611b12f1: run #186 (m1:0x4c008231=1): call #5 differs: target=_ZN7rglMesh14scale_verticesERK7rglVec3bf((1275101184, ('stack', b'w\]
 // copy, inlined bounding-volume recompute (same seeds, base-mesh walk, branchy min/max, centre/radius), recentring
 // translate and 2/(max-min) scale; only register allocation, loop-counter choice and block placement differ
 rglMesh *rglResource_manager::get_detailed_cylinder_mesh()
@@ -1428,7 +1428,7 @@ rglMesh *rglResource_manager::get_detailed_cylinder_mesh()
     return m_at_0x5e8;
 }
 
-// WBRE_EQUIV _ZN19rglResource_manager16get_capsule_meshEv: same body as get_detailed_cylinder_mesh apart from the
+// WBRE_WIP _ZN19rglResource_manager16get_capsule_meshEv: same body as get_detailed_cylinder_mesh apart from the [demoted seed=0xd2c63a030dcb6305: run #186 (m1:0x4c008231=1): call #5 differs: target=_ZN7rglMesh14scale_verticesERK7rglVec3bf((1275101184, ('stack', b'w\]
 // resource name; identical operations, differing only in register allocation/loop codegen
 rglMesh *rglResource_manager::get_capsule_mesh()
 {

@@ -1003,7 +1003,7 @@ void Agent::end_rag_doll(bool flag)
     }
 }
 
-// WBRE_EQUIV _ZN5Agent18create_blood_burstERKf: same guards, clamp, frame build and two particle bursts; only the xmm allocation, the min/max clamp form and the tag-selection order differ
+// WBRE_WIP _ZN5Agent18create_blood_burstERKf: same guards, clamp, frame build and two particle bursts; only the xmm allocation, the min/max clamp form and the tag-selection order differ [demoted seed=0xd31623b35b38c2ef: run #159 (float): return (f32) differs: target=0xbf4f2a97 vs ours=0x3ee4f92e]
 // Blood spray on a hit: a burst of the skin's two blood particle effects (or the
 // particle manager's defaults) fired from the last recorded blow, oriented along
 // the blow's direction.

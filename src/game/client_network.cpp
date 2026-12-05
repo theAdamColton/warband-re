@@ -406,7 +406,7 @@ void Client_network::reset_table_data_to_default(int const &table, int const &in
 // velocity components. The buffer fields are read through raw offsets
 // (0x5f0 ptr_, 0x5f8 num_bits_, 0x5fc write_bit_) in the target's order:
 // write_bit_, num_bits_, then ptr_ reloaded per bit read.
-// WBRE_EQUIV _ZN14Client_network25read_player_movement_dataER14Network_buffer: identical read order,
+// WBRE_WIP _ZN14Client_network25read_player_movement_dataER14Network_buffer: identical read order, [demoted seed=0x5833fe5c34fdaaf4: run #249 (m8:0x301005f0=ptr): call #0 differs: target=_Z31read_bits_from_buffer_to_uint32PKjRiRjRKiS4_((1207967744, (806]
 // bit masks, gates and stores; the target lays the two 23-bit runs and the position/velocity tail out
 // as duplicated out-of-line blocks with the bits/sign slots reused on the stack (1421B), while ours
 // factors the runs into shared loops and keeps the values in registers (codegen only; the dead

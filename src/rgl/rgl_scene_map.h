@@ -5,10 +5,12 @@
 #ifndef WBRE_RGL_SCENE_MAP_H
 #define WBRE_RGL_SCENE_MAP_H
 
+#include <algorithm>
 #include <list>
 #include <vector>
 
 #include "rgl_composite_body.h"
+#include "rgl_entity.h"
 #include "rgl_vec.h"
 
 class rglBody_part;
@@ -16,13 +18,22 @@ class rglBody_part;
 class rglScene_map
 {
   public:
+    // One entity/cell occupancy node: the cell keeps the head of its list at
+    // 0x48 and the entity keeps its own node chain (see rglScene).
+    struct Entity_entry
+    {
+        Entity_entry *next; // 0x00
+        Entity_entry *prev; // 0x08
+        rglEntity *entity;  // 0x10
+    };
+
     // One grid cell: body parts in the sorted vector, plus the entity bucket.
     struct Cell
     {
         std::vector<rglBody_part *> m_body_parts; // 0x00
         std::list<rglBody_part *> m_bodies;       // 0x18
         std::vector<rglBody_part *> m_at_0x30;    // 0x30
-        void *m_at_0x48;                          // 0x48
+        Entity_entry *m_entities;                 // 0x48
     };
 
     // Chunk pool shared with rglList: page arrays plus the free-list head.
@@ -69,6 +80,72 @@ class rglScene_map
     }
 
     void insert_body_part(rglBody_part *part);
+
+    // Entities whose bounding box intersects (lo, hi): the grid cells covering
+    // the box are scanned, each cell's entity list is checked for AABB
+    // overlap, and the result is sorted and deduplicated.
+    // WBRE_EQUIV _ZNK12rglScene_map21get_entities_near_boxERK7rglVec3S2_RSt6vectorIP9rglEntitySaIS5_EE: identical grid walk / AABB overlap / sort-unique-erase logic; GCC 5.4 inlining decisions differ in the standalone header compile (target inlines std::unique+erase and the vector grow path, ours calls __introsort_loop/__final_insertion_sort/__insertion_sort/std::unique/_M_realloc_insert out-of-line) and register allocation differs
+    void get_entities_near_box(const rglVec3 &lo, const rglVec3 &hi, std::vector<rglEntity *> &out) const
+    {
+        out.clear();
+        int min_idx[2];
+        int max_idx[2];
+        for (int j = 0; j < 2; ++j)
+        {
+            float f = (lo.v[j] - m_min.v[j]) / m_cell_size.v[j];
+            if (f <= 0.0f)
+            {
+                min_idx[j] = 0;
+            }
+            else
+            {
+                int last = m_grid[j] - 1;
+                if (f >= (float)last)
+                    min_idx[j] = last;
+                else
+                    min_idx[j] = (int)f + 1;
+            }
+        }
+        for (int j = 0; j < 2; ++j)
+        {
+            float f = (hi.v[j] - m_min.v[j]) / m_cell_size.v[j];
+            if (f <= 0.0f)
+            {
+                max_idx[j] = 0;
+            }
+            else
+            {
+                int last = m_grid[j] - 1;
+                if (f >= (float)last)
+                    max_idx[j] = last;
+                else
+                    max_idx[j] = (int)f + 1;
+            }
+        }
+        if (max_idx[0] < min_idx[0])
+            return;
+        for (int x = min_idx[0]; x <= max_idx[0]; ++x)
+        {
+            for (int y = min_idx[1]; y <= max_idx[1]; ++y)
+            {
+                const Entity_entry *node = m_rows[x][y].m_entities;
+                while (node != 0)
+                {
+                    rglEntity *entity = node->entity;
+                    rglVec3 *b_max = entity->box_max();
+                    rglVec3 *b_min = entity->box_min();
+                    if (lo.x <= b_max->x && b_min->x <= hi.x && lo.y <= b_max->y && b_min->y <= hi.y &&
+                        lo.z <= b_max->z && b_min->z <= hi.z)
+                    {
+                        out.push_back(entity);
+                    }
+                    node = node->next;
+                }
+            }
+        }
+        std::sort(out.begin(), out.end());
+        out.erase(std::unique(out.begin(), out.end()), out.end());
+    }
 
     // WBRE_EQUIV _ZN12rglScene_map15insert_body_auxEP12rglBody_part: identical grid-insert logic; GCC needs noinline to keep the recursive call out of line, and uses a scaled loop index / different register allocation
     __attribute__((noinline)) void insert_body_aux(rglBody_part *part)

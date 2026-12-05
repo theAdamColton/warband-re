@@ -72,3 +72,50 @@ case 2376:
 case 2377:
     *(long long *)((char *)cur_mission + 0xcd78) = rgl_cur_msec[*(int *)((char *)cur_mission + 0xcd70)];
     break;
+
+case 2382:
+    set_param(local_variables, 0);
+    break;
+
+case 2379:
+    if (cur_mission)
+        cur_mission->battle_started = (vals[0] != 0);
+    break;
+
+case 2105:
+    set_param(local_variables, vals[0] + vals[1]);
+    break;
+
+case 2200:
+    set_param(local_variables, (long long)*(const int *)((const char *)&conversation_man + 0x14));
+    break;
+
+case 2197:
+{
+    int troop_no = (int)vals[0];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+        basic_game.conv_script_result = troop_no;
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 2070:
+{
+    long long index = vals[1];
+    if (index >= 1 && index <= 8)
+        set_param(local_variables, basic_game.trigger_params[index - 1]);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Trigger Parameter ID: %d",
+                     current_opcode, (int)index);
+        report_script_error(buf);
+    }
+    break;
+}

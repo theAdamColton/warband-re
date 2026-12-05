@@ -36,7 +36,7 @@ void post_message_to_screen(const rglString &text, const int &color);
 
 // Reports a script error the way the interpreter's (stripped) 0x1029770 helper
 // does: show it on screen, append it to rgl_log and count it.
-static void report_script_error(const char *msg)
+static inline void report_script_error(const char *msg)
 {
     char buf[0x400];
     rgl_snprintf(buf, sizeof buf, "%s; LINE NO: %d:", msg, current_operation_no);

@@ -891,6 +891,8 @@ struct MPL_event
 // reverse order of construction.
 struct Network_manager
 {
+    unsigned int field_0; // 0x000 1 or less: not hosting/joining a multiplayer session
+
     inline ~Network_manager()
     {
         char *self = reinterpret_cast<char *>(this);

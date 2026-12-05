@@ -119,7 +119,8 @@ class Basic_game
     char pad_7f62[0x7f64 - 0x7f62];
     int conv_script_result; // 0x7f64
     float field_7f68;       // 0x7f68
-    char pad_7f6c[0x7f70 - 0x7f6c];
+    char field_7f6c;        // 0x7f6c
+    char pad_7f6d[0x7f70 - 0x7f6d];
     rglString m_7f70; // 0x7f70
     rglString m_8008; // 0x8008
     rglString m_80a0; // 0x80a0

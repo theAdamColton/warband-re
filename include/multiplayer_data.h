@@ -23,7 +23,16 @@ class Network_player
     int disconnect_timer_type;      // 0x00008 rgl_cur_msec index
     char pad_c[4];                  // 0x0000c
     unsigned long disconnect_msec;  // 0x00010
-    char pad_18[0xf516 - 0x18];     // 0x00018
+    char pad_18[0xf381 - 0x18];     // 0x00018
+    char field_f381;                // 0xf381
+    char pad_f382[0xf384 - 0xf382]; // 0xf382
+    int agent_no;                   // 0xf384 agent assigned to this player (-1: none)
+    int field_f388;                 // 0xf388
+    int team;                       // 0xf38c the player's team
+    int field_f390;                 // 0xf390
+    char pad_f394[0xf398 - 0xf394]; // 0xf394
+    int field_f398;                 // 0xf398
+    char pad_f39c[0xf516 - 0xf39c]; // 0xf39c
     uint16_t ping;                  // 0xf516 last ping sample
     char pad_f518[0xfd10 - 0xf518]; // 0xf518
     uint64_t gs_unique_id;          // 0xfd10

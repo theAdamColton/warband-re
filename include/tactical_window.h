@@ -6,6 +6,7 @@
 #include "game_window.h"
 #include "language_manager.h"
 #include "mission.h"
+#include "multiplayer_data.h"
 #include "rgl_window_manager.h"
 #include "widget_create.h"
 
@@ -53,6 +54,60 @@ class Tactical_window : public Game_window
     bool full_screen()
     {
         return true;
+    }
+
+    // Id of the camera-attachable agent closest to the camera target, or -1
+    // when there is none. In multiplayer (network_manager.field_0 >= 2) only
+    // agents of the local player's team count.
+    // WBRE_EQUIV _ZN15Tactical_window36find_closest_camera_attachable_agentEv: same skip-first-valid scan,
+    // per-iteration num reload, team gate and distance update; the target keeps the agent pointer in r12
+    // across the camera_attachable call and peels the first valid check, while our GCC keeps only the id and
+    // recomputes the chunk address after the call (codegen only).
+    int find_closest_camera_attachable_agent()
+    {
+        int result = -1;
+        int num = cur_mission->agents.num;
+        if (num > 0)
+        {
+            int id = 0;
+            while (!cur_mission->agents[id].valid)
+            {
+                id++;
+                if (num == id)
+                    return -1;
+            }
+            result = -1;
+            float best = 10000000000.0f;
+            for (;;)
+            {
+                if (id >= num)
+                    break;
+                Agent &agent = cur_mission->agents[id];
+                if (agent.camera_attachable())
+                {
+                    if (network_manager.field_0 <= 1u ||
+                        agent.team == multiplayer_data.players[multiplayer_data.local_player_slot].team)
+                    {
+                        float dy = m_46c.y - agent.position.y;
+                        float dx = m_46c.x - agent.position.x;
+                        float dz = m_46c.z - agent.position.z;
+                        float dist = dz * dz + (dy * dy + dx * dx);
+                        if (dist < best)
+                        {
+                            best = dist;
+                            result = id;
+                        }
+                    }
+                }
+                num = cur_mission->agents.num;
+                id++;
+                if (num <= id)
+                    break;
+                while (id != num && !cur_mission->agents[id].valid)
+                    id++;
+            }
+        }
+        return result;
     }
 
     // WBRE_EQUIV _ZN15Tactical_window13mouse_visibleEv: same guards, count and element flag tests;

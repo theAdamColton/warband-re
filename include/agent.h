@@ -779,6 +779,7 @@ class Agent
     friend class Agent_group_class;
     friend class rglAI_mesh;
     friend class Mission;
+    friend class Tactical_window;
     friend class Client_network;
     friend class Network_player;
     friend void put_into_cache(const rglVec3 &pos, Agent_cache_record *cache, int &count, const Agent &agent);

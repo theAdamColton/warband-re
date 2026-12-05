@@ -695,6 +695,63 @@ rglString rglString::get_url_encoded(const bool &keep_query) const noexcept
     return rglString(*this);
 }
 
+// Hex digit values for get_url_decoded, as a signed-char table. The first 128
+// entries are padding: the original indexes this table with a (signed) char, so
+// bytes >= 0x80 land below it (in zeroes there, just like in the original).
+namespace
+{
+const unsigned char url_hex_table[384] = {
+    0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+    0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+    0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+    0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+    0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+    0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+    0,   0,   255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 0,   1,   2,   3,   4,   5,   6,   7,   8,   9,   255, 255, 255,
+    255, 255, 255, 255, 10,  11,  12,  13,  14,  15,  255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 10,  11,  12,  13,  14,  15,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255,
+};
+} // namespace
+
+rglString rglString::get_url_decoded() const
+{
+    const char *p = data;
+    const char *end = p + length;
+    const char *lim = end - 2;
+    char *out = new char[length];
+    char *o = out;
+    while (p < lim)
+    {
+        char c = *p;
+        if (c == '%' && (url_hex_table + 128)[p[1]] != 0xff && (url_hex_table + 128)[p[2]] != 0xff)
+        {
+            *o++ = (char)((url_hex_table + 128)[p[1]] * 16 + (url_hex_table + 128)[p[2]]);
+            p += 3;
+        }
+        else
+        {
+            *o++ = c;
+            p++;
+        }
+    }
+    while (p < end)
+        *o++ = *p++;
+    *o = 0;
+    rglString r(out);
+    delete[] out;
+    return r;
+}
+
 // WBRE_EQUIV _ZNK9rglString16substring_equalsERKiS1_RKS_: compiler codegen only - cmp uses reg-vs-reg vs mem-vs-reg operand, movsxd vs mov for *start load timing, 14B size diff from scheduling
 bool rglString::substring_equals(const int &start, const int &end, const rglString &other) const
 {
@@ -796,6 +853,36 @@ int rglString::get_int_value()
 }
 
 // WBRE_EQUIV _ZN9rglString10next_tokenEPcRi: compiler codegen only - the whitespace-skip loop's entry length/cursor compare and the operator[] assert compare have swapped operands (cmp cursor,length/jge + cmp length,cursor/jbe vs the target's cmp length,cursor/jle + cmp cursor,length/jae)
+// WBRE_EQUIV _ZN9rglString14next_token_strERS_: identical statements and CFG; only
+// the prologue differs - the target shrink-wraps push rbp/rbx + sub rsp past the
+// early "cursor >= length" return and duplicates its epilogue (289B vs our 283B).
+void rglString::next_token_str(rglString &out)
+{
+    out.clear();
+    while (cursor < length && is_white_space((*this)[cursor]))
+        cursor++;
+    if (cursor >= length)
+        return;
+    if ((*this)[cursor] == '"')
+    {
+        cursor++;
+        while (cursor < length && (*this)[cursor] != '"')
+        {
+            out.append((*this)[cursor]);
+            cursor++;
+        }
+        cursor++;
+    }
+    else
+    {
+        while (cursor < length && (*this)[cursor] > ' ')
+        {
+            out.append((*this)[cursor]);
+            cursor++;
+        }
+    }
+}
+
 void rglString::next_token(char *out, int &count)
 {
     count = 0;

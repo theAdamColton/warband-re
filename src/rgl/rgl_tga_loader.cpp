@@ -1,6 +1,8 @@
 // Reconstructed rglTGA_loader methods.
 
 #include <cstring>
+#include <fstream>
+#include <ios>
 
 #include "rgl_tga_loader.h"
 
@@ -95,4 +97,87 @@ void rglTGA_loader::BGRtoRGB()
         p[2] = tmp;
         p += stride;
     }
+}
+
+// WBRE_EQUIV _ZN13rglTGA_loader14load_from_fileENSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE: identical logic; GCC inlines BGRtoRGB with a different register split (total/stride in r8d/esi vs esi/edi) in the two image-type paths, costing 3 bytes
+int rglTGA_loader::load_from_file(std::string file_name)
+{
+    std::ifstream file;
+    if (data != NULL)
+    {
+        delete[] data;
+        data = NULL;
+    }
+    if (palette != NULL)
+    {
+        delete[] palette;
+        palette = NULL;
+    }
+    file.open(file_name.c_str(), std::ios::in | std::ios::binary);
+    if (!file)
+        return 2;
+    file.seekg(0, std::ios::end);
+    unsigned int file_size = (unsigned int)file.tellg();
+    file.seekg(0, std::ios::beg);
+    if (header != NULL)
+        delete[] header;
+    header = new unsigned char[file_size];
+    file.read((char *)header, file_size);
+    file.close();
+
+    int result = ReadHeader();
+    if (result != 1)
+        return result;
+
+    switch (image_type)
+    {
+    case 1:
+        if ((unsigned int)file_size < size + header[0] + 0x312)
+            return 8;
+        if (header[1] != 1)
+            return 8;
+        result = LoadRawData();
+        if (result != 1)
+            return result;
+        result = LoadTgaPalette();
+        if (result != 1)
+            return result;
+        break;
+    case 2:
+        if ((unsigned int)file_size < size + header[0] + 0x12)
+            return 8;
+        if (header[1] != 0)
+            return 8;
+        result = LoadRawData();
+        if (result != 1)
+            return result;
+        BGRtoRGB();
+        break;
+    case 9:
+        if (header[1] != 1)
+            return 8;
+        result = LoadTgaRLEData();
+        if (result != 1)
+            return result;
+        result = LoadTgaPalette();
+        if (result != 1)
+            return result;
+        break;
+    case 10:
+        if (header[1] != 0)
+            return 8;
+        result = LoadTgaRLEData();
+        if (result != 1)
+            return result;
+        BGRtoRGB();
+        break;
+    default:
+        return 0x40;
+    }
+
+    if (header[0x11] & 0x10)
+        FlipImg();
+    delete[] header;
+    header = NULL;
+    return 1;
 }

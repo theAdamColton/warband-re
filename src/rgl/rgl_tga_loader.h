@@ -5,12 +5,15 @@
 #ifndef WBRE_RGL_TGA_LOADER_H
 #define WBRE_RGL_TGA_LOADER_H
 
+#include <string>
+
 class rglTGA_loader
 {
   public:
     rglTGA_loader();
     ~rglTGA_loader();
 
+    int load_from_file(std::string file_name);
     int ReadHeader();
     int LoadRawData();
     int LoadTgaRLEData();

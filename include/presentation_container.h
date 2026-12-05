@@ -44,6 +44,16 @@ class Presentation_container
   public:
     void tick(float const &dt);
     void init(rglPopup *popup, int window_id, std::vector<Presentation_container *> *vec);
+
+    void object_obtain_focus(int const &index)
+    {
+        if (m_0[index]->get_type() != 6 && m_0[index]->get_type() != 7)
+            return;
+        rglWidget_base *widget = m_0[index];
+        typedef void (*fn_t)(rglWidget_base *);
+        fn_t fn = ((fn_t *)(*(void ***)widget))[0x170 / sizeof(void *)];
+        fn(widget);
+    }
     int add_number_box_object(int a, int b);
     int add_combo_label_object();
     int add_text_box_simple_object();

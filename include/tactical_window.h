@@ -28,6 +28,23 @@ class Tactical_window : public Game_window
         return true;
     }
 
+    // WBRE_EQUIV _ZN15Tactical_window13mouse_visibleEv: same guards, count and element flag tests;
+    // the target derives the count with a signed `sar` and walks the array with an index in rax, while
+    // our GCC uses an unsigned `shr` and a pointer-increment induction variable (codegen only).
+    virtual bool mouse_visible()
+    {
+        if (cur_game->m_19634 != 0)
+            return true;
+        size_t count = (size_t)((char *)widgets.end - (char *)widgets.start) / 8;
+        for (size_t i = 0; i < count; i++)
+        {
+            void *widget = ((void **)widgets.start)[i];
+            if ((*(unsigned char *)((char *)widget + 0x1c) & 1) == 0)
+                return true;
+        }
+        return false;
+    }
+
     // WBRE_EQUIV _ZN15Tactical_window5resetEv: identical stores/values; only GCC constant-load, spill and store scheduling (xmm register roles, basic_game float load placement) differs
     virtual void reset()
     {

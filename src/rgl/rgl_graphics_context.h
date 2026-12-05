@@ -16,6 +16,26 @@ struct rglDepth_stencil_state
     bool m_depth_mask; // 0x05
 };
 
+// 8-byte depth-state record allocated by restore_device (type + two flags).
+struct rglGraphics_depth_state
+{
+    int m_at_0x00;  // 0x00 always 4
+    bool m_at_0x04; // 0x04
+    bool m_at_0x05; // 0x05
+};
+
+// 12-byte surface description allocated by restore_device.
+struct rglGraphics_surface_desc
+{
+    int m_at_0x00;  // 0x00
+    int m_at_0x04;  // 0x04
+    bool m_at_0x08; // 0x08
+    bool m_at_0x09; // 0x09
+};
+
+extern bool rgl_HDR_mode_selected;
+extern bool rgl_DOF_mode_selected;
+
 class rglShadowmap;
 
 class rglGraphics_context
@@ -60,22 +80,29 @@ class rglGraphics_context
     int m_at_0x10;            // 0x10
     char pad_a_[0x48 - 0x14]; // 0x14
     int m_alpha_test_mode;    // 0x48
-    char pad_4c[0xe0 - 0x4c]; // 0x4c
+    char pad_4c[0x6c - 0x4c]; // 0x4c
+    bool m_at_0x6c;           // 0x6c
+    char pad_6d[0xe0 - 0x6d]; // 0x6d
 
   public:
     int m_e0; // 0xe0
 
   private:
-    char pad_e4[0xec - 0xe4]; // 0xe4
+    char pad_e4[0xe8 - 0xe4]; // 0xe4
+    bool m_at_0xe8;           // 0xe8
+    bool m_at_0xe9;           // 0xe9
+    bool m_at_0xea;           // 0xea
+    bool m_at_0xeb;           // 0xeb
     bool m_at_0xec;           // 0xec
-    char pad_ed[0xf8 - 0xed]; // 0xed
+    char pad_ed[0xf0 - 0xed]; // 0xed
 
   public:
-    int m_at_0xf8; // 0xf8
+    float m_at_0xf0;          // 0xf0 glGetFloatv(GL_MAX_TEXTURE_SIZE?) result
+    char pad_f4[0xf8 - 0xf4]; // 0xf4
+    int m_at_0xf8;            // 0xf8
+    int m_at_0xfc;            // 0xfc
 
   private:
-    char pad_fc[0x100 - 0xfc]; // 0xfc
-
   public:
     unsigned int m_at_0x100; // 0x100 default framebuffer handle
     unsigned int m_at_0x104; // 0x104 depth/stencil renderbuffer handle
@@ -96,7 +123,7 @@ class rglGraphics_context
 
   private:
     rglBlendState *m_current_blend_state; // 0x278
-    char pad_280[0x288 - 0x280];          // 0x280
+    void *m_at_0x280;                     // 0x280 currently bound surface description
     void *m_postfx_msaa_src;              // 0x288
     void *m_postfx_msaa;                  // 0x290
     char pad_c_[0x08];                    // 0x298
@@ -191,6 +218,140 @@ inline rglGraphics_context::~rglGraphics_context()
         operator delete(m_pure_msaa_src);
     if (m_postfx_msaa_src)
         operator delete(m_postfx_msaa_src);
+}
+
+// Rebuilds every per-device state table after the GL context is (re)created:
+// drops the old resources, re-queries the driver limits, then re-allocates the
+// depth-state, blend-state and surface-description tables. noinline keeps the
+// CMyD3DApplication call sites out of line like the target (a visible inline
+// body would otherwise be fully inlined into them).
+__attribute__((noinline)) inline void rglGraphics_context::restore_device()
+{
+    invalidate_resources();
+
+    m_at_0xe8 = 0;
+    m_at_0xe9 = 1;
+    m_at_0xea = 1;
+    m_at_0xeb = 1;
+    glGetFloatv(0x84ff, &m_at_0xf0);
+    bool big_textures = m_at_0xf0 > 2.0f;
+    m_at_0xe8 = 1;
+    m_at_0xec = big_textures;
+
+    restore_sampler_states();
+
+    rglGraphics_depth_state *ds;
+
+    ds = new rglGraphics_depth_state;
+    m_ptr_0x228 = ds;
+    ds->m_at_0x04 = 1;
+    ds->m_at_0x05 = 1;
+    ds->m_at_0x00 = 4;
+
+    ds = new rglGraphics_depth_state;
+    m_ptr_0x230 = ds;
+    ds->m_at_0x04 = 0;
+    ds->m_at_0x05 = 1;
+    ds->m_at_0x00 = 4;
+
+    ds = new rglGraphics_depth_state;
+    m_ptr_0x238 = ds;
+    ds->m_at_0x04 = 1;
+    ds->m_at_0x05 = 0;
+    ds->m_at_0x00 = 4;
+
+    ds = new rglGraphics_depth_state;
+    m_at_0xfc = 0x204;
+    m_ptr_0x240 = ds;
+    ds->m_at_0x04 = 0;
+    ds->m_at_0x05 = 0;
+    ds->m_at_0x00 = 4;
+
+    rglBlendState *bs;
+
+    bs = new rglBlendState;
+    m_ptrs_0x200[0] = bs;
+    bs->enabled = 0;
+    bs->d3d_blend.value = 5;
+    bs->d3d_blend_sep.value = 2;
+    bs->d3d_blend_op.value = 1;
+
+    bs = new rglBlendState;
+    m_ptrs_0x200[1] = bs;
+    bs->enabled = 1;
+    bs->d3d_blend.value = 5;
+    bs->d3d_blend_sep.value = 6;
+    bs->d3d_blend_op.value = 1;
+
+    bs = new rglBlendState;
+    m_ptrs_0x200[2] = bs;
+    bs->enabled = 1;
+    bs->d3d_blend.value = 5;
+    bs->d3d_blend_sep.value = 2;
+    bs->d3d_blend_op.value = 1;
+
+    bs = new rglBlendState;
+    m_ptrs_0x200[3] = bs;
+    bs->enabled = 1;
+    bs->d3d_blend.value = 1;
+    bs->d3d_blend_sep.value = 3;
+    bs->d3d_blend_op.value = 1;
+
+    bs = new rglBlendState;
+    m_ptrs_0x200[4] = bs;
+    bs->enabled = 1;
+    bs->d3d_blend.value = 2;
+    bs->d3d_blend_sep.value = 2;
+    bs->d3d_blend_op.value = 1;
+
+    rglGraphics_surface_desc *sd;
+
+    sd = new rglGraphics_surface_desc;
+    m_ptrs_0x248[0] = sd;
+    sd->m_at_0x00 = 2;
+    sd->m_at_0x04 = 3;
+    sd->m_at_0x08 = 0;
+    sd->m_at_0x09 = 0;
+
+    sd = new rglGraphics_surface_desc;
+    m_ptrs_0x248[1] = sd;
+    sd->m_at_0x00 = 2;
+    sd->m_at_0x04 = 3;
+    sd->m_at_0x08 = 0;
+    sd->m_at_0x09 = 0;
+
+    sd = new rglGraphics_surface_desc;
+    m_ptrs_0x248[2] = sd;
+    sd->m_at_0x00 = 2;
+    sd->m_at_0x04 = 3;
+    sd->m_at_0x08 = 0;
+    sd->m_at_0x09 = 1;
+
+    sd = new rglGraphics_surface_desc;
+    m_ptrs_0x248[3] = sd;
+    sd->m_at_0x00 = 2;
+    sd->m_at_0x04 = 3;
+    sd->m_at_0x08 = 0;
+    sd->m_at_0x09 = 1;
+
+    sd = new rglGraphics_surface_desc;
+    m_ptrs_0x248[4] = sd;
+    sd->m_at_0x00 = 2;
+    sd->m_at_0x04 = 2;
+    sd->m_at_0x08 = 0;
+    sd->m_at_0x09 = 0;
+
+    m_at_0x270 = (rglDepth_stencil_state *)m_ptr_0x228;
+    m_current_blend_state = (rglBlendState *)m_ptrs_0x200[0];
+    m_at_0x280 = m_ptrs_0x248[0];
+
+    rgl_HDR_mode_selected = rgl_config.m_at_0x128 != 0;
+    rgl_DOF_mode_selected = rgl_config.m_at_0x124 != 0;
+
+    update_supported_postfx_msaa_array();
+    update_supported_pure_msaa_array();
+
+    m_at_0x6c = 0;
 }
 
 #endif

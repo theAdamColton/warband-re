@@ -49,6 +49,7 @@ extern "C"
     void glDepthMask(unsigned char flag);
     void glClear(unsigned int mask);
     void glGetIntegerv(unsigned int pname, int *params);
+    void glGetFloatv(unsigned int pname, float *params);
     void glBlendFunc(unsigned int sfactor, unsigned int dfactor);
     void glTexEnvi(unsigned int target, unsigned int pname, int params);
     void glDeleteTextures(unsigned int n, const unsigned int *);

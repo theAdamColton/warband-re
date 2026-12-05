@@ -1,5 +1,12 @@
 #include "../../include/turkce_ekler.h"
 
+bool TurkceEkler::harfUnlu(const rglString &s)
+{
+    if (harfUnluInce(s))
+        return true;
+    return harfUnluKalin(s);
+}
+
 // WBRE_EQUIV _ZN11TurkceEkler12harfUnluInceERK9rglString: GCC block ordering differs (the shared `return true` cleanup block is laid out inline before the two-character check instead of out-of-line after it), though the control flow and result are identical.
 bool TurkceEkler::harfUnluInce(const rglString &s)
 {
@@ -47,6 +54,16 @@ bool TurkceEkler::harfUnluKalin(const rglString &s)
     } while (p != kalin + 3);
     rglString last2 = s.get_substring(len - 2, len);
     return last2.same_as(i_);
+}
+
+// WBRE_EQUIV _ZN11TurkceEkler16iyelikEkiSeslisiERK9rglString: GCC turns the call into a tail call and omits the stack canary (no protected locals); the callee receives identical arguments (rdi=this, rsi=s) and the return value is identical.
+TurkceEkler *TurkceEkler::iyelikEkiSeslisi(const rglString &s)
+{
+    // The original call passes the visible arguments straight through (no
+    // temporary for the ignored return value), so retype the call to match.
+    typedef void (*str_fn)(TurkceEkler *, const rglString &);
+    reinterpret_cast<str_fn>(&TurkceEkler::iyelikEkiSeslisiStr)(this, s);
+    return this;
 }
 
 rglString TurkceEkler::ekle_sahis3_tekil(const rglString &s)

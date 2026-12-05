@@ -269,8 +269,8 @@ bool CMyD3DApplication::DeleteDeviceObjects()
         delete rgl_renderer.m_cab8;
         rgl_renderer.m_cab8 = nullptr;
     }
-    rglRender_context *ctx = (rglRender_context *)rgl_renderer.m_contexts;
-    rglRender_context *end = (rglRender_context *)(rgl_renderer.m_contexts + sizeof(rgl_renderer.m_contexts));
+    rglRender_context *ctx = rgl_renderer.m_contexts;
+    rglRender_context *end = rgl_renderer.m_contexts + 64;
     do
     {
         ctx->cleanup();

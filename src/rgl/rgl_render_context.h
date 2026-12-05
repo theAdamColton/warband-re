@@ -18,6 +18,7 @@
 
 class rglTexture;
 class rglMesh;
+struct rglMesh_render_slot;
 class rglScene;
 class rglLight;
 
@@ -256,6 +257,12 @@ class rglRender_context
     void set_mesh_list(void *p)
     {
         m_at_0x250 = p;
+    }
+
+    // The 0x258/0x260/0x268 triple is a std::vector of queued mesh slots.
+    std::vector<void *> *mesh_slot_list()
+    {
+        return reinterpret_cast<std::vector<void *> *>(&m_at_0x258);
     }
 
     void mark_scene_render()

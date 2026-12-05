@@ -85,65 +85,65 @@ void rglRenderer::draw_postFX_node(const rglRender_context *ctx, rglRender_postF
 
 void rglRenderer::return_postFX_nodes_rt()
 {
-    if (m_cfa0)
+    if (m_node_cfa0.m_texture)
     {
-        rgl_rm.return_render_target_texture(m_cfa0);
-        m_cfa0 = 0;
+        rgl_rm.return_render_target_texture(m_node_cfa0.m_texture);
+        m_node_cfa0.m_texture = 0;
     }
-    if (m_cad0)
+    if (m_node_cad0.m_texture)
     {
-        rgl_rm.return_render_target_texture(m_cad0);
-        m_cad0 = 0;
+        rgl_rm.return_render_target_texture(m_node_cad0.m_texture);
+        m_node_cad0.m_texture = 0;
     }
-    if (m_cb98)
+    if (m_node_cb98.m_texture)
     {
-        rgl_rm.return_render_target_texture(m_cb98);
-        m_cb98 = 0;
+        rgl_rm.return_render_target_texture(m_node_cb98.m_texture);
+        m_node_cb98.m_texture = 0;
     }
-    if (m_cc60)
+    if (m_node_cc60.m_texture)
     {
-        rgl_rm.return_render_target_texture(m_cc60);
-        m_cc60 = 0;
+        rgl_rm.return_render_target_texture(m_node_cc60.m_texture);
+        m_node_cc60.m_texture = 0;
     }
-    if (m_cd28)
+    if (m_node_cd28.m_texture)
     {
-        rgl_rm.return_render_target_texture(m_cd28);
-        m_cd28 = 0;
+        rgl_rm.return_render_target_texture(m_node_cd28.m_texture);
+        m_node_cd28.m_texture = 0;
     }
-    if (m_cdf0)
+    if (m_node_cdf0.m_texture)
     {
-        rgl_rm.return_render_target_texture(m_cdf0);
-        m_cdf0 = 0;
+        rgl_rm.return_render_target_texture(m_node_cdf0.m_texture);
+        m_node_cdf0.m_texture = 0;
     }
-    if (m_ceb8)
+    if (m_node_ceb8.m_texture)
     {
-        rgl_rm.return_render_target_texture(m_ceb8);
-        m_ceb8 = 0;
+        rgl_rm.return_render_target_texture(m_node_ceb8.m_texture);
+        m_node_ceb8.m_texture = 0;
     }
-    if (m_d068)
+    if (m_node_d068.m_texture)
     {
-        rgl_rm.return_render_target_texture(m_d068);
-        m_d068 = 0;
+        rgl_rm.return_render_target_texture(m_node_d068.m_texture);
+        m_node_d068.m_texture = 0;
     }
-    if (m_d130)
+    if (m_node_d130.m_texture)
     {
-        rgl_rm.return_render_target_texture(m_d130);
-        m_d130 = 0;
+        rgl_rm.return_render_target_texture(m_node_d130.m_texture);
+        m_node_d130.m_texture = 0;
     }
-    if (m_d1f8)
+    if (m_node_d1f8.m_texture)
     {
-        rgl_rm.return_render_target_texture(m_d1f8);
-        m_d1f8 = 0;
+        rgl_rm.return_render_target_texture(m_node_d1f8.m_texture);
+        m_node_d1f8.m_texture = 0;
     }
-    if (m_d2c0)
+    if (m_postfx_nodes[0].m_texture)
     {
-        rgl_rm.return_render_target_texture(m_d2c0);
-        m_d2c0 = 0;
+        rgl_rm.return_render_target_texture(m_postfx_nodes[0].m_texture);
+        m_postfx_nodes[0].m_texture = 0;
     }
-    if (m_d388)
+    if (m_postfx_nodes[1].m_texture)
     {
-        rgl_rm.return_render_target_texture(m_d388);
-        m_d388 = 0;
+        rgl_rm.return_render_target_texture(m_postfx_nodes[1].m_texture);
+        m_postfx_nodes[1].m_texture = 0;
     }
 }
 
@@ -263,7 +263,7 @@ void rglRenderer::prepare_render_contexts(unsigned int const &count)
                 if (m_cacc > 0)
                 {
                     restore_PostFX_Pipeline(ctx->shadow_context(), m_d6a8);
-                    m_d128 = 0;
+                    m_node_d068.m_at_0xc0 = 0;
                 }
             }
 
@@ -556,7 +556,7 @@ LAB_14f:
 
 LAB_15f:
     rgl_rm.garbage_collect_render_target_textures(false);
-    for (rglRender_context **p = m_d538; p != m_d540; ++p)
+    for (rglRender_context **p = m_d538_list.m_begin; p != m_d538_list.m_end; ++p)
         *(int *)((char *)*p + 0xc0) = 0;
 
     return;
@@ -624,7 +624,7 @@ struct rglConfig_field_12c
     int m_value;
 };
 
-// WBRE_EQUIV _ZN11rglRenderer19check_dof_blur_nodeEP17rglRender_contextRKf: identical code and control flow; GCC assigns the m_d6a4/m_d060/config temporaries to different caller-saved registers (eax/ecx/edx permutation).
+// WBRE_EQUIV _ZN11rglRenderer19check_dof_blur_nodeEP17rglRender_contextRKf: identical code and control flow; GCC assigns the m_d6a4/m_node_cfa0.m_at_0xc0/config temporaries to different caller-saved registers (eax/ecx/edx permutation).
 void rglRenderer::check_dof_blur_node(rglRender_context *ctx, float const &blur)
 {
     if (!rgl_DOF_mode_selected)
@@ -633,26 +633,26 @@ void rglRenderer::check_dof_blur_node(rglRender_context *ctx, float const &blur)
     float focus = ctx->m_at_0x70;
     if (focus > -0.0001f && focus < 0.0001f)
     {
-        if (m_d060 != 0)
+        if (m_node_cfa0.m_at_0xc0 != 0)
             return;
 
         rglString name =
             get_final_node_name(false, rgl_HDR_mode_selected ? rgl_config.m_at_0x128 : 0,
                                 reinterpret_cast<rglConfig_field_12c *>(&rgl_config)->m_value > 0);
-        m_dof_blur_node.m_name = name;
-        m_dof_blur_node.m_at_0xa8 = 0;
-        if (m_dof_blur_node.m_texture)
+        m_postfx_nodes[2].m_name = name;
+        m_postfx_nodes[2].m_at_0xa8 = 0;
+        if (m_postfx_nodes[2].m_texture)
         {
-            rgl_rm.return_render_target_texture(m_dof_blur_node.m_texture);
-            m_dof_blur_node.m_texture = 0;
+            rgl_rm.return_render_target_texture(m_postfx_nodes[2].m_texture);
+            m_postfx_nodes[2].m_texture = 0;
         }
-        m_dof_blur_node.m_width = 0;
-        m_dof_blur_node.m_height = 0;
-        m_dof_blur_node.m_at_0xb8 = -2;
-        m_dof_blur_node.m_at_0xbc = -2;
-        m_dof_blur_node.m_at_0xc4 = 5;
+        m_postfx_nodes[2].m_width = 0;
+        m_postfx_nodes[2].m_height = 0;
+        m_postfx_nodes[2].m_at_0xb8 = -2;
+        m_postfx_nodes[2].m_at_0xbc = -2;
+        m_postfx_nodes[2].m_at_0xc4 = 5;
         update_postFX_nodes(ctx, false);
-        m_d060 = 2;
+        m_node_cfa0.m_at_0xc0 = 2;
     }
     else
     {
@@ -662,7 +662,7 @@ void rglRenderer::check_dof_blur_node(rglRender_context *ctx, float const &blur)
                     rgl_mt_renderer_real_mesh_access.m_at_0x30;
 
         rglOpenGL_effect *effect = m_cac0;
-        int state = m_d060;
+        int state = m_node_cfa0.m_at_0xc0;
         rgl_mt_renderer_real_mesh_access.m_at_0x30 = value;
         effect->m_at_0x128 = value;
         effect->m_at_0x150 = focus;
@@ -672,21 +672,21 @@ void rglRenderer::check_dof_blur_node(rglRender_context *ctx, float const &blur)
         rglString name =
             get_final_node_name(true, rgl_HDR_mode_selected ? rgl_config.m_at_0x128 : 0,
                                 reinterpret_cast<rglConfig_field_12c *>(&rgl_config)->m_value > 0);
-        m_dof_blur_node.m_name = name;
-        m_dof_blur_node.m_at_0xa8 = 0;
-        if (m_dof_blur_node.m_texture)
+        m_postfx_nodes[2].m_name = name;
+        m_postfx_nodes[2].m_at_0xa8 = 0;
+        if (m_postfx_nodes[2].m_texture)
         {
-            rgl_rm.return_render_target_texture(m_dof_blur_node.m_texture);
-            m_dof_blur_node.m_texture = 0;
+            rgl_rm.return_render_target_texture(m_postfx_nodes[2].m_texture);
+            m_postfx_nodes[2].m_texture = 0;
         }
         int saved = m_d518;
-        m_dof_blur_node.m_width = 0;
-        m_dof_blur_node.m_height = 0;
-        m_dof_blur_node.m_at_0xbc = -3;
-        m_dof_blur_node.m_at_0xc4 = 5;
-        m_dof_blur_node.m_at_0xb8 = saved;
+        m_postfx_nodes[2].m_width = 0;
+        m_postfx_nodes[2].m_height = 0;
+        m_postfx_nodes[2].m_at_0xbc = -3;
+        m_postfx_nodes[2].m_at_0xc4 = 5;
+        m_postfx_nodes[2].m_at_0xb8 = saved;
         update_postFX_nodes(ctx, true);
-        m_d060 = 0;
+        m_node_cfa0.m_at_0xc0 = 0;
     }
 }
 
@@ -711,4 +711,45 @@ void rglRenderer::add_render_context_to_this_frame(rglRender_context *ctx)
     }
 
     ctx->m_at_0x240 = 1;
+}
+
+// WBRE_EQUIV _ZN11rglRenderer18add_mesh_to_renderEP17rglRender_contextP7rglMesh: identical slot/block/index bookkeeping, same block init fields and same two std::vector push_backs; binding the computed slot pointer to push_back's const& makes GCC 5.4 materialise a reference temporary, so -fstack-protector-strong canaries our frame (the target has none) and it rotates the block-init loop one store earlier.
+// Queue one mesh for rendering in ctx's frame. The meshes live in blocks of 256
+// rglMesh_render_slot; the context gets a pointer to the individual slot.
+void rglRenderer::add_mesh_to_render(rglRender_context *ctx, rglMesh *mesh)
+{
+    if (ctx->shadow_context() == 0)
+        add_render_context_to_this_frame(ctx);
+
+    rglMesh_render_slot *slot = m_mesh_blocks[m_c8d8] + m_c8dc;
+    slot->m_mesh = mesh;
+    m_c8dc = m_c8dc + 1;
+
+    if ((unsigned int)m_c8dc > 0xff)
+    {
+        m_c8d8 = m_c8d8 + 1;
+        if ((size_t)m_c8d8 >= m_mesh_blocks.size())
+        {
+            rglMesh_render_slot *block =
+                static_cast<rglMesh_render_slot *>(::operator new(256 * sizeof(rglMesh_render_slot)));
+            ::memset(block, 0, 256 * sizeof(rglMesh_render_slot));
+            for (int i = 0; i < 256; i++)
+            {
+                block[i].m_at_0x38 = -1;
+                block[i].m_at_0x3c = 0;
+                block[i].m_at_0x40 = 0;
+                block[i].m_at_0x44 = 0;
+                block[i].m_at_0x48 = -1;
+                block[i].m_at_0x4c = 0;
+                block[i].m_at_0x50 = 0;
+                block[i].m_at_0x54 = 0;
+                block[i].m_at_0x120 = 0;
+            }
+            m_mesh_blocks.push_back(block);
+        }
+        m_c8dc = 0;
+    }
+
+    void *queued = slot;
+    ctx->mesh_slot_list()->push_back(queued);
 }

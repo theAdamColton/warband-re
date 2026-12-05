@@ -17,6 +17,26 @@
 
 class rglMesh;
 
+// One queued draw: a chunked array of these (256 per block) is built by
+// rglRenderer::add_mesh_to_render; the render context keeps pointers to the
+// individual slots for the duration of the frame.
+struct rglMesh_render_slot
+{
+    char pad_0[0x38];
+    int m_at_0x38; // 0x38
+    int m_at_0x3c; // 0x3c
+    int m_at_0x40; // 0x40
+    int m_at_0x44; // 0x44
+    int m_at_0x48; // 0x48
+    int m_at_0x4c; // 0x4c
+    int m_at_0x50; // 0x50
+    int m_at_0x54; // 0x54
+    char pad_58[0x120 - 0x58];
+    long long m_at_0x120; // 0x120
+    char pad_128[0x940 - 0x128];
+    rglMesh *m_mesh; // 0x940
+};
+
 struct rglRender_postFX_Node
 {
     rglTexture *m_texture; // 0x00
@@ -85,6 +105,19 @@ struct rglRender_postFX_Node
     }
 };
 
+// The 0xd538 context list: a pointer pair whose buffer ~rglRenderer releases.
+struct rglRender_context_list
+{
+    ~rglRender_context_list()
+    {
+        if (m_begin)
+            ::operator delete(m_begin);
+    }
+    rglRender_context **m_begin; // 0xd538
+    rglRender_context **m_end;   // 0xd540
+    char pad_d548[8];            // 0xd548
+};
+
 class rglRenderer
 {
   public:
@@ -141,118 +174,131 @@ class rglRenderer
         m_c8dc = 0;
     }
 
-    int m_0;                                            // 0x00
-    int m_4;                                            // 0x04
-    int m_8;                                            // 0x08
-    int m_c;                                            // 0x0c
-    int m_10;                                           // 0x10
-    int m_14;                                           // 0x14
-    int m_18;                                           // 0x18
-    char pad_1c[4];                                     // 0x1c
-    int m_20;                                           // 0x20
-    char pad_24[0x58 - 0x24];                           // 0x24
-    rglShader *m_58;                                    // 0x58
-    rglShader *m_60;                                    // 0x60
-    rglShader *m_68;                                    // 0x68
-    rglShader *m_70;                                    // 0x70
-    rglShader *m_78;                                    // 0x78
-    rglShader *m_80;                                    // 0x80
-    rglShader *m_88;                                    // 0x88
-    rglTexture *m_90;                                   // 0x90
-    char pad_98[0xc0 - 0x98];                           // 0x98
-    char m_contexts[0xc800];                            // 0xc0 (128 * 0x320 = 0xc800, ends 0xc8c0)
-    char pad_c8c0[0xc8d8 - 0xc8c0];                     // 0xc8c0
-    int m_c8d8;                                         // 0xc8d8
-    int m_c8dc;                                         // 0xc8dc
-    std::vector<rglRender_context *> m_active_contexts; // 0xc8e0
-    int m_c8f8;                                         // 0xc8f8
-    char pad_c8fc[0xc9c0 - 0xc8fc];                     // 0xc8fc
-    rglCritical_section shader_script_params_cs;        // 0xc9c0
+    int m_0;                                                    // 0x00
+    int m_4;                                                    // 0x04
+    int m_8;                                                    // 0x08
+    int m_c;                                                    // 0x0c
+    int m_10;                                                   // 0x10
+    int m_14;                                                   // 0x14
+    int m_18;                                                   // 0x18
+    char pad_1c[4];                                             // 0x1c
+    int m_20;                                                   // 0x20
+    char *m_28;                                                 // 0x28 deleted by ~rglRenderer
+    char pad_30[0x50 - 0x30];                                   // 0x30
+    char *m_50;                                                 // 0x50 deleted by ~rglRenderer
+    rglShader *m_58;                                            // 0x58
+    rglShader *m_60;                                            // 0x60
+    rglShader *m_68;                                            // 0x68
+    rglShader *m_70;                                            // 0x70
+    rglShader *m_78;                                            // 0x78
+    rglShader *m_80;                                            // 0x80
+    rglShader *m_88;                                            // 0x88
+    rglTexture *m_90;                                           // 0x90
+    char pad_98[0xc0 - 0x98];                                   // 0x98
+    rglRender_context m_contexts[64];                           // 0xc0 (64 * 0x320 = 0xc800, ends 0xc8c0)
+    std::vector<rglMesh_render_slot *> m_mesh_blocks;           // 0xc8c0
+    unsigned int m_c8d8;                                        // 0xc8d8 block index
+    unsigned int m_c8dc;                                        // 0xc8dc entry index within block
+    std::vector<rglRender_context *> m_active_contexts;         // 0xc8e0
+    int m_c8f8;                                                 // 0xc8f8
+    char pad_c8fc[0xc900 - 0xc8fc];                             // 0xc8fc
+    std::map<std::string, int> m_shadow_script_params_int;      // 0xc900
+    std::map<std::string, float> m_shadow_script_params_float;  // 0xc930
+    std::map<std::string, rglVec3> m_shadow_script_params_vec3; // 0xc960
+    std::map<std::string, rglMatrix_frame> m_shadow_script_params_frame; // 0xc990
+    rglCritical_section shader_script_params_cs;                         // 0xc9c0
     char pad_c9f8[0xc9f8 - 0xc9c0 - sizeof(rglCritical_section)];
     std::map<std::string, int> m_shader_script_params_int;               // 0xc9f8
     std::map<std::string, float> m_shader_script_params_float;           // 0xca28
     std::map<std::string, rglVec3> m_shader_script_params_vec3;          // 0xca58
     std::map<std::string, rglMatrix_frame> m_shader_script_params_frame; // 0xca88
     char pad_cab8_[0xcab8 - 0xcab8];
-    rglOpenGL_effect *m_cab8;              // 0xcab8
-    rglOpenGL_effect *m_cac0;              // 0xcac0
-    int m_cac8;                            // 0xcac8
-    int m_cacc;                            // 0xcacc
-    rglTexture *m_cad0;                    // 0xcad0
-    char pad_cad8[0xcb98 - 0xcad8];        // 0xcad8
-    rglTexture *m_cb98;                    // 0xcb98
-    char pad_cc00[0xcc60 - 0xcba0];        // 0xcba0
-    rglTexture *m_cc60;                    // 0xcc60
-    char pad_cc68[0xcd28 - 0xcc68];        // 0xcc68
-    rglTexture *m_cd28;                    // 0xcd28
-    char pad_cd30[0xcdf0 - 0xcd30];        // 0xcd30
-    rglTexture *m_cdf0;                    // 0xcdf0
-    char pad_cdf8[0xceb8 - 0xcdf8];        // 0xcdf8
-    rglTexture *m_ceb8;                    // 0xceb8
-    char pad_cec0[0xcfa0 - 0xcec0];        // 0xcec0
-    rglTexture *m_cfa0;                    // 0xcfa0
-    char pad_cfa8[0xd060 - 0xcfa8];        // 0xcfa8
-    int m_d060;                            // 0xd060
-    char pad_d064[0xd068 - 0xd064];        // 0xd064
-    rglTexture *m_d068;                    // 0xd068
-    char pad_d070[0xd128 - 0xd070];        // 0xd070
-    int m_d128;                            // 0xd128
-    rglTexture *m_d130;                    // 0xd130
-    char pad_d138[0xd1f8 - 0xd138];        // 0xd138
-    rglTexture *m_d1f8;                    // 0xd1f8
-    char pad_d200[0xd2c0 - 0xd200];        // 0xd200
-    rglTexture *m_d2c0;                    // 0xd2c0
-    char pad_d2c8[0xd388 - 0xd2c8];        // 0xd2c8
-    rglTexture *m_d388;                    // 0xd388
-    char pad_d390[0xd450 - 0xd390];        // 0xd390
-    rglRender_postFX_Node m_dof_blur_node; // 0xd450
-    int m_d518;                            // 0xd518
-    char pad_d51c[0xd538 - 0xd51c];        // 0xd51c
-    rglRender_context **m_d538;            // 0xd538
-    rglRender_context **m_d540;            // 0xd540
-    char pad_d548[0xd550 - 0xd548];        // 0xd548
-    float m_d550;                          // 0xd550
-    int m_d554;                            // 0xd554
-    int m_d558;                            // 0xd558
-    int m_d55c;                            // 0xd55c
-    float m_d560;                          // 0xd560
-    float m_d564;                          // 0xd564
-    float m_d568;                          // 0xd568
-    float m_d56c;                          // 0xd56c
-    float m_d570;                          // 0xd570
-    float m_d574;                          // 0xd574
-    float m_d578;                          // 0xd578
-    float m_d57c;                          // 0xd57c
-    float m_d580;                          // 0xd580
-    float m_d584;                          // 0xd584
-    float m_d588;                          // 0xd588
-    float m_d58c;                          // 0xd58c
-    float m_d590;                          // 0xd590
-    float m_d594;                          // 0xd594
-    float m_d598;                          // 0xd598
-    float m_d59c;                          // 0xd59c
-    float m_d5a0;                          // 0xd5a0
-    float m_d5a4;                          // 0xd5a4
-    float m_d5a8;                          // 0xd5a8
-    float m_d5ac;                          // 0xd5ac
-    float m_d5b0;                          // 0xd5b0
-    float m_d5b4;                          // 0xd5b4
-    float m_d5b8;                          // 0xd5b8
-    float m_d5bc;                          // 0xd5bc
-    float m_d5c0;                          // 0xd5c0
-    float m_d5c4;                          // 0xd5c4
-    float m_d5c8;                          // 0xd5c8
-    float m_d5cc;                          // 0xd5cc
-    char pad_d5d0[0xd6a4 - 0xd5d0];        // 0xd5d0
-    int m_d6a4;                            // 0xd6a4
-    _D3DMULTISAMPLE_TYPE m_d6a8;           // 0xd6a8
-    bool m_d6ac;                           // 0xd6ac
-    char pad_d6ad[0xd6b0 - 0xd6ad];        // 0xd6ad
-    int m_d6b0;                            // 0xd6b0
-    int m_d6b4;                            // 0xd6b4
-    rglTexture *m_d6b8;                    // 0xd6b8 current color target
-    rglTexture *m_d6c0;                    // 0xd6c0 current depth target
-    int m_d6c8;                            // 0xd6c8 current target mode
+    rglOpenGL_effect *m_cab8;                // 0xcab8
+    rglOpenGL_effect *m_cac0;                // 0xcac0
+    int m_cac8;                              // 0xcac8
+    int m_cacc;                              // 0xcacc
+    rglRender_postFX_Node m_node_cad0;       // 0xcad0
+    rglRender_postFX_Node m_node_cb98;       // 0xcb98
+    rglRender_postFX_Node m_node_cc60;       // 0xcc60
+    rglRender_postFX_Node m_node_cd28;       // 0xcd28
+    rglRender_postFX_Node m_node_cdf0;       // 0xcdf0
+    rglRender_postFX_Node m_node_ceb8;       // 0xceb8
+    char pad_cec0[0x20];                     // 0xcec0
+    rglRender_postFX_Node m_node_cfa0;       // 0xcfa0 (m_at_0xc0 = m_d060)
+    rglRender_postFX_Node m_node_d068;       // 0xd068 (m_at_0xc0 = m_d128)
+    rglRender_postFX_Node m_node_d130;       // 0xd130
+    rglRender_postFX_Node m_node_d1f8;       // 0xd1f8
+    rglRender_postFX_Node m_postfx_nodes[3]; // 0xd2c0, 0xd388, 0xd450 (dof blur)
+    int m_d518;                              // 0xd518
+    char pad_d51c[0xd538 - 0xd51c];          // 0xd51c
+    rglRender_context_list m_d538_list;      // 0xd538 (buffer freed by ~rglRenderer)
+    float m_d550;                            // 0xd550
+    int m_d554;                              // 0xd554
+    int m_d558;                              // 0xd558
+    int m_d55c;                              // 0xd55c
+    float m_d560;                            // 0xd560
+    float m_d564;                            // 0xd564
+    float m_d568;                            // 0xd568
+    float m_d56c;                            // 0xd56c
+    float m_d570;                            // 0xd570
+    float m_d574;                            // 0xd574
+    float m_d578;                            // 0xd578
+    float m_d57c;                            // 0xd57c
+    float m_d580;                            // 0xd580
+    float m_d584;                            // 0xd584
+    float m_d588;                            // 0xd588
+    float m_d58c;                            // 0xd58c
+    float m_d590;                            // 0xd590
+    float m_d594;                            // 0xd594
+    float m_d598;                            // 0xd598
+    float m_d59c;                            // 0xd59c
+    float m_d5a0;                            // 0xd5a0
+    float m_d5a4;                            // 0xd5a4
+    float m_d5a8;                            // 0xd5a8
+    float m_d5ac;                            // 0xd5ac
+    float m_d5b0;                            // 0xd5b0
+    float m_d5b4;                            // 0xd5b4
+    float m_d5b8;                            // 0xd5b8
+    float m_d5bc;                            // 0xd5bc
+    float m_d5c0;                            // 0xd5c0
+    float m_d5c4;                            // 0xd5c4
+    float m_d5c8;                            // 0xd5c8
+    float m_d5cc;                            // 0xd5cc
+    char pad_d5d0[8];                        // 0xd5d0
+    rglRender_postFX_Node m_node_d5d8;       // 0xd5d8
+    char pad_d6a0[4];                        // 0xd6a0
+    int m_d6a4;                              // 0xd6a4
+    _D3DMULTISAMPLE_TYPE m_d6a8;             // 0xd6a8
+    bool m_d6ac;                             // 0xd6ac
+    char pad_d6ad[0xd6b0 - 0xd6ad];          // 0xd6ad
+    int m_d6b0;                              // 0xd6b0
+    int m_d6b4;                              // 0xd6b4
+    rglTexture *m_d6b8;                      // 0xd6b8 current color target
+    rglTexture *m_d6c0;                      // 0xd6c0 current depth target
+    int m_d6c8;                              // 0xd6c8 current target mode
+
+    // WBRE_EQUIV _ZN11rglRendererD2Ev: same body as the complete-object destructor (compiler-generated base-object alias at the same address); same codegen differences.
+    // WBRE_EQUIV _ZN11rglRendererD1Ev: same release order (the two arrays at 0x28/0x50, the queued mesh blocks, the per-context flag, then the implicit reverse-order destruction of the postFX nodes, the 0xd538 context list, both parameter-map groups, the critical section, the two vectors and the 64 contexts); GCC lays the node-teardown loop out without the target's peeled first iteration, uses 2 pushes instead of 3 and schedules the map erases more tightly (969 vs 1033 bytes).
+    // Release the frame blocks and mark every context; everything else (the
+    // postFX nodes, the parameter maps, the context array) is destroyed by the
+    // implicit member destruction, which runs in reverse declaration order.
+    ~rglRenderer()
+    {
+        if (m_28)
+        {
+            delete[] m_28;
+            m_28 = 0;
+        }
+        if (m_50)
+            delete[] m_50;
+
+        for (size_t i = 0; i < m_mesh_blocks.size(); i++)
+            if (m_mesh_blocks[i])
+                delete m_mesh_blocks[i];
+
+        for (int i = 0; i < 64; i++)
+            m_contexts[i].m_flag = 1;
+    }
 };
 
 void update_sun_flare_entity(const rglRender_context *ctx, rglMatrix_frame *frame,

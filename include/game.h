@@ -803,7 +803,9 @@ class Game
     Site *sites; // 0x14208
     char pad_14210[0x14218 - 0x14210];
     Quest *quests; // 0x14218 base of the 0xda0-stride quest table
-    char pad_14220[0x164e8 - 0x14220];
+    char pad_14220[0x164a0 - 0x14220];
+    rglMatrix_frame spawn_frame; // 0x164a0 frame Mission::spawn_troop places the new agent in
+    char pad_164e0[0x164e8 - 0x164e0];
     int member_seeds[32][32]; // 0x164e8 random appearance seed per party-stack member
     char pad_174e8[0x194f4 - 0x174e8];
     int trace_scripts;                 // 0x194f4 log runs of the script named trace_script_name

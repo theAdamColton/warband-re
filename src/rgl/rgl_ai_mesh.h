@@ -128,6 +128,7 @@ class rglAI_mesh_vertex
 };
 
 class rglAI_mesh_face;
+class rglMesh;
 class rglTerrain_map;
 
 class rglAI_mesh_edge
@@ -280,6 +281,10 @@ class rglAI_mesh
 {
   public:
     void safe_remove_face(rglAI_mesh_face *face);
+    void build_from_terrain_map(rglTerrain_map *, int);
+    void build_face_mesh(rglMesh &);
+    void build_edge_mesh(rglMesh &);
+    void build_vertex_mesh(rglMesh &);
     rglAI_mesh_face *face_head() const
     {
         return m_faces.m_head;

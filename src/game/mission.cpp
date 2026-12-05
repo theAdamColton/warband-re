@@ -12,6 +12,7 @@
 #include "../rgl/rgl_entity.h"
 #include "../rgl/rgl_particle_system_manager.h"
 #include "../rgl/rgl_scene.h"
+#include "../../include/terrain_gen_window.h"
 
 #include <cmath>
 
@@ -476,6 +477,17 @@ extern Module_ini_options module_ini_options;
 
 static void *battle_scene_body;
 
+// WBRE_EQUIV _ZN7Mission19clear_agent_actionsEv: target keeps the count in edx (reloading agents.num on one path) and computes the slot as chunk + (i&15)*0x94c0 in two steps, ours folds it into a base+index+disp load (166 vs 188 bytes); identical scan, clear and loop order
+// Clears every agent's action/flag state.
+void Mission::clear_agent_actions()
+{
+    for (int i = agents.first(); i < agents.num; agents.next(i))
+    {
+        agents[i].agent_flags_lo = 0;
+        agents[i].agent_flags_hi = 0;
+    }
+}
+
 void Mission::clear_mission_physics()
 {
     for (int i = agents.first(); i < agents.num; agents.next(i))
@@ -611,6 +623,23 @@ int Mission::get_base_action(int action_no) const
     return result;
 }
 
+// WBRE_EQUIV _ZNK7Mission30check_defend_action_blocks_dirEii: target folds the four id triples into range+bitmask tests (movabs 0x10000100001 / bt) over the base-action table, ours keeps the plain equality chains (151 vs 194 bytes); same table lookup and same dir results
+// Whether the defend action `action_no` blocks an attack arriving from `dir`
+// (0 front, 1/2 sides, 3 back); true for every action when it is the block-all one.
+bool Mission::check_defend_action_blocks_dir(int action_no, int dir) const
+{
+    int base = get_base_action(action_no);
+    if (base == 0x13f)
+        return true;
+    if (base == 0x149 || base == 0x159 || base == 0x171)
+        return dir == 3;
+    if (base == 0x153 || base == 0x163 || base == 0x17b || base == 0x14e || base == 0x15e || base == 0x176)
+        return dir == 1 || dir == 2;
+    if (base == 0x144 || base == 0x154 || base == 0x16c)
+        return dir == 0;
+    return false;
+}
+
 int Mission::get_gap_distance_from_group_class(const int &team_no, const int &group_class)
 {
     int i = group_class < 9 ? group_class : 0;
@@ -660,8 +689,8 @@ void Mission::update_player_control_records()
     record.look_dir_w = player->look_dir.w;
     record.look_turn_rate = player->look_turn_rate;
     record.look_turn_time = player->look_turn_time;
-    record.agent_flags_lo = (unsigned int)player->agent_flags;
-    record.agent_flags_hi = (unsigned int)(player->agent_flags >> 32);
+    record.agent_flags_lo = player->agent_flags_lo;
+    record.agent_flags_hi = player->agent_flags_hi;
     record.face_look_dir = player->face_look_dir;
     record.anim_record_agent = anim_record_agent;
     record.kick_vel_x = mount->kick_vel_x;
@@ -1148,4 +1177,56 @@ float Mission::get_swing_power(const int &agent_no, const int &target_agent_no, 
         high_end = 0.9f;
     }
     return mission_swing_ramp(p, lo, mid, high_start, high_end);
+}
+
+// tableau_manager's scene list: the tail fields the troop spawn reads.
+struct Scene_tail_fields
+{
+    char pad_0[0x3f8];
+    int field_3f8;
+    int field_3fc;
+    int field_400;
+};
+
+// tableau_manager's std::vector<rglScene*> at 0x18.
+class Tableau_manager
+{
+  public:
+    char pad_0[0x18];
+    rglScene **data_begin; // 0x18
+    rglScene **data_end;   // 0x20
+};
+
+extern Tableau_manager tableau_manager;
+
+// WBRE_EQUIV _ZN7Mission33add_troop_or_horse_to_cur_tableauEiiRK15rglMatrix_frameRKiS4_: GCC keeps the vector end in r10 and folds begin[count-1] to end[-1] (147B vs 151B, inverted branch polarity); identical load, size test and call
+void Mission::add_troop_or_horse_to_cur_tableau(int troop_no, int kind_no, rglMatrix_frame const &frame,
+                                                int const &a, int const &b)
+{
+    rglScene **begin = tableau_manager.data_begin;
+    rglScene **end = tableau_manager.data_end;
+    long count = end - begin;
+    if (count != 0)
+    {
+        rglScene *scene = *reinterpret_cast<rglScene **>(reinterpret_cast<char *>(begin) + (count - 1) * 8);
+        Scene_tail_fields *fields = reinterpret_cast<Scene_tail_fields *>(scene);
+        rglMeta_mesh *meshes[29];
+        add_troop_or_horse_to_scene(scene, troop_no, kind_no, frame, a, b, meshes, fields->field_3f8,
+                                    fields->field_3fc, &fields->field_400);
+    }
+}
+
+// WBRE_EQUIV _ZN7Mission14create_ai_meshEv: target moves the LOD clamp block out of line (jne to +0x90) and inverts the mask test (je); identical clamp arithmetic, calls and offsets
+void Mission::create_ai_mesh()
+{
+    if ((cur_game->sites[scene_no].flags & 0x100) == 0)
+        return;
+    int lod = 3;
+    unsigned int mask = ((unsigned int)_rgl_two_to_the_power_table[2] - 1) & terrain_gen.key_14;
+    if (mask != 0)
+        lod = 3 - ((mask - 1) < 3);
+    ai_mesh.build_from_terrain_map(scene->m_terrain_map, lod);
+    ai_mesh.build_face_mesh(*ai_mesh_face);
+    ai_mesh.build_edge_mesh(*ai_mesh_edge);
+    ai_mesh.build_vertex_mesh(*ai_mesh_vertex);
 }

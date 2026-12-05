@@ -13,6 +13,7 @@
 #include "rgl_containers.h"
 #include "rgl_random.h"
 #include "../src/rgl/rgl_gl_common.h"
+#include "../src/rgl/rgl_ai_mesh.h"
 #include "../src/rgl/rgl_scene.h"
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_timer.h"
@@ -24,6 +25,7 @@ extern unsigned long long _rgl_two_to_the_power_table[64];
 
 class rglScene;
 class rglAI_mesh_face;
+class rglMeta_mesh;
 class Network_buffer;
 
 // A scene-prop instance placed in the mission; 0x2b8 bytes.
@@ -296,7 +298,11 @@ class Mission
     int skybox_no;                                           // 0xd8d4
     char pad_d8d8[0xd990 - 0xd8d8];                          // 0xd8d8
     rglStable_vector<Mission_object> mission_objects;        // 0xd990
-    char pad_d9c8[0xdac8 - 0xd9c8];                          // 0xd9c8
+    char pad_d9c8[0xd9d0 - 0xd9c8];                          // 0xd9c8
+    rglAI_mesh ai_mesh;                                      // 0xd9d0 navigation mesh
+    rglMesh *ai_mesh_face;                                   // 0xdab0 face mesh built by create_ai_mesh
+    rglMesh *ai_mesh_vertex;                                 // 0xdab8
+    rglMesh *ai_mesh_edge;                                   // 0xdac0
     rglEntity *edit_marker_entity;                           // 0xdac8
     char pad_dad0[0xdad8 - 0xdad0];                          // 0xdad0
     rglEntity *edit_entity;                                  // 0xdad8 edit-mode marker entity
@@ -355,6 +361,23 @@ class Mission
         {
             if (mission_objects[i].meta_type == 2)
                 count += (mission_objects[i].sub_kind_no == kind_no);
+            i++;
+            while (i < mission_objects.num && !mission_objects[i].valid)
+                i++;
+        }
+        return count;
+    }
+
+    int get_num_instances_of_scene_prop(int kind_no)
+    {
+        int count = 0;
+        int i = mission_objects.first();
+        while (i < mission_objects.num)
+        {
+            Mission_object &obj = mission_objects[i];
+            int meta_type = obj.meta_type;
+            if (meta_type == 0 || meta_type == 10)
+                count += (obj.sub_kind_no == kind_no);
             i++;
             while (i < mission_objects.num && !mission_objects[i].valid)
                 i++;
@@ -532,6 +555,13 @@ class Mission
     unsigned int add_missile(bool const &, rglVec3 const &, rglVec3 const &, Item const &, Item const &, int);
     rglParticle_system *add_particle_system_burst(int, rglMatrix_frame const &, int);
 
+    void create_ai_mesh();
+
+    static void add_troop_or_horse_to_scene(rglScene *, int, int, rglMatrix_frame const &, int const &,
+                                            int const &, rglMeta_mesh **, int, int, int *);
+    static void add_troop_or_horse_to_cur_tableau(int, int, rglMatrix_frame const &, int const &,
+                                                  int const &);
+
     bool is_enemy(const int &a, const int &b) const;
     void display_order_message(int const &team_no, int const &order, int const &agent_no, int const &value);
     int get_hold_fire_order_from_group_class(const int &team_no, const int &group_class);
@@ -539,6 +569,7 @@ class Mission
     bool is_friend(const int &a, const int &b) const;
     void store_last_key_press();
     void clear_mission_physics();
+    void clear_agent_actions();
     bool check_scene_prop_instance_has_someone_on_it(const int &instance_no);
     bool check_scene_prop_instance_has_agent_on_it(const int &instance_no, const int &agent_no);
 
@@ -621,6 +652,26 @@ class Mission
     }
 
     // Id of the agent playing the given troop (the last valid match, -1 none).
+    void add_agent(rglMatrix_frame const &, int, int, int, int, int, int const &, int, int const &, int, int,
+                   int, int *, int, int);
+
+    // WBRE_EQUIV _ZN7Mission11spawn_troopEi: GCC hoists the cur_game/troop_kinds loads above the -1 fill loop (the target keeps them after it and loop-aligns it with a nop, 206 vs 211 bytes); identical stores, seed update and call arguments
+    // Adds one agent of `troop_no` at the mission's spawn frame: no group, no
+    // horse, a fresh random appearance seed and no equipment overrides.
+    void spawn_troop(int troop_no)
+    {
+        int group_no = 0;
+        int face = (unsigned int)cur_game->troop_kinds[troop_no].flags & 0xf;
+        int item_ids[10];
+        int *item = item_ids;
+        int *item_end = item_ids + 10;
+        while (item != item_end)
+            *item++ = -1;
+        vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+        add_agent(cur_game->spawn_frame, -1, troop_no, -1, -1, 0, group_no, (vc_rand_seed >> 0x10) & 0x7fff,
+                  face, 0, 0, 0, item_ids, -1, -1);
+    }
+
     int get_agent_id_of_troop(int troop)
     {
         int result = -1;
@@ -736,6 +787,7 @@ class Mission
     }
 
     int get_base_action(int action_no) const;
+    bool check_defend_action_blocks_dir(int action_no, int dir) const;
 
     void delete_mission_object(int instance_no, bool const &broadcast);
 

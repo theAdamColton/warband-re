@@ -1079,9 +1079,17 @@ class Agent
     rglVec3 look_dir;                   // 0x9478 facing direction (z is the look pitch's sine)
     float look_turn_rate;               // 0x9488 recent look turning, 0..1
     float look_turn_time;               // 0x948c time of the last look update (seconds)
-    unsigned long long agent_flags;     // 0x9490 bit 40: no sprinting
-    bool face_look_dir;                 // 0x9498 snap the heading to look_yaw_extra when turning
-    char pad_9499[0x94c0 - 0x9499];     // 0x9499 (sizeof(Agent): rglStable_vector stride)
+    union
+    {
+        unsigned long long agent_flags; // 0x9490 action flags (bit 40: no sprinting)
+        struct
+        {
+            unsigned int agent_flags_lo; // 0x9490 low word of the action flags
+            unsigned int agent_flags_hi; // 0x9494 high word of the action flags
+        };
+    };
+    bool face_look_dir;             // 0x9498 snap the heading to look_yaw_extra when turning
+    char pad_9499[0x94c0 - 0x9499]; // 0x9499 (sizeof(Agent): rglStable_vector stride)
 };
 
 extern int rgl_HLSL_mode;

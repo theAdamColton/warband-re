@@ -31,7 +31,12 @@ class Network_player
 class Multiplayer_data
 {
   public:
-    char pad_0[0x54];                     // 0x000
+    void init_server_name();
+
+    int m_0;                              // 0x000
+    char pad_4[4];                        // 0x004
+    void *m_8;                            // 0x008
+    char pad_10[0x54 - 0x10];             // 0x010
     char field_54;                        // 0x054
     char pad_55[0x158 - 0x55];            // 0x055
     Network_player players[250];          // 0x158

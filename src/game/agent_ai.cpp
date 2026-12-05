@@ -11,6 +11,8 @@
 #include "../rgl/rgl_capsule.h"
 #include "../rgl/rgl_scene.h"
 
+#include <math.h>
+
 // Result of rgl_intersect_bodies.
 class rglIntersection
 {
@@ -306,6 +308,116 @@ bool Agent::enemies_sighted()
             i++;
     }
     return false;
+}
+
+void Agent::check_alarm_impl(Agent *self)
+{
+    int num = cur_mission->agents.num;
+    int i = 0;
+    while (i < num && !cur_mission->agents[i].valid)
+        i++;
+    bool found = false;
+    while (i < num)
+    {
+        if (found)
+            break;
+        float dist;
+        if (self->test_agent(i, 0x25, 10.0f, dist))
+        {
+            found = cur_mission->agents[i].alarm_flags & 1;
+            i++;
+        }
+        while (i < num && !cur_mission->agents[i].valid)
+            i++;
+    }
+    if (!found && self->enemies_sighted())
+        found = true;
+    if (found)
+    {
+        self->alarm_flags |= 1;
+        self->ai_state_timer = 0.0f;
+    }
+}
+
+// Raises the alarm when allies nearby are in trouble: scans the living agents
+// within 10 m (test_agent flags 0x25) and raises it as soon as one of them is
+// already alarmed, or when no ally was alarmed and enemies are sighted.
+// Clears the AI state timer with it.
+void Agent::check_alarm()
+{
+    if (__builtin_expect(!(alarm_flags & 1), 1))
+        check_alarm_impl(this);
+}
+
+void Agent::sample_simulation_params_impl(Agent *self, float const &dt)
+{
+    float tx = self->position.x + self->position_correction.x;
+    float ty = self->position.y + self->position_correction.y;
+    float tz = self->position.z + self->position_correction.z;
+    float dx = tx - self->client_sim_position.x;
+    float dy = ty - self->client_sim_position.y;
+    float dz = tz - self->client_sim_position.z;
+    int index = self->ground_quad->entity_id;
+    if (index >= 0)
+    {
+        rglEntity *entity = cur_mission->scene->get_entity_with_index(index);
+        if (entity && entity->frame_changed())
+        {
+            float t = dt;
+            if (t > 0.0f)
+            {
+                const rglMatrix_frame &cur = entity->current_frame;
+                rglVec3 d = {self->position.x - cur.o.x, self->position.y - cur.o.y,
+                             self->position.z - cur.o.z};
+                rglVec3 v;
+                if (entity->m_scale.x == 1.0f && entity->m_scale.y == 1.0f && entity->m_scale.z == 1.0f)
+                {
+                    v.x = cur.rot_f.x * d.x + cur.rot_f.y * d.y + cur.rot_f.z * d.z;
+                    v.y = cur.rot_s.x * d.x + cur.rot_s.y * d.y + cur.rot_s.z * d.z;
+                    v.z = cur.rot_u.x * d.x + cur.rot_u.y * d.y + cur.rot_u.z * d.z;
+                }
+                else
+                {
+                    v.x = (cur.rot_s.x * d.x + cur.rot_s.y * d.y + cur.rot_s.z * d.z) / entity->m_scale.x;
+                    v.y = (cur.rot_f.x * d.x + cur.rot_f.y * d.y + cur.rot_f.z * d.z) / entity->m_scale.y;
+                    v.z = (cur.rot_u.x * d.x + cur.rot_u.y * d.y + cur.rot_u.z * d.z) / entity->m_scale.z;
+                }
+                rglVec3 w = entity->initial_frame.transform_to_parent(v);
+                dx = tx - w.x;
+                dy = ty - w.y;
+                dz = tz - w.z;
+            }
+            self->client_sim_position.x = tx;
+            self->client_sim_position.y = ty;
+            self->client_sim_position.z = tz;
+        }
+    }
+    float inv = 1.0f / dt;
+    if (fabsf(dx * inv + dy * inv + dz * inv) < 500.0f)
+    {
+        float blend = dt * 10.0f;
+        float keep;
+        if (blend < 1.0f)
+            keep = 1.0f - blend;
+        else
+        {
+            blend = 1.0f;
+            keep = 0.0f;
+        }
+        self->client_velocity.x = blend * (dx * inv) + keep * self->client_velocity.x;
+        self->client_velocity.y = blend * (dy * inv) + keep * self->client_velocity.y;
+        self->client_velocity.z = blend * (dz * inv) + keep * self->client_velocity.z;
+    }
+}
+// Client-side motion smoothing: compares the agent's true position (position +
+// correction) against the position the last sample smoothed to. When the ground
+// entity's frame changed and dt is positive, the offset is re-expressed through
+// the entity's current/initial frames instead; client_velocity then eases
+// towards the per-second offset (blended by dt * 10, capped at 1).
+void Agent::sample_simulation_params(float const &dt)
+{
+    if (__builtin_expect(dt > 0.0001f, 1))
+        sample_simulation_params_impl(this, dt);
 }
 
 // Picks the agent passing test_agent with the best score: nearer is better,

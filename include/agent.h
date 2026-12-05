@@ -783,6 +783,10 @@ class Agent
     void set_item_alternative_usage_client(const int &slot, const int &usage);
     void set_item_flags_aux(const int &slot, const int &flags);
     void compute_blow_damage(Blow &blow) const;
+    // Out-of-line bodies of check_alarm / sample_simulation_params (file-local
+    // in the original: the member itself only guards and tail-jumps to them).
+    static void check_alarm_impl(Agent *self);
+    static void sample_simulation_params_impl(Agent *self, float const &dt);
 
   public:
     int valid; // 0x0008 slot in use (rglStable_vector)
@@ -1017,7 +1021,7 @@ class Agent
     rglVec3 client_position;            // 0x9100 last position received from the server
     int client_timer_type;              // 0x9110 rgl_cur_msec index
     unsigned long client_position_msec; // 0x9118 time client_position was received
-    char pad_9120[0x9130 - 0x9120];     // 0x9120
+    rglVec3 client_sim_position;        // 0x9120 position the client smoothing last ran against
     rglVec3 client_velocity;            // 0x9130 velocity reported for a client-side agent
     int last_blow_valid;                // 0x9140 nonzero: a blow has been stored
     char pad_9144[4];                   // 0x9144

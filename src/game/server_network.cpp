@@ -3,6 +3,7 @@
 #include "../../include/basic_game.h"
 #define WBRE_NO_MISSION_DELETE_OBJECT_DEF
 #include "../../include/mission.h"
+#include "../../include/mission_template.h"
 #include "../../include/rgl_math.h"
 #include <cstring>
 #include <vector>
@@ -14,10 +15,36 @@ class MPL_event
     long long pad[0x228 / 8];
 };
 
+// One queued packet: the acknowledged sent-packet id plus the table entries it
+// confirmed, followed by the pending scripting events it acknowledges.
+struct Packet_table_entry
+{
+    int index_a; // selects Network_player::queue
+    int index_b; // indexes that queue
+    int data[4]; // copied into the server table when index_b hits the row start
+};
+
 struct Packet_contents_rec
 {
-    char pad[8];
-    double timestamp; // 0x8
+    unsigned int id;           // 0x000 packet id
+    char pad_4[4];             // 0x004
+    double timestamp;          // 0x008
+    int num_ack_ids;           // 0x010
+    int num_table_entries;     // 0x014
+    unsigned int ack_ids[250]; // 0x018
+    // table entries start at 0x400
+};
+
+// One 20-byte row of the server table updated by confirmed packets.
+struct Server_table_entry
+{
+    int data[5];
+};
+
+// One queued outgoing packet (0xc8 bytes); only its address is needed here.
+struct Packet_queue_entry
+{
+    char pad[0xc8];
 };
 
 class Network_player
@@ -25,14 +52,20 @@ class Network_player
   public:
     void add_event_to_send(const MPL_event &e);
 
+    void reset();
+
     int status;                                         // 0x00000 (2 = active)
     char pad_4[0x14 - 0x4];                             // 0x00004
     int troop_no;                                       // 0x00014
     char pad_18[0x20 - 0x18];                           // 0x00018
     bool disconnecting;                                 // 0x00020
-    char pad_21[0xf384 - 0x21];                         // 0x00021
+    char pad_21[0xf318 - 0x21];                         // 0x00021
+    std::vector<Server_table_entry> server_table;       // 0x0f318
+    std::vector<Packet_queue_entry> queue[2];           // 0x0f330
+    char pad_f360[0xf384 - 0xf360];                     // 0x0f360
     int agent_no;                                       // 0x0f384
-    char pad_f388[0xf38c - 0xf388];                     // 0x0f388
+    bool field_f388;                                    // 0x0f388
+    char pad_f389[0xf38c - 0xf389];                     // 0x0f389
     int team_no;                                        // 0x0f38c
     char pad_f390[0xf398 - 0xf390];                     // 0x0f390
     int team_chat_state;                                // 0x0f398
@@ -54,6 +87,7 @@ class Network_manager
     void get_server_settings_event(MPL_event &e, int const &a, int const &b, int const &c);
     void get_notify_change_troop_event(MPL_event &e, int const &a, int const &b);
     void get_notify_change_team_event(MPL_event &e, int const &a, int const &b);
+    void get_player_quit_event(MPL_event &e, int const &param);
 
     int f0;
     int f4;
@@ -121,6 +155,9 @@ class Server_network
     void force_kill_player_agent(Network_player &p);
     void handle_packet_losses();
     void process_drop_item_event(const int &param);
+    void disconnect_player_immediate(const int &player_no);
+    void reset_table_data_to_default(const int &a, const int &b);
+    void update_server_confirmed_sent_data(Network_player &player, const unsigned int *ids, const int &count);
 
   private:
     int table_data;
@@ -252,6 +289,84 @@ void Server_network::process_drop_item_event(const int &param)
             cur_mission->agents[player_agent_no].hide_head();
         else
             cur_mission->agents[player_agent_no].show_head();
+    }
+}
+
+static inline float disconnect_trigger_elapsed(int timer_type, unsigned long msec)
+{
+    return (float)(long long)(rgl_cur_msec[timer_type] - msec) / 100000.0f;
+}
+
+// WBRE_EQUIV _ZN14Server_network27disconnect_player_immediateERKi: identical active/disconnect paths, inline -0x1d trigger pass and reset/broadcast/table resets; frame layout and trigger block scheduling differ (863 vs 853 bytes)
+void Server_network::disconnect_player_immediate(const int &player_no)
+{
+    Network_player &p = multiplayer_data.players[player_no];
+    if (p.status == 2)
+    {
+        if (cur_mission)
+        {
+            Mission_template &mt = mission_templates[cur_mission->mission_template_no];
+            basic_game.trigger_params[0] = player_no;
+            for (int i = 0; i < mt.num_triggers; i++)
+            {
+                Mission_trigger &t = mt.triggers[i];
+                if (t.status == 2)
+                {
+                    if (disconnect_trigger_elapsed(t.rearm_timer_type, t.rearm_msec) >= t.rearm_interval)
+                    {
+                        t.status = 0;
+                        t.check_msec = rgl_cur_msec[t.check_timer_type];
+                    }
+                    else
+                        continue;
+                }
+                if (t.status == 0)
+                {
+                    float v = t.check_interval;
+                    if (!(-0.1f >= v))
+                        continue;
+                    float f = floorf(v);
+                    int id = (int)f + 1;
+                    if (v - f <= 0.5f)
+                        id = (int)f;
+                    if (id != -0x1d)
+                        continue;
+                    if (t.conditions.run(id))
+                    {
+                        t.status = 2;
+                        t.rearm_msec = rgl_cur_msec[t.rearm_timer_type];
+                        t.consequences.run(id);
+                        continue;
+                    }
+                }
+                if (t.status == 1 && disconnect_trigger_elapsed(t.delay_timer_type, t.delay_msec) >= t.delay)
+                {
+                    t.status = 2;
+                    t.rearm_msec = rgl_cur_msec[t.rearm_timer_type];
+                    t.consequences.run(-0x1d);
+                }
+            }
+        }
+        Server_network *self = (Server_network *)((char *)&network_manager + 0xf0);
+        self->force_kill_player_agent(p);
+        p.agent_no = -1;
+        p.field_f388 = false;
+        p.reset();
+        *(unsigned long *)((char *)&p + 0x10) = rgl_cur_msec[*(int *)((char *)&p + 8)] + 18000000;
+        MPL_event event;
+        network_manager.get_player_quit_event(event, player_no);
+        for (Network_player *q = multiplayer_data.players + 1; q != multiplayer_data.players + 250; q++)
+            q->add_event_to_send(event);
+        int a = 1;
+        int b = player_no * 2;
+        self->reset_table_data_to_default(a, b);
+        b = player_no * 2 + 1;
+        self->reset_table_data_to_default(a, b);
+    }
+    else
+    {
+        p.reset();
+        *(unsigned long *)((char *)&p + 0x10) = rgl_cur_msec[*(int *)((char *)&p + 8)] + 5000000;
     }
 }
 

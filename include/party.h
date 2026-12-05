@@ -58,6 +58,8 @@ class Party : public rglGame_object
     void set_move_mode_point(const rglVec2 &p, rglQuad *q);
     void set_move_mode_formation(const int &party_no);
     void set_move_mode_party(const int &party_no);
+    void compute_path(int param, rglVec2 dest);
+    void start_up();
     void raise_stack_to_non_prisoner(int stack);
     void update_behavior();
 
@@ -345,7 +347,8 @@ class Party : public rglGame_object
     float f2cc;                        // 0x02cc
     float f2d0;                        // 0x02d0
     float f2d4;                        // 0x02d4
-    char pad_2d8[0x300 - 0x2d8];       // 0x02d8..0x0300
+    char flag_2d8;                     // 0x02d8 cleared by start_up
+    char pad_2d9[0x300 - 0x2d9];       // 0x02d9..0x0300
     int behavior;                      // 0x0300 AI behaviour selector
     int behavior_target;               // 0x0304 target party / map-event id
     int f308;                          // 0x0308
@@ -360,11 +363,14 @@ class Party : public rglGame_object
     float f34c;                        // 0x034c
     float f350;                        // 0x0350
     float f354;                        // 0x0354
-    char pad_358[0x5358 - 0x358];      // 0x0358..0x5358
+    int ai_path[0x400];                // 0x0358..0x1358 face-path buffer (int* for get_path_bwn_faces)
+    rglVec3 path_point;                // 0x1358 path end point (rglVec3* for get_path_bwn_faces)
+    char pad_1368[0x5358 - 0x1368];    // 0x1368..0x5358
     int f5358;                         // 0x5358
     int f535c;                         // 0x535c
     rglQuad *cur_quad;                 // 0x5360 map quad the party is on
-    char pad_5368[0x5370 - 0x5368];    // 0x5368..0x5370
+    int f5368;                         // 0x5368 terrain type of the party's quad (start_up)
+    float f536c;                       // 0x536c 5.0 set by start_up
     int move_point_reset;              // 0x5370
     int move_point_kind;               // 0x5374
     int move_point_valid;              // 0x5378
@@ -378,7 +384,8 @@ class Party : public rglGame_object
     char pad_53a4[0x53b8 - 0x53a4];    // 0x53a4..0x53b8
     rglStrategic_entity *map_entity;   // 0x53b8 the party's entity in the map scene
     float f53c0;                       // 0x53c0
-    char pad_53c4[0x53d8 - 0x53c4];    // 0x53c4..0x53d8
+    rglVec3 f53c4;                     // 0x53c4 copy of the map position (x, y, z) set by start_up
+    char pad_53d4[0x53d8 - 0x53d4];    // 0x53d4..0x53d8
     void *m53d8;                       // 0x53d8
     void *f53e0;                       // 0x53e0
     char pad_53e8[0x53f0 - 0x53e8];    // 0x53e8
@@ -390,7 +397,9 @@ class Party : public rglGame_object
     char f5428;                        // 0x5428
     char pad_5429[0x5470 - 0x5429];    // 0x5429..0x5470
     rglString str_array[16];           // 0x5470 (16 * 0x98 = 0x980, ends at 0x5DF0)
-    char pad_tail[0x5e10 - 0x5df0];    // end at 0x5e10
+    char pad_5df0[0x5e08 - 0x5df0];
+    int f5e08;                      // 0x5e08 int& for get_path_bwn_faces
+    char pad_5e0c[0x5e10 - 0x5e0c]; // end at 0x5e10
 };
 
 #endif // WBRE_PARTY_H

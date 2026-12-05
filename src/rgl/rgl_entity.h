@@ -684,7 +684,10 @@ class rglEntity
     rglVec3 m_scale;   // 0x17c
     char pad_18c[4];   // 0x18c
     void *m_at_0x190;  // 0x190
-    char pad_198[0x318 - 0x198];
+    int f_198;         // 0x198 cleared by Party::start_up
+    int f_19c;         // 0x19c cleared by Party::start_up
+    int f_1a0;         // 0x1a0 cleared by Party::start_up
+    char pad_1a4[0x318 - 0x1a4];
     std::vector<rglParticle_system *> m_particle_systems; // 0x318
     char pad_330[0x338 - 0x330];
     rglEntity_body *body; // 0x338 (type 9 only)

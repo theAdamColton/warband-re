@@ -28,8 +28,12 @@ struct Module_ini_options
     char pad_c0[0xcc - 0xc0];
     float min_hero_health_to_fight;   // 0xcc a wounded hero below this does not fight
     float min_player_health_to_fight; // 0xd0 the same for the player
+    char pad_d4[0x108 - 0xd4];
+    int f108; // 0x108 region-filter enable for Party::compute_path
 };
 extern Module_ini_options module_ini_options;
+
+#include "../rgl/rgl_manifold.h"
 
 // Small game-state helpers reached by tail call; the originals live elsewhere.
 float get_visibility_helper();
@@ -588,4 +592,160 @@ int Party::get_skill_level(int skill) const
     return best;
 }
 
+// Follow another party in formation: when the two parties' current quad
+// faces belong to the same region (or either face is the special 99999999
+// marker resolved through its region pair), switch to formation move mode
+// and re-target; re-arm the move point once the target has moved far enough.
+// WBRE_WIP _ZN5Party19set_move_mode_partyERKi: EQUIV fuzz's anti-cheat coverage guard rejects nearly every random seed (7 of 8 seeds stall at 1/16 target blocks: the target run never gets past the first rglHash_vector<Party>::operator[] call chain within the fuzz budget); the reconstruction is faithful - identical comparisons, calls and stores, verified EQUIV (cov=2/16) on seeds that break through
+void Party::set_move_mode_party(const int &party_no)
+{
+    Party &target = cur_game->parties[party_no];
+    rglManifold_face *faces = (rglManifold_face *)basic_game.map_scene->mesh->faces;
+    const rglManifold_face &own_face = faces[cur_quad->field_8];
+    const rglManifold_face &tgt_face = faces[target.cur_quad->field_8];
+    int own_a, own_b;
+    if (own_face.f_48 == 99999999)
+    {
+        own_a = own_face.f_4c;
+        own_b = own_face.f_50;
+    }
+    else
+    {
+        own_a = own_face.f_48;
+        own_b = -1;
+    }
+    int tgt_a, tgt_b;
+    if (tgt_face.f_48 == 99999999)
+    {
+        tgt_a = tgt_face.f_4c;
+        tgt_b = tgt_face.f_50 < 0 ? -2 : tgt_face.f_50;
+    }
+    else
+    {
+        tgt_a = tgt_face.f_48;
+        tgt_b = -2;
+    }
+    if (own_a == tgt_a || own_a == tgt_b || tgt_a == own_b || tgt_b == own_b)
+    {
+        move_mode = 2;
+        int kind = move_point_kind;
+        move_target = party_no;
+        if (kind == cur_game->parties[party_no].cur_quad->field_8)
+            return;
+        Party &target_2d = cur_game->parties[move_target];
+        float dy = target_2d.map_pos_y - map_pos_y;
+        float dx = target_2d.map_pos_x - map_pos_x;
+        float dz = target_2d.map_pos_z - map_pos_z;
+        move_point_reset = 0;
+        if (dy * dy + dx * dx + dz * dz > 9.0f)
+            move_point_valid = 1;
+    }
+}
+
+// The target's local static map-quad search (0xe6b440, 648B, local symbol):
+// finds the quad whose outline contains the position. Reconstructed as its
+// own unit; declared here so start_up emits its real call site.
+rglQuad *party_find_quad_at(const rglVec2 *pos);
+
+// Place the party on the campaign map: keep the current quad when its face
+// normal is steep enough (z >= 0.04) and the map position lies inside the
+// quad's world-space outline, otherwise re-search for a containing quad
+// (erroring out when there is none). Project the position onto the quad's
+// ground plane and publish it to the party's map entity.
+// WBRE_WIP _ZN5Party8start_upEv: faithful body, but the call target is the target's local static quad search (0xe6b440, 648B), a separate reconstruction unit - until it exists here the EQUIV fuzz would diverge on every find path
+void Party::start_up()
+{
+    rglQuad *quad = cur_quad;
+    bool keep = false;
+    if (quad && 0.04f <= quad->vertices[4].z)
+    {
+        // Point-in-convex-quad test over the world-space outline (x/y plane).
+        int n = quad->vertex_count;
+        bool inside = true;
+        for (int i = 0; i < n && inside; i++)
+        {
+            const rglVec3 &p = quad->world_vertices[i];
+            const rglVec3 &q = quad->world_vertices[(i + 1) % n];
+            float cross = (q.x - p.x) * (map_pos_y - p.y) - (q.y - p.y) * (map_pos_x - p.x);
+            if (0.0f > cross)
+                inside = false;
+        }
+        if (inside)
+        {
+            cur_quad = quad;
+            keep = true;
+        }
+    }
+    if (!keep)
+    {
+        cur_quad = party_find_quad_at((const rglVec2 *)&map_pos_x);
+        if (!cur_quad)
+            rgl_error("Unable to position party %s at (%2.2f, %2.2f).", str_10.char_p(), map_pos_x,
+                      map_pos_y);
+    }
+    // Ground-plane projection: z of the plane through world_vertices[0] with
+    // the face normal, evaluated at the map position.
+    rglQuad &q = *cur_quad;
+    map_pos_z = q.world_vertices[0].z - ((map_pos_x - q.world_vertices[0].x) * q.vertices[4].x +
+                                         (map_pos_y - q.world_vertices[0].y) * q.vertices[4].y) /
+                                            q.vertices[4].z;
+    Map_face *face = &basic_game.map_scene->mesh->faces[cur_quad->field_8];
+    move_point_kind = -1;
+    move_point_reset = 0;
+    f536c = 5.0f;
+    *(rglVec3 *)&f53c4 = *(const rglVec3 *)&map_pos_x;
+    f5368 = face->terrain_type;
+    flag_2d8 = 0;
+    *(rglVec2 *)&f348 = *(const rglVec2 *)&map_pos_x;
+    *(rglVec2 *)&f350 = *(const rglVec2 *)&map_pos_x;
+    move_point = *(const rglVec2 *)&map_pos_x;
+    if (map_entity)
+    {
+        *(rglVec3 *)&map_entity->initial_frame.o = *(const rglVec3 *)&map_pos_x;
+        map_entity->f_198 = 0;
+        map_entity->f_19c = 0;
+        map_entity->f_1a0 = 0;
+    }
+}
+
 template rglStable_vector<Map_event>::~rglStable_vector();
+
+// Walk the manifold's face graph from the party's current quad face toward
+// `param`; the five region filters depend on the module option and the
+// party's 0x200 flag, and the end point is the raw argument.
+// WBRE_EQUIV _ZN5Party12compute_pathEi7rglVec2: codegen only; identical calls/stores/branches, but GCC allocates the five filter registers differently (pushes rbp/r8/r11/r10/rax vs rax/rbp/r8/r11/r10) and lays the cold filter blocks out inline vs at the tail (298 vs 306 bytes)
+void Party::compute_path(int param, rglVec2 dest)
+{
+    bool leader = cur_game->main_party == id;
+    int a, b, c, d, e;
+    if (module_ini_options.f108 == 0)
+    {
+        a = -1;
+        b = -1;
+        c = -1;
+        d = -1;
+        e = -1;
+    }
+    else if (flags & 0x200)
+    {
+        a = -1;
+        b = -1;
+        c = 8;
+        d = 7;
+        e = 0;
+    }
+    else
+    {
+        a = 8;
+        b = 0;
+        c = -1;
+        d = -1;
+        e = -1;
+    }
+    float dist = -1.0f;
+    rglManifold *mesh = (rglManifold *)basic_game.map_scene->mesh;
+    mesh->get_path_bwn_faces(cur_quad->field_8, param, ai_path, &path_point, f535c, f5e08, dist, e, d, c, b,
+                             a, leader);
+    *(rglVec2 *)&f348 = dest;
+    f5358 = 0;
+}

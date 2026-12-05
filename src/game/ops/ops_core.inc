@@ -57,3 +57,30 @@ case 39: // battle attachments active?
 case 42: // inventory window active?
     res = (game_screen.active_windows().back() == 0xc);
     break;
+
+case 55: // set_param constant 9999
+    set_param(local_variables, 0x270f);
+    break;
+
+case 400: // set_param constant 250
+    set_param(local_variables, 0xfa);
+    break;
+
+case 261: // rgl_config.m_at_0x54
+    if ((unsigned long long)vals[0] <= 2)
+        rgl_config.m_at_0x54 = (int)vals[0];
+    break;
+
+case 263: // rgl_config.m_at_0x58
+    if ((unsigned long long)vals[0] <= 2)
+        rgl_config.m_at_0x58 = (int)vals[0];
+    break;
+
+case 371: // set achievement stat
+    achievement_manager.set_achievement_stat((int)vals[0], (int)vals[1], (int)vals[2]);
+    break;
+
+case 372: // unlock achievement
+    if ((unsigned long long)vals[0] <= 0x50)
+        achievement_manager.unlock_achievement((int)vals[0]);
+    break;

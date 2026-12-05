@@ -4,6 +4,8 @@
 #include "../../include/client_network.h"
 #include "../../include/mission.h"
 #include "../../include/multiplayer_data.h"
+#include "../../include/network_buffer.h"
+#include "../rgl/rgl_timer.h"
 
 extern Network_manager network_manager;
 
@@ -88,4 +90,103 @@ void Client_network::apply_player_movement_data()
     if (client_network_0x40f33f8 == 0)
         return;
     apply_player_movement_data_inner();
+}
+
+enum TIMER_COMMAND
+{
+    TIMER_RESET,
+    TIMER_START,
+    TIMER_STOP,
+    TIMER_ADVANCE,
+    TIMER_GETABSOLUTETIME,
+    TIMER_GETAPPTIME,
+    TIMER_GETELAPSEDTIME
+};
+extern double DXUtil_Timer(TIMER_COMMAND);
+extern "C" int mbnet_protocol_receive_incoming_commands(void *host, bool *flag);
+
+// WBRE_EQUIV _ZN14Client_network38client_consume_inputs_from_multiplayerERKb: identical host-pump, timeout
+// (20s/3s/1s plus disconnect-timer elapsed check), indexed packet dispatch/reset and trailing flag store;
+// remaining diff is loop form/register allocation and branch polarity (this/host/flag in rbp/r12/r13 vs
+// r12/r13/rbp, pointer vs re-indexed packet loop, seta vs ja on the elapsed float compare).
+// Pulls queued packets from the network host and dispatches them for every
+// active player slot, disconnecting a slot whose packet has not arrived in time.
+void Client_network::client_consume_inputs_from_multiplayer(bool const &flag)
+{
+    char *nm = (char *)&network_manager;
+    Client_network_lock lock(*(rglCritical_section *)(nm + 0x60));
+
+    void *host = *(void **)(nm + 0xd0);
+    if (host != 0 && multiplayer_data.field_54 == 0)
+    {
+        bool received_flag = true;
+        int count = 0;
+        while (true)
+        {
+            int received = mbnet_protocol_receive_incoming_commands(host, &received_flag);
+            if (count >= 1000 || received <= 0)
+                break;
+            count++;
+        }
+    }
+
+    double now = DXUtil_Timer(TIMER_GETAPPTIME);
+    for (int i = 0; i < 250; i++)
+    {
+        if (multiplayer_data.field_54 == 0)
+        {
+            if (i != 0)
+                continue;
+        }
+        else
+        {
+            if (i == 0)
+                continue;
+        }
+
+        char *player = (char *)&multiplayer_data.players[i];
+        int status = *(int *)player;
+        if (status == 0)
+            continue;
+
+        if (status == 2)
+        {
+            if (now - 20.0 > *(double *)((char *)&multiplayer_data.players[i] + 0xf4d0))
+            {
+                disconnect_player_immediate(i);
+                continue;
+            }
+        }
+        else if (now - 3.0 > *(double *)((char *)&multiplayer_data.players[i] + 0xf4d0))
+        {
+            disconnect_player_immediate(i);
+            continue;
+        }
+
+        if (*(char *)((char *)&multiplayer_data.players[i] + 0x20) != 0)
+        {
+            if (now - 1.0 > *(double *)((char *)&multiplayer_data.players[i] + 0xf4d0))
+            {
+                disconnect_player_immediate(i);
+                continue;
+            }
+            int timer_type = *(int *)((char *)&multiplayer_data.players[i] + 0x28);
+            long long elapsed_msec = (long long)rgl_cur_msec[timer_type] -
+                                     *(long long *)((char *)&multiplayer_data.players[i] + 0x30);
+            float elapsed_seconds = (float)elapsed_msec / 100000.0f;
+            if (!(elapsed_seconds < 0.0f))
+            {
+                disconnect_player_immediate(i);
+                continue;
+            }
+        }
+
+        for (int j = 0; j < *(int *)((char *)&multiplayer_data.players[i] + 0xf1a8); j++)
+            network_client_process_incoming_packet(
+                i, *(Network_buffer *)((char *)&multiplayer_data.players[i] + 0x7908 + j * 0x608), flag);
+
+        *(int *)((char *)&multiplayer_data.players[i] + 0xf1a8) = 0;
+    }
+
+    *(int *)((char *)&multiplayer_data.field_fdb5c0 + 4) = 1;
 }

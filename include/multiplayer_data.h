@@ -30,6 +30,7 @@ class Multiplayer_data
     Network_player players[250];          // 0x158
     char pad_fdb2a8[0xfdb5c0 - 0xfdb2a8]; // 0xfdb2a8
     int field_fdb5c0;                     // 0xfdb5c0
+    int field_fdb5c4;                     // 0xfdb5c4
 };
 
 extern Multiplayer_data multiplayer_data;

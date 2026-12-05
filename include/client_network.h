@@ -10,6 +10,7 @@
 #include "../src/rgl/rgl_snprintf.h"
 
 class Network_player;
+class Network_buffer;
 
 // Control inputs an agent sends to the server; mirrors the agent's look/flag
 // block verbatim (copied as a 0x25-byte block by client_produce_outputs...).
@@ -49,6 +50,8 @@ class Client_network
     bool send_actions_to_server(int const &player, bool alive, Control_rec const &control);
     void apply_player_movement_data();
     void disconnect_player_immediate(int const &player_no);
+    void network_client_process_incoming_packet(int const &player, Network_buffer &buf, bool const &flag);
+    void client_consume_inputs_from_multiplayer(bool const &flag);
 
     void set_download_file(rglString const &name)
     {

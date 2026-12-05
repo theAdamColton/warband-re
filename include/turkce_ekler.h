@@ -32,6 +32,9 @@ class TurkceEkler
     static rglString ekle_iyelik2_tekil(const rglString &s);
     static rglString ekle_iyelik2_cogul(const rglString &s);
     static rglString eklehal_de(const rglString &s);
+    static rglString eklehal_den(const rglString &s);
+    static rglString eklehal_e(const rglString &s);
+    static rglString ekle_iyelik3_tekil(const rglString &s);
     static rglString eklehal_le(const rglString &s);
     static rglString eklehal_i(const rglString &s);
     static rglString ekle_cogul(const rglString &s);

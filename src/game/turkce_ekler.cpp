@@ -256,6 +256,12 @@ bool TurkceEkler::harfUnluYuvarlak(const rglString &s)
     return result;
 }
 
+bool TurkceEkler::unlu_ile_baslar(const rglString &s)
+{
+    rglString ilk = ilkHarf(s);
+    return harfUnlu(ilk);
+}
+
 rglString TurkceEkler::ilkHarf(const rglString &s)
 {
     int len = s.length;

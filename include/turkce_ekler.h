@@ -33,7 +33,7 @@ class TurkceEkler
     static rglString ekle_iyelik2_cogul(const rglString &s);
     static rglString eklehal_de(const rglString &s);
     static rglString kaynastirma(const rglString &s1, const rglString &s2);
-    int unlu_ile_baslar(const rglString &s);
+    static bool unlu_ile_baslar(const rglString &s);
     static bool sonu_yumusat(rglString &s);
 
   private:

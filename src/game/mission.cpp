@@ -399,7 +399,7 @@ rglParticle_system *Mission::add_particle_system_burst(int kind, rglMatrix_frame
 {
     rglScene *sc = scene;
     rglParticle_system *ps;
-    char *systems = psys_manager.systems;
+    char *systems = (char *)psys_manager.systems;
     if ((*(unsigned char *)(systems + (long)kind * 0x1e0 + 0x9a) & 2) != 0)
     {
         float dx = frame.o.x - sc->m_at_0x3c0.x;

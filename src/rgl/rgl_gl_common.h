@@ -111,6 +111,7 @@ class rglConfig
     bool use_ondemand_textures() const;
     void read(_IO_FILE *f);
     void write(_IO_FILE *f);
+    void process_item(rglString &key, rglString &value);
 
     void set_default_variables()
     {

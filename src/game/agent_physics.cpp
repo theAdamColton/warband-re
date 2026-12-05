@@ -134,21 +134,6 @@ struct hkVector4f
 };
 hkVector4f get_hk_vec(const rglVec3 &v);
 
-class hkTransformf;
-
-class hkpShapePhantom
-{
-  public:
-    void setTransform(const hkTransformf &transform);
-};
-
-class hkpCharacterProxy
-{
-  public:
-    hkpShapePhantom *getShapePhantom();
-    void setPosition(const hkVector4f &pos);
-};
-
 class hkpKeyframedRigidMotion
 {
   public:

@@ -10,6 +10,7 @@
 class Simple_trigger_list
 {
   public:
+    void read(rglIO_Stream &stream, char const *name, int trigger_no);
     void tick(int event);
 
     int num_triggers;         // 0x00

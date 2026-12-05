@@ -126,13 +126,6 @@ struct Network_manager
 };
 extern Network_manager network_manager;
 
-// Entry of the mission's agent grid cell lists.
-struct Agent_grid_node
-{
-    Agent_grid_node *next; // 0x00
-    Agent *agent;          // 0x08
-};
-
 // Speed factor from encumbrance: 1 - 0.08 * weight / (strength + 10), at
 // least 0; horses always move at full speed.
 float Agent::move_speed() const

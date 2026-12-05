@@ -9,11 +9,30 @@
 #include "../../include/rgl_math.h"
 
 class rglBody_part;
-class hkpCharacterProxy;
+class hkTransformf;
+struct hkVector4f;
+class hkpPhantom;
 class hkpRigidBody;
 class hkpConstraintInstance;
 class hkpPhysicsSystem;
 class hkContainerHeapAllocator;
+
+class hkpPhantom
+{
+};
+
+class hkpShapePhantom : public hkpPhantom
+{
+  public:
+    void setTransform(const hkTransformf &transform);
+};
+
+class hkpCharacterProxy
+{
+  public:
+    hkpShapePhantom *getShapePhantom();
+    void setPosition(const hkVector4f &pos);
+};
 
 class hkMemoryAllocator
 {
@@ -120,6 +139,7 @@ class rglPhysicsManager
     void end_world(int index);
     void *find_entity_with_data(const rglBody_part *body_part);
     void remove_entity(hkpEntity *entity);
+    void remove_phantom(hkpPhantom *phantom);
     void set_entity_filter_with_body_flags(void *entity, int flags);
     void set_character_position(hkpCharacterProxy *proxy, rglVec3 pos, bool b);
     void end_physics_world(bool b);

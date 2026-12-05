@@ -320,6 +320,7 @@ struct Agent_cache_record
 };
 
 class Agent;
+struct Agent_grid_node;
 // Inserts agent into the distance-sorted cache of count entries (at most 16) around pos.
 void put_into_cache(const rglVec3 &pos, Agent_cache_record *cache, int &count, const Agent &agent);
 
@@ -1080,7 +1081,10 @@ class Agent
     float field_9450;                   // 0x9450
     float body_rotation_min;            // 0x9454
     float body_rotation_max;            // 0x9458
-    char pad_945c[0x9470 - 0x945c];     // 0x945c
+    char pad_945c[0x9460 - 0x945c];     // 0x945c
+    int grid_x;                         // 0x9460 agent-grid cell x
+    int grid_y;                         // 0x9464 agent-grid cell y
+    Agent_grid_node *grid_node;         // 0x9468 entry in that cell's list
     unsigned int prev_flags_hi;         // 0x9470 high word of agent_flags at the last direction check
     float look_yaw_extra;               // 0x9474
     rglVec3 look_dir;                   // 0x9478 facing direction (z is the look pitch's sine)
@@ -1195,5 +1199,12 @@ inline void Agent::add_agent_offer(const int &agent_no, const float &duration)
     offer_agents.push_back(agent_no);
     offer_expiry.push_back((duration == 0.0f ? 100000.0f : duration) + now);
 }
+
+// Entry of the mission's agent-grid cell lists.
+struct Agent_grid_node
+{
+    Agent_grid_node *next; // 0x00
+    Agent *agent;          // 0x08
+};
 
 #endif

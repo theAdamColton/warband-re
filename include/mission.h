@@ -14,6 +14,7 @@
 #include "rgl_random.h"
 #include "../src/rgl/rgl_gl_common.h"
 #include "../src/rgl/rgl_ai_mesh.h"
+#include "../src/rgl/rgl_physics_manager.h"
 #include "../src/rgl/rgl_scene.h"
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_timer.h"
@@ -22,6 +23,9 @@
 
 // Engine-wide bit table: entry n holds 1 << n (0x19dc740, 64 entries).
 extern unsigned long long _rgl_two_to_the_power_table[64];
+
+class Multiplayer_data;
+extern Multiplayer_data multiplayer_data;
 
 class rglScene;
 class rglAI_mesh_face;
@@ -345,7 +349,8 @@ class Mission
     struct Agent_grid_node ***agent_grid;                    // 0x59d28 [x][y] lists of agents
     unsigned int agent_grid_mask_x;                          // 0x59d30
     unsigned int agent_grid_mask_y;                          // 0x59d34
-    char pad_59d38[0x59d60 - 0x59d38];                       // 0x59d38
+    char pad_59d38[0x59d58 - 0x59d38];                       // 0x59d38
+    Agent_grid_node *free_grid_nodes;                        // 0x59d58 recycled grid entries
     int last_key_press; // 0x59d60 0..3: the last of the four direction keys clicked
 
     // WBRE_EQUIV _ZN7Mission14add_item_armorER4ItemPi: target branches to the out-of-line modifier switches while GCC keeps them inline, and uses branches instead of cmov for the negative clamp
@@ -593,6 +598,8 @@ class Mission
 
     static bool use_true_random_faces;
 
+    void add_corpse_to_fade(Agent *agent, bool a, bool b);
+    void delete_agent(int agent_no, bool const &broadcast);
     void issue_order_to_group(const int &agent_no, const int &order);
     void issue_order_to_group_class(const int &team_no, const int &group_class, const int &order);
     void set_player_horse_position_client(int agent_no);
@@ -912,6 +919,8 @@ struct Network_manager
     }
 
     void get_delete_mission_object_event(MPL_event &e, int const &param);
+    void get_delete_agent_event(MPL_event &e, int const &param);
+    void ensure_client_table_size(int const &table, int const &size);
     void disconnect();
     bool network_thread_active();
     bool start_server();
@@ -923,6 +932,7 @@ struct Server_network
 {
     void reset();
     void broadcast_event_to_players_on_map(MPL_event const &event);
+    void reset_table_data_to_default(int const &table, int const &index);
 };
 
 // Removes the mission object from the scene (and, when hosting, tells the
@@ -960,6 +970,142 @@ inline void Mission::delete_mission_object(int instance_no, bool const &broadcas
         }
     }
 }
+// Removes an agent from the mission, its physics world and agent grid, tells
+// the network peers, and recycles its stable-vector id.
+// WBRE_EQUIV _ZN7Mission12delete_agentEiRKb: identical control flow/state changes;
+// GCC 5 schedules the grid unlink, refcount CAS and stable-vector push differently
+// (register allocation and block layout), which accounts for the whole diff.
+inline void Mission::delete_agent(int agent_no, bool const &broadcast)
+{
+    Agent *agent = &agents[agent_no];
+    if (agent->input)
+    {
+        add_corpse_to_fade(agent, false, false);
+        agent = &agents[agent_no];
+    }
+    if (agent->physics_entity && rgl_physics_manager.f_30)
+    {
+        hkpPhantom *phantom = ((hkpCharacterProxy *)agent->physics_entity)->getShapePhantom();
+        rgl_physics_manager.remove_phantom(phantom);
+        char *proxy = (char *)agent->physics_entity;
+        if (*(unsigned short *)(proxy + 0xa))
+        {
+            unsigned int *count = (unsigned int *)(proxy + 8);
+            unsigned int cur;
+            unsigned int next;
+            do
+            {
+                cur = *count;
+                next = (cur & 0xffff0000u) | ((cur - 1) & 0xffffu);
+            } while (__sync_val_compare_and_swap(count, cur, next) != cur);
+            if (((cur - 1) & 0xffffu) == 0)
+            {
+                typedef void (*release_fn)(void *);
+                ((release_fn *)proxy)[4](proxy);
+            }
+        }
+        agents[agent_no].physics_entity = 0;
+        agent = &agents[agent_no];
+    }
+
+    Agent_grid_node *node = agent->grid_node;
+    if (node)
+    {
+        Agent_grid_node **slot = &agent_grid[agent->grid_x][agent->grid_y];
+        bool found = false;
+        Agent_grid_node *cur = *slot;
+        if (cur == node)
+        {
+            *slot = node->next;
+            found = true;
+        }
+        else
+        {
+            while (cur && cur->next != node)
+                cur = cur->next;
+            if (cur && cur->next == node)
+            {
+                cur->next = node->next;
+                found = true;
+            }
+        }
+        if (found)
+        {
+            node->next = free_grid_nodes;
+            free_grid_nodes = node;
+        }
+        agent->grid_y = 0;
+        agent->grid_x = 0;
+        agent->grid_node = 0;
+    }
+
+    if ((unsigned)(basic_game.mode - 2) <= 1 && broadcast)
+    {
+        MPL_event event;
+        network_manager.get_delete_agent_event(event, agent_no);
+        ((Server_network *)((char *)&network_manager + 0xf0))->broadcast_event_to_players_on_map(event);
+    }
+    if ((unsigned)(basic_game.mode - 2) <= 1)
+    {
+        int width = basic_game.server_table_widths[0];
+        for (int i = 0; i < width; i++)
+        {
+            int table = 0;
+            int index = agent_no * width + i;
+            ((Server_network *)((char *)&network_manager + 0xf0))->reset_table_data_to_default(table, index);
+        }
+    }
+    else if (basic_game.mode == 1)
+    {
+        int width = basic_game.server_table_widths[0];
+        int table = 0;
+        int index = agents.num * width;
+        network_manager.ensure_client_table_size(table, index);
+        for (int i = 0; i < width; i++)
+        {
+            table = 0;
+            index = agent_no * width + i;
+            ((Client_network *)((char *)&network_manager + 0x170))->reset_table_data_to_default(table, index);
+        }
+    }
+
+    agent = &agents[agent_no];
+    int player_no = agent->player_no;
+    if (player_no >= 0)
+    {
+        char *player = (char *)&multiplayer_data + 0x158 + player_no * 0x103c8;
+        if (*(int *)(player + 0xf384) == agent_no)
+        {
+            *(int *)(player + 0xf384) = -1;
+            *(char *)(player + 0xf388) = 0;
+        }
+    }
+
+    int id = agent_no;
+    agent->valid = 0;
+    agents.free_ids.push_back(id);
+    if (agents.num - 1 == id)
+    {
+        agents.num = 0;
+        for (int i = agents.num_allocated - 1; i >= 0; i--)
+        {
+            if (agents[i].valid)
+            {
+                agents.num = i + 1;
+                break;
+            }
+        }
+    }
+    if (player_agent_no == agent_no)
+    {
+        player_agent_no = -1;
+        m_53bd0 = 0;
+        m_53bd4 = 0;
+        anim_record_start = 0;
+        anim_record_count = 0;
+    }
+}
+
 #endif
 
 #endif

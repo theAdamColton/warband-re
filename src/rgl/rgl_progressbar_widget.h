@@ -51,9 +51,10 @@ class rglProgressbar_widget : public rglWidget_base
         rglWidget_base::render(ctx, time, a, b);
     }
 
-  private:
+  public:
     unsigned int m_handle_axis; // 0x314
-    char pad_318[0x320 - 0x318];
+    float m_f318;               // 0x318
+    char pad_31c[0x320 - 0x31c];
     rglMesh *m_handle_mesh; // 0x320
     bool m_dirty;           // 0x328
     char pad_329[0x32c - 0x329];

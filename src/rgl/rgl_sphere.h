@@ -45,7 +45,20 @@ class rglSphere : public rglBody_part
         stream << flags;
     }
 
-    virtual void set_frame(const rglMatrix_frame &frame);
+    // WBRE_EQUIV _ZN9rglSphere9set_frameERK15rglMatrix_frame: identical frame transform, component stores and inlined refresh_min_max; GCC 5.4 keeps the component stores as movss instead of merging them into qword pairs and allocates the float temporaries to different SSE registers
+    __attribute__((stack_protect)) virtual void set_frame(const rglMatrix_frame &frame)
+    {
+        rglVec3 c;
+        c.z = frame.rot_s.z * m_local_center.x + frame.rot_f.z * m_local_center.y +
+              frame.rot_u.z * m_local_center.z + frame.o.z;
+        c.y = frame.rot_s.y * m_local_center.x + frame.rot_f.y * m_local_center.y +
+              frame.rot_u.y * m_local_center.z + frame.o.y;
+        c.x = frame.rot_s.x * m_local_center.x + frame.rot_f.x * m_local_center.y +
+              frame.rot_u.x * m_local_center.z + frame.o.x;
+        c.w = 0.0f;
+        m_center = c;
+        refresh_min_max();
+    }
 
     virtual rglBody_part *copy() const
     {

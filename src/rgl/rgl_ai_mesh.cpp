@@ -106,3 +106,49 @@ void rglAI_mesh::safe_remove_face(rglAI_mesh_face *face)
     pool->next = face;
     m_faces.m_count--;
 }
+
+// The AI path-finder's open/closed sets are heap queues kept as vector views
+// over the object's raw pointer fields; the three freelists live in static
+// pools (.bss in the target, unnamed there).
+static rglList<rglAI_mesh_vertex>::pool s_vertex_pool;
+static rglList<rglAI_mesh_edge>::pool s_edge_pool;
+static rglList<rglAI_mesh_face>::pool s_face_pool;
+
+rglAI_mesh::rglAI_mesh()
+{
+    m_at_8 = 0;
+    m_at_10 = 0;
+    m_at_18 = 0;
+    rglAIque_vector *open = reinterpret_cast<rglAIque_vector *>(&m_at_8);
+    std::make_heap(open->begin(), open->end(), std::less<rglAIque_element>());
+
+    m_at_28 = 0;
+    m_at_30 = 0;
+    m_at_38 = 0;
+    rglAIque_vector2 *closed = reinterpret_cast<rglAIque_vector2 *>(&m_at_28);
+    std::make_heap(closed->begin(), closed->end(), std::less<rglAIque_element2>());
+
+    m_vertices.m_head = 0;
+    m_vertices.m_tail = 0;
+    m_vertices.m_count = 0;
+    m_vertices.m_pool = &s_vertex_pool;
+
+    m_edges.m_head = 0;
+    m_edges.m_tail = 0;
+    m_edges.m_count = 0;
+    m_edges.m_pool = &s_edge_pool;
+
+    m_faces.m_head = 0;
+    m_faces.m_tail = 0;
+    m_faces.m_count = 0;
+    m_faces.m_pool = &s_face_pool;
+
+    m_scale_x = 0.57735027f;
+    m_scale_y = 0.57735027f;
+    m_scale_z = 0.57735027f;
+
+    m_0 = 0;
+    m_face_count = 0;
+    m_at_b0 = 0;
+    m_lod = 1;
+}

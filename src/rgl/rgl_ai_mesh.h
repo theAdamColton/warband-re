@@ -274,12 +274,13 @@ template <class T> struct rglAI_mesh_list
     int count;  // 0x18
 };
 
-// The constructor is not reconstructed yet: it stores the three static
-// list-pool addresses (target 0x40fd8b8/0x40fd8e0/0x40fd908), unnamed statics
-// in the stripped target that no .o relocation can name or match.
+// The heap queues are kept as raw pointers so the class destructor stays a
+// plain two-free function; the heap operations cast the fields to a vector
+// view. The three freelists point at static pools (.bss in the target).
 class rglAI_mesh
 {
   public:
+    rglAI_mesh();
     void safe_remove_face(rglAI_mesh_face *face);
     void build_from_terrain_map(rglTerrain_map *, int);
     void build_face_mesh(rglMesh &);

@@ -263,7 +263,7 @@ class Terrain_generator
         return 1.0f;
     }
 
-    // WBRE_EQUIV _ZN17Terrain_generator16add_flora_bodiesER16Placed_flora_setRKb: GCC assigns the base and element pointers to the opposite callee-saved registers (rbx/rbp) and lays out the lazy-array allocation tail differently; semantics identical.
+    // WBRE_WIP _ZN17Terrain_generator16add_flora_bodiesER16Placed_flora_setRKb: GCC assigns the base and element pointers to the opposite callee-saved registers (rbx/rbp) and lays out the lazy-array allocation tail differently; semantics identical. [demoted seed=0xd6ef43f488de379f: run #81 (m1:0x30200000=1): stop mismatch: target=fault:0x1acdca04637d2 vs ours=fault_fetch:0x41200000]
     void add_flora_bodies(Placed_flora_set &set, const bool &shade)
     {
         for (int i = 0; i < set.m_count; ++i)

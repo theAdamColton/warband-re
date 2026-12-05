@@ -29,6 +29,9 @@
   "_ZN16rglStable_vectorI17Fading_out_entityE7add_newEv": [
     "0xe717666786bd8260"
   ],
+  "_ZN17Terrain_generator16add_flora_bodiesER16Placed_flora_setRKb": [
+    "0xd6ef43f488de379f"
+  ],
   "_ZN17rglPhysicsManager13check_ragdollEi": [
     "0x39589d33bfa27b5"
   ],

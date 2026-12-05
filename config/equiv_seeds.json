@@ -1,4 +1,7 @@
 {
+  "_Z25widget_create_root_windowRK9rglStringb": [
+    "0x848567ff77139604"
+  ],
   "_ZN11Game_sounds13play_sound_noEiP19rglSound_propertiesRKi": [
     "0x980233ad746623e"
   ],

@@ -93,7 +93,7 @@ inline rglWidget_base *create_medium_button(rglContainer_widget *parent, const r
 
 // A top-level popup window (rglPopup) pushed onto the window manager's popup list, nudged off the
 // origin and (optionally) given a copy of the "load_window" mesh.
-// WBRE_EQUIV _Z25widget_create_root_windowRK9rglStringb: identical statements and call sequence;
+// WBRE_WIP _Z25widget_create_root_windowRK9rglStringb: identical statements and call sequence; [demoted seed=0x848567ff77139604: insufficient coverage: only 1/22 target blocks executed]
 // GCC 5.4 keeps the window in rbp with the update_children() iterator in rbx (target: rbx/rbp),
 // spills the window one slot earlier, rotates the child loop as bottom-tested with the vtable
 // reloaded in the latch, and lays the frame out 8 bytes larger (0xb8 vs 0xb0).

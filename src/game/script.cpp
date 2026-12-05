@@ -1,6 +1,10 @@
 // Script interpreter: operand access (Operation) and the block driver with
 // its try/loop handling (Statement_block). Types are in include/script.h.
 
+// Keep rglHash_vector::next out of line here so do_end_try emits the shared
+// template instance instead of inlining the header definition.
+#define WBRE_NO_HASH_VECTOR_NEXT_DEF
+
 #include "../../include/basic_game.h"
 #include "../../include/game.h"
 #include "../../include/mission.h"

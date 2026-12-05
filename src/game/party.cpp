@@ -8,6 +8,11 @@
 #include "../rgl/rgl_entity.h"
 #include "../rgl/rgl_scene.h"
 
+// Weak template instances the game module carries out of line.
+// WBRE_EQUIV _ZN14rglHash_vectorI5PartyE4nextERi: codegen-only diff vs the target (scan keeps i/slot in swapped regs, first-probe index zext vs movsxd -- behavior-neutral since h is in [0,10006] -- magic-load scheduling and scan block layout); probe sequence, tries==1000 handling and scan semantics are identical.
+template void rglHash_vector<Party>::next(int &);
+template rglHash_vector<Party>::~rglHash_vector();
+
 // External state and helpers that live in other translation units.
 extern const int troop_level_xp[];
 extern unsigned long rgl_cur_msec[5]; // per timer type

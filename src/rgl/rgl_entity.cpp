@@ -6,6 +6,8 @@
 
 #include "rgl_render_context.h"
 
+#include <cmath>
+
 #include "../../include/rgl_skeleton_frames.h"
 
 #include "../../include/basic_game.h"
@@ -202,4 +204,55 @@ void rglEntity::render(rglRender_context *ctx, rglRender_prerequisites &prereqs)
         wbre_entity_render_body(this, ctx, prereqs);
         return;
     }
+}
+
+// WBRE_EQUIV _ZNK9rglEntity31pre_process_entity_for_texturesERK7rglVec3: same four texture walks, the same use_ondemand_textures gate per mesh and the discarded sqrt; the four inlined copies of the walk land in a different order and the epilogue is shared, so the function is 928 bytes against the original's 899
+// rglEntity::pre_process_entity_for_textures walks the entity's meshes (and,
+// for a body entity, those of its body) and queues every texture that is only
+// loaded on demand. The distance to f_f4 is computed but, as in the original,
+// its square root is discarded.
+int rglEntity::pre_process_entity_for_textures(const rglVec3 &pos) const
+{
+    if (!rgl_config.use_ondemand_textures())
+        return 0;
+
+    rglVec3 delta = pos - f_f4;
+    float d2 = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
+    if (d2 < 0.0f)
+        sqrtf(d2);
+
+    // One mesh's five material texture slots, when they are on-demand textures.
+    auto queue_mesh = [](rglMesh *mesh)
+    {
+        if (!rgl_config.use_ondemand_textures())
+            return;
+        for (int i = 0; i < 5; i++)
+        {
+            rglTexture *t = mesh->material->textures[i];
+            if (t && (t->m_flags & 0x10000000) && t->m_type == 0)
+                t->add_to_load_queue();
+        }
+    };
+    // The current LOD's meshes of one meta mesh.
+    auto queue_meta = [&](rglMeta_mesh *meta)
+    {
+        std::vector<rglMesh *> &meshes = meta->lods[meta->cur_lod].meshes;
+        for (size_t i = 0; i < meshes.size(); i++)
+            queue_mesh(meshes[i]);
+    };
+
+    for (size_t i = 0; i < meshes.size(); i++)
+        queue_mesh(meshes[i]);
+
+    for (size_t i = 0; i < meta_meshes.size(); i++)
+        queue_meta(meta_meshes[i]);
+
+    if (entity_type() == 9 && body)
+    {
+        for (size_t i = 0; i < body->meshes.size(); i++)
+            queue_mesh(body->meshes[i]);
+        for (size_t i = 0; i < body->meta_meshes.size(); i++)
+            queue_meta(body->meta_meshes[i]);
+    }
+    return 0;
 }

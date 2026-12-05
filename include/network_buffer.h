@@ -248,6 +248,11 @@ class Network_buffer
     __attribute__((noinline)) void append_uint16(unsigned short const &value, int const &bits,
                                                  int const &offset);
 
+    // Out of line (global); defined in src/game/network_buffer.cpp.
+    rglVec3 read_position(int const &unused, int const &bits, float const &min, float const &scale);
+    void append_position(int const &unused, rglVec3 const &v, int const &bits, float const &min,
+                         float const &scale);
+
     // WBRE_EQUIV _ZN14Network_buffer13append_uint64ERKyRKi: compiler codegen only (register
     // allocation differs: value/mask/ptr kept in different callee-saved registers, plus
     // scheduling of the min-count selection), logic identical
@@ -428,6 +433,72 @@ class Network_buffer
         if (bits == 32)
             return *(float *)&v;
         return (float)v * scale + min;
+    }
+
+    // Reads three component values (three `bits`-wide fields); at 32 bits the
+    // whole 96-bit raw block is copied instead. Each component is scaled and
+    // offset on the way out; the w component is zero (except on the raw path,
+    // where it stays untouched).
+    // WBRE_EQUIV _ZN14Network_buffer9read_vec3ERKiRKfS3_: the original keeps the bits==32 path's call to
+    // read_bits_from_buffer out of line (inline-cost boundary) while ours inlines it; register allocation
+    // and frame layout differ as well; identical logic
+    rglVec3 read_vec3(int const &bits, float const &min, float const &scale)
+    {
+        if (write_bit_ + bits * 3 > num_bits_)
+        {
+            rglVec3 v;
+            v.x = 0.0f;
+            v.y = 0.0f;
+            v.z = 0.0f;
+            v.w = 0.0f;
+            return v;
+        }
+        if (bits == 32)
+        {
+            rglVec3 v;
+            int ninety_six = 0x60;
+            int zero = 0;
+            read_bits_from_buffer(ptr_, write_bit_, &v, ninety_six, zero);
+            return v;
+        }
+        unsigned int x = 0;
+        unsigned int y = 0;
+        unsigned int z = 0;
+        int sign_bits = 0;
+        read_bits_from_buffer_to_uint32((unsigned int const *)ptr_, write_bit_, x, bits, sign_bits);
+        read_bits_from_buffer_to_uint32((unsigned int const *)ptr_, write_bit_, y, bits, sign_bits);
+        read_bits_from_buffer_to_uint32((unsigned int const *)ptr_, write_bit_, z, bits, sign_bits);
+        rglVec3 v;
+        v.x = (float)x * scale + min;
+        v.y = (float)y * scale + min;
+        v.z = (float)z * scale + min;
+        v.w = 0.0f;
+        return v;
+    }
+
+    // The inverse of read_vec3: at 32 bits the whole 16-byte block is copied
+    // raw (only its first 12 bytes matter); otherwise each component is
+    // quantised to (value - min) / scale and appended as `bits` bits.
+    // WBRE_EQUIV _ZN14Network_buffer11append_vec3ERK7rglVec3RKiRKfS6_: register allocation (r12/rbp swap,
+    // component registers) and instruction scheduling of the quantisation differ; the 64-bit vs 32-bit
+    // cvttss2si form differs; identical logic
+    void append_vec3(rglVec3 const &v, int const &bits, float const &min, float const &scale)
+    {
+        ensure_capacity(num_bits_ + bits * 3);
+        if (bits == 32)
+        {
+            append_bits_to_buffer(ptr_, write_bit_, &v, 0x60);
+        }
+        else
+        {
+            int x = (int)((v.x - min) / scale);
+            int y = (int)((v.y - min) / scale);
+            int z = (int)((v.z - min) / scale);
+            append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, x, bits);
+            append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, y, bits);
+            append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, z, bits);
+        }
+        num_bits_ += bits * 3;
     }
 
     int f0_;                      // 0x000

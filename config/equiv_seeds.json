@@ -14,6 +14,9 @@
   "_ZN12Group_window8activateEv": [
     "0x9fbeb7a13d2e2a1a"
   ],
+  "_ZN12Meta_mission21finalize_meta_missionEv": [
+    "0x1c5e594ae2cb1ca0"
+  ],
   "_ZN12rglMeta_mesh12set_materialEP11rglMaterial": [
     "0xc6e2a0568cb55e27"
   ],

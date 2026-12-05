@@ -37,7 +37,7 @@ class Meta_mission
         }
     }
 
-    // WBRE_EQUIV _ZN12Meta_mission21finalize_meta_missionEv: identical calls, field offsets, loop bounds and
+    // WBRE_WIP _ZN12Meta_mission21finalize_meta_missionEv: identical calls, field offsets, loop bounds and [demoted seed=0x1c5e594ae2cb1ca0: run #8 (rand): stop mismatch: target=steps vs ours=fault:0xffffee5162bf4]
     // values (party validity/process_wounded_heroes/get_total_counts/terminate/upgradeable count and message);
     // GCC lays the first process_wounded_heroes loop out inline, differing in register allocation and in the
     // block ordering of the empty-party paths.

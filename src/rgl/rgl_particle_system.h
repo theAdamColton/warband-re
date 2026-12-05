@@ -24,6 +24,7 @@ class rglParticle_system
 {
   public:
     void start_up_particle(rglParticle &p);
+    void tick(float const &dt, rglMatrix_frame const &frame);
     void render(rglRender_context *ctx);
     // Emits one particle into the mesh, oriented by the given frame.
     void add_particle_to_mesh(rglParticle const &p, rglMatrix_frame &frame, rglMesh *mesh,
@@ -108,7 +109,7 @@ class rglParticle_system
     int m_0x1b4;          // 0x1b4
     int m_0x1b8;          // 0x1b8
     int m_tag;            // 0x1bc (-1: untagged)
-    int f_0x1c0;          // 0x1c0
+    float f_0x1c0;        // 0x1c0 radius used to grow the entity radius
     int f_0x1c4;          // 0x1c4
     int f_0x1c8;          // 0x1c8
     int f_0x1cc;          // 0x1cc copied from the scene's 0x3ec field

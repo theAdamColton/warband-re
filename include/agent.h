@@ -247,6 +247,7 @@ struct rglSkeleton
     void remove_meta_mesh(rglMeta_mesh *mesh);
     rglParticle_system *get_particle_system_by_tag(int const &bone, int const &tag);
     void attach_anim_channels(int const &channels);
+    void tick(rglEntity *entity, float dt, rglMatrix_frame const &frame);
     static void deform_mesh_Imp(rglSkeleton *skel, rglMesh *mesh);
     void deform_mesh(rglMesh *mesh, bool flag);
 };

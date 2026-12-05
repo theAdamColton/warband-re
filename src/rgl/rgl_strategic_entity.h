@@ -9,6 +9,11 @@
 #include "rgl_composite_body.h"
 #include "rgl_entity.h"
 #include "rgl_particle_system.h"
+#include "rgl_resource_manager.h"
+
+// Defined in the terrain generator: disables the moveable-flag optimisation
+// that lets composite collision shapes skip the per-tick frame update.
+extern int rgl_disable_moveable_flag_optimization;
 
 class rglBody_part;
 
@@ -237,6 +242,81 @@ class rglStrategic_entity : public rglEntity
                 result = (int)i;
         return result;
     }
+    // Out of line (global): applies the entity's accumulated movement to its
+    // physics body and particle systems.
+    void apply_body_movement(float const &dt);
+
+    // WBRE_EQUIV _ZN19rglStrategic_entity4tickEf: same guards (composite-shape moveable optimisation, 0x800000/frame_changed gate, unit-scale split, radius growth, physics active refresh, frame_changed -> apply_body_movement), the same stores and call order; only codegen differs -- the target devirtualises radius()/set_radius()/frame_changed() behind vtable guards and inlines the base set_radius body (ours has no body for it and emits the virtual call), and keeps the shape pointer in rbp instead of rdi
+    // Advances the entity one frame: scales the collision shape's frame by the
+    // entity scale (composite shapes skip it unless they ask for movement or
+    // the frame changed), refreshes the bounding box from the shape, ticks the
+    // particle systems (growing the entity radius to cover each system's own
+    // radius), ticks the skeleton and every mesh's particle systems, refreshes
+    // the physics active flag, applies body movement when the frame changed,
+    // and copies the initial frame into the current one.
+    virtual void tick(float dt)
+    {
+        rglBody_part *shape = (rglBody_part *)f_a8;
+        if (shape)
+        {
+            if (shape->body_type() != 3 || rgl_disable_moveable_flag_optimization != 0 ||
+                rgl_config.edit_mode != 0 || (shape->flags & 0x8e0000) != 0)
+            {
+                if ((shape->flags & 0x800000) == 0 || frame_changed())
+                {
+                    if (m_scale.x == 1.0f && m_scale.y == 1.0f && m_scale.z == 1.0f)
+                        shape->set_frame(initial_frame);
+                    else
+                    {
+                        rglMatrix_frame frame = initial_frame;
+                        rglVec3 inv;
+                        inv.x = 1.0f / m_scale.x;
+                        inv.y = 1.0f / m_scale.y;
+                        inv.z = 1.0f / m_scale.z;
+                        frame.apply_scale_local(inv);
+                        shape->set_frame(frame);
+                    }
+                }
+            }
+            m_box_max = *shape->box_max();
+            m_box_min = *shape->box_min();
+        }
+        std::vector<rglParticle_system *>::iterator it = m_particle_systems.begin();
+        while (it != m_particle_systems.end())
+        {
+            rglParticle_system *ps = *it;
+            ps->tick(dt, initial_frame);
+            const float *r = radius();
+            if (!(ps->f_0x1c0 > *r))
+            {
+                ++it;
+                continue;
+            }
+            set_radius(ps->f_0x1c0, true);
+            ++it;
+        }
+        if (body)
+            ((rglSkeleton *)body)->tick(this, dt, initial_frame);
+        for (std::vector<rglMesh *>::iterator mit = meshes.begin(); mit != meshes.end(); ++mit)
+            (*mit)->tick_particle_systems(this, dt, initial_frame);
+        for (std::vector<rglMeta_mesh *>::iterator mit = meta_meshes.begin(); mit != meta_meshes.end(); ++mit)
+            (*mit)->tick_particle_systems(this, dt, initial_frame);
+        if (f_159 && !f_171 && !f_172 && physics_entity && rgl_physics_manager.f_30 != 0)
+            f_158 = ((hkpEntity *)physics_entity)->isActive();
+        if (frame_changed())
+            apply_body_movement(dt);
+        f_172 = f_171;
+        f_171 = false;
+        current_frame = initial_frame;
+        if (f_2f0 && f_1d8 == 0)
+        {
+            rgl_rm.return_render_target_material(f_2f0);
+            f_2f0 = 0;
+        }
+        f_330 = 0;
+        f_1d8 = 0;
+    }
+
     // Moves the entity onto the entity it follows: its position is expressed in
     // the follower's frame (with the follower's scale divided out) and written
     // back into the initial frame when it moved, marking the frame changed.

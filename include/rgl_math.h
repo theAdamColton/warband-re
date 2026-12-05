@@ -104,8 +104,9 @@ struct rglMat3
     rglVec3 rot_u; // 0x20 up axis
 
     // Scales each row in place by the matching component of s
-    // (row 0 by s.x, row 1 by s.y, row 2 by s.z).
-    void apply_scale_local(const rglVec3 &s)
+    // (row 0 by s.x, row 1 by s.y, row 2 by s.z). The target calls this
+    // out of line from the strategic entity's tick, so it is not inlined.
+    __attribute__((noinline)) inline void apply_scale_local(const rglVec3 &s)
     {
         const float *sf = &s.x;
         rot_s.x *= sf[0];

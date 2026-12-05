@@ -706,10 +706,14 @@ class rglEntity
     int f_1a0;                               // 0x1a0 cleared by Party::start_up
     int f_1a4;                               // 0x1a4
     rglEntity *m_move_on; // 0x1a8 entity this one is moved on (cleared by reset_move_on_entity_pointer)
-    char pad_1b0[0x318 - 0x1b0];
+    char pad_1b0[0x1d8 - 0x1b0];
+    int f_1d8; // 0x1d8 cleared with the render-target material at the end of tick
+    char pad_1dc[0x2f0 - 0x1dc];
+    rglMaterial *f_2f0; // 0x2f0 render-target material returned to rgl_rm in tick
+    char pad_2f8[0x318 - 0x2f8];
     std::vector<rglParticle_system *> m_particle_systems; // 0x318
-    char pad_330[0x338 - 0x330];
-    rglEntity_body *body; // 0x338 (type 9 only)
+    int f_330;                                            // 0x330 cleared at the end of tick
+    rglEntity_body *body;                                 // 0x338 (type 9 only)
 };
 
 rglEntity *rglScene::get_entity_with_index(int index) const

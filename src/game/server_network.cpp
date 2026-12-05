@@ -8,6 +8,21 @@
 #include <cstring>
 #include <vector>
 
+// One queued control packet's worth of inputs; the fields the server reads
+// back out of it after receive_client_actions.
+class Server_control_rec
+{
+  public:
+    float look_dirf;             // 0x00
+    float look_dir_x;            // 0x04
+    float look_dir_y;            // 0x08
+    float look_dir_z;            // 0x0c
+    char pad_10[4];              // 0x10 left uninitialised
+    int field_14;                // 0x14
+    int agent_flags_hi;          // 0x1c
+    unsigned int agent_flags_lo; // 0x20
+};
+
 class MPL_event
 {
   public:
@@ -157,6 +172,8 @@ extern Multiplayer_data multiplayer_data;
 extern Network_player network_players[251];
 
 extern void item_use_action(const int &x);
+extern "C" int mbnet_protocol_receive_incoming_commands(void *host, bool *flag);
+class Network_buffer;
 
 class Server_network
 {
@@ -190,6 +207,9 @@ class Server_network
     void process_start_stop_using_item_event(const int &agent_no, const int &instance_no, const int &stop);
     void update_server_game_state(const rglStable_vector<Agent> &agents, const Network_player *player);
     void update_server_confirmed_sent_data(Network_player &player, const unsigned int *ids, const int &count);
+    void process_pick_up_item_event(const int &agent_no, const int &instance_no);
+    void server_consume_inputs_from_multiplayer();
+    void receive_client_actions(Network_buffer &buffer, Control_rec &control, const int &player_no);
 
   private:
     int table_data;
@@ -1008,5 +1028,215 @@ void Server_network::handle_packet_losses()
                 player->resent_packet_count++;
             }
         }
+    }
+}
+
+// A client picked up a dropped scene prop: if the picking agent is close enough
+// the prop goes into its inventory, its trigger -53 fires and the prop is
+// deleted.
+// WBRE_EQUIV _ZN14Server_network26process_pick_up_item_eventERKiS1_: identical guards, distance test, equip call, trigger_params stores, -53 trigger pass and delete; target keeps an accumulating trigger pointer and a rotated dispatch loop while ours rotates differently (901 vs 940 bytes)
+void Server_network::process_pick_up_item_event(const int &agent_no, const int &instance_no)
+{
+    if (instance_no < 0 || instance_no >= cur_mission->mission_objects.num_allocated)
+        return;
+    Mission_object &object = cur_mission->mission_objects[instance_no];
+    if (!object.valid)
+        return;
+    if (!basic_game.is_mission_object_meta_type_spawned_item(object.meta_type))
+        return;
+    if (agent_no < 0 || agent_no >= cur_mission->agents.num_allocated)
+        return;
+    Agent &agent = cur_mission->agents[agent_no];
+    if (!*(int *)((char *)&agent + 0x08) || *(int *)((char *)&agent + 0x34) != 1 ||
+        *(int *)((char *)&agent + 0x2c) != 0)
+        return;
+
+    float *pos = object.entity ? (float *)((char *)object.entity + 0x98) : (float *)((char *)&object + 0x4c);
+    int kind = object.sub_kind_no;
+    if (kind < 0 || kind >= num_item_kinds)
+        return;
+
+    float dz = agent.get_eye_height() + agent.position.z - pos[2];
+    float dy = 0.0f + agent.position.y - pos[1];
+    float dx = 0.0f + agent.position.x - pos[0];
+    if (!(dz * dz + (dx * dx + dy * dy) < 12.25f))
+        return;
+
+    Item dropped;
+    dropped.item_id = kind;
+    dropped.cur_ammo = object.m_258;
+    if (!cur_mission->agent_equip_dropped_item(agent_no, dropped))
+        return;
+
+    if (basic_game.mode != 1)
+    {
+        basic_game.trigger_params[0] = agent_no;
+        basic_game.trigger_params[1] = kind;
+        basic_game.trigger_params[2] = instance_no;
+        Mission_template &mt = mission_templates[cur_mission->mission_template_no];
+        for (int i = 0; i < mt.num_triggers; i++)
+        {
+            Mission_trigger &t = mt.triggers[i];
+            if (t.status == 2)
+            {
+                if (disconnect_trigger_elapsed(t.rearm_timer_type, t.rearm_msec) >= t.rearm_interval)
+                {
+                    t.status = 0;
+                    t.check_msec = rgl_cur_msec[t.check_timer_type];
+                }
+                else
+                    continue;
+            }
+            if (t.status == 0)
+            {
+                float v = t.check_interval;
+                if (!(-0.1f >= v))
+                    continue;
+                float f = floorf(v);
+                int id = (int)f + 1;
+                if (v - f <= 0.5f)
+                    id = (int)f;
+                if (id != -0x35)
+                    continue;
+                if (t.conditions.run(id))
+                {
+                    t.status = 2;
+                    t.rearm_msec = rgl_cur_msec[t.rearm_timer_type];
+                    t.consequences.run(id);
+                    continue;
+                }
+            }
+            if (t.status == 1 && disconnect_trigger_elapsed(t.delay_timer_type, t.delay_msec) >= t.delay)
+            {
+                t.status = 2;
+                t.rearm_msec = rgl_cur_msec[t.rearm_timer_type];
+                t.consequences.run(-0x35);
+            }
+        }
+    }
+
+    bool broadcast = true;
+    cur_mission->delete_mission_object(instance_no, broadcast);
+}
+
+// Pulls queued server commands from the network host and, for every connected
+// player slot, applies its queued input packets or drops it when its packets
+// stopped arriving.
+// WBRE_EQUIV _ZN14Server_network38server_consume_inputs_from_multiplayerEv: identical host pump, per-slot timeout ladder, queued-packet dispatch, attack-flag rewrite and trailing flag store; target keeps the loop index/player pointer in registers with a rotated dispatch and a 0x58 frame while ours rotates the branch and spills (947 vs 1016 bytes)
+void Server_network::server_consume_inputs_from_multiplayer()
+{
+    char *nm = (char *)&network_manager;
+    void *host = *(void **)(nm + 0xd0);
+    if (host == 0)
+        return;
+
+    {
+        struct Lock
+        {
+            rglCritical_section &cs_;
+            Lock(rglCritical_section &c) : cs_(c)
+            {
+                c.enter(true);
+            }
+            ~Lock()
+            {
+                cs_.leave(true);
+            }
+        } lock(*(rglCritical_section *)(nm + 0x60));
+
+        bool received_flag = true;
+        int count = 0;
+        while (true)
+        {
+            int received = mbnet_protocol_receive_incoming_commands(host, &received_flag);
+            if (count >= 1000 || received <= 0)
+                break;
+            count++;
+        }
+
+        double now = DXUtil_Timer(TIMER_GETAPPTIME);
+        for (int player_no = 1; player_no < 250; player_no++)
+        {
+            char *player = (char *)&multiplayer_data.players[player_no];
+            int status = *(int *)player;
+            if (status == 0)
+                continue;
+
+            double cutoff = status == 2 ? now - 20.0 : now - 3.0;
+            if (cutoff > *(double *)(player + 0xf4d0))
+            {
+                disconnect_player_immediate(player_no);
+                continue;
+            }
+
+            if (*(char *)(player + 0x20) != 0)
+            {
+                if (now - 1.0 > *(double *)(player + 0xf4d0))
+                {
+                    disconnect_player_immediate(player_no);
+                    continue;
+                }
+                int timer_type = *(int *)(player + 0x28);
+                long long elapsed_msec = (long long)rgl_cur_msec[timer_type] - *(long long *)(player + 0x30);
+                float elapsed_seconds = (float)elapsed_msec / 100000.0f;
+                if (!(elapsed_seconds < 0.0f))
+                {
+                    disconnect_player_immediate(player_no);
+                    continue;
+                }
+            }
+
+            Control_rec control;
+            control.set_default();
+
+            int packets = *(int *)(player + 0xf1a8);
+            if (packets > 0)
+            {
+                for (int j = 0; j < packets; j++)
+                {
+                    char *buffer = player + 0x7908 + j * 0x608;
+                    if (*(int *)(buffer + 0x5f8) <= 1)
+                        continue;
+                    int agent_no = *(int *)(player + 0xf384);
+                    if (agent_no >= 0 && agent_no < cur_mission->agents.num_allocated &&
+                        cur_mission->agents[agent_no].valid)
+                        control.agent_flags_lo =
+                            *(unsigned int *)((char *)&cur_mission->agents[agent_no] + 0x9494);
+                    receive_client_actions(*(Network_buffer *)buffer, control, player_no);
+
+                    agent_no = *(int *)(player + 0xf384);
+                    if (agent_no < 0 || agent_no >= cur_mission->agents.num_allocated)
+                        continue;
+                    Agent &agent = cur_mission->agents[agent_no];
+                    if (!*(int *)((char *)&agent + 0x08) || *(int *)((char *)&agent + 0x2c) != 0)
+                        continue;
+                    agent.set_look_dir_z_server(control.look_dir.z);
+                    agent.set_look_dirf_server(control.look_yaw_extra);
+
+                    unsigned int flags = control.agent_flags_hi;
+                    if ((flags & 0x1e00) != 0)
+                    {
+                        if (agent.get_weapon_item(0).item_id >= 0)
+                        {
+                            unsigned char type =
+                                (unsigned char)item_kinds[agent.get_weapon_item(0).item_id].properties;
+                            if (!((type - 8 <= 2) || (type - 0x10 <= 1)))
+                            {
+                                int dir = agent.attack_control_to_attack_dir(flags);
+                                flags &= 0xffffe1ff;
+                                if (agent.check_attack_dir_validity(0, dir))
+                                    flags |= agent.attack_dir_to_movement_flag(dir);
+                            }
+                        }
+                    }
+                    *(unsigned int *)((char *)&agent + 0x9494) = flags;
+                    *(int *)((char *)&agent + 0x9490) = control.agent_flags_lo;
+                }
+            }
+
+            *(int *)(player + 0xf1a8) = 0;
+        }
+
+        *(int *)((char *)&multiplayer_data + 0xfdb5c4) = 1;
     }
 }

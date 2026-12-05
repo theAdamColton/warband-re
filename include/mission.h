@@ -872,6 +872,7 @@ class Mission
     bool check_defend_action_blocks_dir(int action_no, int dir) const;
 
     void delete_mission_object(int instance_no, bool const &broadcast);
+    bool agent_equip_dropped_item(int const &agent_no, Item const &item);
 
     void start_new_party_encounter_mission(int a, int b, int c, int d, int *e, int f, int g);
     void setup_battle_scene();

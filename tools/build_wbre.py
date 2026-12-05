@@ -163,12 +163,15 @@ def obj_undef_by_func(obj: Path) -> tuple[set[str], dict[str, set[str]]]:
             fn_list = funcs.get(sh, [])
             for rel in sec.iter_relocations():
                 s = syms[rel["r_info_sym"]]
-                if not s.name or s["st_shndx"] != "SHN_UNDEF":
+                if not s.name:
+                    continue
+                if s["st_shndx"] != "SHN_UNDEF" and s["st_info"]["type"] != "STT_FUNC":
                     continue
                 off = rel["r_offset"]
                 for lo, hi, fn in fn_list:
                     if lo <= off < hi:
-                        by_func.setdefault(fn, set()).add(s.name)
+                        if s.name != fn:
+                            by_func.setdefault(fn, set()).add(s.name)
                         break
     return all_undef, by_func
 
@@ -494,11 +497,21 @@ def main(argv: list[str] | None = None) -> int:
         for n in wip:
             symbols.pop(n, None)
     if unresolved_syms:
+        # Transitively exclude any function that reaches an unresolved (defsym=0) symbol,
+        # including via intra-TU or cross-TU calls to WBRE_WIP helpers compiled into libwbre.so.
+        tainted: set[str] = set(unresolved_syms)
+        changed = True
+        while changed:
+            changed = False
+            for fn_sym, refs in func_undef_refs.items():
+                if fn_sym not in tainted and (refs & tainted):
+                    tainted.add(fn_sym)
+                    changed = True
         for fn_sym in sorted(symbols):
-            bad = func_undef_refs.get(fn_sym, set()) & unresolved_syms
-            if bad:
+            if fn_sym in tainted:
+                bad = func_undef_refs.get(fn_sym, set()) & tainted
                 print(
-                    f"note: {fn_sym} references unresolved {sorted(bad)}: built, not hooked",
+                    f"note: {fn_sym} reaches unresolved {sorted(bad)}: built, not hooked",
                     file=sys.stderr,
                 )
                 symbols.pop(fn_sym, None)

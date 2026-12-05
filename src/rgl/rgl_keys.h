@@ -3,6 +3,8 @@
 #ifndef WBRE_RGL_KEYS_H
 #define WBRE_RGL_KEYS_H
 
+#include "rgl_string.h"
+
 // 0xc78 bytes.
 class rglKeys
 {
@@ -23,6 +25,8 @@ class rglKeys
     char pad_c40[0xc58 - 0xc40]; // 0xc40
     int mouse_wheel;             // 0xc58 wheel delta this frame (+-120)
     char pad_c5c[0xc78 - 0xc5c]; // 0xc5c
+
+    rglString get_key_description(int key);
 
     int shorts_to_int(short &a, short &b);
     void int_to_shorts(int &a, short &b, short &c);

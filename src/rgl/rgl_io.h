@@ -843,7 +843,29 @@ class rglIO_Output_text_file_stream : public rglIO_text_stream
 class rglIO_Output_binary_file_stream : public rglIO_binary_stream
 {
   public:
-    virtual int open(const char *filename);
+    rglIO_Output_binary_file_stream()
+    {
+        f_ac = true;
+        f_150 = true;
+        f_151 = false;
+    }
+
+    // WBRE_EQUIV _ZN31rglIO_Output_binary_file_stream4openEPKc: identical logic and success/failure return values; GCC omits the target's 4-byte label-alignment nop before the cold strerror block
+    virtual int open(const char *filename)
+    {
+        m_a = filename;
+        f_151 = false;
+        m_file = fcaseopen(filename, "wb");
+        if (m_file != nullptr)
+        {
+            f_150 = false;
+            f_151 = true;
+            return 0;
+        }
+        strerror(errno);
+        f_150 = true;
+        return -1;
+    }
 
     // WBRE_EQUIV _ZN31rglIO_Output_binary_file_stream5flushEv: same calls/semantics; GCC 5.4 emits a duplicated shared-epilogue layout with the file pointer reloaded after fwrite and the error count recomputed from memory, vs the target's single prologue frame, file pointer kept in r12 across the calls, and count precomputed into ebp (scheduling/register allocation only)
     bool flush()
@@ -866,7 +888,7 @@ class rglIO_Output_binary_file_stream : public rglIO_binary_stream
 
 // Binary file output stream. operator>> operations are no-ops
 // (cannot read from an output stream).
-class rglOutput_binary_file_stream : public rglIO_binary_stream
+class rglOutput_binary_file_stream : public rglIO_Output_binary_file_stream
 {
   public:
     rglOutput_binary_file_stream &operator>>(rglStream_manip const &)

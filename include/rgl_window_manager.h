@@ -43,6 +43,8 @@ struct rglWindow_manager
     void set_mouse_visible(bool visible);
     void restore_mouse_visible();
     void build_debug_objects_mesh();
+    void update_ping_samples_mesh();
+    void add_context_menu_mesh_line(const rglString &text, float line_height, unsigned int color);
     void build_matte_mesh(); // body in rgl_window_manager_matte.h (needs rglResource_manager)
     void set_tutorial_message_bg(rglMesh *mesh)
     {
@@ -111,8 +113,8 @@ struct rglWindow_manager
     int m_overlay_timer_type;           // 0xc68
     unsigned long m_overlay_start_msec; // 0xc70
     rglMesh *m_c78;                     // 0xc78
-    char pad_c80[0x1050 - 0xc80];
-    rglString m_overlay_lines[80]; // 0x1050
+    rglMesh m_context_menu_mesh;        // 0xc80
+    rglString m_overlay_lines[80];      // 0x1050
     char pad_3fd0[0x42a0 - 0x3fd0];
     int m_overlay_42a0;   // 0x42a0
     int m_overlay_42a4;   // 0x42a4
@@ -127,9 +129,11 @@ struct rglWindow_manager
     unsigned int m_overlay_color;    // 0x4e6c
     unsigned int m_overlay_bg_color; // 0x4e70
     bool m_4e74;                     // 0x4e74
-    char pad_4e75[0x4e90 - 0x4e75];
+    char pad_4e75[0x4e88 - 0x4e75];
+    float m_4e88;       // 0x4e88
+    float m_4e8c;       // 0x4e8c
     int m_overlay_4e90; // 0x4e90
-    int m_4e94;         // 0x4e94
+    float m_4e94;       // 0x4e94
     bool m_4e98;        // 0x4e98
     bool m_4e99;        // 0x4e99
     char pad_4e9a[0x4e9c - 0x4e9a];
@@ -151,6 +155,11 @@ struct rglWindow_manager
     int m_ff54;           // 0xff54 msg tail
     rglString m_ff58[32]; // 0xff58 msg strings (32 * 0x98 = 0x1300)
     int m_11258[32];      // 0x11258 msg colors
+    char pad_112d8[0x112f0 - 0x112d8];
+    int m_ping_samples[25]; // 0x112f0
+    int m_11354;            // 0x11354
+    bool m_11358;           // 0x11358
+    rglMesh m_ping_mesh;    // 0x11360
 };
 
 extern rglWindow_manager rgl_window_manager;

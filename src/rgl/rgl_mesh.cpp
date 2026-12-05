@@ -59,7 +59,7 @@ void rglMesh::clear_with_swap()
     std::vector<rglCorner_skin_data> b;
     std::vector<rglMesh_vertex> c;
     std::vector<rglVertex_group> d;
-    std::vector<rglMesh_deform> e;
+    std::vector<rglMesh_face> e;
     b.swap(corner_skin);
     c.swap(mesh_vertices);
     e.swap(deform_weights);

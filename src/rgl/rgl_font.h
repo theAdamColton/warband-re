@@ -39,8 +39,8 @@ struct rglFontGlyphNode
 class rglFont
 {
   public:
-    void add_text(const rglString &text, const float &x, const float &size, rglMesh *mesh,
-                  const unsigned int &color, const rglVec2 &pos, const rglVec2 &layout, unsigned int flags,
+    void add_text(const rglString &text, const float &x, const rglVec2 &size, rglMesh &mesh,
+                  const unsigned int &color, const float &pos, const float &layout, unsigned int flags,
                   const float &opacity);
 
     rglVec2 add_hypertext(const rglString &text, const float &y, const rglVec2 &size, rglMesh &mesh,

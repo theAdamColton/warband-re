@@ -119,6 +119,16 @@ class rglResource_manager
         return m_ui_font_material;
     }
 
+    rglMaterial *get_matte_material()
+    {
+        if (!m_at_0x5b0)
+        {
+            rglString name("matte");
+            m_at_0x5b0 = get_material(name);
+        }
+        return (rglMaterial *)m_at_0x5b0;
+    }
+
     rglMaterial *get_ui_font_background_material()
     {
         if (!m_ui_font_background_material)

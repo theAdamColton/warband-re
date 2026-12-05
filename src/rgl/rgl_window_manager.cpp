@@ -5,6 +5,7 @@
 #include "rgl_gl_common.h"
 #include "rgl_mesh_lod.h"
 #include "rgl_popup.h"
+#include "rgl_font.h"
 
 struct rglSound_properties;
 class rglSound
@@ -112,4 +113,130 @@ void rglWindow_manager::clear_all()
     m_4ea3 = true;
     m_c49 = true;
     m_c58 = -1.0f;
+}
+
+extern float rgl_debug_vector[4];
+
+// WBRE_EQUIV _ZN17rglWindow_manager24update_ping_samples_meshEv: same ping-quad vertices/UVs,
+// ring-buffer line samples and face resize; GCC folds the UV 0.0 additions, keeps this in
+// rbp/r14 and spills two more locals, leaving the body 13B shorter (1427 vs 1440)
+void rglWindow_manager::update_ping_samples_mesh()
+{
+    if (!m_11358)
+        return;
+
+    m_ping_mesh.set_material(rgl_rm.get_ui_font_material());
+    m_ping_mesh.clear();
+
+    if (m_ping_mesh.vertex_data_id != 1)
+    {
+        m_ping_mesh.vertex_data_id = 1;
+        m_ping_mesh.sorting_key_valid = false;
+    }
+    if (m_ping_mesh.f_2c4 != 1)
+    {
+        m_ping_mesh.f_2c4 = 1;
+        m_ping_mesh.sorting_key_valid = false;
+    }
+
+    unsigned int color = 0xaa201018;
+    rglVec2 uv;
+    uv.x = 0.78f;
+    uv.y = 0.45f;
+    rglTrueVec3 normal;
+    normal.x = 0.0f;
+    normal.y = 0.0f;
+    normal.z = 1.0f;
+    unsigned int flag = 0;
+
+    rglTrueVec3 pos;
+    float scale = 1.0f / ((rgl_debug_vector[1] + 1.0f) * 300.0f);
+
+    pos.x = 0.02f;
+    pos.y = 0.512f;
+    pos.z = -0.01f;
+    int v0 = m_ping_mesh.add_vertex(pos);
+    pos.x = 0.16499999f;
+    pos.y = 0.512f;
+    pos.z = -0.01f;
+    int v1 = m_ping_mesh.add_vertex(pos);
+    pos.x = 0.16499999f;
+    pos.y = 0.607f;
+    pos.z = -0.01f;
+    int v2 = m_ping_mesh.add_vertex(pos);
+    pos.x = 0.02f;
+    pos.y = 0.607f;
+    pos.z = -0.01f;
+    int v3 = m_ping_mesh.add_vertex(pos);
+
+    int c0 = m_ping_mesh.add_face_corner(v0, uv, color, normal, flag);
+    uv.x = 0.78f + 0.0f;
+    uv.y = 0.45f;
+    int c1 = m_ping_mesh.add_face_corner(v1, uv, color, normal, flag);
+    uv.x = 0.78f + 0.0f;
+    uv.y = 0.45f;
+    int c2 = m_ping_mesh.add_face_corner(v2, uv, color, normal, flag);
+    uv.x = 0.78f;
+    uv.y = 0.45f;
+    int c3 = m_ping_mesh.add_face_corner(v3, uv, color, normal, flag);
+
+    if (!m_ping_mesh.has_own_vertices)
+    {
+        m_ping_mesh.deform_weights = m_ping_mesh.base_mesh->deform_weights;
+        m_ping_mesh.has_own_vertices = true;
+    }
+    if (!m_ping_mesh.has_own_vertices)
+    {
+        m_ping_mesh.deform_weights = m_ping_mesh.base_mesh->deform_weights;
+        m_ping_mesh.has_own_vertices = true;
+    }
+    int n = (int)m_ping_mesh.deform_weights.size();
+    m_ping_mesh.deform_weights.resize(n + 1);
+    m_ping_mesh.deform_weights[n].a = (unsigned short)c0;
+    m_ping_mesh.deform_weights[n].b = (unsigned short)c1;
+    m_ping_mesh.deform_weights[n].c = (unsigned short)c2;
+
+    if (!m_ping_mesh.has_own_vertices)
+    {
+        m_ping_mesh.deform_weights = m_ping_mesh.base_mesh->deform_weights;
+        m_ping_mesh.has_own_vertices = true;
+    }
+    n = (int)m_ping_mesh.deform_weights.size();
+    m_ping_mesh.deform_weights.resize(n + 1);
+    m_ping_mesh.deform_weights[n].a = (unsigned short)c0;
+    m_ping_mesh.deform_weights[n].b = (unsigned short)c2;
+    m_ping_mesh.deform_weights[n].c = (unsigned short)c3;
+
+    m_ping_mesh.f_2cc = true;
+    m_ping_mesh.f_2ec = true;
+
+    float x = 0.02f;
+    int index = m_11354;
+    for (int i = 0; i < 25; i++)
+    {
+        float next_x = x + 0.005f;
+        index = index % 25;
+        int prev = index - 1;
+        if (prev < 0)
+            prev = 0;
+        if (m_11354 - 1 == prev)
+            prev = 0;
+
+        rglVec3 a;
+        a.x = x;
+        a.y = (float)m_ping_samples[prev] * scale * 0.075f + 0.512f;
+        a.z = 0.0f;
+        rglVec3 b;
+        b.x = next_x;
+        b.y = (float)m_ping_samples[index] * scale * 0.075f + 0.512f;
+        b.z = 0.0f;
+        float line_scale = 0.0016f;
+        static const unsigned int line_color = 0xff00ff00;
+        m_ping_mesh.add_line(a, b, line_color, line_scale);
+        index++;
+        x = next_x;
+    }
+
+    m_ping_mesh.f_2cc = true;
+    m_ping_mesh.f_2ec = true;
 }

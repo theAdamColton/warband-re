@@ -355,6 +355,8 @@ class rglMesh_lod
 
     void render(rglRender_context *ctx, rglMatrix_frame const &frame);
 
+    void transform_matrix_to_parent(rglMatrix_frame frame);
+
     void deform_to_time(float const &time);
 
     std::vector<rglMesh *> meshes;

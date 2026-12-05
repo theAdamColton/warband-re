@@ -8,6 +8,7 @@
 #include <algorithm>
 
 #include "rgl_entity.h"
+#include "../../include/rgl_skeleton_frames.h"
 
 inline rglMesh_lod::~rglMesh_lod()
 {
@@ -34,6 +35,13 @@ inline rglMeta_mesh::~rglMeta_mesh()
 {
     for (int i = 0; i < num_lods; i++)
         clear_meshes(lods[i]);
+}
+
+// WBRE_EQUIV _ZN11rglMesh_lod26transform_matrix_to_parentE15rglMatrix_frame: same per-mesh frame transform and stores, but GCC orders the inlined 3-row matrix products and register allocation differently (1087 vs 1180 bytes)
+inline void rglMesh_lod::transform_matrix_to_parent(rglMatrix_frame frame)
+{
+    for (std::vector<rglMesh *>::iterator p = meshes.begin(); p < meshes.end(); p++)
+        (*p)->f_278 = frame.transform_to_parent((*p)->f_278);
 }
 
 // Deletes every mesh the entity owns and empties both lists.

@@ -66,6 +66,10 @@ class Presentation_manager
     }
 
     Presentation_item *items; // 0x00 item array (count at -8)
+    char pad_8[0x14 - 0x8];   // 0x08
+    int field_14;             // 0x14 current presentation index, -1 = none
 };
+
+extern Presentation_manager presentation_manager;
 
 #endif

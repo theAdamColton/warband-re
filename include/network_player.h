@@ -108,6 +108,7 @@ class Network_player
     int get_value_of_original_items() const;
     void reset();
     void reset_packet_data();
+    void find_packet_size_and_average_dt_to_send_packet();
 
     int status; // 0x0000
 

@@ -698,6 +698,7 @@ def run_ops_loop(a: argparse.Namespace, st: dict, worker: str, lease_dir: Path) 
     max_batches = 1 if a.once else a.max_batches
     batch_sz = a.batch_size or 6
     skipped_ops: set[int] = {int(k) for k in st.get("skipped_ops", [])}
+    in_flight_ops: set[int] = set()
     batches_this_run = 0
 
     while max_batches == 0 or batches_this_run < max_batches:
@@ -707,13 +708,14 @@ def run_ops_loop(a: argparse.Namespace, st: dict, worker: str, lease_dir: Path) 
             else reset_to_master()
         )
         base_impl = op_slice.implemented_opcodes(ROOT)
+        in_flight_ops -= set(base_impl)
         leased = active_leased_classes(lease_dir, worker) if not a.dry_run else set()
 
         # Group remaining opcodes by shard, smallest first.
         by_shard: dict[str, list[dict]] = {}
         for r in rows:
             op = r["opcode"]
-            if op in base_impl or op in skipped_ops:
+            if op in base_impl or op in skipped_ops or op in in_flight_ops:
                 continue
             if want_shards and r["shard"] not in want_shards:
                 continue
@@ -828,18 +830,14 @@ Available locals inside `switch (op)` in `{inc_rel}`:
             if new_impl:
                 rg = sh(["uv", "run", "tools/gate.py", "--fix", "src/game/operation_run.cpp"])
                 if rg.returncode == 0:
-                    sh(["git", "add", "src/game/ops", "src/game/operation_run.cpp"])
-                    sh(
-                        [
-                            "git",
-                            "commit",
-                            "-q",
-                            "-m",
-                            f"ops({chosen_shard}): add {len(new_impl)} opcode(s) ({sorted(new_impl)[:4]})",
-                        ]
-                    )
-                    ok_sub, msg_sub = submit_pr()
-                    log(f"  submitted {branch} (+{len(new_impl)} ops): {msg_sub}" if ok_sub else f"  submit fail: {msg_sub}")
+                    cmsg = f"ops({chosen_shard}): add {len(new_impl)} opcode(s) ({sorted(new_impl)[:4]})"
+                    ok_sub, msg_sub = try_submit_pr(branch, cmsg)
+                    if ok_sub:
+                        in_flight_ops.update(new_impl)
+                        log(f"  submitted {branch} (+{len(new_impl)} ops): {msg_sub}")
+                    else:
+                        log(f"  submit fail: {msg_sub}")
+                        new_impl = set()
                 else:
                     log(f"  ops gate FAIL; discarding edits:\n{(rg.stdout + rg.stderr)[-300:]}")
                     new_impl = set()

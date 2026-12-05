@@ -18,8 +18,44 @@
 class Custom_data
 {
   public:
+    // WBRE_EQUIV _ZN11Custom_data11ensure_sizeERKi: identical pow2-rounding resize+zero logic; -fkeep-inline-functions forces vector::_M_default_append out of line in ours while the target inlined it
     // Grow data to at least size entries.
-    void ensure_size(const int &size);
+    void ensure_size(const int &size)
+    {
+        int old_size = (int)data.size();
+        if (size <= data.size())
+            return;
+        int new_size = size;
+        if (new_size < 0x10)
+            new_size = 0x10;
+        else if (new_size < 0x20)
+            new_size = 0x20;
+        else if (new_size < 0x40)
+            new_size = 0x40;
+        else if (new_size < 0x80)
+            new_size = 0x80;
+        else if (new_size < 0x100)
+            new_size = 0x100;
+        else if (new_size < 0x200)
+            new_size = 0x200;
+        else if (new_size < 0x400)
+            new_size = 0x400;
+        else if (new_size < 0x800)
+            new_size = 0x800;
+        else if (new_size < 0x1000)
+            new_size = 0x1000;
+        else if (new_size < 0x2000)
+            new_size = 0x2000;
+        else if (new_size < 0x4000)
+            new_size = 0x4000;
+        else if (new_size < 0x8000)
+            new_size = 0x8000;
+        else if (new_size < 0x10000)
+            new_size = 0x10000;
+        data.resize(new_size);
+        for (int i = old_size; i < new_size; ++i)
+            data[i] = 0;
+    }
 
     long long get(int index) const
     {

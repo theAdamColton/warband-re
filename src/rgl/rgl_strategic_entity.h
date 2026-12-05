@@ -5,6 +5,8 @@
 #define WBRE_RGL_STRATEGIC_ENTITY_H
 
 #include "../../include/agent.h"
+#include "rgl_body_part.h"
+#include "rgl_composite_body.h"
 #include "rgl_entity.h"
 #include "rgl_particle_system.h"
 
@@ -235,7 +237,110 @@ class rglStrategic_entity : public rglEntity
                 result = (int)i;
         return result;
     }
-    virtual void add_static_body_part(rglBody_part *part, rglMatrix_frame frame, bool flag);
+    // Moves the entity onto the entity it follows: its position is expressed in
+    // the follower's frame (with the follower's scale divided out) and written
+    // back into the initial frame when it moved, marking the frame changed.
+    // WBRE_EQUIV _ZN19rglStrategic_entity8pre_tickERKf: same guards (follower, frame_changed, dt > 0), the same scale == 1 split and the same two frame transforms in the same order; only codegen differs -- GCC 5.4 inlines transform_to_local in both branches and calls the weak transform_to_parent copy only in the unit-scale one, while the target inlines the unit-scale local transform behind a call, and the follower's virtual frame_changed() is devirtualised against the base copy with a runtime test here
+    virtual void pre_tick(const float &dt)
+    {
+        rglEntity *follower = m_move_on;
+        if (!follower || !follower->frame_changed())
+            return;
+        if (!(dt > 0.0f))
+            return;
+
+        rglVec3 const &pos = initial_frame.o;
+        rglVec3 const &scale = follower->m_scale;
+        rglVec3 p;
+        if (scale.x == 1.0f && scale.y == 1.0f && scale.z == 1.0f)
+        {
+            p = follower->initial_frame.transform_to_parent(follower->current_frame.transform_to_local(pos));
+        }
+        else
+        {
+            rglVec3 inv;
+            inv.x = 1.0f / scale.x;
+            inv.y = 1.0f / scale.y;
+            inv.z = 1.0f / scale.z;
+            rglMat3 local = follower->current_frame;
+            local.apply_scale_local(inv);
+            rglVec3 d = pos - follower->current_frame.o;
+            rglVec3 v;
+            v.x = local.rot_s.x * d.x + local.rot_s.y * d.y + local.rot_s.z * d.z;
+            v.y = local.rot_f.x * d.x + local.rot_f.y * d.y + local.rot_f.z * d.z;
+            v.z = local.rot_u.x * d.x + local.rot_u.y * d.y + local.rot_u.z * d.z;
+            rglMat3 world = follower->initial_frame;
+            world.apply_scale_local(inv);
+            rglVec3 const &o = follower->initial_frame.o;
+            p.x = world.rot_s.x * v.x + world.rot_f.x * v.y + world.rot_u.x * v.z + o.x;
+            p.y = world.rot_s.y * v.x + world.rot_f.y * v.y + world.rot_u.y * v.z + o.y;
+            p.z = world.rot_s.z * v.x + world.rot_f.z * v.y + world.rot_u.z * v.z + o.z;
+        }
+        if (p.x != pos.x || p.y != pos.y || p.z != pos.z)
+        {
+            initial_frame.o = p;
+            f_171 = true;
+        }
+    }
+
+    // WBRE_EQUIV _ZN19rglStrategic_entity20add_static_body_partEP12rglBody_part15rglMatrix_frameb: identical body_parts push (same inlined fast path), virtual set_entity_id, the same two normalisations and cross products in the same order and the same add_body call; only codegen differs -- GCC 5.4 inlines _M_emplace_back_aux's growth path here instead of calling the weak copy (+232B) and keeps the flag/this in different callee-saved registers
+    // Adds a static collision body part: the frame's side/forward axes are
+    // re-orthogonalised (the forward axis is normalised, the side axis the
+    // normalised cross of it with the up axis, the up axis the cross of those)
+    // before the part is handed to the scene, which returns the physics entity.
+    virtual void add_static_body_part(rglBody_part *part, rglMatrix_frame frame, bool flag)
+    {
+        body_parts.push_back(part);
+        part->set_entity_id(m_index);
+
+        float len2 =
+            frame.rot_f.y * frame.rot_f.y + frame.rot_f.x * frame.rot_f.x + frame.rot_f.z * frame.rot_f.z;
+        float len = std::isnan(len2) ? sqrtf(len2) : sqrtf(len2);
+        if (len > 0.0f)
+        {
+            float inv = 1.0f / len;
+            frame.rot_f.x *= inv;
+            frame.rot_f.y *= inv;
+            frame.rot_f.z *= inv;
+        }
+        else
+        {
+            frame.rot_f.x = 0.0f;
+            frame.rot_f.y = 1.0f;
+            frame.rot_f.z = 0.0f;
+        }
+
+        float sx = frame.rot_f.y * frame.rot_u.z - frame.rot_f.z * frame.rot_u.y;
+        float sy = frame.rot_f.z * frame.rot_u.x - frame.rot_f.x * frame.rot_u.z;
+        float sz = frame.rot_f.x * frame.rot_u.y - frame.rot_f.y * frame.rot_u.x;
+
+        len2 = sy * sy + sx * sx + sz * sz;
+        len = std::isnan(len2) ? sqrtf(len2) : sqrtf(len2);
+        if (len > 0.0f)
+        {
+            float inv = 1.0f / len;
+            sx *= inv;
+            sy *= inv;
+            sz *= inv;
+        }
+        else
+        {
+            sx = 0.0f;
+            sy = 1.0f;
+            sz = 0.0f;
+        }
+
+        frame.rot_s.x = sx;
+        frame.rot_s.y = sy;
+        frame.rot_s.z = sz;
+        frame.rot_u.x = frame.rot_f.z * sy - frame.rot_f.y * sz;
+        frame.rot_u.y = frame.rot_f.x * sz - frame.rot_f.z * sx;
+        frame.rot_u.z = frame.rot_f.y * sx - sy * frame.rot_f.x;
+
+        physics_entity = m_scene->add_body(part, frame, flag);
+        if (part->flags & 0x20000)
+            f_159 = true;
+    }
 };
 
 #endif

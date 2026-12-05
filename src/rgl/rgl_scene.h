@@ -56,7 +56,7 @@ class rglScene
     rglEntity *add_entity(int type);
     rglMesh *get_particle_mesh_with_material(rglMaterial *material);
     rglParticle_system *get_empty_burst_particle_system();
-    void add_body(rglBody_part *body, const rglMatrix_frame &frame, bool flag);
+    void *add_body(rglBody_part *body, const rglMatrix_frame &frame, bool flag);
     void render(rglRender_context *ctx, bool flag);
     void render_in_passes(rglRender_context *ctx, int pass, int num_passes);
 

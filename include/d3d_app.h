@@ -64,7 +64,7 @@ class CD3DApplication
     int Render3DEnvironment();
     int Reset3DEnvironment();
     void Cleanup3DEnvironment();
-    void Initialize3DEnvironment();
+    int Initialize3DEnvironment();
     bool Initialize3DEnvironment_Imp();
     bool ForceWindowed();
     bool UserSelectNewDevice();
@@ -100,8 +100,7 @@ class CD3DApplication
     double m_fElapsedTime;     // 0x30
     float m_38;                // 0x38
     char _pad_3c[0x96 - 0x3c]; // 0x3c
-    char _pad_96[1];           // 0x96
-    char _pad_97[0xf0 - 0x97]; // 0x97
+    char m_strFrameStats[90];  // 0x96 frame-stats string
 
   protected:
     int m_f0; // 0xf0

@@ -1,14 +1,20 @@
 // Warband's D3D9-on-OpenGL layer (CD3DApplication etc.).
 #include "../../include/d3d_app.h"
+#include "../../include/multiplayer_data.h"
 #include "../../include/rgl_window_manager.h"
 #include "../../include/basic_game.h"
 #include "../../include/game_screen.h"
 #include "../../include/game_window.h"
+#include "../../include/multiplayer_data.h"
 #include "../rgl/rgl_resource_manager.h"
 #include "../rgl/rgl_io.h"
 #include "../rgl/rgl_keys.h"
 #include "../rgl/rgl_graphics_context.h"
 #include "../rgl/rgl_renderer.h"
+
+// The target calls the out-of-line weak instantiation of emplace_back.
+extern template void
+std::vector<directx_thread_call>::emplace_back<directx_thread_call>(directx_thread_call &&);
 
 #define CASE(x)                                                                                              \
     case x:                                                                                                  \
@@ -185,6 +191,19 @@ bool CD3DApplication::ForceWindowed()
     return false;
 }
 
+int CD3DApplication::Initialize3DEnvironment()
+{
+    {
+        Critical_section_lock lock(using_call_vectors_cs);
+        directx_thread_call call;
+        call.code = 2;
+        call.param = 0;
+        directx_calls.emplace_back(std::move(call));
+    }
+    wait_directx_operations();
+    return 0;
+}
+
 bool CD3DApplication::Initialize3DEnvironment_Imp()
 {
     InitDeviceObjects();
@@ -262,6 +281,33 @@ int CD3DApplication::Render3DEnvironment()
     Render();
     UpdateStats();
     return 0;
+}
+
+void CD3DApplication::UpdateStats()
+{
+    static double s_last_time = 0.0; // 0x44df188
+    static unsigned s_frames = 0;    // 0x44df190 frame count
+    double fTime = DXUtil_Timer(TIMER_GETABSOLUTETIME);
+    unsigned frames = s_frames + 1;
+    s_frames = frames;
+    if (fTime - s_last_time > 1.0)
+    {
+        s_frames = 0;
+        float fps = (float)((double)frames / (fTime - s_last_time));
+        s_last_time = fTime;
+        m_38 = fps;
+        snprintf(m_strFrameStats, 90, "%.02f fps", (double)fps);
+        m_strFrameStats[89] = 0;
+        if (basic_game.mode != 0)
+        {
+            int idx = rgl_window_manager.m_11354;
+            rgl_window_manager.m_ping_samples[idx] =
+                multiplayer_data.players[multiplayer_data.local_player_slot].ping;
+            int next = idx + 1;
+            rgl_window_manager.m_11354 = next > 24 ? 0 : next;
+            rgl_window_manager.update_ping_samples_mesh();
+        }
+    }
 }
 
 int CD3DApplication::Run()
@@ -344,7 +390,7 @@ CD3DApplication::CD3DApplication()
     m_bFrameMoving = true;
     m_bSingleStep = false;
     _pad_3c[0] = 0;
-    _pad_96[0] = 0;
+    m_strFrameStats[0] = 0;
     m_f0 = 400;
     m_f4 = 300;
     _pad_f9[0] = 0;

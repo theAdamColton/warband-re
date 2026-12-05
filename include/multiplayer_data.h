@@ -18,13 +18,15 @@ class Network_player
     void set_active_state(int state);
     void reset();
 
-    int status;                    // 0x00000 (2 = active)
-    char pad_4[4];                 // 0x00004
-    int disconnect_timer_type;     // 0x00008 rgl_cur_msec index
-    char pad_c[4];                 // 0x0000c
-    unsigned long disconnect_msec; // 0x00010
-    char pad_18[0xfd10 - 0x18];    // 0x00018
-    uint64_t gs_unique_id;         // 0xfd10
+    int status;                     // 0x00000 (2 = active)
+    char pad_4[4];                  // 0x00004
+    int disconnect_timer_type;      // 0x00008 rgl_cur_msec index
+    char pad_c[4];                  // 0x0000c
+    unsigned long disconnect_msec;  // 0x00010
+    char pad_18[0xf516 - 0x18];     // 0x00018
+    uint16_t ping;                  // 0xf516 last ping sample
+    char pad_f518[0xfd10 - 0xf518]; // 0xf518
+    uint64_t gs_unique_id;          // 0xfd10
     char pad_fd18[0x103c8 - 0xfd18];
 };
 
@@ -39,7 +41,9 @@ class Multiplayer_data
     void *m_8;                            // 0x008
     char pad_10[0x54 - 0x10];             // 0x010
     char field_54;                        // 0x054
-    char pad_55[0x158 - 0x55];            // 0x055
+    char pad_55[0xf0 - 0x55];             // 0x055
+    int local_player_slot;                // 0x0f0 index into players[]
+    char pad_f4[0x158 - 0xf4];            // 0x0f4
     Network_player players[250];          // 0x158
     char pad_fdb2a8[0xfdb5c0 - 0xfdb2a8]; // 0xfdb2a8
     int field_fdb5c0;                     // 0xfdb5c0

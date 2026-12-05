@@ -3,6 +3,11 @@
 
 #include "game.h"
 
+static __attribute__((noinline)) int meta_mission_party_valid(rglHash_vector<Party> &parties, int id)
+{
+    return parties.is_valid(id);
+}
+
 class Meta_mission
 {
   public:
@@ -31,6 +36,115 @@ class Meta_mission
             }
         }
     }
+
+    // WBRE_EQUIV _ZN12Meta_mission21finalize_meta_missionEv: identical calls, field offsets, loop bounds and
+    // values (party validity/process_wounded_heroes/get_total_counts/terminate/upgradeable count and message);
+    // GCC lays the first process_wounded_heroes loop out inline, differing in register allocation and in the
+    // block ordering of the empty-party paths.
+    void finalize_meta_mission()
+    {
+        if (!f40)
+            return;
+        f40 = false;
+
+        int main_party = cur_game->main_party;
+        if (main_party < cur_game->parties.end_id && meta_mission_party_valid(cur_game->parties, main_party))
+        {
+            Party &party = cur_game->parties[main_party];
+            for (int i = 0; i < party.num_stacks; i++)
+            {
+                Party_stack &stack = party.stacks[i];
+                if ((cur_game->troop_kinds[stack.troop].flags & 0x10) && stack.cap != 0)
+                    stack.cap = 0;
+            }
+        }
+
+        int party_no = parties[field_138];
+        if (party_no >= 0 && party_no < cur_game->parties.end_id &&
+            meta_mission_party_valid(cur_game->parties, party_no))
+        {
+            cur_game->process_wounded_heroes(party_no);
+            cur_game->parties[party_no].flag_288 = 1;
+
+            int num_members = 0;
+            int num_wounded = 0;
+            int num_prisoners = 0;
+            int num_heroes = 0;
+            cur_game->get_total_counts_in_party_aux(party_no, num_members, num_wounded, num_prisoners,
+                                                    num_heroes);
+            if (num_members < 1)
+            {
+                cur_game->parties[party_no];
+                cur_game->parties[party_no];
+            }
+        }
+
+        if (f2c8)
+        {
+            int party_no2 = parties[1 - field_138];
+            if (party_no2 >= 0 && party_no2 < cur_game->parties.end_id &&
+                meta_mission_party_valid(cur_game->parties, party_no2))
+            {
+                cur_game->process_wounded_heroes(party_no2);
+                cur_game->parties[party_no2].flag_288 = 1;
+
+                int num_members = 0;
+                int num_wounded = 0;
+                int num_prisoners = 0;
+                int num_heroes = 0;
+                cur_game->get_total_counts_in_party_aux(party_no2, num_members, num_wounded, num_prisoners,
+                                                        num_heroes);
+                if (num_members < 1)
+                    cur_game->parties[party_no2];
+            }
+        }
+
+        if (f14 == 3 || (f164 & 1))
+            cur_game->events[f8 >> 4][f8 & 0xf].terminate();
+
+        Party &main_party_ref = cur_game->parties[cur_game->main_party];
+        main_party_ref.visibility = -1;
+        main_party_ref.behavior = 0;
+
+        int n = main_party_ref.num_stacks;
+        int upgradeable = 0;
+        if (n > 0 && (main_party_ref.stacks[0].flags & 1) == 0)
+        {
+            int i = 0;
+            do
+                i++;
+            while (i < n && (main_party_ref.stacks[i].flags & 1) == 0);
+            n = i;
+            for (i = 0; i < n; i++)
+            {
+                if ((cur_game->troop_kinds[main_party_ref.stacks[i].troop].flags & 0x10) == 0)
+                    upgradeable += main_party_ref.stacks[i].num_upgradeable;
+            }
+        }
+
+        if (f168 < upgradeable)
+        {
+            rglString id("ui_some_soldiers_are_ready_to_upgrade");
+            rgl_window_manager.post_qued_msg_line(language_manager.get_text(id), 0xffbbffbb);
+        }
+
+        cur_game->parties[cur_game->main_party].flag_288 = 1;
+    }
+
+  private:
+    int parties[2]; // 0x000 party ids for the two sides
+    int f8;         // 0x008 Map_event index
+    char pad_c[0x14 - 0xc];
+    int f14; // 0x014
+    char pad_18[0x40 - 0x18];
+    bool f40; // 0x040 finalized flag
+    char pad_41[0x138 - 0x41];
+    int field_138; // 0x138 current side (0/1)
+    char pad_13c[0x164 - 0x13c];
+    unsigned int f164; // 0x164 flags
+    int f168;          // 0x168 last reported upgradeable count
+    char pad_16c[0x2c8 - 0x16c];
+    bool f2c8; // 0x2c8 second side participates
 };
 
 #endif

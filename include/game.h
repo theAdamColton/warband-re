@@ -410,7 +410,7 @@ class Game
 
     // Clear the wounded count of every hero stack in a party.
     // WBRE_EQUIV _ZN4Game22process_wounded_heroesEi: target calls rglHash_vector::is_valid's split-off lookup (0xebaf00, shared with other callers in its TU); standalone it is fully inlined
-    void process_wounded_heroes(int party_no)
+    __attribute__((noinline)) void process_wounded_heroes(int party_no)
     {
         if (parties.is_valid(party_no))
         {

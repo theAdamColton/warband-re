@@ -59,6 +59,9 @@
   "_ZN19rglResource_manager31get_free_render_target_materialEii10_D3DFORMATi": [
     "0x677945e1d918900"
   ],
+  "_ZN20rglScrollable_widget4tickEf": [
+    "0xf279bc49016b9b5c"
+  ],
   "_ZN22Presentation_container15add_mesh_objectEi": [
     "0xed59cc02b576f465"
   ],

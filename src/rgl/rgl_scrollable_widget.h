@@ -587,7 +587,7 @@ inline void rglContainer_widget::update_child(rglWidget_base *child)
     }
 }
 
-// WBRE_EQUIV _ZN20rglScrollable_widget4tickEf: same slider/scroll-offset update,
+// WBRE_WIP _ZN20rglScrollable_widget4tickEf: same slider/scroll-offset update, [demoted seed=0xf279bc49016b9b5c: run #27 (float): call #4 before fault differs: target=<none> vs ours=floorf((1461942464,))]
 // size/colour/alpha/position animation blending, shared alpha-tail update, board/child
 // relocation and final tooltip+child tick; GCC orders the slider and update-child
 // out-of-line blocks differently, allocates the animation xmm registers/spills

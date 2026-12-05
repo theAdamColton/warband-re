@@ -80,6 +80,9 @@ class rglResource_manager
                                                   bool b);
     rglMeta_mesh *get_reference_meta_mesh(rglString const &name);
     rglMesh *get_sphere_mesh();
+    // Shares the 0x5e0 cache slot with get_sphere_mesh() (the target reads and
+    // writes the same member from both).
+    rglMesh *get_detailed_sphere_mesh();
     rglTexture *get_free_depth_stencil_surface(int w, int h, _D3DFORMAT fmt, _D3DMULTISAMPLE_TYPE ms);
     int get_first_mesh_index_in_order(char const &c);
     int init_resources(int type, rglString const &name, int const &index);

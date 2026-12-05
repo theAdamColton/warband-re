@@ -1287,6 +1287,101 @@ rglMesh *rglResource_manager::get_sphere_mesh()
     return m_sphere_mesh;
 }
 
+// WBRE_EQUIV _ZN19rglResource_manager24get_detailed_sphere_meshEv: byte-for-byte the same body as get_sphere_mesh
+// apart from the resource name; same seed stores, base-mesh walk, branchy (ucomiss/jbe) min/max, centre translate and
+// 2/(max-min) scale, but GCC 5.4 here keeps the running min in xmm6 and if-converts the store (the target reloads it
+// from memory), plus a 16-byte larger frame -- register allocation/loop codegen only, identical ucomiss predicates
+rglMesh *rglResource_manager::get_detailed_sphere_mesh()
+{
+    if (m_sphere_mesh)
+        return m_sphere_mesh;
+
+    {
+        rglString name("physics_sphere_detailed");
+        m_sphere_mesh = get_mesh(name)->create_copy();
+    }
+    m_sphere_mesh->recompute_bounding_box();
+
+    rglMesh_bounds &bounds = m_sphere_mesh->f_394;
+    rglTrueVec3 center = {-(bounds.a.x + bounds.b.x) * 0.5f, -(bounds.a.y + bounds.b.y) * 0.5f,
+                          -(bounds.a.z + bounds.b.z) * 0.5f};
+    m_sphere_mesh->translate_vertices(center);
+
+    rglVec3 scale = {2.0f / (bounds.b.x - bounds.a.x), 2.0f / (bounds.b.y - bounds.a.y),
+                     2.0f / (bounds.b.z - bounds.a.z)};
+    m_sphere_mesh->scale_vertices(scale, false, 1.0f);
+    return m_sphere_mesh;
+}
+
+// The engine's "find by name" idiom: the found pointer is tested before the end of the list, and the
+// .dds/.jpg/.tga suffixes are retried in order before the warning + cursor fallback.
+// WBRE_EQUIV _ZN19rglResource_manager11get_textureERK9rglStringb: identical four rotated same_as scans over the texture
+// vector (elided .dds init, three operator= retries), same warning + lazy "cursor" fallback and the same EH cleanup
+// order; only register allocation (ours keeps the hit in r14, the target recycles the iterator register rbx), the
+// temporary rglString stack slots and the cold-block placement differ
+rglTexture *rglResource_manager::get_texture(rglString const &name, bool warn)
+{
+    rglTexture *r = 0;
+    std::vector<rglTexture *>::iterator it;
+    rglString t = name + rglString(".dds");
+
+    it = m_rt_textures.begin();
+    while (r == 0 && it != m_rt_textures.end())
+    {
+        if ((*it)->m_name.same_as(t))
+            r = *it;
+        ++it;
+    }
+
+    if (r == 0)
+    {
+        t = name;
+        it = m_rt_textures.begin();
+        while (r == 0 && it != m_rt_textures.end())
+        {
+            if ((*it)->m_name.same_as(t))
+                r = *it;
+            ++it;
+        }
+
+        if (r == 0)
+        {
+            t = name + rglString(".jpg");
+            it = m_rt_textures.begin();
+            while (r == 0 && it != m_rt_textures.end())
+            {
+                if ((*it)->m_name.same_as(t))
+                    r = *it;
+                ++it;
+            }
+
+            if (r == 0)
+            {
+                t = name + rglString(".tga");
+                it = m_rt_textures.begin();
+                while (r == 0 && it != m_rt_textures.end())
+                {
+                    if ((*it)->m_name.same_as(t))
+                        r = *it;
+                    ++it;
+                }
+
+                if (r == 0 && warn)
+                {
+                    rgl_post_warning_line("get_object failed for texture: %s", name.char_p());
+                    if (!m_at_0x5c8)
+                    {
+                        rglString cursor_name("cursor");
+                        m_at_0x5c8 = get_texture(cursor_name, true);
+                    }
+                    r = (rglTexture *)m_at_0x5c8;
+                }
+            }
+        }
+    }
+    return r;
+}
+
 // WBRE_WIP _ZN19rglResource_manager5resetEv: full teardown reconstructed; target expands ~rglMeta_mesh inline with a different register/loop layout and keeps `this` in rbx while GCC spills it, so the faulting edge case differs (logic otherwise identical). Needed so the constructor keeps its real reset call.
 void rglResource_manager::reset()
 {

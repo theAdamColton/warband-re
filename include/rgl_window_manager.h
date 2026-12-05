@@ -130,7 +130,11 @@ struct rglWindow_manager
     unsigned int m_overlay_color;    // 0x4e6c
     unsigned int m_overlay_bg_color; // 0x4e70
     bool m_4e74;                     // 0x4e74
-    char pad_4e75[0x4e88 - 0x4e75];
+    char pad_4e75[0x4e78 - 0x4e75];
+    float m_4e78; // 0x4e78 overlay position x (clamped)
+    float m_4e7c; // 0x4e7c overlay position y (clamped)
+    float m_4e80; // 0x4e80 overlay y scale ratio
+    char pad_4e84[0x4e88 - 0x4e84];
     float m_4e88;       // 0x4e88
     float m_4e8c;       // 0x4e8c
     int m_overlay_4e90; // 0x4e90

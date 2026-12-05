@@ -7,6 +7,11 @@
 #include "rgl_popup.h"
 #include "rgl_font.h"
 
+// Unnamed .data int 0x10 bytes past the section base: set by
+// set_overlay_mesh_position, read back when flag == 2.
+extern char data_start[];
+#define overlay_position_mode (*(int *)(data_start + 0x10))
+
 struct rglSound_properties;
 class rglSound
 {
@@ -94,6 +99,53 @@ void rglWindow_manager::init()
         blk->zero_qword = 0;
     }
     basic_game.m_81d0 = true;
+}
+
+// WBRE_EQUIV _ZN17rglWindow_manager25set_overlay_mesh_positionERK7rglVec2i: same clamps, bounding-box
+// adjustments and flag-1/2 mode store; GCC hoists the mode=1 store and constant loads and
+// allocates the scaling block's registers differently (615 vs 629 bytes)
+void rglWindow_manager::set_overlay_mesh_position(const rglVec2 &pos, int flag)
+{
+    m_4e78 = pos.x;
+    m_4e7c = pos.y;
+    m_4e80 = 1.0f;
+    if (pos.x > 0.95f)
+        m_4e78 = 0.95f;
+    else if (pos.x < 0.05f)
+        m_4e78 = 0.05f;
+    if (m_overlay_mesh)
+    {
+        rglVec3 min;
+        rglVec3 max;
+        m_overlay_mesh->compute_bounding_box(min, max, false);
+        if (m_4e78 + min.x < 0.011f)
+            m_4e78 = 0.011f - min.x;
+        else if (m_4e78 + max.x > 0.989f)
+            m_4e78 = 0.989f - max.x;
+        if (m_4e7c + min.y < 0.011f)
+            m_4e7c = 0.011f - min.y;
+        else if (m_4e7c + max.y > 0.739f)
+            m_4e7c = 0.739f - max.y;
+        float height = max.y - min.y;
+        if (height > 0.728f)
+        {
+            float ratio = 0.728f / height;
+            m_4e80 = ratio;
+            m_4e7c = 0.011f - min.y * ratio;
+        }
+    }
+    if (flag == 1 || (flag == 2 && overlay_position_mode == 1))
+    {
+        if (m_4ea0 && (m_4ea1 || m_feb8 <= 0.5f))
+        {
+            float scale = (float)m_c38 / ((float)m_client_height / m_c00);
+            scale = scale > 1.0f ? scale : 1.0f;
+            m_4e78 = (m_4e78 - 0.5f) * scale + 0.5f;
+        }
+        overlay_position_mode = 1;
+    }
+    else
+        overlay_position_mode = 0;
 }
 
 void rglWindow_manager::set_mouse_visible(bool visible)

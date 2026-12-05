@@ -32,6 +32,7 @@ class Multiplayer_data
 {
   public:
     void init_server_name();
+    void init_for_new_map();
 
     int m_0;                              // 0x000
     char pad_4[4];                        // 0x004

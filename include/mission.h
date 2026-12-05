@@ -791,6 +791,9 @@ class Mission
 
     void delete_mission_object(int instance_no, bool const &broadcast);
 
+    void start_new_party_encounter_mission(int a, int b, int c, int d, int *e, int f, int g);
+    void setup_battle_scene();
+
     void tick(float dt, bool);
 
     void reset_first_third_person_view()
@@ -840,12 +843,15 @@ struct Network_manager
 
     void get_delete_mission_object_event(MPL_event &e, int const &param);
     void disconnect();
+    bool network_thread_active();
+    bool start_server();
 };
 
 extern Network_manager network_manager;
 
 struct Server_network
 {
+    void reset();
     void broadcast_event_to_players_on_map(MPL_event const &event);
 };
 

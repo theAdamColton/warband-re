@@ -14,6 +14,9 @@
   "_ZN12Group_window8activateEv": [
     "0x9fbeb7a13d2e2a1a"
   ],
+  "_ZN12rglMeta_mesh12set_materialEP11rglMaterial": [
+    "0xc6e2a0568cb55e27"
+  ],
   "_ZN15rglCombo_button11set_value_iEi": [
     "0x64d8fa638d8c802e"
   ],

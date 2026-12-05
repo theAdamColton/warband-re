@@ -364,3 +364,58 @@ bool TurkceEkler::harfSertlesmesiOlur(const rglString &s)
     }
     return result;
 }
+
+rglString TurkceEkler::ekle_cogul(const rglString &s)
+{
+    bool ince;
+    {
+        rglString unlu = sonUnlu(s);
+        ince = harfUnluInce(unlu);
+    }
+    if (ince)
+        return rglString("ler");
+    return rglString("lar");
+}
+
+rglString TurkceEkler::eklehal_le(const rglString &s)
+{
+    rglString unlu = sonUnlu(s);
+    bool ince = harfUnluInce(unlu);
+    if (ince)
+        return rglString("le");
+    return rglString("la");
+}
+
+rglString TurkceEkler::ekle_sahis1_tekil(const rglString &s)
+{
+    rglString sesli = iyelikEkiSeslisiStr(s);
+    rglString harf = "m";
+    return sesli + harf;
+}
+
+rglString TurkceEkler::ekle_sahis1_cogul(const rglString &s)
+{
+    rglString sesli = iyelikEkiSeslisiStr(s);
+    rglString harf = "z";
+    return sesli + harf;
+}
+
+rglString TurkceEkler::eklehal_i(const rglString &s)
+{
+    rglString sesli = iyelikEkiSeslisiStr(s);
+    rglString kayna = kaynastirma(s, sesli);
+    return kayna + sesli;
+}
+
+rglString TurkceEkler::ekle_iyelik3_cogul(const rglString &s)
+{
+    bool ince;
+    {
+        rglString unlu = sonUnlu(s);
+        ince = harfUnluInce(unlu);
+    }
+    if (ince)
+        return rglString("leri");
+    rglString harf = "lar";
+    return harf + i_;
+}

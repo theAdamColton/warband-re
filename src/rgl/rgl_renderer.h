@@ -88,6 +88,7 @@ class rglRenderer
 {
   public:
     bool set_render_target(rglTexture *rt, rglTexture *depth, int mode);
+    bool render_all(rglRender_context *ctx);
     void draw_fullscreen_quad();
     void draw_postFX_node(const rglRender_context *ctx, rglRender_postFX_Node *node);
     void restore_resources()

@@ -21,8 +21,12 @@ class rglBody_part;
 class rglAI_mesh_face;
 class rglTerrain_map;
 
+class rglShadowmap;
+
 class rglScene
 {
+    friend class rglShadowmap;
+
   public:
     ~rglScene();
     void add_existing_entity(rglEntity *entity);
@@ -48,6 +52,7 @@ class rglScene
     rglParticle_system *get_empty_burst_particle_system();
     void add_body(rglBody_part *body, const rglMatrix_frame &frame, bool flag);
     void render(rglRender_context *ctx, bool flag);
+    void render_in_passes(rglRender_context *ctx, int pass, int num_passes);
 
     // Accumulates the shadow direction and colour of every scene light at pos.
     // WBRE_EQUIV _ZN8rglScene14get_shadow_dirERK7rglVec3RS0_S3_: identical light accumulation; GCC 5.4 assigns the direction/colour temporaries to different SSE registers and schedules the per-component adds differently
@@ -153,7 +158,11 @@ class rglScene
     std::vector<rglLight *> m_lights;            // 0x140
     std::vector<rglMesh *> m_meshes;             // 0x158
     float m_at_0x170;                            // 0x170
-    char pad_174[0x2d0 - 0x174];                 // 0x174
+    char pad_174[0x19c - 0x174];                 // 0x174
+    unsigned char m_at_0x19c;                    // 0x19c
+    char pad_19d[0x1a0 - 0x19d];                 // 0x19d
+    unsigned long long m_at_0x1a0;               // 0x1a0
+    char pad_1a8[0x2d0 - 0x1a8];                 // 0x1a8
 
   public:
     rglVec3 bb_min;               // 0x2d0
@@ -164,7 +173,9 @@ class rglScene
     rglMatrix_frame shadow_frame; // 0x320
 
   private:
-    char pad_360[0x3c0 - 0x360]; // 0x360
+    char pad_360[0x3a0 - 0x360]; // 0x360
+    rglVec3 m_at_0x3a0;          // 0x3a0
+    char pad_3b0[0x3c0 - 0x3b0]; // 0x3b0
 
   public:
     rglVec3 m_at_0x3c0; // 0x3c0

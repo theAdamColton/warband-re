@@ -79,6 +79,7 @@ class rglRenderer;
 class rglRender_context
 {
     friend class rglRenderer;
+    friend class rglShadowmap;
 
   public:
     rglRender_context() noexcept;
@@ -159,7 +160,8 @@ class rglRender_context
     };
 
   private:
-    char pad5d_[0x08];        // 0x220
+    int m_at_0x220;           // 0x220
+    char pad5d_[0x04];        // 0x224
     void **m_at_0x228;        // 0x228 (light array begin)
     void **m_at_0x230;        // 0x230 (light array end)
     char pad6a_[0x08];        // 0x238
@@ -171,7 +173,8 @@ class rglRender_context
 
   private:
     unsigned char m_at_0x248;        // 0x248
-    char pad6b_[0x07];               // 0x249
+    unsigned char m_at_0x249;        // 0x249
+    char pad6b_[0x06];               // 0x24a
     void *m_at_0x250;                // 0x250
     void **m_at_0x258;               // 0x258 (scene array begin)
     void **m_at_0x260;               // 0x260 (scene array end)

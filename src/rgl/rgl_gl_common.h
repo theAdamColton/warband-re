@@ -48,6 +48,7 @@ extern "C"
     void glClearColor(float red, float green, float blue, float alpha);
     void glDepthMask(unsigned char flag);
     void glClear(unsigned int mask);
+    void glGetIntegerv(unsigned int pname, int *params);
     void glBlendFunc(unsigned int sfactor, unsigned int dfactor);
     void glTexEnvi(unsigned int target, unsigned int pname, int params);
     void glDeleteTextures(unsigned int n, const unsigned int *);
@@ -86,6 +87,7 @@ extern "C"
     int SDL_GL_MakeCurrent(SDL_Window *window, SDL_GLContext context);
     int SDL_GL_SetAttribute(int attr, int value);
     int SDL_GL_SetSwapInterval(int interval);
+    void SDL_GL_SwapWindow(SDL_Window *window);
 }
 
 // Case-insensitive fopen (engine wrapper).
@@ -94,6 +96,7 @@ _IO_FILE *fcaseopen(const char *name, const char *mode);
 // Engine diagnostics.
 void rgl_warning(const char *fmt, ...);
 void rgl_post_warning_line(const char *fmt, ...);
+void rgl_wait_for_all_textures(int max_waits);
 void rgl_error(const char *fmt, ...);
 void failedAssert(const char *file, unsigned int line, const char *msg);
 

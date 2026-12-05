@@ -16,8 +16,12 @@ struct rglDepth_stencil_state
     bool m_depth_mask; // 0x05
 };
 
+class rglShadowmap;
+
 class rglGraphics_context
 {
+    friend class rglShadowmap;
+
   public:
     ~rglGraphics_context();
 
@@ -98,10 +102,15 @@ class rglGraphics_context
     char pad_c_[0x08];                    // 0x298
     void *m_pure_msaa_src;                // 0x2a0
     void *m_pure_msaa;                    // 0x2a8
-    char pad_d_[0x260];                   // 0x2b0
+    char pad_d_[0x510 - 0x2b0];           // 0x2b0
     float m_alpha_ref;                    // 0x510
-    char pad_e_[0xfb8 - 0x514];           // 0x514
+    char pad_514[0xb50 - 0x514];          // 0x514
+    float m_shadow_inv_size;              // 0xb50
+    char pad_b54[0xb90 - 0xb54];          // 0xb54
+    float m_shadow_size;                  // 0xb90
+    char pad_b94[0xfb8 - 0xb94];          // 0xb94
     bool m_at_0xfb8;                      // 0xfb8
+    char pad_fb9[0xfc0 - 0xfb9];          // 0xfb9
 };
 
 inline void rglGraphics_context::initialize_Imp()

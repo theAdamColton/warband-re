@@ -22,7 +22,7 @@ host: `build/`). Tools read it from there.
 - `ghidra/export/`: pseudo-C per function (reading aid; disassembly is ground truth), indexed by `index.tsv`.
 - `units.json`: address, size, symbol, `binding` per function.
 - `symbols.db`: call graph (`edges`), vtables, PLT names.
-- `/ref/mountandblade-decomp` (when present, read-only; host: `../mountandblade-decomp`): M&B 1.011 Windows decompilation reference (useful for logic, field names, TinyXML/D3D/RGL idioms; Warband 1.174 x86_64 GCC 5.4 differs in offsets and additions, so disassembly is always ground truth).
+- `/ref/mountandblade-decomp` (when present, read-only; host: `../mountandblade-decomp`): M&B 1.011 Windows decompilation reference (logic, field names, TinyXML/D3D/RGL idioms; 1.174 x86_64 differs in offsets, so disassembly is ground truth).
 
 ```
 grep -i rglstring $WBRE_DATA/ghidra/export/index.tsv
@@ -35,7 +35,7 @@ sqlite3 $WBRE_DATA/symbols.db "select distinct printf('%x',src_func), demangled 
 - **Binding** (`binding` in `units.json`):
   - `weak` → inline in a header (headers compile standalone, include what they use) or template.
   - `global` → out of line in a `.cpp`.
-  - none → `static` in its callers' `.cpp`.
+  - none → `static` in its callers' `.cpp`. Functions only: data the binary owns (.bss pools, TLS) is `extern`, never a local copy.
 - **Start with leaf functions.** Reconstruct neighbours/callers in the same TU so `static` helpers keep their real call-site counts.
 - **When a diff remains**, compiler/flags are exact—check in order:
   1. First differing instruction.

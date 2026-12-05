@@ -19,11 +19,12 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import json
+import os
 import shlex
 import subprocess
 import sys
 import tomllib
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
 from elftools.common.exceptions import ELFError
@@ -38,6 +39,79 @@ import wbre_config
 
 ROOT = wbre_config.ROOT
 GXX = ROOT / "tools" / "bin" / "wbre-g++"
+
+
+def _parse_depfile(dep: Path) -> list[Path] | None:
+    try:
+        text = dep.read_text(errors="replace").replace("\\\n", " ")
+    except OSError:
+        return None
+    colon = text.find(":")
+    if colon < 0:
+        return None
+    deps: list[Path] = []
+    cur: list[str] = []
+    rest = text[colon + 1 :]
+    i = 0
+    while i < len(rest):
+        ch = rest[i]
+        if ch == "\\" and i + 1 < len(rest) and rest[i + 1] == " ":
+            cur.append(" ")
+            i += 2
+            continue
+        if ch.isspace():
+            if cur:
+                deps.append(Path("".join(cur)))
+                cur.clear()
+        else:
+            cur.append(ch)
+        i += 1
+    if cur:
+        deps.append(Path("".join(cur)))
+    return deps
+
+
+def _obj_is_fresh(src: Path, obj: Path, flags: list[str], dep: Path, meta: Path) -> bool:
+    if not (obj.exists() and dep.exists() and meta.exists()):
+        return False
+    expected_meta = "\0".join([str(src), *flags])
+    try:
+        if meta.read_text() != expected_meta:
+            return False
+        obj_mtime = obj.stat().st_mtime
+        if src.stat().st_mtime > obj_mtime:
+            return False
+    except OSError:
+        return False
+    deps = _parse_depfile(dep)
+    if deps is None:
+        return False
+    for d in deps:
+        try:
+            if d.stat().st_mtime > obj_mtime:
+                return False
+        except OSError:
+            return False
+    return True
+
+
+def _compile_unit(
+    src: Path,
+    obj: Path,
+    flags: list[str],
+    *,
+    strip_init_array: bool = False,
+    clean: bool = False,
+) -> bool:
+    dep = obj.with_suffix(".d")
+    meta = obj.with_suffix(".meta")
+    if not clean and _obj_is_fresh(src, obj, flags, dep, meta):
+        return False
+    subprocess.run([str(GXX), *flags, "-MMD", "-MF", str(dep), "-c", str(src), "-o", str(obj)], check=True)
+    if strip_init_array:
+        subprocess.run(["objcopy", "-R", ".init_array", "-R", ".init_array.*", str(obj)], check=True)
+    meta.write_text("\0".join([str(src), *flags]))
+    return True
 
 
 def load_build_config() -> dict:
@@ -136,54 +210,83 @@ def target_runtime_symbols(target: Path) -> set[str]:
     return syms
 
 
-def obj_undef_by_func(obj: Path) -> tuple[set[str], dict[str, set[str]]]:
-    """Return (all SHN_UNDEF symbol names in obj, {defined_func_name: set of undef refs})."""
-    all_undef: set[str] = set()
+def _obj_summary_one(args: tuple[Path, bool]) -> tuple[Path, dict]:
+    """Single-pass cached ELF summary per .o file (avoids 3x repeated pyelftools scans)."""
+    obj, clean = args
+    cache = obj.with_suffix(".elf.json")
+    if not clean and cache.exists():
+        try:
+            if cache.stat().st_mtime >= obj.stat().st_mtime:
+                return obj, json.loads(cache.read_text())
+        except (OSError, ValueError):
+            pass
+
+    defined_all: list[str] = []
+    defined_objects: list[str] = []
+    defined_funcs: dict[str, int] = {}
+    all_undef: list[str] = []
     by_func: dict[str, set[str]] = {}
     with obj.open("rb") as f:
         ef = ELFFile(f)
         st = ef.get_section_by_name(".symtab")
-        if not isinstance(st, SymbolTableSection):
-            return all_undef, by_func
-        syms = list(st.iter_symbols())
-        funcs: dict[int, list[tuple[int, int, str]]] = {}
-        for s in syms:
-            if not s.name:
-                continue
-            if s["st_shndx"] == "SHN_UNDEF":
-                all_undef.add(s.name)
-            elif s["st_info"]["type"] == "STT_FUNC":
-                funcs.setdefault(s["st_shndx"], []).append(
-                    (s["st_value"], s["st_value"] + s["st_size"], s.name)
-                )
-        for sec in ef.iter_sections():
-            if not isinstance(sec, RelocationSection) or not sec.name.startswith(".rela.text"):
-                continue
-            sh = sec["sh_info"]
-            fn_list = funcs.get(sh, [])
-            for rel in sec.iter_relocations():
-                s = syms[rel["r_info_sym"]]
+        if isinstance(st, SymbolTableSection):
+            syms = list(st.iter_symbols())
+            funcs: dict[int, list[tuple[int, int, str]]] = {}
+            for s in syms:
                 if not s.name:
                     continue
-                if s["st_shndx"] != "SHN_UNDEF" and s["st_info"]["type"] != "STT_FUNC":
+                shndx = s["st_shndx"]
+                bind = s["st_info"]["bind"]
+                stype = s["st_info"]["type"]
+                if shndx == "SHN_UNDEF":
+                    all_undef.append(s.name)
+                else:
+                    if bind in ("STB_GLOBAL", "STB_WEAK"):
+                        defined_all.append(s.name)
+                        if stype == "STT_OBJECT":
+                            defined_objects.append(s.name)
+                        if stype == "STT_FUNC" and s["st_size"] > 0:
+                            defined_funcs[s.name] = s["st_size"]
+                    if stype == "STT_FUNC":
+                        funcs.setdefault(shndx, []).append((s["st_value"], s["st_value"] + s["st_size"], s.name))
+            for sec in ef.iter_sections():
+                if not isinstance(sec, RelocationSection) or not sec.name.startswith(".rela.text"):
                     continue
-                off = rel["r_offset"]
-                for lo, hi, fn in fn_list:
-                    if lo <= off < hi:
-                        if s.name != fn:
-                            by_func.setdefault(fn, set()).add(s.name)
-                        break
-    return all_undef, by_func
+                sh = sec["sh_info"]
+                fn_list = funcs.get(sh, [])
+                for rel in sec.iter_relocations():
+                    s = syms[rel["r_info_sym"]]
+                    if not s.name:
+                        continue
+                    if s["st_shndx"] != "SHN_UNDEF" and s["st_info"]["type"] != "STT_FUNC":
+                        continue
+                    off = rel["r_offset"]
+                    for lo, hi, fn in fn_list:
+                        if lo <= off < hi:
+                            if s.name != fn:
+                                by_func.setdefault(fn, set()).add(s.name)
+                            break
+    summary = {
+        "defined_all": defined_all,
+        "defined_objects": defined_objects,
+        "defined_funcs": defined_funcs,
+        "undef": all_undef,
+        "refs_by_func": {fn: sorted(refs) for fn, refs in by_func.items()},
+    }
+    cache.write_text(json.dumps(summary))
+    return obj, summary
 
 
 def resolve_internal_symbols(
     tgt: compare.Target,
     src_jobs: list[tuple[Path, Path, list[str]]],
+    obj_summaries: dict[Path, dict],
     defined_syms: set[str],
     runtime_syms: set[str],
     out: Path,
     cfg: dict,
     max_workers: int,
+    clean: bool = False,
 ) -> tuple[dict[str, int], dict[str, int], set[str], dict[str, set[str]]]:
     """Resolve unexported internal target symbols (static/.part helpers & file-local globals).
 
@@ -193,8 +296,9 @@ def resolve_internal_symbols(
     missing_syms: set[str] = set()
     func_undef_refs: dict[str, set[str]] = {}
     for src, obj, flags in src_jobs:
-        undef, by_fn = obj_undef_by_func(obj)
-        for fn, refs in by_fn.items():
+        summ = obj_summaries[obj]
+        undef = set(summ["undef"])
+        for fn, refs in summ["refs_by_func"].items():
             func_undef_refs.setdefault(fn, set()).update(refs)
         unres = undef - defined_syms - runtime_syms
         if unres:
@@ -213,18 +317,35 @@ def resolve_internal_symbols(
         np_flags = [fl for fl in flags if fl != "-fPIC"]
         np_jobs.append((src, nonpic_dir / obj.name, np_flags))
 
-    def cc_np(job: tuple[Path, Path, list[str]]) -> None:
+    def cc_np(job: tuple[Path, Path, list[str]]) -> bool:
         s, o, fl = job
-        subprocess.run([str(GXX), *fl, "-c", str(s), "-o", str(o)], check=True)
+        return _compile_unit(s, o, fl, clean=clean)
 
     with ThreadPoolExecutor(max_workers) as ex:
         list(ex.map(cc_np, np_jobs))
 
     hits: dict[str, set[tuple[str, int]]] = {}
     for _, np_obj, _ in np_jobs:
+        hits_cache = np_obj.with_suffix(".hits.json")
+        cached_hits: dict[str, list[list[object]]] | None = None
+        if not clean and hits_cache.exists():
+            try:
+                if hits_cache.stat().st_mtime >= np_obj.stat().st_mtime:
+                    cached_hits = json.loads(hits_cache.read_text())
+            except (OSError, ValueError):
+                cached_hits = None
+        if cached_hits is not None:
+            for sym_name, pairs in cached_hits.items():
+                if sym_name in missing_syms:
+                    hits.setdefault(sym_name, set()).update((str(k), int(a)) for k, a in pairs)
+            continue
+
+        obj_hits: dict[str, set[tuple[str, int]]] = {}
         of = compare.ObjFile(np_obj)
         try:
             for fn_name in defined_functions(np_obj):
+                if not (func_undef_refs.get(fn_name, set()) & missing_syms):
+                    continue
                 loc = tgt.locate(fn_name)
                 if loc is None:
                     continue
@@ -259,9 +380,14 @@ def resolve_internal_symbols(
                     else:
                         ea, k = val, add
                         kind = "data"
-                    hits.setdefault(sym.name, set()).add((kind, ea - k))
+                    obj_hits.setdefault(sym.name, set()).add((kind, ea - k))
         finally:
             of.f.close()
+        hits_cache.write_text(
+            json.dumps({s: sorted([k, a] for k, a in v) for s, v in obj_hits.items()})
+        )
+        for sym_name, pairs in obj_hits.items():
+            hits.setdefault(sym_name, set()).update(pairs)
 
     func_addrs: dict[str, int] = {}
     data_addrs: dict[str, int] = {}
@@ -379,7 +505,8 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="also hook WBRE_WIP functions (default: off)",
     )
-    ap.add_argument("-j", type=int, default=8)
+    ap.add_argument("--clean", action="store_true", help="ignore incremental .o cache and rebuild all units")
+    ap.add_argument("-j", type=int, default=min(16, os.cpu_count() or 8))
     a = ap.parse_args(argv)
 
     cfg = load_build_config()
@@ -417,16 +544,17 @@ def main(argv: list[str] | None = None) -> int:
         flags = ["-fPIC", *cfg["flags"]["hook"], *warn["hook"], f"-I{ROOT / 'hook'}"]
         jobs.append((s, out / "obj" / f"hook_{s.stem}.o", flags))
 
-    def cc(job: tuple[Path, Path, list[str]]) -> None:
+    def cc(job: tuple[Path, Path, list[str]]) -> bool:
         src, obj, flags = job
-        subprocess.run([str(GXX), *flags, "-c", str(src), "-o", str(obj)], check=True)
         # Never run C++ static initializers from reconstructed game TUs inside libwbre.so:
         # the target executable already runs its own .init_array for shared globals.
-        if obj.name.startswith(("src_", "hdr_")):
-            subprocess.run(["objcopy", "-R", ".init_array", "-R", ".init_array.*", str(obj)], check=True)
+        return _compile_unit(
+            src, obj, flags, strip_init_array=obj.name.startswith(("src_", "hdr_")), clean=a.clean
+        )
 
     with ThreadPoolExecutor(a.j) as ex:
-        list(ex.map(cc, jobs))
+        built = sum(ex.map(cc, jobs))
+    print(f"note: compiled {built}/{len(jobs)} units ({len(jobs) - built} cached)", file=sys.stderr)
 
     # WBRE_WIP functions don't match yet: compiled (their callers keep real call sites), not hooked.
     wip = (
@@ -444,38 +572,26 @@ def main(argv: list[str] | None = None) -> int:
         ds = ELFFile(f).get_section_by_name(".dynsym")
         if isinstance(ds, SymbolTableSection):
             exe_dynsym = {s.name for s in ds.iter_symbols() if s.name and s["st_shndx"] != "SHN_UNDEF"}
+    with ProcessPoolExecutor(max_workers=a.j) as ex:
+        obj_summaries = dict(ex.map(_obj_summary_one, [(o, a.clean) for _, o, _ in jobs]))
     defined_all: set[str] = set()
     shared_objects: set[str] = set()
     for _, o, _ in jobs:
-        with o.open("rb") as f:
-            st = ELFFile(f).get_section_by_name(".symtab")
-            if isinstance(st, SymbolTableSection):
-                for s in st.iter_symbols():
-                    if (
-                        s.name
-                        and s["st_shndx"] != "SHN_UNDEF"
-                        and s["st_info"]["bind"]
-                        in (
-                            "STB_GLOBAL",
-                            "STB_WEAK",
-                        )
-                    ):
-                        defined_all.add(s.name)
-                        if (
-                            o.name.startswith(("src_", "hdr_"))
-                            and s["st_info"]["type"] == "STT_OBJECT"
-                            and s.name in exe_dynsym
-                        ):
-                            shared_objects.add(s.name)
+        summ = obj_summaries[o]
+        defined_all.update(summ["defined_all"])
+        if o.name.startswith(("src_", "hdr_")):
+            shared_objects.update(s for s in summ["defined_objects"] if s in exe_dynsym)
     src_jobs = [(s, o, fl) for s, o, fl in jobs if o.name.startswith(("src_", "hdr_"))]
     func_stubs, data_defs, unresolved_syms, func_undef_refs = resolve_internal_symbols(
         tgt,
         src_jobs,
+        obj_summaries,
         defined_all | {"wbre_orig_operation_run"},
         target_runtime_symbols(target),
         out,
         cfg,
         a.j,
+        clean=a.clean,
     )
     if func_stubs or data_defs:
         print(
@@ -485,12 +601,13 @@ def main(argv: list[str] | None = None) -> int:
 
     symbols: dict[str, int] = {}
     for _, o, _ in jobs:
+        df = obj_summaries[o]["defined_funcs"]
         if o.name.startswith("src_"):
-            symbols.update(defined_functions(o))
+            symbols.update(df)
         elif o.name.startswith("hdr_"):
             symbols.update(
                 (n, sz)
-                for n, sz in defined_functions(o).items()
+                for n, sz in df.items()
                 if units is None or (n in units and units[n]["category"] not in OUT_OF_SCOPE)
             )
     if not a.include_wip:
@@ -517,7 +634,9 @@ def main(argv: list[str] | None = None) -> int:
                 symbols.pop(fn_sym, None)
     entries = resolve(tgt, units, symbols)
     table = out / "hooks_table.cpp"
-    table.write_text(gen_table(entries))
+    table_text = gen_table(entries)
+    if not table.exists() or table.read_text() != table_text:
+        table.write_text(table_text)
     tflags = ["-fPIC", *cfg["flags"]["hook"], *warn["hook"], f"-I{ROOT / 'hook'}"]
     jobs.append((table, out / "obj" / "hooks_table.o", tflags))
     cc(jobs[-1])
@@ -525,9 +644,11 @@ def main(argv: list[str] | None = None) -> int:
     extra_link_objs: list[Path] = []
     if func_stubs:
         stubs_s = out / "wbre_stubs.s"
-        stubs_s.write_text(gen_stubs(func_stubs))
+        stubs_text = gen_stubs(func_stubs)
         stubs_o = out / "obj" / "wbre_stubs.o"
-        subprocess.run([str(GXX), "-c", str(stubs_s), "-o", str(stubs_o)], check=True)
+        if a.clean or not stubs_o.exists() or not stubs_s.exists() or stubs_s.read_text() != stubs_text:
+            stubs_s.write_text(stubs_text)
+            subprocess.run([str(GXX), "-c", str(stubs_s), "-o", str(stubs_o)], check=True)
         extra_link_objs.append(stubs_o)
 
     so = out / "libwbre.so"

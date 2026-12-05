@@ -11,11 +11,6 @@
 #include "rgl_io.h"
 #include "rgl_resource_manager.h"
 
-// The target's TLS thread-memory pointer is an anonymous .tbss slot (its
-// offset lives in a GOT entry); define it here so the match build resolves
-// the TLS access locally.
-__thread struct hk_thread_memory *hk_thread_memory = 0;
-
 typedef float rgl_vec4f __attribute__((vector_size(16)));
 typedef int rgl_ivec4 __attribute__((vector_size(16)));
 
@@ -376,11 +371,12 @@ void rglPhysicsManager::end_physics_world(bool b)
     }
 }
 
-// The monitor stream the physics thread records into (thread-local in the
-// target, whose TLS offset is filled in by the loader).
-static hkMonitorStream *rgl_hk_monitor_stream;
+// The monitor stream the physics thread records into: the target's exported
+// thread-local hkMonitorStream::m_instance, reached through its GOT TP-offset.
+extern __thread hkMonitorStream *hkMonitorStream__m_instance;
 
-// WBRE_EQUIV _ZN17rglPhysicsManager16simulate_physicsERKfRKb: same accumulate/clamp-to-0.1,
+// WBRE_WIP _ZN17rglPhysicsManager16simulate_physicsERKfRKb: the equivalence checker cannot model the TLS
+// (GOTTPOFF) access to hkMonitorStream::m_instance, but it must be the real exported slot at runtime. Previously EQUIV: same accumulate/clamp-to-0.1,
 // step selection and sub-step loop (store f_1c, sweep ragdolls, step the world, reset the
 // monitor stream); only codegen differs -- the target duplicates the <0.1 / step branches
 // (skipping the pre-loop f_1c = 0 when the accumulator is clamped and b is set, which the
@@ -434,7 +430,7 @@ void rglPhysicsManager::simulate_physics(float const &delta_time, bool const &b)
             for (size_t i = 0; i < m_ragdolls.size(); i++)
                 check_ragdoll((int)i);
             ((hkpWorld *)f_30)->stepDeltaTime(step);
-            rgl_hk_monitor_stream->reset();
+            hkMonitorStream__m_instance->reset();
         } while (rgl_rm.m_physics_accum > step);
     }
 }
@@ -488,7 +484,7 @@ void rglPhysicsManager::create_physics_world(rglVec3 const &v1, rglVec3 const &v
     *(rgl_vec4f *)&info.m_40 = (rgl_vec4f){v2.x, v2.y, v2.z, 1.0f};
     info.setupSolverInfo(hkpWorldCinfo::solver_type_5);
 
-    void *allocator = hk_thread_memory->allocator;
+    void *allocator = hkMemoryRouter::s_memoryRouter->allocator;
     void *(*allocate)(void *, size_t) = (void *(*)(void *, size_t))((*(void ***)allocator)[2]);
     hkpWorld *world = new (allocate(allocator, 0x440)) hkpWorld(info, 0x13350a8u);
     f_30 = world;

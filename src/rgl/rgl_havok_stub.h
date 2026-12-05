@@ -202,12 +202,12 @@ class hkpWorldCinfo
 
 // The target reaches its per-thread Havok memory router through a TLS
 // pointer; the allocator servicing world/filter allocations sits at 0x58.
-struct hk_thread_memory
+// Per-thread router; the pointer is the target's exported TLS slot.
+struct hkMemoryRouter
 {
     char pad_00[0x58];
     void *allocator; // 0x58
+    static __thread hkMemoryRouter *s_memoryRouter;
 };
-
-extern __thread hk_thread_memory *hk_thread_memory;
 
 #endif

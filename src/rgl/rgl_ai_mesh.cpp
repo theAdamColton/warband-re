@@ -108,11 +108,11 @@ void rglAI_mesh::safe_remove_face(rglAI_mesh_face *face)
 }
 
 // The AI path-finder's open/closed sets are heap queues kept as vector views
-// over the object's raw pointer fields; the three freelists live in static
-// pools (.bss in the target, unnamed there).
-static rglList<rglAI_mesh_vertex>::pool s_vertex_pool;
-static rglList<rglAI_mesh_edge>::pool s_edge_pool;
-static rglList<rglAI_mesh_face>::pool s_face_pool;
+// over the object's raw pointer fields; the three freelists live in the target's
+// .bss (initialized by the target executable's static constructors).
+extern rglList<rglAI_mesh_vertex>::pool s_vertex_pool;
+extern rglList<rglAI_mesh_edge>::pool s_edge_pool;
+extern rglList<rglAI_mesh_face>::pool s_face_pool;
 
 rglAI_mesh::rglAI_mesh()
 {

@@ -450,9 +450,8 @@ class rglAI_mesh
                 if (!neighbour || !neighbour->f_a4 || neighbour->f_28 > stamp)
                     continue;
 
-                stamp = stamp + 1;
                 neighbour->f_30 = (long long)face;
-                neighbour->f_28 = stamp;
+                neighbour->f_28 = stamp + 1;
 
                 rglAI_mesh_edge *edge = face->edges[i];
                 float ndx = face->f_38 - neighbour->f_38;
@@ -549,8 +548,8 @@ class rglAI_mesh
             current = next;
             if (chain_index == stop)
                 break;
-            chain_index = chain_index - 1;
             next = chain[chain_index];
+            chain_index = chain_index - 1;
         }
 
         if (path_count != 1)

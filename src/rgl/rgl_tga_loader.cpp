@@ -34,6 +34,59 @@ rglTGA_loader::~rglTGA_loader()
         delete[] header;
 }
 
+// WBRE_EQUIV _ZN13rglTGA_loader10ReadHeaderEv: identical logic; GCC picks ja vs jg for the zero-extended byte compare, different load scheduling and a skipped redundant sign-extension in the size multiply
+int rglTGA_loader::ReadHeader()
+{
+    const unsigned char *h = header;
+    if (h == NULL)
+        return 2;
+    if (h[1] > 1)
+        return 0x40;
+    image_type = h[2];
+    if ((char)image_type > 11)
+        return 0x40;
+    if (h[1] == 1)
+    {
+        if (*(const unsigned short *)(h + 3) != 0)
+            return 0x40;
+        if (*(const unsigned short *)(h + 5) != 0x100)
+            return 0x40;
+        if (h[7] != 0x18)
+            return 0x40;
+    }
+    short w = (short)(*(const unsigned short *)(h + 0xc) - *(const unsigned short *)(h + 8));
+    short ht = (short)(*(const unsigned short *)(h + 0xe) - *(const unsigned short *)(h + 0xa));
+    width = w;
+    height = ht;
+    if (w <= 0 || ht <= 0)
+        return 8;
+    bpp = h[0x10];
+    if (h[0x11] > 0x20)
+        return 0x40;
+    size = w * ht * (short)(bpp >> 3);
+    return 1;
+}
+
+// WBRE_EQUIV _ZN13rglTGA_loader14LoadTgaPaletteEv: identical logic; the inlined memcpy length computation lands in different registers (lea+shr+zero-extend vs add+shr+mov)
+int rglTGA_loader::LoadTgaPalette()
+{
+    if (palette != NULL)
+    {
+        delete[] palette;
+        palette = NULL;
+    }
+    palette = new unsigned char[0x300];
+    const unsigned char *p = header + header[0] + 0x12;
+    memcpy(palette, p, 0x300);
+    for (int i = 0; i < 0x300; i += 3)
+    {
+        unsigned char tmp = palette[i];
+        palette[i] = palette[i + 2];
+        palette[i + 2] = tmp;
+    }
+    return 1;
+}
+
 int rglTGA_loader::LoadRawData()
 {
     if (data != NULL)

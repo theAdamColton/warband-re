@@ -5,6 +5,7 @@
 #define WBRE_TERRAIN_GENERATOR_H
 
 #include <cstddef>
+#include <cmath>
 
 #include "../src/rgl/rgl_body.h"
 #include "../src/rgl/rgl_body_part.h"
@@ -170,6 +171,127 @@ class Terrain_generator
     inline ~Terrain_generator() {}
 
     void transfer_to_havok(); // defined elsewhere; declared for callers
+
+    // One cell of the track grid at 0xb68: 0x94 bytes, indexed [x][y] with an
+    // x-stride of 0x911c (251 cells) and a y-stride of 0x94.
+    struct Track_cell
+    {
+        char pad_00[0x08]; // 0x00
+        float px;          // 0x08 cell origin x
+        float py;          // 0x0c cell origin y
+        char pad_10[0x24 - 0x10];
+        int flags; // 0x24 cell flags (mask tested, OR-ed in)
+        char pad_28[0x38 - 0x28];
+        float cross_sum; // 0x38 accumulated cross term
+        float dot_sum;   // 0x3c accumulated dot term
+        float dir_x;     // 0x40 averaged direction x
+        float dir_y;     // 0x44 averaged direction y
+        char pad_48[0x94 - 0x48];
+    };
+
+    inline Track_cell *track_cell(int x, int y) const
+    {
+        return reinterpret_cast<Track_cell *>(
+            const_cast<char *>(reinterpret_cast<const char *>(this) + 0xb68) + (long long)x * 0x911c +
+            (long long)y * 0x94);
+    }
+
+    // Widen the tracked paths one step: for every cell of the (w + 1) x (h + 1)
+    // grid, average the direction vectors of the marked neighbours (those whose
+    // flags pass `mask`), remember the result in `marked`, and finally OR
+    // `add_flags` into every marked cell.
+    // WBRE_EQUIV _ZN17Terrain_generator17step_enlarge_pathEiii: same statements, calls, loop
+    // bounds and float operation order; GCC 5.4 keeps the two grid pointers in different
+    // callee-saved registers, spills four xmm registers around the sqrtf() call instead of
+    // three (frame 0x3d8e8 vs 0x3d8c8), encodes the neighbour bounds test as two branches
+    // per axis instead of a setle/test pair, and rotates the marked[] loop pointers.
+    inline void step_enlarge_path(int mask, int mode, int add_flags)
+    {
+        // Neighbour offsets, (dx, dy) interleaved, indexed by direction.
+        static const int dirs[16] = {0, 1, 1, 1, 1, 0, 1, -1, 0, -1, -1, -1, -1, 0, -1, 1};
+        int sel[8];
+        int n_sel;
+        if (mode == 1)
+        {
+            sel[0] = 2;
+            sel[1] = 4;
+            sel[2] = 5;
+            sel[3] = 6;
+            n_sel = 4;
+        }
+        else
+        {
+            for (int i = 0; i < 8; i++)
+                sel[i] = i;
+            n_sel = 8;
+        }
+        int w = m_0b60;
+        int h = m_0b64;
+        int marked[251][251]; // [x][y]: 1 when this cell got a direction this step
+        for (int y = 0; y <= h; y++)
+            for (int x = 0; x <= w; x++)
+                marked[x][y] = 0;
+        for (int y = 0; y <= h; y++)
+        {
+            for (int x = 0; x <= w; x++)
+            {
+                Track_cell *cell = track_cell(x, y);
+                float sum_x = 0.0f;
+                float sum_y = 0.0f;
+                float sum_cross = 0.0f;
+                float sum_dot = 0.0f;
+                int count = 0;
+                for (int i = 0; i < n_sel; i++)
+                {
+                    int nx = dirs[sel[i] * 2] + x;
+                    int ny = dirs[sel[i] * 2 + 1] + y;
+                    if (nx < 0 || nx > w || ny < 0 || ny > h)
+                        continue;
+                    Track_cell *n = track_cell(nx, ny);
+                    if ((n->flags & mask) == 0)
+                        continue;
+                    count++;
+                    float dy = cell->py - n->py;
+                    float dx = cell->px - n->px;
+                    sum_x += n->dir_x;
+                    sum_y += n->dir_y;
+                    sum_cross += n->dir_y * (dx * 0.3f) - n->dir_x * (dy * 0.3f) + n->cross_sum;
+                    sum_dot += dy * 0.3f * n->dir_y + dx * 0.3f * n->dir_x + n->dot_sum;
+                }
+                if (count != 0)
+                {
+                    marked[x][y] = 1;
+                    float f = 1.0f / (float)count;
+                    float vx = f * sum_x;
+                    float vy = sum_y * f;
+                    float ax = sum_cross * f;
+                    float ay = sum_dot * f;
+                    cell->dir_y = vy;
+                    cell->cross_sum = ax;
+                    cell->dir_x = vx;
+                    cell->dot_sum = ay;
+                    float len = sqrtf(vx * vx + vy * vy);
+                    if (len > 0.0f)
+                    {
+                        cell->dir_x = vx / len;
+                        cell->dir_y = vy / len;
+                    }
+                    else
+                    {
+                        cell->dir_x = 0.0f;
+                        cell->dir_y = 1.0f;
+                    }
+                }
+            }
+        }
+        if (add_flags != 0)
+        {
+            for (int y = 0; y <= h; y++)
+                for (int x = 0; x <= w; x++)
+                    if (marked[x][y])
+                        track_cell(x, y)->flags |= add_flags;
+        }
+    }
 
     // Place one extra flora instance of `kind` at the end of `set`'s lazily
     // allocated array, converting the world-space origin to flora grid

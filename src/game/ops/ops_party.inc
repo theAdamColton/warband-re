@@ -59,3 +59,83 @@ case 1107: // set disable-zoom flag
 case 1125: // set window flag 0x4e50
     *(bool *)((char *)&rgl_window_manager + 0x4e50) = (vals[0] != 0);
     break;
+
+case 1281: // finish quest
+{
+    int quest_no = (int)vals[0];
+    if (quest_no >= 0 && quest_no < *(int *)((char *)cur_game + 0x14220))
+        cur_game->finish_quest(quest_no);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Quest ID: %d", current_opcode,
+                     quest_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1282: // succeed quest
+{
+    int quest_no = (int)vals[0];
+    if (quest_no >= 0 && quest_no < *(int *)((char *)cur_game + 0x14220))
+        cur_game->succeed_quest(quest_no);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Quest ID: %d", current_opcode,
+                     quest_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1283: // fail quest
+{
+    int quest_no = (int)vals[0];
+    if (quest_no >= 0 && quest_no < *(int *)((char *)cur_game + 0x14220))
+        _ZN4Game10fail_questEi(cur_game, quest_no);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Quest ID: %d", current_opcode,
+                     quest_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1284: // cancel quest
+{
+    int quest_no = (int)vals[0];
+    if (quest_no >= 0 && quest_no < *(int *)((char *)cur_game + 0x14220))
+        cur_game->cancel_quest(quest_no);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Quest ID: %d", current_opcode,
+                     quest_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1286: // conclude quest
+{
+    int quest_no = (int)vals[0];
+    if (quest_no >= 0 && quest_no < *(int *)((char *)cur_game + 0x14220))
+        _ZN4Game14conclude_questEi(cur_game, quest_no);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Quest ID: %d", current_opcode,
+                     quest_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1320: // set current party
+    if (check_party_no((int)vals[0]))
+        *(int *)((char *)cur_game + 0x141dc) = (int)vals[0];
+    break;

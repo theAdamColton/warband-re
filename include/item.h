@@ -100,7 +100,9 @@ struct Item_kind
     bool is_auto_refilled() const;
     void get_holster_frame(rglMatrix_frame &frame, int &bone, int &flags) const;
     const rglString *get_plural_name() const;
+    bool has_meta_mesh_for_modifier(int modifier);
     int get_default_ammo_item_id() const;
+    int get_bone_no_to_attach() const;
     rglMatrix_frame get_weapon_frame() const;
 };
 
@@ -518,6 +520,35 @@ inline int Item::leg_armor() const
             return 0;
     }
     return v;
+}
+
+// Maps the item kind to the bone used to attach it (missiles/hands/etc.).
+// WBRE_EQUIV _ZNK9Item_kind21get_bone_no_to_attachEv: identical mapping (bits 8-11 select 0xe/0x13/0xc/-1; bitmask 0x3061c -> 0x13, c==8 -> 0xe, c==7 -> 0xc); only codegen differs: GCC if-converts the c>0x11 branch (pre-set eax=-1) and keeps r in edx with or-0x13 vs the target's xor/sbb/and-0x14/sub-1 chain in eax with a separate c>0x11 block (119 vs 129 bytes)
+inline int Item_kind::get_bone_no_to_attach() const
+{
+    unsigned p = (unsigned)properties;
+    if (p & 0xf00)
+    {
+        unsigned q = p & 0xf00;
+        if (q == 0x100)
+            return 0xe;
+        if (q == 0x200)
+            return 0x13;
+        return q == 0x300 ? 0xc : -1;
+    }
+    int c = p & 0xff;
+    int r;
+    if (c > 0x11)
+        r = -1;
+    else
+    {
+        r = ((0x3061cULL >> c) & 1) ? 0x13 : -1;
+        if (c == 8)
+            return 0xe;
+    }
+    if (c == 7)
+        r = 0xc;
+    return r;
 }
 
 // Index of the item kind named `name`, or 0 when no kind matches. A valid

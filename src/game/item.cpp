@@ -224,3 +224,54 @@ bool Item_kind::is_auto_refilled() const
         return (properties >> 34 & 1) ^ 1;
     return 0;
 }
+
+// WBRE_EQUIV _ZN9Item_kind26has_meta_mesh_for_modifierEi: identical guard/loop/cmovs; target places the cold `return 0` block right after the epilogue (unaligned) while GCC 5.4 aligns it to +0x60 (8-byte nop pad, 99 vs 91 bytes), and the loop-exit cmp operand order differs
+bool Item_kind::has_meta_mesh_for_modifier(int modifier)
+{
+    unsigned long long mask = 1ULL << modifier;
+    int count = modifier_count;
+    if (count <= 0)
+        return 0;
+    int best = -1;
+    int i = 0;
+    unsigned long long *p = (unsigned long long *)((char *)this + 0x348);
+    do
+    {
+        unsigned long long flags = *p;
+        if ((flags & 0xf000000000000000ULL) == 0)
+        {
+            if (best == -1)
+                best = i;
+            if (mask & flags)
+                best = i;
+        }
+        i++;
+        p = (unsigned long long *)((char *)p + 0xa0);
+    } while (count != i);
+    return (~best) >> 31;
+}
+
+// WBRE_EQUIV _ZNK9Item_kind24get_default_ammo_item_idEv: identical type->ammo mapping (incl. branchless sbb/and/sub) and scan loop; GCC 5.4 tail-merges the two `return -1` exits (118B) while the target splits them with `mov eax,-1` hoisted before the guard (126B)
+int Item_kind::get_default_ammo_item_id() const
+{
+    unsigned t = properties & 0xff;
+    int ammo;
+    if (t == 9)
+        ammo = 6;
+    else if (t == 8)
+        ammo = 5;
+    else if ((unsigned)(t - 16) < 2)
+        ammo = 0x12;
+    else
+        ammo = -1;
+    int result = -1;
+    if (num_item_kinds < 1)
+        return result;
+    for (int i = 0; i < num_item_kinds; i++)
+    {
+        unsigned long long p = item_kinds[i].properties;
+        if ((unsigned char)p == ammo && (p & 0x8000ULL))
+            return i;
+    }
+    return result;
+}

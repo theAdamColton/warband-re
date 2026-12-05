@@ -2,6 +2,9 @@
   "_Z25widget_create_root_windowRK9rglStringb": [
     "0x848567ff77139604"
   ],
+  "_ZN10rglAI_mesh16safe_remove_faceEP15rglAI_mesh_face": [
+    "0xd0048b821cba3558"
+  ],
   "_ZN11Game_sounds13play_sound_noEiP19rglSound_propertiesRKi": [
     "0x980233ad746623e"
   ],

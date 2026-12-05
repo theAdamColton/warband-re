@@ -27,7 +27,7 @@ struct rglScene_ai_face_grid
     rglScene_ai_face_cell **chunks; // 0x28
 };
 
-// WBRE_EQUIV _ZN10rglAI_mesh16safe_remove_faceEP15rglAI_mesh_face: same reference clearing, cell-vector erase and free-list unlink; GCC 5.4 chooses different loop induction (index vs pointer), stable-vector chunk addressing and register allocation
+// WBRE_WIP _ZN10rglAI_mesh16safe_remove_faceEP15rglAI_mesh_face: same reference clearing, cell-vector erase and free-list unlink; GCC 5.4 chooses different loop induction (index vs pointer), stable-vector chunk addressing and register allocation [demoted seed=0xd0048b821cba3558: run #55 (m8:0x3f80a710=0): stop mismatch: target=fault:0x80 vs ours=pages]
 void rglAI_mesh::safe_remove_face(rglAI_mesh_face *face)
 {
     // Agents hold references to a face as their current/target face, as the

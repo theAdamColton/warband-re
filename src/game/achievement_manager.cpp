@@ -158,7 +158,7 @@ void Achievement_manager::unlock_achievement(int idx, bool b)
 
 // WBRE_EQUIV _ZN19Achievement_manager19OnUserStatsReceivedEP19UserStatsReceived_t: 2 bytes off, stats-loop exit
 // cmp operands swapped (cmp rbx,r14 vs cmp r14,rbx; SSA-version canonicalization order)
-void Achievement_manager::OnUserStatsReceived(UserStatsReceived_t *r)
+__attribute__((noinline)) void Achievement_manager::OnUserStatsReceived(UserStatsReceived_t *r)
 {
     char buf[128];
     if (!m_ptr || r->m_nGameID != m_game_id)
@@ -187,6 +187,47 @@ void Achievement_manager::OnUserStatsReceived(UserStatsReceived_t *r)
         snprintf(buf, sizeof buf, "RequestStats - failed, %d\n", r->m_eResult);
         rgl_log.write(buf);
     }
+}
+
+// WBRE_EQUIV _ZN19Achievement_manager17OnUserStatsStoredEP17UserStatsStored_t: same guards, same stack UserStatsReceived_t (garbage m_steamIDUser ignored by callee) and same call; only the dead-field init sequence (garbage-preserving masks vs omitted stores) and block layout differ
+void Achievement_manager::OnUserStatsStored(UserStatsStored_t *s)
+{
+    if (s->m_nGameID != m_game_id)
+        return;
+    if (s->m_eResult != 8)
+        return;
+    UserStatsReceived_t r;
+    r.m_nGameID = s->m_nGameID;
+    r.m_eResult = 1;
+    OnUserStatsReceived(&r);
+}
+
+// WBRE_EQUIV _ZN19Achievement_manager34get_achievement_stat_of_bool_arrayEii: same magic-div quotient/remainder, shift fixup (cmov) and signed-parity test; only register allocation/scheduling of the division sequence differs
+bool Achievement_manager::get_achievement_stat_of_bool_array(int a, int b)
+{
+    int shift = b % 30;
+    if (shift < 0)
+        shift += 30;
+    int v = m_achievements[a].stats[b / 30] >> shift;
+    int r = v % 2;
+    return r != 0;
+}
+
+// WBRE_EQUIV _ZN19Achievement_manager21get_sum_of_bool_arrayEi: identical loop body and exit path; only address-reg choice (rax vs rsi) and loop-back cmp operand order differ
+int Achievement_manager::get_sum_of_bool_array(int a)
+{
+    int sum = 0;
+    int count = m_achievements[a].num_stats * 30;
+    if (count <= 0)
+        return sum;
+    int i = 0;
+    do
+    {
+        int r = (m_achievements[a].stats[i / 30] >> (i % 30)) % 2;
+        sum += (r != 0);
+        i++;
+    } while (i != count);
+    return sum;
 }
 
 void Achievement_manager::OnAchievementStored(UserAchievementStored_t *s)

@@ -93,7 +93,7 @@ class Achievement_manager
     bool is_bool_array(int a);
     bool request_stats();
     void initialize();
-    int get_achievement_stat_of_bool_array(int a, int b);
+    bool get_achievement_stat_of_bool_array(int a, int b);
     void OnUserStatsStored(UserStatsStored_t *s);
     void OnAchievementStored(UserAchievementStored_t *s);
     void OnUserStatsReceived(UserStatsReceived_t *r);

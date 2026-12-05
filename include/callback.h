@@ -29,14 +29,12 @@ struct UserStatsReceived_t
     int32_t m_eResult;      // 0x08
     uint64_t m_steamIDUser; // 0x0c
 };
-#pragma pack(pop)
-
 struct UserStatsStored_t
 {
-    int32_t m_nGameID;
-    int32_t m_iStat;
-    int32_t m_nValue;
+    uint64_t m_nGameID; // 0x00
+    int32_t m_eResult;  // 0x08
 };
+#pragma pack(pop)
 
 template <class T, class U, bool V> class CCallback
 {

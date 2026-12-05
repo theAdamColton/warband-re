@@ -333,7 +333,7 @@ int Agent::is_musket_ready_action(const int &action) const
 }
 // Record a blow: clamp damage to 1000, compute damage if the flag is set,
 // and store the blow if it is more severe than the last one recorded.
-// WBRE_EQUIV _ZNK5Agent19compute_blow_damageER4Blow: instruction scheduling of the three random rolls and the armour-index zero differ (487 vs 500 insns)
+// WBRE_WIP _ZNK5Agent19compute_blow_damageER4Blow: instruction scheduling of the three random rolls and the armour-index zero differ (487 vs 500 insns) [demoted seed=0x925a5e5de96ab015: run #76 (m1:0x600008c=0): call #2 differs: target=_ZN11rglSkeleton12setup_framesEv((72057594138591232,)) vs ours=sqrtf((]
 // Armour soak and reduction for a blow: fills in the absorbed amount and the
 // remaining damage (severity). A missile hitting a shield carried on the back
 // adds the shield's armour.

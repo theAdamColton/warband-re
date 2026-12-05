@@ -86,6 +86,9 @@
   "_ZNK17rglComposite_body4copyEv": [
     "0xd1e6fa1edd6b1f94"
   ],
+  "_ZNK5Agent19compute_blow_damageER4Blow": [
+    "0x925a5e5de96ab015"
+  ],
   "_ZNK5Agent19get_immediate_enemyEv": [
     "0x5350038321ba2b07"
   ]

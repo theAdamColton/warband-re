@@ -13,7 +13,13 @@
 class rglContainer_widget : public rglWidget_base
 {
   public:
-    rglContainer_widget(const rglString &name);
+    // noinline: callers (e.g. widget_create_root_window) make a plain out-of-line call to this
+    // constructor in the original binary.
+    __attribute__((noinline)) rglContainer_widget(const rglString &name)
+    {
+        m_318 = name;
+        f_3c8 = 0.0f;
+    }
 
     virtual ~rglContainer_widget()
     {

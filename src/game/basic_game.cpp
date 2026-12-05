@@ -1,6 +1,8 @@
 // Basic_game method implementations.
 
 #include "../../include/basic_game.h"
+#include "../../include/game_script.h"
+#include "../rgl/rgl_gl_common.h"
 #include "../rgl/rgl_snprintf.h"
 #include "../rgl/rgl_string.h"
 
@@ -301,4 +303,38 @@ FILE *Basic_game::open_personal_common_file(char *a, char *b)
     FILE *f = fcaseopen(base, b);
     (void)strerror(errno);
     return f;
+}
+
+// Whether per-player ping samples are shown (toggled by the show_ping_samples
+// command line option).
+bool show_ping_samples_enabled;
+
+void Basic_game::process_command_line(rglString &command)
+{
+    rglString lowered(command);
+    lowered.convert_to_lowercase();
+    if (rgl_config.m_0xd0 != 0)
+    {
+        if (command == "cheatmenu")
+        {
+            cur_game->run_game_script(4, 1, 0);
+        }
+        else if (command == "nocheatmenu")
+        {
+            cur_game->run_game_script(4, 0, 0);
+        }
+        else if ((char)command.begins_with(rglString("show_ping_samples")) != 0)
+        {
+            int last = command.get_length() - 1;
+            if (command[last] == '1')
+                show_ping_samples_enabled = true;
+            else if (command[last] == 's')
+                show_ping_samples_enabled = !show_ping_samples_enabled;
+            else
+                show_ping_samples_enabled = false;
+        }
+
+        vec_82a8.push_back(command);
+        basic_game.field_82c0 = (int)vec_82a8.size() - 1;
+    }
 }

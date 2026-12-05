@@ -23,6 +23,82 @@ int Item::accuracy() const
     return v;
 }
 
+// WBRE_EQUIV _ZN4Item16assign_item_kindEi: guard chain is byte-identical; only the tail differs — the target if-converts the hit-point tail (xor/cmp/cmovg on a shared store, 155B) while GCC 5.4 emits three direct constant stores (133B); semantics identical
+// Sets the item kind, clearing the quantity/modifier byte, and gives one-hitter
+// quivers (types 1, 7 and 19 that are not auto-refilled) their default load.
+void Item::assign_item_kind(int kind)
+{
+    item_id = kind;
+    cur_ammo = 0;
+    if (kind < 0)
+        return;
+    const Item_kind &k = item_kinds[kind];
+    if (k.properties >> 34 & 1)
+        return;
+    if (kind <= 0)
+        return;
+    unsigned t = (unsigned char)k.properties;
+    if (((t - 5) & ~4u) <= 1u)
+        return;
+    if ((unsigned)(t - 0x10) <= 2)
+        return;
+    if (t > 0x13)
+        return;
+    if (!(0x80082ULL >> t & 1))
+        return;
+    int hp = k.hit_points;
+    if (hp == 0)
+    {
+        if (t == 1)
+            cur_ammo = 100;
+        else
+            cur_ammo = 0;
+    }
+    else if (hp > 0)
+        cur_ammo = hp;
+    else
+        cur_ammo = 1;
+}
+
+// WBRE_EQUIV _ZNK4Item13strike_damageEi: identical guard/switch/jump-table logic; the target keeps the damage byte in eax and tests it as a dword (test eax,eax / jne into the switch, 156B) while GCC 5.4 keeps it in al/edx, inverts the branch (test al,al / je) and if-converts the case blocks to lea (148B)
+// Base strike damage (the low byte of the kind's swing/thrust damage) adjusted
+// by the modifier (the high byte of cur_ammo); 0 without an item or a kind
+// without that damage.
+int Item::strike_damage(int hand) const
+{
+    if (item_id < 0)
+        return 0;
+    const Item_kind &k = item_kinds[item_id];
+    unsigned char damage = hand == 0 ? (unsigned char)k.thrust_damage : (unsigned char)k.swing_damage;
+    if (damage != 0)
+    {
+        switch (kind)
+        {
+        case 1:
+            return damage - 5;
+        case 2:
+        case 3:
+            return damage - 3;
+        case 4:
+            return damage - 1;
+        case 7:
+            return damage - 2;
+        case 0xa:
+            return damage + 1;
+        case 0xd:
+        case 0x13:
+            return damage + 3;
+        case 0xe:
+            return damage + 4;
+        case 0x11:
+            return damage + 5;
+        case 0x12:
+            return damage + 2;
+        }
+    }
+    return damage;
+}
+
 // WBRE_EQUIV _ZN4Item12set_modifierEi: inlined max_hitpoints should use a jump table only on the hp=100 path (if-chain otherwise); item_id > 0 is retested
 void Item::set_modifier(int modifier)
 {

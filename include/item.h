@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "../src/rgl/rgl_entity.h"
+#include "../src/rgl/rgl_resource_manager.h"
 #include "../src/rgl/rgl_string.h"
 #include "language_manager.h"
 
@@ -240,8 +241,8 @@ class Item
     int body_armor() const;
     int leg_armor() const;
     int get_difficulty() const;
-    int get_mesh_name__() const;
-    int get_extra_meta_mesh(unsigned long long const &m) const;
+    rglString get_mesh_name__() const;
+    rglMeta_mesh *get_extra_meta_mesh(unsigned long long const &tag) const;
     void refill(int new_value);
     void increase_spent_ammo(int n);
     void get_name(char *out) const;
@@ -286,6 +287,43 @@ inline void Item::get_name(char *out) const
     }
     else
         snprintf(out, 0x80, "%s", text.char_p());
+}
+
+// WBRE_EQUIV _ZNK4Item19get_extra_meta_meshERKy: identical guard/loop/tag-match logic; only the ordering of the loop-invariant setup (xor eax / mov r10d,-1) and the loop-exit cmp operand order differ (239 vs 233 bytes)
+// The cached extra meta mesh whose entry tag (`tag`) matches the entry's high
+// bits, preferring one that also carries the current modifier; created on first
+// use. Null when the item is invalid or no entry matches.
+inline rglMeta_mesh *Item::get_extra_meta_mesh(unsigned long long const &tag) const
+{
+    if (item_id < 0 || item_id >= num_item_kinds)
+        return 0;
+    Item_kind &k = item_kinds[item_id];
+    unsigned long long mask = 1ULL << kind;
+    if (k.modifier_count <= 0)
+        return 0;
+    int best = -1;
+    int i = 0;
+    do
+    {
+        unsigned long long flags = k.meta_mesh_entries[i].flags;
+        unsigned long long hi = flags & 0xf000000000000000ULL;
+        if (hi != 0 && hi == tag)
+        {
+            if (best == -1)
+                best = i;
+            if (mask & flags)
+                best = i;
+        }
+        i++;
+    } while (i != k.modifier_count);
+    if (best < 0)
+        return 0;
+    void *mesh = k.meta_mesh_ptrs[best];
+    if (mesh)
+        return (rglMeta_mesh *)mesh;
+    mesh = rgl_rm.create_meta_mesh_copy(k.meta_mesh_entries[best].mesh_name, true);
+    k.meta_mesh_ptrs[best] = mesh;
+    return (rglMeta_mesh *)mesh;
 }
 
 // Tail-calls Item_kind::get_meta_mesh_for_modifier with the modifier (kind).
@@ -358,6 +396,18 @@ inline int Item::max_ammo() const
         n += bonus;
     }
     return n;
+}
+
+// WBRE_EQUIV _ZN4Item19increase_spent_ammoEi: identical logic (inlined max_ammo, floorf spill slots, cmov cap); the target tests the modifier with (cur_ammo >> 24) == 42 and keeps n in r12 while GCC 5.4 reads the byte at offset 7, uses eax, and tail-merges the cold blocks (200 vs 189 bytes)
+// Adds `n` spent rounds to the item, capped at the (modifier-adjusted) ammo
+// capacity; the modifier byte is preserved.
+inline void Item::increase_spent_ammo(int n)
+{
+    int spent = (cur_ammo & 0xff) + n;
+    int max = max_ammo();
+    if (spent > max)
+        spent = max;
+    cur_ammo = (cur_ammo & 0xffffff00) | spent;
 }
 
 // WBRE_EQUIV _ZNK4Item13max_hitpointsEv: the modifier switch is lowered differently from the original

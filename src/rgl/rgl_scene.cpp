@@ -4,10 +4,41 @@
 
 #include <algorithm>
 
+#include "rgl_body_part.h"
 #include "rgl_entity.h"
 #include "rgl_gl_common.h"
 #include "rgl_light.h"
 #include "rgl_particle_system.h"
+#include "rgl_physics_manager.h"
+
+// The entity's grid-cell occupancy list: the entity stores nodes that point at
+// the per-cell entries kept in the rglScene_map cells at 0x48.
+struct rglScene_cell_entry
+{
+    rglScene_cell_entry *next; // 0x00
+    rglScene_cell_entry *prev; // 0x08
+};
+
+struct rglScene_entity_cell
+{
+    rglScene_entity_cell *next; // 0x00
+    rglScene_cell_entry *entry; // 0x08
+    int row;                    // 0x10
+    int col;                    // 0x14
+};
+
+struct rglScene_map_view
+{
+    char pad_0[0x08];
+    int rows; // 0x08
+    int cols; // 0x0c
+    char pad_10[0x28 - 0x10];
+    rglScene_entity_cell ***grid; // 0x28
+    char pad_30[0x50 - 0x30];
+    void *free30; // 0x50
+    char pad_58[0x78 - 0x58];
+    void *free78; // 0x78
+};
 
 void rglScene::add_existing_entity(rglEntity *entity)
 {
@@ -101,6 +132,132 @@ int rglScene::pre_process_for_textures(const rglVec3 &pos)
         }
     }
     return result;
+}
+
+// WBRE_EQUIV _ZN8rglScene9do_removeEj: same static/dynamic search, grid-cell unlink, physics removal and chained removal; GCC lays out the two search loops and iterator temporaries differently (785 vs 787 bytes)
+void rglScene::do_remove(unsigned int index)
+{
+    for (;;)
+    {
+        rglEntity *entity = 0;
+        bool is_static = false;
+        std::vector<rglEntity *>::iterator static_it;
+
+        for (std::vector<rglEntity *>::iterator it = m_static_entities.begin(); it < m_static_entities.end();
+             ++it)
+        {
+            if ((*it)->m_index == index)
+            {
+                entity = *it;
+                static_it = it;
+                is_static = true;
+                break;
+            }
+        }
+
+        if (is_static)
+        {
+            if (entity == (rglEntity *)m_at_0xc0)
+                m_at_0xc0 = 0;
+            for (std::vector<rglEntity *>::iterator it = m_visible_entities.begin();
+                 it < m_visible_entities.end(); ++it)
+            {
+                if ((*it)->m_index == index)
+                {
+                    m_visible_entities.erase(it);
+                    break;
+                }
+            }
+            if (entity == (rglEntity *)m_at_0xd0)
+                m_at_0xd0 = 0;
+        }
+        else
+        {
+            for (std::vector<rglEntity *>::iterator it = m_entities.begin(); it < m_entities.end(); ++it)
+            {
+                if ((*it)->m_index == index)
+                {
+                    entity = *it;
+                    static_it = it;
+                    break;
+                }
+            }
+            if (!entity)
+            {
+                rgl_error("unable to remove entity %d \n", index);
+                return;
+            }
+        }
+
+        if (entity->body_parts.size() != 0 && (entity->body_parts[0]->flags & 0x40000) != 0)
+            reset_move_on_entity_pointer(entity);
+
+        rglEntity *next = (rglEntity *)entity->m_at_0x190;
+        if (next)
+            entity->m_at_0x190 = 0;
+
+        if (is_static)
+        {
+            if (entity->physics_entity)
+            {
+                rgl_physics_manager.remove_entity((hkpEntity *)entity->physics_entity);
+                entity->physics_entity = 0;
+            }
+
+            rglScene_entity_cell *cell = (rglScene_entity_cell *)*(void **)((char *)entity + 0x20);
+            if (cell)
+            {
+                rglScene_map_view *map = (rglScene_map_view *)this;
+                rglScene_entity_cell *node = cell;
+                do
+                {
+                    rglScene_cell_entry *entry = node->entry;
+                    rglScene_cell_entry *prev = entry->prev;
+                    rglScene_cell_entry *entry_next = entry->next;
+                    if (prev)
+                    {
+                        prev->next = entry_next;
+                        if (entry_next)
+                            entry_next->prev = prev;
+                    }
+                    else
+                    {
+                        char *grid_cell = (char *)map->grid[node->row] + node->col * 0x50;
+                        *(rglScene_cell_entry **)(grid_cell + 0x48) = entry_next;
+                        if (entry_next)
+                            entry_next->prev = 0;
+                    }
+                    entry->next = (rglScene_cell_entry *)map->free30;
+                    map->free30 = entry;
+                    node = node->next;
+                } while (node);
+
+                *(void **)((char *)entity + 0x20) = 0;
+                node = cell;
+                while (node->next)
+                    node = node->next;
+                node->next = (rglScene_entity_cell *)map->free78;
+                map->free78 = cell;
+            }
+
+            delete entity;
+            m_static_entities.erase(static_it);
+        }
+        else
+        {
+            if (entity->physics_entity && rgl_physics_manager.f_30 != 0)
+            {
+                rgl_physics_manager.remove_entity((hkpEntity *)entity->physics_entity);
+                entity->physics_entity = 0;
+            }
+            delete entity;
+            m_entities.erase(static_it);
+        }
+
+        if (!next)
+            return;
+        index = next->m_index;
+    }
 }
 
 rglEntity *rglScene::add_entity(int type)

@@ -130,6 +130,10 @@ class rglAI_mesh
 {
   public:
     void safe_remove_face(rglAI_mesh_face *face);
+    rglAI_mesh_face *face_head() const
+    {
+        return m_faces.head;
+    }
 
     ~rglAI_mesh()
     {

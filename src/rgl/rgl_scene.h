@@ -5,9 +5,11 @@
 #ifndef WBRE_RGL_SCENE_H
 #define WBRE_RGL_SCENE_H
 
+#include <cstddef>
 #include <vector>
 
 #include "../../include/rgl_math.h"
+#include "rgl_light.h"
 
 class rglEntity;
 class rglParticle_system;
@@ -25,6 +27,7 @@ class rglScene
     void add_existing_entity(rglEntity *entity);
     void remove_entity_without_delete(rglEntity *entity);
     void do_remove(unsigned int index);
+    void reset_move_on_entity_pointer(const rglEntity *entity);
     // Entity with scene index index: the first static one, else the last dynamic one (null if none).
     inline rglEntity *get_entity_with_index(int index) const;
     // Depth-limited walk over the neighbours of face, keeping the nearest face
@@ -44,6 +47,72 @@ class rglScene
     rglParticle_system *get_empty_burst_particle_system();
     void add_body(rglBody_part *body, const rglMatrix_frame &frame, bool flag);
     void render(rglRender_context *ctx, bool flag);
+
+    // Accumulates the shadow direction and colour of every scene light at pos.
+    // WBRE_EQUIV _ZN8rglScene14get_shadow_dirERK7rglVec3RS0_S3_: identical light accumulation; GCC 5.4 assigns the direction/colour temporaries to different SSE registers and schedules the per-component adds differently
+    inline void get_shadow_dir(const rglVec3 &pos, rglVec3 &dir, rglVec3 &color)
+    {
+        dir.x = 0.0f;
+        dir.y = 0.0f;
+        dir.z = 0.0f;
+        color.x = 0.0f;
+        color.y = 0.0f;
+        color.z = 0.0f;
+        for (size_t i = 0; i < m_lights.size(); i++)
+        {
+            rglLight *light = m_lights[i];
+            float dx, dy, dz;
+            float cr, cg, cb;
+            if (light->m_type == 2 && (light->m_flags & 1) == 0)
+            {
+                dx = light->m_direction.x * 0.33f;
+                dy = light->m_direction.y * 0.33f;
+                dz = light->m_direction.z * 0.33f;
+                cr = light->m_color_r;
+                cg = light->m_color_g;
+                cb = light->m_color_b;
+            }
+            else
+            {
+                dx = pos.x - light->m_position.x;
+                dy = pos.y - light->m_position.y;
+                dz = pos.z - light->m_position.z;
+                float len_sq = dx * dx + dy * dy + dz * dz;
+                float len = sqrtf(len_sq);
+                if (len > 1.0e-10f)
+                {
+                    float inv = 1.0f / len;
+                    dx = dx * inv * 0.33f;
+                    dy = dy * inv * 0.33f;
+                    dz = dz * inv * 0.33f;
+                }
+                else
+                {
+                    dx = 0.0f;
+                    dy = 0.33f;
+                    dz = 0.0f;
+                }
+                float inv_sq = 1.0f / (len * len);
+                cr = light->m_color_r * inv_sq;
+                cg = light->m_color_g * inv_sq;
+                cb = light->m_color_b * inv_sq;
+            }
+            float sum = cg + cr + cb;
+            dir.x += dx * sum;
+            dir.y += dy * sum;
+            dir.z += dz * sum;
+            color.x += cr;
+            color.y += cg;
+            color.z += cb;
+        }
+        dir.normalize();
+        if (color.x > 0.95f)
+            color.x = 0.95f;
+        if (color.y > 0.95f)
+            color.y = 0.95f;
+        if (color.z > 0.95f)
+            color.z = 0.95f;
+    }
 
     std::vector<rglLight *> &lights()
     {

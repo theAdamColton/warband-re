@@ -84,6 +84,7 @@ class rglPhysicsManager
     void check_ragdoll(int index);
     void end_world(int index);
     void *find_entity_with_data(const rglBody_part *body_part);
+    void remove_entity(hkpEntity *entity);
     void set_entity_filter_with_body_flags(void *entity, int flags);
     void set_character_position(hkpCharacterProxy *proxy, rglVec3 pos, bool b);
 

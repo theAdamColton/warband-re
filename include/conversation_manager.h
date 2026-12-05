@@ -7,20 +7,23 @@
 #include "script.h"
 
 // One sentence in the conversation; 0x328 bytes.
-struct Conversation_sentence
+class Sentence
 {
-    rglString m_0;         // 0x000
-    rglString m_98;        // 0x098
-    int flags;             // 0x130
-    int f134;              // 0x134
-    char *m_138;           // 0x138
-    char pad_140[8];       // 0x140
-    rglString m_148;       // 0x148
-    Statement_block block; // 0x1e0
-    rglString m_288;       // 0x288
-    int m_320;             // 0x320
-    char pad_324[4];       // 0x324
+  public:
+    void read(rglIO_Stream &stream, int const &version);
+
+    rglString m_0;              // 0x000
+    rglString m_98;             // 0x098
+    int flags;                  // 0x130
+    int f134;                   // 0x134
+    Statement_block conditions; // 0x138
+    Statement_block block;      // 0x1e0
+    rglString m_288;            // 0x288
+    int m_320;                  // 0x320
+    char pad_324[4];            // 0x324
 };
+
+typedef Sentence Conversation_sentence;
 
 // One sentence option; 0xa8 bytes.
 struct Sentence_option
@@ -34,6 +37,7 @@ struct Sentence_option
 class Conversation_manager
 {
   public:
+    void read(rglIO_Stream &stream, int const &version);
     bool get_sentence_match(int index, bool flag);
     void start_new(int p1, int p2, int p3, int p4, bool p5);
     void play_voiceover_if_available();
@@ -70,7 +74,8 @@ class Conversation_manager
     ~Conversation_manager() {}
 
   private:
-    char pad_0[0x08];
+    int num_sentences;                     // 0x00
+    char pad_4[4];                         // 0x04
     Conversation_sentence *sentences;      // 0x08
     int window_type;                       // 0x10
     int non_utterer_id;                    // 0x14

@@ -249,11 +249,15 @@ static inline void site_destroy(Site *site)
     site->~Site();
 }
 
+class Map_event_entity;
+
 class Map_event : public rglSimple_game_object
 {
   public:
     virtual ~Map_event() {}
     void terminate();
+    void tick(float);
+    void simulate_battle();
 
     // Resets the event to its default state (RGL object construction hook).
     void _rgl_construct_obj();
@@ -278,15 +282,19 @@ class Map_event : public rglSimple_game_object
     rglQuad *start_quad; // 0xd8 the quad under the start position
     rglQuad *quad;       // 0xe0 map quad
   private:
-    unsigned long long f_e8; // 0xe8
-    char pad_f0[0xf8 - 0xf0];
-    int f_f8; // 0xf8 rgl_cur_msec timer type
+    Map_event_entity *f_e8; // 0xe8
+    int f_f0;               // 0xf0
+    int f_f4;               // 0xf4
+    int f_f8;               // 0xf8 rgl_cur_msec timer type
     char pad_fc[0x100 - 0xfc];
     unsigned long f_100; // 0x100 start time in rgl_cur_msec units
     float f_108;         // 0x108 spawn delay (seconds)
     int f_10c;           // 0x10c
-    char pad_110[0x128 - 0x110];
-    int f_128; // 0x128
+    char pad_110[0x118 - 0x110];
+    int f_118; // 0x118 rgl_cur_msec timer type
+    char pad_11c[0x120 - 0x11c];
+    unsigned long f_120; // 0x120 last sound time in rgl_cur_msec units
+    int f_128;           // 0x128 sound id
     char pad_12c[0x130 - 0x12c];
 };
 
@@ -767,7 +775,8 @@ class Game
     int player_troop; // 0x074c
     int field_750;    // 0x0750
     char field_754;   // 0x0754
-    char pad_755[0x774 - 0x755];
+    char field_755;   // 0x0755
+    char pad_756[0x774 - 0x756];
     int field_774; // 0x0774
     int field_778; // 0x0778
     char pad_77c[0x818 - 0x77c];

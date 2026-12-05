@@ -6,6 +6,7 @@ class rglSound_manager
 {
   public:
     void set_mood(int mood);
+    void stop_sound(int id);
 };
 
 extern rglSound_manager rgl_sound_manager;

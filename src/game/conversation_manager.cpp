@@ -5,6 +5,17 @@
 #include "../../include/basic_game.h"
 #include "../../include/game.h"
 
+// WBRE_EQUIV _ZN20Conversation_manager4readER12rglIO_StreamRKi: logic identical; GCC schedules the new[] element-count load (movsxd) before the explicit `sentences = 0` store, reversing two independent instructions.
+void Conversation_manager::read(rglIO_Stream &stream, int const &version)
+{
+    stream >> num_sentences;
+    delete[] sentences;
+    sentences = 0;
+    sentences = new Conversation_sentence[num_sentences];
+    for (int i = 0; i < num_sentences; i++)
+        sentences[i].read(stream, version);
+}
+
 // WBRE_EQUIV _ZN20Conversation_manager18get_sentence_matchEib: target inlines rglHash_vector::operator[] with a direct-first hash layout and edx for flags; our inline duplicates the probe but assigns ecx and outlines the direct slot. Semantics identical.
 bool Conversation_manager::get_sentence_match(int index, bool flag)
 {

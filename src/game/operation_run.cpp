@@ -26,6 +26,38 @@ extern int rgl_full_mode_activated7;                                     // 0x40
 extern "C" void _ZN4Game16add_xp_as_rewardEi(Game *, int);               // 0x105d1d0
 extern "C" void _ZN7Mission18add_reinforcementsEii(Mission *, int, int); // 0x105c6f0
 extern Conversation_manager conversation_man;                            // 0x2106560
+extern "C" void _ZN17rglWindow_manager23set_tutorial_message_bgEP7rglMesh(rglWindow_manager *, rglMesh *);
+extern "C" void _ZN12Meta_mission11select_sideEi(void *, int);
+extern "C" rglIO_text_stream &_ZN17rglIO_text_streamlsEPKc(rglIO_text_stream *, const char *);
+extern "C" void _ZN4Game12remove_partyEi(Game *, int);
+bool check_party_no(int party_no); // 0x1029c20
+extern int current_operation_no;   // 0x44df09c
+void post_message_to_screen(const rglString &text, const int &color);
+
+// Reports a script error the way the interpreter's (stripped) 0x1029770 helper
+// does: show it on screen, append it to rgl_log and count it.
+static void report_script_error(const char *msg)
+{
+    char buf[0x400];
+    rgl_snprintf(buf, sizeof buf, "%s; LINE NO: %d:", msg, current_operation_no);
+    post_message_to_screen(rglString(buf), *(const int *)0x143c184);
+    rgl_log.m_b.append(rglString(buf));
+    rgl_log.m_b.append(rglString(" "));
+    if (rgl_log.m_auto_flush)
+    {
+        if (rgl_log.discard)
+            rgl_log.m_b.clear();
+        else if (rgl_log.open && rgl_log.m_flushed_length < rgl_log.m_b.length)
+        {
+            fwrite(rgl_log.m_b.char_p() + rgl_log.m_flushed_length, 1,
+                   rgl_log.m_b.length - rgl_log.m_flushed_length, rgl_log.m_file);
+            rgl_log.m_flushed_length = rgl_log.m_b.length;
+            fflush(rgl_log.m_file);
+        }
+    }
+    _ZN17rglIO_text_streamlsEPKc(&rgl_log, "\n");
+    num_script_errors = 1;
+}
 
 #ifdef __PIC__
 extern "C" void *wbre_orig_operation_run;

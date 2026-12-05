@@ -8,6 +8,7 @@
 #include "../../include/rgl_window_manager.h"
 #include "../rgl/rgl_opengl_effect.h"
 #include "../rgl/rgl_io.h"
+#include "../rgl/rgl_ini_file.h"
 #include "../../include/language_manager.h"
 
 #include <math.h>
@@ -22,6 +23,11 @@ extern rglOpenGL_effect *g_pEffect;
 // WBRE_WIP _ZN17CMyD3DApplicationD2Ev: destructor requires member layout
 
 extern int rgl_HLSL_mode;
+extern bool rgl_HDR_mode_selected;
+extern bool rgl_DOF_mode_selected;
+extern rglString mod_dir;
+extern rglIni_file game_variables_ini;
+void initialize_dx_effect_Imp();
 
 CMyD3DApplication::CMyD3DApplication()
 {
@@ -34,6 +40,56 @@ CMyD3DApplication::CMyD3DApplication()
 CMyD3DApplication application;
 
 void CMyD3DApplication::launch_game() {}
+
+// WBRE_EQUIV _ZN17CMyD3DApplication17InitDeviceObjectsEv: identical calls/control flow; GCC lays the twelve named rglString locals out in the opposite stack-slot direction (ours ascending, target descending), changing only frame offsets/destructor order
+bool CMyD3DApplication::InitDeviceObjects()
+{
+    directx_cs.enter(true);
+    rgl_gc.restore_device();
+    *(unsigned char *)((char *)&rgl_gc + 0xf4) = 0;
+    rgl_HDR_mode_selected = rgl_config.m_at_0x128 != 0;
+    rgl_DOF_mode_selected = rgl_config.m_at_0x124 != 0;
+    app.load_game_variables();
+    if (rgl_HLSL_mode != 0)
+        initialize_dx_effect_Imp();
+    {
+        rglString key0("new_buffer_size_dx7_regular_ffp_dynamic");
+        game_variables_ini.get_int_value_with_key(key0);
+        rglString key1("new_buffer_size_dx7_regular_ffp_static");
+        game_variables_ini.get_int_value_with_key(key1);
+        rglString key2("new_buffer_size_normal_map_skinning_dynamic");
+        game_variables_ini.get_int_value_with_key(key2);
+        rglString key3("new_buffer_size_normal_map_skinning_static");
+        game_variables_ini.get_int_value_with_key(key3);
+        rglString key4("new_buffer_size_normal_map_dynamic");
+        game_variables_ini.get_int_value_with_key(key4);
+        rglString key5("new_buffer_size_normal_map_static");
+        game_variables_ini.get_int_value_with_key(key5);
+        rglString key6("new_buffer_size_skinning_dynamic");
+        game_variables_ini.get_int_value_with_key(key6);
+        rglString key7("new_buffer_size_skinning_static");
+        game_variables_ini.get_int_value_with_key(key7);
+        rglString key8("new_buffer_size_regular_dynamic");
+        game_variables_ini.get_int_value_with_key(key8);
+        rglString key9("new_buffer_size_regular_static");
+        game_variables_ini.get_int_value_with_key(key9);
+        rglString key10("new_buffer_size_regular_ffp_dynamic");
+        game_variables_ini.get_int_value_with_key(key10);
+        rglString key11("new_buffer_size_regular_ffp_static");
+        game_variables_ini.get_int_value_with_key(key11);
+
+        rgl_renderer.m_0 = 0;
+        rgl_renderer.m_4 = 1;
+        rgl_renderer.m_8 = 2;
+        rgl_renderer.m_c = 3;
+        rgl_renderer.m_cac8 = 4;
+        rgl_renderer.restore_hardcoded_fxs_Imp();
+    }
+    int index = -1;
+    rgl_rm.init_resources(1, mod_dir, index);
+    directx_cs.leave(true);
+    return false;
+}
 
 // WBRE_EQUIV _ZN17CMyD3DApplication18update_screen_infoEv: same statements; GCC lays the two message
 // blocks out cold (the early-return epilogue is the fallthrough) instead of the target's inline show path

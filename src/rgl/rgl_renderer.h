@@ -117,6 +117,7 @@ class rglRenderer
         m_10 = 0;
     }
     void restore_hardcoded_fxs();
+    void restore_hardcoded_fxs_Imp();
     void return_postFX_nodes_rt();
     void reset_postfx_editor_vector(bool from_selected);
     void prepare_render_contexts(unsigned int const &count);
@@ -136,7 +137,10 @@ class rglRenderer
         m_c8dc = 0;
     }
 
-    char pad_0[0x10];                                   // 0x00
+    int m_0;                                            // 0x00
+    int m_4;                                            // 0x04
+    int m_8;                                            // 0x08
+    int m_c;                                            // 0x0c
     int m_10;                                           // 0x10
     int m_14;                                           // 0x14
     int m_18;                                           // 0x18
@@ -168,7 +172,7 @@ class rglRenderer
     char pad_cab8_[0xcab8 - 0xcab8];
     rglOpenGL_effect *m_cab8;              // 0xcab8
     rglOpenGL_effect *m_cac0;              // 0xcac0
-    char pad_cac8[0xcacc - 0xcac8];        // 0xcac8
+    int m_cac8;                            // 0xcac8
     int m_cacc;                            // 0xcacc
     rglTexture *m_cad0;                    // 0xcad0
     char pad_cad8[0xcb98 - 0xcad8];        // 0xcad8

@@ -146,6 +146,8 @@ struct rglMat3
     rglVec3 transform_to_parent(const rglVec3 &p) const;
     // Axes given relative to these axes, in parent coordinates.
     rglMat3 transform_to_parent(const rglMat3 &c) const;
+    // Axes given in parent coordinates, relative to these axes.
+    rglMat3 transform_to_local(const rglMat3 &c) const;
 };
 
 // Exact 3-component vector (12 bytes, no padding). Distinct from rglVec3
@@ -173,6 +175,8 @@ struct rglMatrix_frame : rglMat3
     rglVec3 transform_to_parent(const rglVec3 &p) const;
     // A point in parent coordinates, relative to this frame.
     rglVec3 transform_to_local(const rglVec3 &p) const;
+    // A frame given in parent coordinates, relative to this frame.
+    rglMatrix_frame transform_to_local(const rglMatrix_frame &c) const;
 
     // Unit axes at the origin.
     void identity()

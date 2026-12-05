@@ -65,20 +65,56 @@ class Mission_object
         m_18c = speed;
     }
 
+    Mission_object() : m_178(2), m_180(rgl_cur_msec[2]), m_1a0(2), m_1a8(rgl_cur_msec[2])
+    {
+        prune_timer_type = 2;
+        m_298 = 0;
+        m_2a0 = 0;
+        m_2a8 = 0;
+        m_14 = 0;
+        m_18 = -1;
+        prune_msec = rgl_cur_msec[2];
+        meta_type = 0;
+        sub_kind_no = 0;
+        m_258 = 0;
+        m_25c = 0;
+        entity = 0;
+        m_278 = -1;
+        m_16c = -1;
+        m_dc.identity();
+        m_170 = 1.0f;
+        m_15c.x = 1.0f;
+        m_15c.y = 1.0f;
+        m_15c.z = 1.0f;
+        prune = false;
+        m_194 = false;
+        m_19c = 0.0f;
+        m_198 = 0.0f;
+        m_190 = 0.0f;
+        m_2b0 = -1;
+    }
+
     virtual ~Mission_object()
     {
         if (m_298)
             operator delete(m_298);
     }
 
-    int valid;                   // 0x008 slot in use (rglStable_vector)
-    int m_00c;                   // 0x00c id sent with the make-sound network event
-    char pad_10[0x1c - 0x10];    // 0x010
+    int valid; // 0x008 slot in use (rglStable_vector)
+    union
+    {
+        int m_00c; // 0x00c id sent with the make-sound network event
+        int no;    // 0x00c id handed out by rglStable_vector
+    };
+    char pad_10[0x14 - 0x10];    // 0x010
+    int m_14;                    // 0x014
+    int m_18;                    // 0x018
     rglMatrix_frame m_1c;        // 0x01c current animation frame
     char pad_5c[0xdc - 0x5c];    // 0x05c
     rglMatrix_frame m_dc;        // 0x0dc source animation frame
     rglMatrix_frame m_11c;       // 0x11c animation start frame
-    char pad_15c[0x16c - 0x15c]; // 0x15c
+    rglTrueVec3 m_15c;           // 0x15c
+    char pad_168[0x16c - 0x168]; // 0x168
     int m_16c;                   // 0x16c animation timer (-1 none)
     float m_170;                 // 0x170 animation duration
     int m_174;                   // 0x174
@@ -92,20 +128,28 @@ class Mission_object
     char pad_195[0x198 - 0x195]; // 0x195
     float m_198;                 // 0x198 animation accumulated position
     float m_19c;                 // 0x19c animation previous position
-    char pad_1a0[0x1b4 - 0x1a0]; // 0x1a0
+    int m_1a0;                   // 0x1a0
+    char pad_1a4[0x1a8 - 0x1a4]; // 0x1a4
+    unsigned long m_1a8;         // 0x1a8
+    char pad_1b0[0x1b4 - 0x1b0]; // 0x1b0
     int meta_type;               // 0x1b4 mission object type (scene prop = 0)
     int sub_kind_no;             // 0x1b8 scene prop kind
     char pad_1bc[0x1c0 - 0x1bc]; // 0x1bc
     rglString m_1c0;             // 0x1c0
-    char pad_258[0x268 - 0x258]; // 0x258
+    int m_258;                   // 0x258
+    int m_25c;                   // 0x25c
+    char pad_260[0x268 - 0x260]; // 0x260
     rglEntity *entity;           // 0x268 the prop's scene entity
-    char pad_270[0x280 - 0x270]; // 0x270
+    char pad_270[0x278 - 0x270]; // 0x270
+    int m_278;                   // 0x278
+    char pad_27c[0x280 - 0x27c]; // 0x27c
     bool prune;                  // 0x280 remove once prune_msec is reached
     char pad_281[0x288 - 0x281]; // 0x281
     int prune_timer_type;        // 0x288 rgl_cur_msec index
     long prune_msec;             // 0x290
     void *m_298;                 // 0x298
-    char pad_2a0[0x2b0 - 0x2a0]; // 0x2a0
+    long m_2a0;                  // 0x2a0
+    long m_2a8;                  // 0x2a8
     int m_2b0;                   // 0x2b0 sound handle; reset to -1 while the entity exists
     char pad_2b4[0x2b8 - 0x2b4]; // 0x2b4
 };

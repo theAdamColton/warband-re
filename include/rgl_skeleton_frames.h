@@ -73,6 +73,21 @@ inline rglMat3 rglMat3::transform_to_parent(const rglMat3 &c) const
     return r;
 }
 
+inline rglMat3 rglMat3::transform_to_local(const rglMat3 &c) const
+{
+    rglMat3 r;
+    r.rot_s.x = rot_s.x * c.rot_s.x + rot_s.y * c.rot_s.y + rot_s.z * c.rot_s.z;
+    r.rot_s.y = rot_f.x * c.rot_s.x + rot_f.y * c.rot_s.y + rot_f.z * c.rot_s.z;
+    r.rot_s.z = rot_u.x * c.rot_s.x + rot_u.y * c.rot_s.y + rot_u.z * c.rot_s.z;
+    r.rot_f.x = rot_s.x * c.rot_f.x + rot_s.y * c.rot_f.y + rot_s.z * c.rot_f.z;
+    r.rot_f.y = rot_f.x * c.rot_f.x + rot_f.y * c.rot_f.y + rot_f.z * c.rot_f.z;
+    r.rot_f.z = rot_u.x * c.rot_f.x + rot_u.y * c.rot_f.y + rot_u.z * c.rot_f.z;
+    r.rot_u.x = rot_s.x * c.rot_u.x + rot_s.y * c.rot_u.y + rot_s.z * c.rot_u.z;
+    r.rot_u.y = rot_f.x * c.rot_u.x + rot_f.y * c.rot_u.y + rot_f.z * c.rot_u.z;
+    r.rot_u.z = rot_u.x * c.rot_u.x + rot_u.y * c.rot_u.y + rot_u.z * c.rot_u.z;
+    return r;
+}
+
 inline rglVec3 rglMatrix_frame::transform_to_parent(const rglVec3 &p) const
 {
     rglVec3 r;
@@ -97,6 +112,15 @@ inline rglMatrix_frame rglMatrix_frame::transform_to_parent(const rglMatrix_fram
     rglMatrix_frame r;
     r.o = transform_to_parent(c.o);
     (rglMat3 &)r = rglMat3::transform_to_parent(c);
+    return r;
+}
+
+// WBRE_EQUIV _ZNK15rglMatrix_frame18transform_to_localERKS_: identical origin/axis dot products and stores, but GCC schedules the origin and the three result rows in a different order and allocates registers differently (685 vs 700 bytes)
+inline rglMatrix_frame rglMatrix_frame::transform_to_local(const rglMatrix_frame &c) const
+{
+    rglMatrix_frame r;
+    r.o = transform_to_local(c.o);
+    (rglMat3 &)r = rglMat3::transform_to_local(c);
     return r;
 }
 

@@ -24,8 +24,18 @@ extern int num_script_errors;                                            // 0x44
 extern int rgl_full_mode_activated;                                      // 0x19dccf0
 extern int rgl_full_mode_activated7;                                     // 0x40f5b2c
 extern "C" void _ZN4Game16add_xp_as_rewardEi(Game *, int);               // 0x105d1d0
+extern "C" int _ZN4Game16get_random_troopEib(Game *, int, bool);         // 0x105a850
 extern "C" void _ZN7Mission18add_reinforcementsEii(Mission *, int, int); // 0x105c6f0
 extern Conversation_manager conversation_man;                            // 0x2106560
+// One campaign-map window change queued in Game::conv_begin/conv_end (0x818).
+struct Window_change_info
+{
+    int type;  // 0x00
+    int value; // 0x04
+};
+
+extern "C" void _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_(void *,
+                                                                                      Window_change_info *);
 extern "C" void _ZN17rglWindow_manager23set_tutorial_message_bgEP7rglMesh(rglWindow_manager *, rglMesh *);
 extern "C" void _ZN12Meta_mission11select_sideEi(void *, int);
 extern "C" rglIO_text_stream &_ZN17rglIO_text_streamlsEPKc(rglIO_text_stream *, const char *);

@@ -236,3 +236,52 @@ case 2111:
     set_param(local_variables, (long long)(a > b ? a : b));
     break;
 }
+
+case 2205:
+if (check_party_no((int)vals[0]))
+    cur_game->field_141b8 = (int)vals[0];
+break;
+
+case 2251:
+set_param(local_variables, (long long)_ZN4Game16get_random_troopEib(cur_game, (int)vals[1], false));
+break;
+
+case 2198:
+{
+    int agent_no = (int)vals[0];
+    bool valid = false;
+    if (cur_mission != 0 && agent_no >= 0 && agent_no < *(int *)((char *)cur_mission + 0xc))
+    {
+        long chunk = *(long *)(*(long *)((char *)cur_mission + 0x28) + (long)(agent_no >> 4) * 8);
+        valid = *(int *)(chunk + (long)(agent_no & 0xf) * 0x94c0 + 8) != 0;
+    }
+    if (!valid)
+        valid = ((bool (*)(int *))0x9de553)(&agent_no);
+    if (valid)
+        *(int *)((char *)&conversation_man + 0x20) = (int)vals[0];
+    break;
+}
+
+case 2040:
+{
+    Window_change_info info = {1, -1};
+    _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_((char *)cur_game + 0x818,
+                                                                         &info);
+    break;
+}
+
+case 2044:
+{
+    Window_change_info info = {9, -1};
+    _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_((char *)cur_game + 0x818,
+                                                                         &info);
+    break;
+}
+
+case 2045:
+{
+    Window_change_info info = {10, -1};
+    _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_((char *)cur_game + 0x818,
+                                                                         &info);
+    break;
+}

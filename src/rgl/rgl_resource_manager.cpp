@@ -246,7 +246,7 @@ int rglResource_manager::update_resources_on_file(rglString const &name, int con
     return 0;
 }
 
-// WBRE_EQUIV _ZN19rglResource_manager30get_free_render_target_textureEii10_D3DFORMATii20_D3DMULTISAMPLE_TYPE: identical test/set/restore order and create path; target keeps the result in a stack slot and the iterator in rbp, ours in registers with a rotated loop condition (register allocation/branch layout only)
+// WBRE_WIP _ZN19rglResource_manager30get_free_render_target_textureEii10_D3DFORMATii20_D3DMULTISAMPLE_TYPE: identical test/set/restore order and create path; target keeps the result in a stack slot and the iterator in rbp, ours in registers with a rotated loop condition (register allocation/branch layout only) [demoted seed=0xc3fd577589b45111: run #10 (ptr): stop mismatch: target=steps vs ours=pages]
 rglTexture *rglResource_manager::get_free_render_target_texture(int w, int h, _D3DFORMAT fmt, int a, int b,
                                                                 _D3DMULTISAMPLE_TYPE ms)
 {

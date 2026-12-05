@@ -50,6 +50,9 @@
   "_ZN19Presentation_window5checkEf": [
     "0x6a4e25f675662c1d"
   ],
+  "_ZN19rglResource_manager30get_free_render_target_textureEii10_D3DFORMATii20_D3DMULTISAMPLE_TYPE": [
+    "0xc3fd577589b45111"
+  ],
   "_ZN19rglResource_manager31get_free_render_target_materialEii10_D3DFORMATi": [
     "0x677945e1d918900"
   ],

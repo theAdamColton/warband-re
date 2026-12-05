@@ -34,7 +34,9 @@ struct Owned_ptr
 struct MPL_event
 {
     MPL_event();
-    long long pad[0x228 / 8];
+    char pad_0[0x210];
+    int first_sent_packet_no; // 0x210
+    char pad_214[0x228 - 0x214];
 };
 
 struct Packet_contents_rec;
@@ -89,6 +91,8 @@ struct Network_player_record
 class Network_player
 {
   public:
+    friend class Network_common;
+
     ~Network_player();
     void buy_item(int const &a, int const &b);
     void pick_item_up(int const &a, int const &b);

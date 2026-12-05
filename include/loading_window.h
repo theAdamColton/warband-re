@@ -4,9 +4,15 @@
 #include "game_window.h"
 #include "rgl_window_manager.h"
 
+// WBRE_EQUIV _ZN14Loading_windowD1Ev: only register/scheduling differences (the original keeps
+// &m_220 in rbp and lays the vptr store after the &m_2b8 lea; same member/base destruction order).
+// WBRE_EQUIV _ZN14Loading_windowD2Ev: same as D1.
+// WBRE_EQUIV _ZN14Loading_windowD0Ev: same destroy sequence as D1 followed by operator delete.
 class Loading_window : public Game_window
 {
   public:
+    ~Loading_window() {}
+
     void deactivate()
     {
         rgl_window_manager.clear_all();

@@ -19,7 +19,7 @@ int SetEvent(neosmart_event_t_ *);
 extern neosmart::neosmart_event_t_ *hEvent_texture_load_start;
 extern rglCritical_section texture_load_critical_section;
 
-static int rgl_cur_tick_no;
+extern int rgl_cur_tick_no;
 
 void rgl_scan_folder(rglString const &, rglString const &, bool, std::vector<rglString> &)
 {

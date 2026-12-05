@@ -6,6 +6,7 @@
 #ifndef WBRE_NETWORK_BUFFER_H
 #define WBRE_NETWORK_BUFFER_H
 
+#include <cmath>
 #include <cstring>
 
 #include "basic_game.h"
@@ -499,6 +500,34 @@ class Network_buffer
             append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, z, bits);
         }
         num_bits_ += bits * 3;
+    }
+
+    // Appends one float: at 32 bits its raw IEEE pattern, otherwise it is
+    // quantised to (value - min) / scale, rounded, and appended as `bits` bits.
+    // WBRE_EQUIV _ZN14Network_buffer12append_floatERKfRKiS1_S1_: same values and bit writes, but our TU folds
+    // append_bits_from_uint32_to_buffer into both call sites where the target makes a real (weak) call, and
+    // keeps the round-up as a cmov; identical logic
+    void append_float(float const &value, int const &bits, float const &min, float const &scale)
+    {
+        int total = num_bits_ + bits;
+        if (total > capacity_bits_)
+            network_buffer_ensure_capacity(*this, total);
+        if (bits == 32)
+        {
+            unsigned int const &v = *(unsigned int const *)&value;
+            append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, v, bits);
+        }
+        else
+        {
+            float x = (value - min) / scale;
+            float floored = floorf(x);
+            int v = (int)floored;
+            if (!(x - floored <= 0.5f))
+                v++;
+            append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, (unsigned int const &)v,
+                                              bits);
+        }
+        num_bits_ += bits;
     }
 
     int f0_;                      // 0x000

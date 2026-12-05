@@ -49,8 +49,7 @@ class Missile
     float f_94;                     // 0x94
     float f_98;                     // 0x98
     char pad_9c[4];                 // 0x9c-0x9f
-    unsigned long long f_a0;        // 0xa0
-    unsigned long long f_a8;        // 0xa8
+    rglVec3 f_a0;                   // 0xa0 capsule start point
     rglVec3 f_b0;                   // 0xb0
     char pad_c0[0x20];              // 0xc0-0xdf
     rglVec3 positions[500];         // 0xe0-0x201f

@@ -780,8 +780,77 @@ class Game
         return result;
     }
 
-    // Removes troops from a party; defined out of line.
-    int remove_troops_from_party(int party_no, int troop, int count, bool a, bool b);
+    // Removes up to count troops of the given kind from a party's matching
+    // stack (the last matching stack wins) and returns how many were removed.
+    // The matching stack is the one whose kind bit agrees with hero_only; the
+    // wounded count is reduced by the removed number when adjust_wounded, else
+    // it is capped at what is left. An emptied stack is removed (shifting the
+    // player's member-seed rows down for the player's own party).
+    // WBRE_EQUIV _ZN4Game24remove_troops_from_partyEiiibb: identical per-stack scan (two inline
+    // parties[party_no] lookups for num_stacks and stacks[i].troop, an out-of-line one for the
+    // kind-bit test), the min(cur,count) clamp, the wounded/upgradeable updates and the
+    // remove_stack/flag_288 tail; GCC 5.4 keeps stack_no in a register where the target spills it
+    // and turns the kind-bit selection into cmovs instead of the target's duplicated branches.
+    __attribute__((noinline)) int remove_troops_from_party(int party_no, int troop, int count, bool hero_only,
+                                                           bool adjust_wounded)
+    {
+        int stack_no = -1;
+        for (int i = 0; i < game_party_ref(parties, party_no).num_stacks; i++)
+        {
+            Party_stack &stack = game_party_ref(parties, party_no).stacks[i];
+            if (stack.troop == troop &&
+                (((char *)&parties[party_no].stacks[i].flags)[0] & 1 ? hero_only : !hero_only))
+                stack_no = i;
+        }
+        if (stack_no < 0)
+            return 0;
+        Party_stack &stack = parties[party_no].stacks[stack_no];
+        int cur = stack.cur;
+        int removed = (cur <= count) ? cur : count;
+        stack.cur = cur - removed;
+        if (adjust_wounded)
+        {
+            stack.cap -= removed;
+            if (stack.cap < 0)
+                stack.cap = 0;
+        }
+        else if (cur < stack.cap)
+            stack.cap = cur;
+        if (cur < stack.num_upgradeable)
+            stack.num_upgradeable = cur;
+        Party &party = parties[party_no];
+        if (cur - removed <= 0)
+            party.remove_stack(stack_no, party_no == main_party ? &member_seeds : 0);
+        party.flag_288 = 1;
+        return removed;
+    }
+
+    // Creates a party from party template 3 holding a single hero of the given
+    // troop kind and returns its id; pos is only forwarded to the template call.
+    int create_party_from_template(rglVec2 pos, int template_no);
+    // WBRE_EQUIV _ZN4Game17create_hero_partyEi7rglVec3: identical template call, hero-name
+    // selection (data text or the untranslated name), three inline parties[party_no] lookups
+    // (name + hero flag, f214, add_member) and the same stores; only block layout and register
+    // allocation differ (48 bytes).
+    int create_hero_party(int troop_no, rglVec3 pos)
+    {
+        int party_no = create_party_from_template(*(rglVec2 const *)&pos, 3);
+        Troop_kind &troop = troop_kinds[troop_no];
+        const rglString *name = (const rglString *)((char *)&troop + 8);
+        if (*(char *)&troop == 0)
+        {
+            const rglString *data_name =
+                language_manager.get_data_text(*(const rglString *)((char *)&troop + 0x1d0));
+            if (data_name)
+                name = data_name;
+        }
+        Party &party = game_party_ref(parties, party_no);
+        party.str_10 = *name;
+        party.f_a8 = 1;
+        game_party_ref(parties, party_no).f214 = troop.f_284;
+        game_party_ref(parties, party_no).add_member(troop_no, 1, 0, 0, false);
+        return party_no;
+    }
 
     // Adds the six template stacks of party template template_no to the party
     // party_no; defined inline in game_party_template.h.

@@ -15,6 +15,12 @@
 class rglWidget_base;
 class rglPopup;
 
+// Window-manager events, as posted by rglWidget_base::add_event().
+enum rglWindow_event
+{
+    RGL_WINDOW_EVENT_NONE = 0
+};
+
 extern unsigned long rgl_cur_msec[5]; // per timer type
 extern float rgl_dt[5];               // frame time in seconds, per timer type
 
@@ -40,7 +46,11 @@ struct rglWindow_manager
     void play_click_sound();
     void add_overlay_mesh_line(const rglString &text, float line_height, unsigned int color, bool flag);
     void set_overlay_mesh_position(const rglVec2 &pos, int flag);
-    void dispatch_message(int event);
+    void dispatch_message(rglWindow_event event);
+    // Body of tick() lives in rgl_window_manager_tick.h (needs the widget types).
+    void tick(float);
+    // Out of line elsewhere; declared for tick()'s tutorial refresh.
+    void set_tutorial_message_text(const rglString &text, const int &a, const int &b);
     void set_mouse_visible(bool visible);
     void restore_mouse_visible();
     void build_debug_objects_mesh();
@@ -104,8 +114,15 @@ struct rglWindow_manager
 
     std::vector<rglPopup *> m_popups; // 0x00
     rglWidget_base *m_18;             // 0x18 focused widget
-    rglVec2 m_mouse_pos;              // 0x20
-    char pad_28[0x50 - 0x28];
+    rglVec2 m_mouse_pos;              // 0x20 normalized mouse position
+    float m_28;                       // 0x28 edge-drag x delta this frame
+    float m_2c;                       // 0x2c edge-drag y delta this frame
+    float m_30;                       // 0x30 edge-drag x accumulator
+    float m_34;                       // 0x34 edge-drag y accumulator
+    rglVec2 m_prev_mouse_pos;         // 0x38 previous frame mouse position
+    int m_40;                         // 0x40 copy of m_ff48
+    int m_44;                         // 0x44 copy of m_ff4c
+    char pad_48[0x50 - 0x48];
     rglRender_context m_render_context_050; // 0x50 (0x320)
     rglRender_context m_render_context_370; // 0x370
     rglRender_context m_render_context_690; // 0x690
@@ -171,7 +188,7 @@ struct rglWindow_manager
     char pad_4ea5[0x4ea8 - 0x4ea5];
     int m_mouse_wheel;              // 0x4ea8 accumulated wheel delta this frame
     int m_4eac;                     // 0x4eac last key / input code
-    int m_4eb0;                     // 0x4eb0
+    float m_4eb0;                   // 0x4eb0 tutorial countdown
     int m_4eb4;                     // 0x4eb4
     rglMeta_mesh m_meta_meshes[32]; // 0x4eb8 (32 * 0x1a8 = 0x3500) -> 0x83b8
     rglMesh m_window_meshes[32];    // 0x83b8 (32 * 0x3d0 = 0x7a00) -> 0xfdb8
@@ -181,7 +198,9 @@ struct rglWindow_manager
     char pad_febc[0xff3c - 0xfebc];
     bool m_ff3c; // 0xff3c
     bool m_ff3d; // 0xff3d
-    char pad_ff3e[0xff50 - 0xff3e];
+    char pad_ff3e[0xff48 - 0xff3e];
+    int m_ff48;                           // 0xff48 copied to m_40 by tick
+    int m_ff4c;                           // 0xff4c copied to m_44 by tick
     int m_ff50;                           // 0xff50 msg head
     int m_ff54;                           // 0xff54 msg tail
     rglString m_ff58[32];                 // 0xff58 msg strings (32 * 0x98 = 0x1300)

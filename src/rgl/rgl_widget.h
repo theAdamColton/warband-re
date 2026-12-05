@@ -10,6 +10,7 @@
 #include "rgl_string.h"
 #include "rgl_timer.h"
 #include "rgl_vec.h"
+#include "../../include/rgl_window_manager.h"
 
 class rglRender_context;
 
@@ -18,10 +19,7 @@ extern rglFont *rgl_default_font;
 
 extern float rgl_measure_text_width(float scale, const rglFont *font, const rglString *text);
 
-enum rglWindow_event
-{
-    RGL_WINDOW_EVENT_NONE = 0
-};
+// rglWindow_event lives in rgl_window_manager.h (dispatch_message needs it).
 
 enum rglWidget_mesh_kind
 {

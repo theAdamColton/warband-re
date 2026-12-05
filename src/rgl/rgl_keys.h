@@ -20,11 +20,17 @@ class rglKeys
     char pad_800[0xc00 - 0x800]; // 0x800
     float mouse_dx;              // 0xc00 mouse movement this frame
     float mouse_dy;              // 0xc04
-    char pad_c08[0xc38 - 0xc08]; // 0xc08
+    int mouse_rel_x;             // 0xc08 last relative mouse dx stored by the window tick
+    int mouse_rel_y;             // 0xc0c last relative mouse dy stored by the window tick
+    char pad_c10[0xc38 - 0xc10]; // 0xc10
     void *m_at_0xc38;            // 0xc38
-    char pad_c40[0xc58 - 0xc40]; // 0xc40
+    char pad_c40[0xc50 - 0xc40]; // 0xc40
+    int sdl_rel_x;               // 0xc50 SDL_GetRelativeMouseState output
+    int sdl_rel_y;               // 0xc54 SDL_GetRelativeMouseState output
     int mouse_wheel;             // 0xc58 wheel delta this frame (+-120)
-    char pad_c5c[0xc78 - 0xc5c]; // 0xc5c
+    char pad_c5c[0xc64 - 0xc5c]; // 0xc5c
+    int m_c64;                   // 0xc64 set when a mouse-move message was requested
+    char pad_c68[0xc78 - 0xc68]; // 0xc68
 
     __attribute__((noinline)) rglString get_key_description(int key)
     {

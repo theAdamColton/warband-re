@@ -51,6 +51,28 @@ void rglScene::add_existing_entity(rglEntity *entity)
     }
 }
 
+// Drop the pointer to `entity` from every type-9 (body) entity that moves on it.
+// WBRE_EQUIV _ZN8rglScene28reset_move_on_entity_pointerEPK9rglEntity: same two vector walks, same type-9 check and pointer clear; GCC 5.4 emits a redundant null test on the vtable slot (entity_type's inline body is visible in this TU) and uses the opposite loop-exit branch polarity / keeps the element in a register (299 vs 356 bytes)
+void rglScene::reset_move_on_entity_pointer(const rglEntity *entity)
+{
+    for (size_t i = 0; i < m_static_entities.size(); i++)
+    {
+        rglEntity *e = m_static_entities[i];
+        if (!e)
+            continue;
+        if (e->entity_type() == 9 && e->m_move_on == entity)
+            e->m_move_on = 0;
+    }
+    for (size_t i = 0; i < m_entities.size(); i++)
+    {
+        rglEntity *e = m_entities[i];
+        if (!e)
+            continue;
+        if (e->entity_type() == 9 && e->m_move_on == entity)
+            e->m_move_on = 0;
+    }
+}
+
 // Take a static entity out of the scene; the caller keeps ownership.
 void rglScene::remove_entity_without_delete(rglEntity *entity)
 {

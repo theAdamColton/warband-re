@@ -69,9 +69,9 @@ class rglShadowmap
                 dx = light->m_direction.x * 0.33f;
                 dy = light->m_direction.y * 0.33f;
                 dz = light->m_direction.z * 0.33f;
-                cr = light->m_color_r;
-                cg = light->m_color_g;
-                cb = light->m_color_b;
+                cr = light->m_color.x;
+                cg = light->m_color.y;
+                cb = light->m_color.z;
             }
             else
             {
@@ -94,9 +94,9 @@ class rglShadowmap
                     dz = 0.0f;
                 }
                 float inv_sq = 1.0f / (len * len);
-                cr = light->m_color_r * inv_sq;
-                cg = light->m_color_g * inv_sq;
-                cb = light->m_color_b * inv_sq;
+                cr = light->m_color.x * inv_sq;
+                cg = light->m_color.y * inv_sq;
+                cb = light->m_color.z * inv_sq;
             }
 
             float sum = cg + cr + cb;

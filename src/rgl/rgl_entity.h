@@ -690,21 +690,23 @@ class rglEntity
     void *physics_entity;                    // 0x150
     bool f_158;                              // 0x158
     char pad_159[0x160 - 0x159];
-    void *f_160;       // 0x160 polymorphic
-    void *f_168;       // 0x168 polymorphic
-    bool f_170;        // 0x170
-    bool f_171;        // 0x171
-    bool f_172;        // 0x172
-    char pad_173;      // 0x173
-    float lod_quality; // 0x174
-    int flags;         // 0x178 bits 4..7: fixed level of detail + 1 (0: by distance)
-    rglVec3 m_scale;   // 0x17c
-    char pad_18c[4];   // 0x18c
-    void *m_at_0x190;  // 0x190
-    int f_198;         // 0x198 cleared by Party::start_up
-    int f_19c;         // 0x19c cleared by Party::start_up
-    int f_1a0;         // 0x1a0 cleared by Party::start_up
-    char pad_1a4[0x318 - 0x1a4];
+    void *f_160;                // 0x160 polymorphic
+    void *f_168;                // 0x168 polymorphic
+    bool f_170;                 // 0x170
+    bool f_171;                 // 0x171
+    bool f_172;                 // 0x172
+    char pad_173;               // 0x173
+    float lod_quality;          // 0x174
+    int flags;                  // 0x178 bits 4..7: fixed level of detail + 1 (0: by distance)
+    rglVec3 m_scale;            // 0x17c
+    char pad_18c[4];            // 0x18c
+    void *m_at_0x190;           // 0x190
+    int f_198;                  // 0x198 cleared by Party::start_up
+    int f_19c;                  // 0x19c cleared by Party::start_up
+    int f_1a0;                  // 0x1a0 cleared by Party::start_up
+    int f_1a4;                  // 0x1a4
+    const rglEntity *m_move_on; // 0x1a8 entity this one is moved on (cleared by reset_move_on_entity_pointer)
+    char pad_1b0[0x318 - 0x1b0];
     std::vector<rglParticle_system *> m_particle_systems; // 0x318
     char pad_330[0x338 - 0x330];
     rglEntity_body *body; // 0x338 (type 9 only)

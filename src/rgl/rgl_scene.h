@@ -45,6 +45,10 @@ class rglScene
     inline rglAI_mesh_face *get_neighbour_ai_mesh_face_for_position(const rglVec3 &pos,
                                                                     rglAI_mesh_face *face);
     void get_ground_height_at(const rglVec3 &pos, float &height, rglQuad *&quad) const;
+    // The ground quad part with the most upward-facing normal: a quad whose
+    // face normal .y is >= 0.35 is returned at once, composites contribute
+    // their quad children, otherwise the largest normal .y below 0.35 wins.
+    inline rglBody_part *get_first_quad_part_for_ground();
     // Nonzero when nothing blocks the segment from a to b within max_dist; the blocking body goes to *blocker.
     int check_point_can_see_point(const rglVec3 &a, const rglVec3 &b, float max_dist, rglBody_part **blocker);
     int pre_process_for_textures(const rglVec3 &pos);
@@ -74,9 +78,9 @@ class rglScene
                 dx = light->m_direction.x * 0.33f;
                 dy = light->m_direction.y * 0.33f;
                 dz = light->m_direction.z * 0.33f;
-                cr = light->m_color_r;
-                cg = light->m_color_g;
-                cb = light->m_color_b;
+                cr = light->m_color.x;
+                cg = light->m_color.y;
+                cb = light->m_color.z;
             }
             else
             {
@@ -99,9 +103,9 @@ class rglScene
                     dz = 0.0f;
                 }
                 float inv_sq = 1.0f / (len * len);
-                cr = light->m_color_r * inv_sq;
-                cg = light->m_color_g * inv_sq;
-                cb = light->m_color_b * inv_sq;
+                cr = light->m_color.x * inv_sq;
+                cg = light->m_color.y * inv_sq;
+                cb = light->m_color.z * inv_sq;
             }
             float sum = cg + cr + cb;
             dir.x += dx * sum;
@@ -125,6 +129,42 @@ class rglScene
         return m_lights;
     }
 
+    // Appends a default-initialised light (direction (0, 1, 0), attenuation (0, 1, 0))
+    // to the scene's light list and returns it.
+    // WBRE_EQUIV _ZN8rglScene9add_lightEv: identical new/init/push_back/return; the target inlines _M_emplace_back_aux's cold path (calling _M_check_len/_M_allocate directly, light kept in rbx, no frame) while GCC 5.4 calls the out-of-line weak _M_emplace_back_aux with the light spilled to a canaried frame
+    inline rglLight *add_light()
+    {
+        rglLight *light = new rglLight;
+        light->m_type = 0;
+        light->m_color.x = 0;
+        light->m_color.y = 0;
+        light->m_color.z = 0;
+        light->m_base_color.x = 0;
+        light->m_base_color.y = 0;
+        light->m_base_color.z = 0;
+        light->m_position.x = 0;
+        light->m_position.y = 0;
+        light->m_position.z = 0;
+        light->m_delta.x = 0;
+        light->m_delta.y = 0;
+        light->m_delta.z = 0;
+        light->m_direction.x = 0;
+        light->m_direction.y = 1.0f;
+        light->m_direction.z = 0;
+        light->m_range = 0;
+        light->m_atten0 = 0;
+        light->m_atten1 = 1.0f;
+        light->m_atten2 = 0;
+        light->m_theta = 0;
+        light->m_phi = 0;
+        light->m_flags = 0;
+        light->m_flicker_magnitude = 0;
+        light->m_f_74 = 0;
+        light->m_flicker_interval = -1;
+        m_lights.push_back(light);
+        return light;
+    }
+
     void *mesh_list()
     {
         return &m_at_0x170;
@@ -134,7 +174,12 @@ class rglScene
     rglEntity *create_entity(int type);
 
   private:
-    char pad_a_[0x98]; // 0x00
+    char pad_0[0x08];  // 0x00
+    int m_grid_width;  // 0x08 spatial-grid rows (rglScene_map layout)
+    int m_grid_height; // 0x0c spatial-grid columns
+    char pad_10[0x28 - 0x10];
+    void *m_rows;             // 0x28 row array (rglScene_map::Cell*), cell stride 0x50
+    char pad_30[0x98 - 0x30]; // 0x30
 
   public:
     rglTerrain_map *m_terrain_map; // 0x98 terrain grid the AI mesh is built from

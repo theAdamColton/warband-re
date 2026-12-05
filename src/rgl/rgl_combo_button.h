@@ -69,7 +69,27 @@ class rglCombo_button : public rglButton_base
     virtual inline void set_value_i(int v);
 
     // New virtuals (appended to vtable in declaration order)
-    virtual void clear_all();
+    // WBRE_EQUIV _ZN15rglCombo_button9clear_allEv: same scan/erase/delete of rgl_window_manager.m_popups
+    // and the same rglPopup delete (vtable[8] compare against rglPopup::~rglPopup then base dtor +
+    // operator delete); only codegen differs: our GCC inlines rglContainer_widget's destructor into the
+    // delete path instead of leaving the out-of-line call the target keeps, and the scan loop keeps
+    // rdi/popups[0] in registers (inlining / register allocation only).
+    virtual void clear_all()
+    {
+        if (popup != 0)
+        {
+            std::vector<rglPopup *> &popups = rgl_window_manager.m_popups;
+            std::size_t count = popups.size();
+            for (std::size_t i = 0; i < count; ++i)
+                if (popups[i] == popup)
+                {
+                    popups.erase(popups.begin() + i);
+                    delete popup;
+                    break;
+                }
+        }
+        popup = 0;
+    }
 
     virtual void set_child_mesh(rglWidget_mesh_kind kind, rglMesh *mesh)
     {
@@ -91,6 +111,8 @@ class rglCombo_button : public rglButton_base
 
     rglPopup *create_menu_popup();
 
+    virtual ~rglCombo_button();
+
   private:
     bool is_open; // 0x318
     char pad_319[7];
@@ -98,5 +120,31 @@ class rglCombo_button : public rglButton_base
     std::vector<rglString> items; // 0x328
     rglMesh *child_meshes[13];    // 0x340
 };
+
+// Out-of-line inline definition of rglCombo_button's destructor: detach the popup from
+// rgl_window_manager.m_popups and delete it, then the items vector is destroyed.
+// WBRE_EQUIV _ZN15rglCombo_buttonD1Ev: same body (scan rgl_window_manager.m_popups for popup, erase and
+// delete it, popup = 0, then the items vector); only codegen differs: our GCC inlines
+// rglContainer_widget's destructor into the delete path instead of keeping the out-of-line call and the
+// vtable store relocates to our own weak vtable copy (register allocation / inlining only).
+// WBRE_EQUIV _ZN15rglCombo_buttonD2Ev: same function as D1Ev (alias at the same address), same reason.
+// WBRE_EQUIV _ZN15rglCombo_buttonD0Ev: deleting destructor; same body as D1Ev followed by the base
+// destructor and operator delete, same inlining/vtable-relocation difference as above.
+inline rglCombo_button::~rglCombo_button()
+{
+    if (popup != 0)
+    {
+        std::vector<rglPopup *> &popups = rgl_window_manager.m_popups;
+        std::size_t count = popups.size();
+        for (std::size_t i = 0; i < count; ++i)
+            if (popups[i] == popup)
+            {
+                popups.erase(popups.begin() + i);
+                delete popup;
+                break;
+            }
+    }
+    popup = 0;
+}
 
 #endif

@@ -143,3 +143,27 @@ case 2117:
 case 2120:
     set_param(local_variables, vals[2] + vals[1]);
     break;
+
+case 2121:
+    set_param(local_variables, vals[1] - vals[2]);
+    break;
+
+case 2202:
+    set_param(local_variables, (long long)cur_game->field_141b8);
+    break;
+
+case 2203:
+    set_param(local_variables, (long long)cur_game->field_141bc);
+    break;
+
+case 2211:
+    set_param(local_variables, (long long)cur_mission->scene_no);
+    break;
+
+case 2270:
+    set_param(local_variables, (long long)*(const int *)((const char *)cur_game + 0x14498));
+    break;
+
+case 2272:
+    set_param(local_variables, (long long)*(const int *)((const char *)cur_game + 0x1449c));
+    break;

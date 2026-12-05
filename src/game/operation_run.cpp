@@ -44,6 +44,7 @@ extern "C" void _ZN4Game10fail_questEi(Game *, int);
 extern "C" void _ZN4Game14conclude_questEi(Game *, int);
 extern "C" void _ZN4Game22ensure_inventory_spaceEii(Game *, int, int); // 0x105b810
 bool check_party_no(int party_no);                                     // 0x1029c20
+bool check_register_no(int reg_no);                                    // 0x1029b40
 extern int current_operation_no;                                       // 0x44df09c
 void post_message_to_screen(const rglString &text, const int &color);
 

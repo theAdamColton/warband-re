@@ -5,6 +5,8 @@
 #ifndef WBRE_MISSION_H
 #define WBRE_MISSION_H
 
+#include <pthread.h>
+
 #include "agent.h"
 #include "game.h"
 #include "mob_kind.h"
@@ -760,8 +762,30 @@ struct MPL_event
     long long pad[0x228 / 8];
 };
 
+// The network manager's members live past the two methods every TU needs here:
+// two rglStrings (0x180, 0x218, 0x310), four heap buffers (0x110, 0x128, 0x2b0,
+// 0x2d0) and two pthread mutexes (0x68, 0xa0). The destructor releases them in
+// reverse order of construction.
 struct Network_manager
 {
+    inline ~Network_manager()
+    {
+        char *self = reinterpret_cast<char *>(this);
+        reinterpret_cast<rglString *>(self + 0x310)->~rglString();
+        if (*reinterpret_cast<void **>(self + 0x2d0))
+            operator delete(*reinterpret_cast<void **>(self + 0x2d0));
+        if (*reinterpret_cast<void **>(self + 0x2b0))
+            operator delete(*reinterpret_cast<void **>(self + 0x2b0));
+        reinterpret_cast<rglString *>(self + 0x218)->~rglString();
+        reinterpret_cast<rglString *>(self + 0x180)->~rglString();
+        if (*reinterpret_cast<void **>(self + 0x128))
+            operator delete(*reinterpret_cast<void **>(self + 0x128));
+        if (*reinterpret_cast<void **>(self + 0x110))
+            operator delete(*reinterpret_cast<void **>(self + 0x110));
+        pthread_mutex_destroy(reinterpret_cast<pthread_mutex_t *>(self + 0xa0));
+        pthread_mutex_destroy(reinterpret_cast<pthread_mutex_t *>(self + 0x68));
+    }
+
     void get_delete_mission_object_event(MPL_event &e, int const &param);
     void disconnect();
 };

@@ -187,7 +187,9 @@ class MBNetPeer
 
 struct Multiplayer_data
 {
-    char pad_0[0x1a8];
+    char pad_0[0x54];
+    char field_54; // 0x54: a server search / server thread is running
+    char pad_55[0x1a8 - 0x55];
     MBNetPeer players[250];
     char pad_1_[0xfdb300 - 0xfdb2f8];
     std::vector<Server_data_cell> server_tables_[2];
@@ -233,8 +235,8 @@ struct Game_sounds
 };
 extern Game_sounds game_sounds;
 extern char *cur_game;
-extern void mbnet_initialize();
-extern void *mbnet_host_create(int flag);
+extern "C" void mbnet_initialize();
+extern "C" void *mbnet_host_create(int flag);
 extern void *rgl_begin_thread(void *(*fn)(void *arg), unsigned int stack_size, void *arg);
 extern void *communicate_as_server_search(void *arg);
 extern int get_num_bits_required_for_unsigned_amount(unsigned int value);
@@ -463,7 +465,7 @@ class Network_manager
     int nb_d_;                   // 0x4c
     int nb_e_;                   // 0x50
     int nb_f_;                   // 0x54
-    char pad_58[1];              // 0x58
+    bool mbnet_started;          // 0x58
     bool connected;              // 0x59
     char pad_5a[6];              // 0x5a
     rglCritical_section crit_;   // 0x60, 48 bytes
@@ -504,6 +506,24 @@ void Network_manager::stop_network_and_server_search()
 {
     connected = 0;
     g_net_flag = 0;
+}
+
+// WBRE_EQUIV _ZN15Network_manager19start_server_searchERKi: identical logic and calls; GCC 5.4 schedules the constant stack-size load (mov esi) before the connected store instead of after
+void Network_manager::start_server_search(int const &port)
+{
+    if (!mbnet_started)
+    {
+        mbnet_initialize();
+        mbnet_started = true;
+    }
+    host_ = mbnet_host_create(0);
+    if (host_ != 0)
+    {
+        void *arg = reinterpret_cast<void *>(static_cast<long long>(port));
+        connected = true;
+        multiplayer_data.field_54 = 1;
+        thread_ = rgl_begin_thread(communicate_as_server_search, 0x40000, arg);
+    }
 }
 
 bool Network_manager::network_thread_active()

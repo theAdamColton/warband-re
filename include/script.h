@@ -154,6 +154,11 @@ class Script
 class Script_manager
 {
   public:
+    ~Script_manager()
+    {
+        delete[] scripts;
+    }
+
     Script *scripts;        // 0x00
     int num_scripts;        // 0x08
     char pad_c[0x10 - 0xc]; // 0x0c

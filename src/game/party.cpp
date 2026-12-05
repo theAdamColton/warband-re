@@ -40,6 +40,44 @@ float get_visibility_helper();
 float party_speed_helper();                 // 0xe6b6d0: time-dependent speed multiplier
 void party_process_ai_path_helper(Party *); // 0xe6b750: walk the party's AI path
 
+// Party field 0x5368 carries a faction-like value; a value whose low three
+// bits are 2..6 (or the value 7) marks a hero/lord party.
+static inline bool party_is_hero_faction(int v)
+{
+    return (unsigned int)((v & 7) - 2) <= 4u || v == 7;
+}
+
+// 0xe6b1f0 (local static in the target): sight scale of a party whose
+// visibility == -1, computed from its troop stacks. Heroes (troop flag 0x10)
+// contribute one each; troops carrying the 0x400 flag contribute their size;
+// everyone else contributes their size. The weighted sum is scaled and clamped
+// into [0, 1].
+static float party_visibility_scale(Party *p)
+{
+    int num = p->num_stacks;
+    if (num <= 0)
+        return 0.4f;
+    int special = 0;
+    int normal = 0;
+    for (int i = 0; i < num; i++)
+    {
+        Party_stack &s = p->stacks[i];
+        unsigned long long flags = cur_game->troop_kinds[s.troop].flags;
+        if (flags & 0x10)
+            special += 1;
+        else if (flags & 0x400)
+            special += s.cur;
+        else
+            normal += s.cur;
+    }
+    float v = ((float)special * 3.0f + (float)normal) * 0.02f + 0.4f;
+    if (v < 0.0f)
+        return 0.0f;
+    if (v > 1.0f)
+        return 1.0f;
+    return v;
+}
+
 void Party::set_move_mode_point(const rglVec2 &p, rglQuad *q)
 {
     move_mode = 1;
@@ -165,6 +203,65 @@ void Party::update_behavior()
     move_point_valid = 1;
 done:
     field_31c = 0;
+}
+
+// Ids of the parties this one can currently see. Walks the party hash vector
+// in slot order; a candidate is kept when it is an unattached, unflagged party
+// of the same hero-ness, not the player's party under the relevant campaign
+// flags, and either within the plain seeing range or (for a party whose
+// visibility is not cached) within the sight-scaled range. A scripted
+// visibility hook (command 0x1d) gets the final say.
+// WBRE_EQUIV _ZN5Party19get_visible_partiesEPiRKiRi: codegen only; GCC schedules the inlined hash-vector first()/next() slot scans, the six-clause visibility filter's branch layout and the float range/distance compares differently (830 vs 965 bytes); identical slot iteration, filters, script call and stores
+void Party::get_visible_parties(int *party_ids, int const &max_party_ids, int &num_party_ids)
+{
+    num_party_ids = 0;
+    float seeing = seeing_range();
+    Game *game = cur_game;
+    rglHash_vector<Party> &parties = game->parties;
+    int id = parties.first();
+    while ((unsigned int)id < (unsigned int)parties.end_id)
+    {
+        if (num_party_ids >= max_party_ids)
+            return;
+        Party &p = parties[id];
+        if (p.f2a8 < 0 && !(p.flags & 0x1080100) && this->id != id &&
+            party_is_hero_faction(p.f5368) == party_is_hero_faction(this->f5368) &&
+            (p.id != game->main_party || game->field_14448 <= 0.0f || game->field_1444c == 0) &&
+            !(p.flags & 0x400))
+        {
+            int ev = p.visibility;
+            if (ev >= 0)
+            {
+                Map_event *event = game->events[ev >> 4] + (ev & 0xf);
+                int target_id = event->f_f4;
+                if ((unsigned int)target_id < (unsigned int)parties.end_id &&
+                    party_is_valid(parties, target_id))
+                {
+                    if (parties[target_id].flags & 0x400)
+                        goto advance;
+                }
+            }
+            if (p.behavior != 8)
+            {
+                float dx = p.map_pos_x - map_pos_x;
+                float dy = p.map_pos_y - map_pos_y;
+                float dz = p.map_pos_z - map_pos_z;
+                float dist = sqrtf(dx * dx + dy * dy + dz * dz);
+                if (dist < seeing && (p.visibility != -1 || party_visibility_scale(&p) * seeing > dist))
+                {
+                    basic_game.scratch = 1;
+                    game->run_game_script(0x1d, this->id, id);
+                    if (basic_game.scratch)
+                    {
+                        party_ids[num_party_ids] = id;
+                        num_party_ids++;
+                    }
+                }
+            }
+        }
+    advance:
+        parties.next(id);
+    }
 }
 
 float Party::get_speed()

@@ -295,8 +295,10 @@ class Map_event : public rglSimple_game_object
   private:
     Map_event_entity *f_e8; // 0xe8
     int f_f0;               // 0xf0
-    int f_f4;               // 0xf4
-    int f_f8;               // 0xf8 rgl_cur_msec timer type
+  public:
+    int f_f4; // 0xf4 party id associated with the event (party id for get_visible_parties)
+  private:
+    int f_f8; // 0xf8 rgl_cur_msec timer type
     char pad_fc[0x100 - 0xfc];
     unsigned long f_100; // 0x100 start time in rgl_cur_msec units
     float f_108;         // 0x108 spawn delay (seconds)

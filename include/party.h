@@ -62,6 +62,11 @@ class Party : public rglGame_object
     void start_up();
     void raise_stack_to_non_prisoner(int stack);
     void update_behavior();
+    // Collects the ids of the parties this one can currently see (within its
+    // seeing range and passing the visibility/faction filters) into
+    // party_ids, at most max_party_ids of them; num_party_ids receives the
+    // count written.
+    void get_visible_parties(int *party_ids, int const &max_party_ids, int &num_party_ids);
 
     // Index of the stack holding the given troop and prisoner kind, or the
     // party size (append position) when none does. With require_space, only

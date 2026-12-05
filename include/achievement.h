@@ -5,6 +5,7 @@
 #define WBRE_ACHIEVEMENT_H
 
 #include <cstddef>
+#include <utility>
 
 #include "../src/rgl/rgl_string.h"
 
@@ -17,7 +18,26 @@ class Achievement
             ::operator delete(m_a8);
     }
 
-    Achievement &operator=(Achievement &&o);
+    // WBRE_EQUIV _ZN11AchievementaSEOS_: identical field copies/swaps and old-pointer delete; only the cold delete block placement differs
+    Achievement &operator=(Achievement &&o)
+    {
+        m_0 = o.m_0;
+        m_8 = o.m_8;
+        void *old = m_a8;
+        m_a0 = o.m_a0;
+        m_a1 = o.m_a1;
+        m_b0 = 0;
+        m_b8 = 0;
+        m_a8 = 0;
+        m_a4 = o.m_a4;
+        m_a8 = o.m_a8;
+        o.m_a8 = 0;
+        std::swap(m_b0, o.m_b0);
+        std::swap(m_b8, o.m_b8);
+        if (old)
+            ::operator delete(old);
+        return *this;
+    }
 
   private:
     int m_0;       // 0x00

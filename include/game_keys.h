@@ -26,7 +26,19 @@ class Game_keys
         return result;
     }
 
-    void get_control_assignment(int control, rglString &result, bool &out);
+    void get_control_assignment(int control, rglString &result, bool &out)
+    {
+        if (keys[control][0] < 0)
+        {
+            result = language_manager.get_text(rglString("ui_no_key_assigned"));
+            out = true;
+        }
+        else
+        {
+            result = rgl_keys.get_key_description(keys[control][0]);
+            out = false;
+        }
+    }
 
     // WBRE_EQUIV _ZN9Game_keys26get_map_control_assignmentEiR9rglString: identical switch cases, key lookups and text fallbacks; GCC only orders the cold fixed-key blocks differently in the jump table (case 4->0xe0 etc. still map correctly)
     void get_map_control_assignment(int control, rglString &result)

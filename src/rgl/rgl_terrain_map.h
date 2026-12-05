@@ -19,7 +19,7 @@ class rglTerrain_map
         int field_c;  // 0x0c
     };
 
-    // WBRE_WIP _ZNK14rglTerrain_map13get_height_atE7rglVec2RfRi: identical height-field lookup and bilinear/triangle interpolation; GCC 5.4 allocates registers and folds the index clamps/branches differently (616 vs 718 bytes) [demoted seed=0x8464d3850fc96088: stop mismatch: target=fault:0xffff96c29dda8 vs ours=fault:0xffff96c29ddb0]
+    // WBRE_EQUIV _ZNK14rglTerrain_map13get_height_atE7rglVec2RfRi: identical lazy height-field loads and interpolation; GCC 5.4 keeps indices in different registers, uses cmov for the row/column clamps, and orders the triangle branches differently
     void get_height_at(rglVec2 pos, float &height, int &info) const
     {
         float inv = 1.0f / m_cell_size;
@@ -65,33 +65,42 @@ class rglTerrain_map
         char *row = *(char **)(base + row_off);
         char *next_row = *(char **)(base + next_row_off);
         cell *c = (cell *)(row + col_off);
-        float h00 = c->height;
-        float h01 = *(float *)(row + next_col_off);
-        float h10 = *(float *)(next_row + col_off);
-        float h11 = *(float *)(next_row + next_col_off);
 
         info = c->field_8;
+        int flags = c->flags;
 
-        if (c->flags & 2)
+        if (flags & 2)
         {
             if (fx > fy)
             {
+                float h00 = c->height;
+                float h10 = *(float *)(next_row + col_off);
+                float h11 = *(float *)(next_row + next_col_off);
                 height = h10 + (1.0f - fx) * (h00 - h10) + fy * (h11 - h10);
                 return;
             }
+            float h01 = *(float *)(row + next_col_off);
+            float h11 = *(float *)(next_row + next_col_off);
+            float h00 = c->height;
             height = h01 + fx * (h11 - h01) + (1.0f - fy) * (h00 - h01);
         }
         else
         {
             if (1.0f - fx > fy)
             {
+                float h00 = c->height;
+                float h10 = *(float *)(next_row + col_off);
+                float h01 = *(float *)(row + next_col_off);
                 height = h00 + fx * (h10 - h00) + fy * (h01 - h00);
                 return;
             }
+            float h01 = *(float *)(row + next_col_off);
+            float h11 = *(float *)(next_row + next_col_off);
+            float h10 = *(float *)(next_row + col_off);
             height = h11 + (1.0f - fx) * (h01 - h11) + (1.0f - fy) * (h10 - h11);
         }
 
-        if (c->flags & 1)
+        if (flags & 1)
             info = c->field_c;
     }
 

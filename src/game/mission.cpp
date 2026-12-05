@@ -1305,3 +1305,68 @@ void Mission::issue_order_to_group(int const &agent_no, int const &order)
         display_order_message(team, none, agent_no, order);
     }
 }
+
+extern template class std::vector<rglMeta_mesh *>;
+
+// WBRE_EQUIV _ZN7Mission26agent_update_weapon_meshesEP19rglStrategic_entityPK4ItemPP12rglMeta_mesh: same loop, calls and
+// stores (identical holster blocks, same 0x40-byte frame copy, same out-of-line remove/push_back);
+// only codegen differs -- GCC keeps the item pointer live in r14 and lays the two sub-blocks out
+// with its own branch polarity, so 754 bytes against the target's 664
+// Re-holsters the weapons of the entity built by add_troop_or_horse_to_scene: each weapon whose
+// kind carries a holster puts its meta mesh on the bone the kind names, unless another weapon of
+// the same holster kind already claimed that bone.
+void Mission::agent_update_weapon_meshes(rglStrategic_entity *entity, Item const *items,
+                                         rglMeta_mesh **meshes)
+{
+    unsigned char holster_seen[11];
+    for (int i = 0; i < 11; i++)
+        holster_seen[i] = 0;
+    char *id_ptr = (char *)items + 0x1c;
+    rglMeta_mesh **slot = meshes + 20;
+    do
+    {
+        int item_id = *(int *)(id_ptr - 4);
+        if (item_id >= 0 && (item_kinds[item_id].capabilities & 0x7f0000000ULL) != 0)
+        {
+            Item_kind &kind = item_kinds[item_id];
+            rglMatrix_frame holster;
+            int bone;
+            int flags;
+            kind.get_holster_frame(holster, bone, flags);
+            if (!holster_seen[flags] && ((unsigned char)kind.properties != 7 || *(short *)id_ptr != 0))
+            {
+                holster_seen[flags] = 1;
+                rglMeta_mesh *mesh = *slot;
+                if (mesh)
+                {
+                    mesh->visibility_mask = 0xffff;
+                }
+                else
+                {
+                    rglMeta_mesh *old = slot[-8];
+                    if (old)
+                    {
+                        rglSkeleton *skel = *(rglSkeleton **)((char *)entity + 0x338);
+                        old->visibility_mask = 0xffff;
+                        skel->remove_meta_mesh_without_delete(old);
+                        old->frame = holster;
+                        skel->bones[bone].meta_meshes.push_back(old);
+                    }
+                    old = slot[-4];
+                    if (old)
+                    {
+                        rglSkeleton *skel = *(rglSkeleton **)((char *)entity + 0x338);
+                        old->visibility_mask = 0xffff;
+                        skel->remove_meta_mesh_without_delete(old);
+                        old->frame = holster;
+                        skel->bones[bone].meta_meshes.push_back(old);
+                    }
+                }
+            }
+            else if (*slot)
+                (*slot)->visibility_mask = 0;
+        }
+        id_ptr -= 8;
+        slot--;
+    } while (slot != meshes + 16);
+}

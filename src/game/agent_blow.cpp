@@ -704,3 +704,96 @@ weapon:
     set_action_channel(channel, action);
     add_stun((float)stun * 0.25f + 0.02f);
 }
+
+// WBRE_EQUIV _ZN7Mission22register_blow_to_agentERKiS1_R4Blow: identical control flow, calls and
+// stores; only codegen differs (ours reloads the three network counters and lets GCC duplicate the
+// attacker register_blow call sites instead of the target's shared tails, 751 vs 849 bytes)
+// Records a blow landed on agent agent_no by the agent attacker_no: friends take
+// it unconditionally (scaled by the number of clients when playing online), an
+// enemy takes it as it comes, and a neutral only when cheering is on and it is
+// a horse.
+void Mission::register_blow_to_agent(int const &attacker_no, int const &agent_no, Blow &blow)
+{
+    Agent &target = agents[(unsigned)agent_no];
+    if (attacker_no >= 0)
+    {
+        Agent &attacker = agents[(unsigned)attacker_no];
+        if (attacker.is_friend(target))
+        {
+            if (*(int *)((char *)&module_ini_options + 0x1a4) && attacker.controller == 1)
+                return;
+            if (basic_game.mode == 0)
+            {
+                target.register_blow(blow, true);
+                return;
+            }
+            if (*(int *)((char *)&network_manager + 0x8) != 1)
+                return;
+            if (cur_mission->blow_suppress)
+                return;
+            target.compute_blow_damage(blow);
+            float severity = blow.severity;
+            int clients = *(int *)((char *)&network_manager + 0xc);
+            if (clients > 0)
+            {
+                if (clients <= 99)
+                {
+                    float scale = (float)clients * 0.01f;
+                    if (scale < 0.0f)
+                        scale = 0.0f;
+                    else if (scale > 500.0f)
+                        scale = 500.0f;
+                    blow.severity = severity * scale;
+                }
+                target.register_blow(blow, false);
+            }
+            blow.severity = severity;
+            int to_tell = *(int *)((char *)&network_manager + 0x10);
+            if (to_tell <= 0)
+                return;
+            void **missile_slot = (void **)((char *)&blow + 0x58);
+            void *missile = *missile_slot;
+            blow.bone = 0;
+            if (missile)
+            {
+                if (*(int *)((char *)&network_manager + 0xc) == 0)
+                    ((Missile *)missile)->stick_make_invisible();
+                *missile_slot = 0;
+            }
+            if (to_tell <= 99)
+            {
+                float scale = (float)to_tell * 0.01f;
+                if (scale < 0.0f)
+                    scale = 0.0f;
+                else if (scale > 500.0f)
+                    scale = 500.0f;
+                blow.severity *= scale;
+            }
+            if (target.type == 1)
+            {
+                int rider = attacker.horse_agent_no;
+                if (rider >= 0 && rider < cur_mission->agents.num &&
+                    cur_mission->agents[(unsigned)rider].valid)
+                {
+                    cur_mission->agents[(unsigned)rider].register_blow(blow, false);
+                    return;
+                }
+                blow.severity *= 0.1f;
+                attacker.register_blow(blow, false);
+            }
+            else
+                attacker.register_blow(blow, false);
+            return;
+        }
+        if (!attacker.is_enemy(target))
+        {
+            if (!(mission_templates[mission_template_no].flags & 2) || target.type != 1)
+                return;
+            target.register_blow(blow, true);
+            return;
+        }
+        target.register_blow(blow, true);
+        return;
+    }
+    target.register_blow(blow, true);
+}

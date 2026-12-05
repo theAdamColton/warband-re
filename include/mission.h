@@ -335,7 +335,9 @@ class Mission
     int cam_color_timer_type;                                // 0xdba0
     char pad_dba4[0xdba8 - 0xdba4];                          // 0xdba4
     unsigned long cam_color_start_msec;                      // 0xdba8
-    char pad_dbb0[0xdbd0 - 0xdbb0];                          // 0xdbb0
+    char pad_dbb0[0xdbcc - 0xdbb0];                          // 0xdbb0
+    char blow_suppress;                                      // 0xdbcc no blow damage is computed
+    char pad_dbcd[0xdbd0 - 0xdbcd];                          // 0xdbcd
     Player_control_record player_control_records[0x400];     // 0xdbd0
     int m_53bd0;                                             // 0x53bd0
     int m_53bd4;                                             // 0x53bd4
@@ -642,6 +644,8 @@ class Mission
     static void equip_agent_entity_weapons(rglStrategic_entity *, int, int, rglMeta_mesh **, unsigned int &,
                                            Item const *, int);
     void display_order_message(int const &team_no, int const &order, int const &agent_no, int const &value);
+    void register_blow_to_agent(int const &, int const &, Blow &);
+    static void agent_update_weapon_meshes(rglStrategic_entity *, Item const *, rglMeta_mesh **);
     int get_hold_fire_order_from_group_class(const int &team_no, const int &group_class);
     bool is_there_a_listening_group_class_whose_fire_order_is_fire_at_will();
     bool is_friend(const int &a, const int &b) const;

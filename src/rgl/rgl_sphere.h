@@ -47,7 +47,10 @@ class rglSphere : public rglBody_part
 
     virtual void set_frame(const rglMatrix_frame &frame);
 
-    virtual rglBody_part *copy() const;
+    virtual rglBody_part *copy() const
+    {
+        return new rglSphere(*this);
+    }
 
     virtual void scale_body(const rglVec3 &s)
     {

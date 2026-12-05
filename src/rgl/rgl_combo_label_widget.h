@@ -13,7 +13,32 @@ class rglCombo_label_widget : public rglContainer_widget
   public:
     ~rglCombo_label_widget() {}
 
-    virtual void set_value_i(int v);
+    // WBRE_EQUIV _ZN21rglCombo_label_widget11set_value_iEi: same clamp/branch logic; target carries a stack canary and 0x18 frame plus block-reordered bounds checks (97B vs 142B), ours keeps value_i/store order identical
+    virtual void set_value_i(int v) __attribute__((noinline))
+    {
+        if (v < f_300)
+        {
+            if (v >= f_2fc)
+            {
+                // keep v
+            }
+            else
+            {
+                int wrapped = f_300 - 1;
+                if (f_2fc > wrapped)
+                    return;
+                v = wrapped;
+            }
+        }
+        else
+        {
+            if (f_300 <= f_2fc)
+                return;
+            v = f_2fc;
+        }
+        value_i = v;
+        m_label->set_text(m_items[v]);
+    }
 
     virtual bool handle_event(rglWindow_event e);
 

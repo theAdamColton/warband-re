@@ -7,6 +7,7 @@
 #include "../src/rgl/rgl_popup.h"
 #include "../src/rgl/rgl_resource_manager.h"
 #include "../src/rgl/rgl_simple_button.h"
+#include "../src/rgl/rgl_slider_widget.h"
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_text_box.h"
 #include "../src/rgl/rgl_widget.h"
@@ -192,6 +193,86 @@ inline rglWidget_base *create_left_arrow_button(rglContainer_widget *parent, flo
     }
     mesh->scale_vertices(x / z);
     button->set_raw_mesh((rglWidget_mesh_kind)5, mesh);
+    return button;
+}
+
+// A horizontal rglSlider_widget carrying `text`, configured by the shared text-settings parser,
+// sized 0.25 * layout_size.x wide by 0.03 * layout_size.x high, with the "slider_hor" and
+// "handle_hor" mesh copies (scaled by layout_size.x when it is not 1.0) as its raw meshes, added
+// to `parent`.
+inline rglVec3 slider_hor_scale(float s)
+{
+    rglVec3 r;
+    r.x = s;
+    r.y = s;
+    r.z = s;
+    return r;
+}
+
+inline rglSlider_widget *create_slider_hor(rglContainer_widget *parent, const rglString &text)
+{
+    rglSlider_widget *slider = new rglSlider_widget();
+    widget_apply_text_settings(slider, text);
+    float w = slider->layout_size.x;
+    // Slot cast keeps the set_size() call a plain indirect call (the original loaded the slot and
+    // called through it rather than devirtualising).
+    typedef void (*set_size_fn)(rglWidget_base *, const rglVec2 &);
+    ((set_size_fn *)(*(void ***)slider))[0xf0 / sizeof(void *)](slider, rglVec2{0.25f * w, 0.03f * w});
+    rglMesh *mesh = rgl_rm.get_mesh(rglString("slider_hor"))->create_copy();
+    rglMesh *handle = rgl_rm.get_mesh(rglString("handle_hor"))->create_copy();
+    if (w != 1.0f)
+    {
+        mesh->scale_vertices(slider_hor_scale(w), false, 1.0f);
+        handle->scale_vertices(slider_hor_scale(w), false, 1.0f);
+    }
+    slider->set_raw_mesh(RGL_WIDGET_MESH_0, mesh);
+    slider->set_raw_mesh(RGL_WIDGET_MESH_4, handle);
+    // Slot cast keeps the container call a plain indirect call (add_child is defined inline above,
+    // so a direct call would get devirtualised).
+    typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+    ((add_child_fn *)(*(void ***)parent))[0x1e8 / sizeof(void *)](parent, slider);
+    return slider;
+}
+
+// An rglSimple_button increment ("button1") control at (a, b) sized c square, carrying `text`
+// (positioned at 0.25 * c and text-sized 0.6 * c), with the "button1_up/down/hl" mesh copies, added
+// to `parent`.
+inline rglSimple_button *widget_create_increment_button(rglContainer_widget *parent, const rglString &text,
+                                                        const float &a, const float &b, const float &c)
+{
+    rglSimple_button *button = new rglSimple_button();
+    button->set_position(rglVec2{a, b});
+    button->set_size(rglVec2{c, c});
+    // Slot casts keep the set_mesh() calls plain indirect calls (set_mesh is defined inline above,
+    // so a direct call would get inlined); the slot is cached in each scope before the mesh name is
+    // built, exactly where the original loads it.
+    typedef void (*set_mesh_fn)(rglWidget_base *, rglWidget_mesh_kind, rglMesh *);
+    {
+        set_mesh_fn set_mesh = ((set_mesh_fn *)(*(void ***)button))[0x120 / sizeof(void *)];
+        rglString up("button1_up");
+        set_mesh(button, (rglWidget_mesh_kind)4, rgl_rm.get_mesh(up)->create_copy());
+    }
+    {
+        set_mesh_fn set_mesh = ((set_mesh_fn *)(*(void ***)button))[0x120 / sizeof(void *)];
+        rglString down("button1_down");
+        set_mesh(button, (rglWidget_mesh_kind)3, rgl_rm.get_mesh(down)->create_copy());
+    }
+    {
+        set_mesh_fn set_mesh = ((set_mesh_fn *)(*(void ***)button))[0x120 / sizeof(void *)];
+        rglString hl("button1_hl");
+        set_mesh(button, (rglWidget_mesh_kind)5, rgl_rm.get_mesh(hl)->create_copy());
+    }
+    button->set_text_flags((unsigned int)0x10);
+    button->set_text_position(rglVec2{0.0f, 0.25f * c});
+    button->set_text_size(rglVec2{0.6f * c, 0.6f * c});
+    // Slot cast keeps the set_text() call a plain indirect call (the original called through the
+    // vtable slot rather than devirtualising).
+    typedef void (*set_text_fn)(rglWidget_base *, const rglString &);
+    ((set_text_fn *)(*(void ***)button))[0x198 / sizeof(void *)](button, text);
+    // Slot cast keeps the container call a plain indirect call (add_child is defined inline above,
+    // so a direct call would get devirtualised).
+    typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+    ((add_child_fn *)(*(void ***)parent))[0x1e8 / sizeof(void *)](parent, button);
     return button;
 }
 

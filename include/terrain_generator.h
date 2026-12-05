@@ -111,11 +111,17 @@ struct Flora_kind
 struct Placed_flora
 {
     int m_kind;               // 0x00
-    char pad_04[0x14 - 0x04]; // 0x04
+    int m_grid_x;             // 0x04 flora grid column
+    int m_grid_y;             // 0x08 flora grid row
+    int m_at_0c;              // 0x0c zeroed on placement
+    char pad_10[0x14 - 0x10]; // 0x10
     rglMatrix_frame m_frame;  // 0x14
     rglVec3 m_scale;          // 0x54
     int m_rand;               // 0x64
-    char pad_68[0xb8 - 0x68]; // 0x68
+    char pad_68[0xb0 - 0x68]; // 0x68
+    int m_pad_b0;             // 0xb0 zeroed on placement
+    unsigned char m_shade;    // 0xb4
+    char pad_b5[0xb8 - 0xb5]; // 0xb5
 };
 
 // A lazily allocated array of placed flora instances.
@@ -164,6 +170,51 @@ class Terrain_generator
     inline ~Terrain_generator() {}
 
     void transfer_to_havok(); // defined elsewhere; declared for callers
+
+    // Place one extra flora instance of `kind` at the end of `set`'s lazily
+    // allocated array, converting the world-space origin to flora grid
+    // coordinates clamped to the grid dimensions.
+    // WBRE_WIP _ZN17Terrain_generator24place_extra_flora_to_setER16Placed_flora_setiRK15rglMatrix_frameRK7rglVec3ib: identical semantics (verified through place_extra_flora's EQUIV fuzz); GCC 5.4 assigns count/capacity to the opposite callee-saved registers, inverts the entry branch, hoists the shade load and lays out the float-conversion blocks differently (498B vs 501B).
+    __attribute__((noinline)) inline void place_extra_flora_to_set(Placed_flora_set &set, int kind,
+                                                                   const rglMatrix_frame &frame,
+                                                                   const rglVec3 &scale, int rand_seed,
+                                                                   bool shade)
+    {
+        if (set.m_count >= set.m_capacity)
+            return;
+        if (set.m_data == 0)
+            set.m_data = new Placed_flora[set.m_capacity];
+        Placed_flora *flora = &set.m_data[set.m_count];
+        flora->m_pad_b0 = 0;
+        flora->m_kind = kind;
+        float terrain_scale = m_0f921b0;
+        float fx = frame.o.x / terrain_scale;
+        if (fx <= 0.0f)
+            fx -= 0.9999999f;
+        int gx = (int)fx;
+        if (gx < 0)
+            gx = 0;
+        else if (m_0b60 <= gx)
+            gx = m_0b60 - 1;
+        float fy = frame.o.y / terrain_scale;
+        if (fy <= 0.0f)
+            fy -= 0.9999999f;
+        int gy = (int)fy;
+        if (gy < 0)
+            gy = 0;
+        else if (m_0b64 <= gy)
+            gy = m_0b64 - 1;
+        flora->m_grid_x = gx;
+        flora->m_grid_y = gy;
+        flora->m_at_0c = 0;
+        const Flora_kind &flora_kind = flora_kinds[kind];
+        int variants = flora_kind.m_a0;
+        flora->m_shade = shade;
+        flora->m_rand = (variants * 30 + rand_seed) % variants;
+        flora->m_frame = frame;
+        flora->m_scale = scale;
+        set.m_count = set.m_count + 1;
+    }
 
     // WBRE_EQUIV _ZN17Terrain_generator15get_fauna_matchERKiS1_S1_: GCC lays out the
     // category==2/3 blocks and the first fauna test differently (target outlines the
@@ -287,11 +338,42 @@ class Terrain_generator
         }
     }
 
+    // Pick the flora set matching the kind's placement flags and place it;
+    // returns the shade flag.
+    // WBRE_EQUIV _ZN17Terrain_generator17place_extra_floraEiRK15rglMatrix_frameRK7rglVec3ib: the target
+    // returns shade by popping the pushed stack argument into rax; ours keeps it
+    // in rbx and returns via mov eax,ebx after the same pop. The last flags
+    // test encodes as cmovne here vs a jne to the call site there; frame 5B
+    // larger. Return value and all memory effects identical.
+    inline bool place_extra_flora(int kind, const rglMatrix_frame &frame, const rglVec3 &scale, int rand_seed,
+                                  bool shade)
+    {
+        unsigned long long flags = flora_kinds[kind].flags;
+        Placed_flora_set *set = reinterpret_cast<Placed_flora_set *>(&m_f929e8);
+        if (flags & 0x80000)
+            goto done;
+        set = reinterpret_cast<Placed_flora_set *>(&m_f925d0);
+        if (flags & 0x400000)
+            goto done;
+        set = reinterpret_cast<Placed_flora_set *>(&m_f92e00);
+        if (flags & 0x2000000)
+            goto done;
+        set = reinterpret_cast<Placed_flora_set *>(&m_f921b8);
+    done:
+        place_extra_flora_to_set(*set, kind, frame, scale, rand_seed, shade);
+        return shade;
+    }
+
     int m_keys[6];                        // 0x00000
     Terrain_flora_slot m_18[15];          // 0x00018 flora name slots, ends 0xb58
-    char pad_b58[0xf921a8 - 0xb58];       // 0x00b58
+    char pad_b58[0xb60 - 0xb58];          // 0x00b58
+    int m_0b60;                           // 0x00b60 flora grid width
+    int m_0b64;                           // 0x00b64 flora grid height
+    char pad_b68[0xf921a8 - 0xb68];       // 0x00b68
     rglScene *m_scene;                    // 0xf921a8
-    char pad_f921b0[0xf921b8 - 0xf921b0]; // 0xf921b0
+    char pad_f921b0[0xf921b0 - 0xf921b0]; // 0xf921b0
+    float m_0f921b0;                      // 0xf921b0 world-to-flora-grid scale divisor
+    char pad_f921b4[0xf921b8 - 0xf921b4]; // 0xf921b4
     Terrain_counted_ptr m_f921b8;         // 0xf921b8
     char pad_f921c8[0xf925d0 - 0xf921c8]; // 0xf921c8
     Terrain_counted_ptr m_f925d0;         // 0xf925d0

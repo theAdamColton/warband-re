@@ -30,7 +30,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import inspect_fn
-
+import op_slice
 import wbre_config
 
 ROOT = wbre_config.ROOT
@@ -689,6 +689,150 @@ def slugify(s: str) -> str:
     return s[:28] or "batch"
 
 
+def run_ops_loop(a: argparse.Namespace, st: dict, worker: str, lease_dir: Path) -> int:
+    """Dedicated loop for grinding Operation::run opcodes in src/game/ops/<shard>.inc."""
+    rows = op_slice.parse_jump_table()
+    exe = wbre_config.require_target(wbre_config.load())
+    syms = op_slice._load_sym_map()
+    want_shards = None if a.ops_shard == "all" else {s.strip() for s in a.ops_shard.split(",") if s.strip()}
+    max_batches = 1 if a.once else a.max_batches
+    batch_sz = a.batch_size or 6
+    skipped_ops: set[int] = {int(k) for k in st.get("skipped_ops", [])}
+    batches_this_run = 0
+
+    while max_batches == 0 or batches_this_run < max_batches:
+        head = (
+            sh(["git", "rev-parse", "--short", "HEAD"], check=True).stdout.strip()
+            if a.dry_run
+            else reset_to_master()
+        )
+        base_impl = op_slice.implemented_opcodes(ROOT)
+        leased = active_leased_classes(lease_dir, worker) if not a.dry_run else set()
+
+        # Group remaining opcodes by shard, smallest first.
+        by_shard: dict[str, list[dict]] = {}
+        for r in rows:
+            op = r["opcode"]
+            if op in base_impl or op in skipped_ops:
+                continue
+            if want_shards and r["shard"] not in want_shards:
+                continue
+            if a.min_size and r["est_size"] < a.min_size:
+                continue
+            by_shard.setdefault(r["shard"], []).append(r)
+
+        chosen_shard: str | None = None
+        chosen_ops: list[dict] = []
+        for shard, cand in sorted(by_shard.items(), key=lambda kv: min(x["est_size"] for x in kv[1])):
+            if ("ops", shard) in leased:
+                continue
+            cand.sort(key=lambda x: (x["est_size"], x["opcode"]))
+            chosen_shard = shard
+            chosen_ops = cand[:batch_sz]
+            break
+
+        if not chosen_shard:
+            if leased and by_shard:
+                log(f"ops: all remaining shards leased; sleeping 15s...")
+                if a.once or a.dry_run:
+                    return 0
+                time.sleep(15)
+                continue
+            log(f"ops DONE: all matching opcodes drained ({len(base_impl)}/{len(rows)} implemented)")
+            return 0
+
+        lp = None if a.dry_run else acquire_lease(lease_dir, "ops", chosen_shard, worker)
+        if not a.dry_run and lp is None:
+            time.sleep(1)
+            continue
+
+        inc_rel = f"src/game/ops/{chosen_shard}.inc"
+        op_ids = [r["opcode"] for r in chosen_ops]
+        log(
+            f"ops batch #{st['stats']['batches'] + 1} [master {head}, {len(base_impl)}/{len(rows)} ops]: "
+            f"{chosen_shard} ({len(chosen_ops)} ops: {op_ids}, {chosen_ops[0]['est_size']}..{chosen_ops[-1]['est_size']}B)"
+        )
+
+        f_exe, read_va = op_slice._load_elf_reader(exe)
+        try:
+            parts = []
+            for r in chosen_ops:
+                blk = [f"### opcode {r['opcode']} ({r['opcode']:#x}), ~{r['est_size']}B @ {r['addr']}"]
+                blk.append("```asm\n" + op_slice.disassemble_case(r, read_va, syms) + "\n```")
+                ref = op_slice._find_1011_case(r["opcode"])
+                if ref:
+                    blk.append("1.011 ref:\n```cpp\n" + ref + "\n```")
+                parts.append("\n".join(blk))
+        finally:
+            f_exe.close()
+
+        branch = f"ap-{slugify(chosen_shard)}-{st['stats']['batches'] + 1}"
+        prompt = f"""You are implementing `Operation::run` opcodes on branch `{branch}` in `{inc_rel}`.
+
+## Target opcodes ({len(chosen_ops)}): {op_ids}
+
+## Context (`src/game/operation_run.cpp`)
+Available locals inside `switch (op)` in `{inc_rel}`:
+- `this` (`Operation*`, `r14`), `local_variables` (`long long*`, `r15`), `context` (`const int&`, `r12`), `error` (`int&`, `[rbp-0x108c0]`)
+- `vals[0..15]` (`long long`, `[rbp-0x107e0+i*8]` — already evaluated via `evaluate_param`)
+- `param_types[0..15]` (`int`, `[rbp-0x10820+i*4]`)
+- `bool res = true;` (set `res = ...;` for condition opcodes; epilogue handles `neg`/`this_or_next`/`error`)
+- `set_param(local_variables, value)` stores into operand 0.
+
+## Rules
+1. Add `case <opcode>:` blocks ONLY to `{inc_rel}` (and add missing `#include`s to `src/game/operation_run.cpp` if needed).
+2. Work ONE opcode at a time; after each edit run `uv run tools/gate.py --fix {inc_rel}` (verifies every implemented opcode via Unicorn in <1s).
+3. If an opcode fails `gate.py` after 2 tries, remove that `case` and move to the next opcode.
+4. Before stopping, verify `uv run tools/gate.py --fix {inc_rel}` prints `gate: PASS`. Do NOT run `wbre-pr`.
+
+## Disassembly & 1.011 Reference
+{chr(10).join(parts)}
+"""
+        if a.dry_run:
+            print(prompt[:3000])
+            return 0
+
+        try:
+            r_start = sh(["wbre-pr", "start", branch])
+            if r_start.returncode != 0:
+                log(f"  wbre-pr start failed: {r_start.stderr.strip()}")
+                time.sleep(10)
+                continue
+            st["stats"]["batches"] += 1
+            batches_this_run += 1
+            save_state(a.state, st)
+            rc, out, timed_out = run_pi(prompt, a.model, a.thinking, a.timeout, a.session_dir)
+            log(f"  pi finished in {a.timeout if timed_out else '?'}s (rc={rc}, timeout={timed_out})")
+            new_impl = set(op_slice.implemented_opcodes(ROOT)) - set(base_impl)
+            if new_impl:
+                rg = sh(["uv", "run", "tools/gate.py", "--fix", "src/game/operation_run.cpp"])
+                if rg.returncode == 0:
+                    sh(["git", "add", "src/game/ops", "src/game/operation_run.cpp"])
+                    sh(
+                        [
+                            "git",
+                            "commit",
+                            "-q",
+                            "-m",
+                            f"ops({chosen_shard}): add {len(new_impl)} opcode(s) ({sorted(new_impl)[:4]})",
+                        ]
+                    )
+                    ok_sub, msg_sub = submit_pr()
+                    log(f"  submitted {branch} (+{len(new_impl)} ops): {msg_sub}" if ok_sub else f"  submit fail: {msg_sub}")
+                else:
+                    log(f"  ops gate FAIL; discarding edits:\n{(rg.stdout + rg.stderr)[-300:]}")
+                    new_impl = set()
+            for op in op_ids:
+                if op not in new_impl:
+                    skipped_ops.add(op)
+            st["skipped_ops"] = sorted(skipped_ops)
+            save_state(a.state, st)
+        finally:
+            if lp is not None:
+                release_lease(lp)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--areas", default="rgl,d3d,tinyxml,nv_dds,game", help="comma-separated areas to work")
@@ -711,6 +855,11 @@ def main(argv: list[str] | None = None) -> int:
         "--allow-equiv",
         action="store_true",
         help="allow WBRE_EQUIV fallback after 3 byte-MATCH attempts and ship new EQUIV functions",
+    )
+    ap.add_argument(
+        "--ops-shard",
+        default=None,
+        help="work Operation::run opcodes instead of functions: shard name (e.g. ops_core) or 'all'",
     )
     a = ap.parse_args(argv)
 
@@ -740,6 +889,8 @@ def main(argv: list[str] | None = None) -> int:
 
     worker = os.environ.get("SANDBOX", f"host-{os.getpid()}")
     lease_dir = DEFAULT_LEASES
+    if a.ops_shard:
+        return run_ops_loop(a, st, worker, lease_dir)
     batches_this_run = 0
     added_this_run = 0
     while max_batches == 0 or batches_this_run < max_batches:

@@ -609,6 +609,19 @@ class LoadedObj:
     all_code: bytes  # fn's own relocated code bytes (for constant harvesting)
 
 
+# Stripped file-local globals/helpers in mb_warband_linux whose addresses are known
+# from already-MATCHing TUs (e.g. src/game/script.cpp).
+_KNOWN_STRIPPED_SYMS: dict[str, tuple[int, bool]] = {
+    "script_error_flag": (0x44DF094, False),
+    "num_script_errors": (0x44DF098, False),
+    "current_operation_no": (0x44DF09C, False),
+    "_Z17check_register_noi": (0x1029B40, True),
+    "_Z14check_party_noi": (0x1029C20, True),
+    "_Z21report_illegal_lvaluev": (0x1029CB0, True),
+    "_Z21check_script_param_noiRKi": (0x1029BB0, True),
+}
+
+
 def load_obj_function(fn: compare.ObjFunc, tgt: compare.Target) -> LoadedObj:
     """Lay out fn + any local helpers/data sections it references in OURS_CODE_BASE/OURS_DATA_BASE."""
     obj = fn.obj
@@ -765,6 +778,10 @@ def load_obj_function(fn: compare.ObjFunc, tgt: compare.Target) -> LoadedObj:
                 if addrs and len(addrs) == 1:
                     target_val = next(iter(addrs))
                     if s_type == "STT_FUNC" or typ == "R_X86_64_PLT32":
+                        ext_callees.add(target_val)
+                elif name in _KNOWN_STRIPPED_SYMS:
+                    target_val, is_fn = _KNOWN_STRIPPED_SYMS[name]
+                    if is_fn:
                         ext_callees.add(target_val)
                 elif isinstance(s_sh, int) and s_sh in sec_base:
                     target_val = sec_base[s_sh] + sym["st_value"]
@@ -1780,6 +1797,9 @@ def _compare_traces(
     return None
 
 
+_TARGET_CONST_CACHE: dict[tuple[int, int], tuple[list[int], list[float], set[int], set[int]]] = {}
+
+
 def _check_equiv_once(
     fn: compare.ObjFunc,
     tgt: compare.Target,
@@ -1791,6 +1811,7 @@ def _check_equiv_once(
     budget_ms: float,
     ret_kind: str | None,
     seed_base: int,
+    opcode: int | None = None,
 ) -> EquivResult:
     t0 = time.perf_counter()
     res = EquivResult(fn.name, addr, seed_base=seed_base)
@@ -1809,7 +1830,12 @@ def _check_equiv_once(
         res.elapsed_ms = (time.perf_counter() - t0) * 1000
         return res
 
-    t_ints, t_floats, t_callees, t_bbs = harvest_constants(target_code, addr, tgt)
+    ck = (addr, size)
+    cached_t = _TARGET_CONST_CACHE.get(ck)
+    if cached_t is None:
+        cached_t = harvest_constants(target_code, addr, tgt)
+        _TARGET_CONST_CACHE[ck] = cached_t
+    t_ints, t_floats, t_callees, t_bbs = cached_t
     o_ints, o_floats, o_direct_callees, o_bbs = harvest_constants(loaded.all_code, loaded.entry, tgt)
     o_callees = loaded.ext_callees | o_direct_callees
 
@@ -1867,9 +1893,20 @@ def _check_equiv_once(
 
     cov_t: set[int] = set()
     cov_o: set[int] = set()
-    seed_queue: deque[_Case] = deque(
-        _Case(seed, mode, use_real_data, regs, {}, {}, mode) for seed, mode, use_real_data, regs in seed_sched
-    )
+    init_cases: list[_Case] = []
+    for s_idx, (seed, mode, use_real_data, regs) in enumerate(seed_sched):
+        init_ov: dict[int, bytes] = {}
+        if opcode is not None:
+            rdi_val = regs.get(UC_X86_REG_RDI, 0)
+            if rdi_val:
+                flags = (0, 0x40000000, 0x80000000, 0xC0000000)[s_idx & 3]
+                n_params = (2, 3, 4, 5, 0, 1, 6, 4)[s_idx & 7]
+                err_flag = 1 if s_idx == len(seed_sched) - 1 else 0
+                init_ov[rdi_val] = struct.pack("<I", flags | opcode)
+                init_ov[rdi_val + 8] = struct.pack("<i", n_params)
+                init_ov[0x44DF094] = struct.pack("<i", err_flag)
+        init_cases.append(_Case(seed, mode, use_real_data, regs, init_ov, {}, mode))
+    seed_queue: deque[_Case] = deque(init_cases)
     mut_queue: deque[_Case] = deque()  # LIFO frontier mutations so deep new reads aren't starved!
     mutated_keys: set[tuple] = set()
     seen_read_addrs: set[int] = set()
@@ -1890,6 +1927,10 @@ def _check_equiv_once(
         for r_addr, r_sz in ordered_reads:
             if sb_t._is_rodata(r_addr):
                 continue
+            if opcode is not None:
+                rdi_val = base_case.regs.get(UC_X86_REG_RDI, 0)
+                if rdi_val and (rdi_val <= r_addr < rdi_val + 12):
+                    continue
             vals: list[tuple[dict[int, bytes], str]] = []
             if r_sz == 1:
                 for v in (0, 1, 2):
@@ -2051,6 +2092,7 @@ def check_equiv(
     seed_base: int | None = None,
     seeds_file: Path | None = SEEDS_FILE,
     trials: int = 1,
+    opcode: int | None = None,
 ) -> EquivResult:
     """Verify behavioral equivalence using pinned regression seeds (if any) + fresh random seed(s).
 
@@ -2062,7 +2104,8 @@ def check_equiv(
 
     # Replay any pinned regression seeds first so a previously demoted bug can never sneak back in.
     if seed_base is None and seeds_file is not None:
-        pinned = load_regression_seeds(seeds_file).get(fn.name, [])
+        seed_key = f"{fn.name}#op={opcode}" if opcode is not None else fn.name
+        pinned = load_regression_seeds(seeds_file).get(seed_key, [])
         for p_seed in pinned:
             r = _check_equiv_once(
                 fn,
@@ -2074,6 +2117,7 @@ def check_equiv(
                 budget_ms=budget_ms,
                 ret_kind=ret_kind,
                 seed_base=p_seed,
+                opcode=opcode,
             )
             if r.status != "EQUIV":
                 return r
@@ -2089,6 +2133,7 @@ def check_equiv(
             budget_ms=budget_ms,
             ret_kind=ret_kind,
             seed_base=seed_base & 0xFFFFFFFFFFFFFFFF,
+            opcode=opcode,
         )
 
     n_trials = max(1, trials)
@@ -2106,6 +2151,7 @@ def check_equiv(
             budget_ms=budget_ms,
             ret_kind=ret_kind,
             seed_base=secrets.randbits(64),
+            opcode=opcode,
         )
         total_ms += r.elapsed_ms
         total_runs += r.runs
@@ -2292,6 +2338,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--runs", type=int, default=DEFAULT_RUNS)
     ap.add_argument("--budget-ms", type=float, default=DEFAULT_BUDGET_MS)
     ap.add_argument("--seed", help="explicit 64-bit seed (hex or int) to reproduce a run deterministically")
+    ap.add_argument("--opcode", help="pin Operation::run opcode (int/hex) for per-opcode EQUIV check")
     ap.add_argument("--ret", help="override return kind (void|i8|i16|i32|i64|f32|f64)")
     ap.add_argument(
         "--audit", action="store_true", help="fuzz WBRE_EQUIV functions in the repo with fresh seeds"
@@ -2347,6 +2394,7 @@ def main(argv: list[str] | None = None) -> int:
     if loc is None:
         raise SystemExit(f"{a.symbol!r} not found in target")
     seed_val = int(a.seed, 0) if a.seed is not None else None
+    op_val = int(a.opcode, 0) if a.opcode is not None else None
     res = check_equiv(
         fn,
         tgt,
@@ -2355,6 +2403,7 @@ def main(argv: list[str] | None = None) -> int:
         budget_ms=a.budget_ms,
         ret_kind=a.ret,
         seed_base=seed_val,
+        opcode=op_val,
     )
     if a.json is not None:
         payload = json.dumps(res.__dict__, indent=1)

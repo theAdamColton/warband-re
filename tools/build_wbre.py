@@ -458,7 +458,7 @@ def main(argv: list[str] | None = None) -> int:
                             shared_objects.add(s.name)
     src_jobs = [(s, o, fl) for s, o, fl in jobs if o.name.startswith(("src_", "hdr_"))]
     func_stubs, data_defs, unresolved_syms, func_undef_refs = resolve_internal_symbols(
-        tgt, src_jobs, defined_all, target_runtime_symbols(target), out, cfg, a.j
+        tgt, src_jobs, defined_all | {"wbre_orig_operation_run"}, target_runtime_symbols(target), out, cfg, a.j
     )
     if func_stubs or data_defs:
         print(

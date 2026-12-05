@@ -26,6 +26,11 @@
 #define MAP_FIXED_NOREPLACE 0x100000
 #endif
 
+extern "C"
+{
+void *wbre_orig_operation_run = 0;
+}
+
 namespace
 {
 
@@ -446,7 +451,7 @@ __attribute__((constructor)) void wbre_init()
 
     unsigned int patched = 0;
     if (wbre_hook_count)
-        alloc_region(wbre_hook_count);
+        alloc_region(wbre_hook_count + 2); // +2 slots (64B) for Operation::run original-prologue trampoline
     for (unsigned int i = 0; i < wbre_hook_count; i++)
     {
         const wbre_hook &h = wbre_hooks[i];
@@ -455,13 +460,24 @@ __attribute__((constructor)) void wbre_init()
         size_t n = h.size < 16 ? h.size : 16;
         if (memcmp(reinterpret_cast<void *>(h.addr), h.expect, n) != 0)
             die("original bytes differ (wrong binary?) at", h.addr);
+        if (strcmp(h.symbol, "_ZN9Operation3runEPxRKiRi") == 0 && h.size >= 20)
+        {
+            // First 20 bytes of Operation::run (push rbp .. sub rsp, 0x108d8) are position-independent.
+            unsigned char *orig = g_code + wbre_hook_count * TRAMP;
+            memcpy(orig, reinterpret_cast<const void *>(h.addr), 20);
+            static const unsigned char jmp[6] = {0xff, 0x25, 0, 0, 0, 0};
+            unsigned long cont = h.addr + 20;
+            memcpy(orig + 20, jmp, 6);
+            memcpy(orig + 26, &cont, 8);
+            wbre_orig_operation_run = orig;
+        }
         write_trampoline(i, h.fn);
         g_patched[i] = true;
         patched++;
     }
     if (g_code)
     {
-        size_t code = (wbre_hook_count * TRAMP + PAGE - 1) / PAGE * PAGE;
+        size_t code = ((wbre_hook_count + 2) * TRAMP + PAGE - 1) / PAGE * PAGE;
         if (mprotect(g_code, code, PROT_READ | PROT_EXEC) != 0)
             die("mprotect trampolines failed");
     }

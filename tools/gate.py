@@ -50,6 +50,7 @@ import build_wbre
 import compare
 import equiv
 import lint_src
+import op_slice
 import wbre_config
 
 ROOT = wbre_config.ROOT
@@ -206,6 +207,59 @@ def check_file(
                         equiv_funcs.append(n)
                         lines.append(f"EQUIV {n} (inherited)")
                         continue
+                    elif n == "_ZN9Operation3runEPxRKiRi":
+                        impl_ops = sorted(op_slice.implemented_opcodes(ROOT))
+                        if not impl_ops:
+                            err = f"{n}: no implemented opcodes in src/game/ops/*.inc"
+                        else:
+                            fp = equiv.obj_fingerprint(fn, tgt, *loc)
+                            op_trials = max(1, min(equiv_trials, 3))
+                            total_ms = 0.0
+                            cached_cnt = 0
+                            op_err: str | None = None
+                            for op in impl_ops:
+                                seed_key = f"{n}#op={op}"
+                                eh = hashlib.sha256(equiv_salt)
+                                eh.update(f"{fp}\0op={op}".encode())
+                                for s in (seeds_by_sym or {}).get(seed_key, ()):
+                                    eh.update(f"\0{s:#x}".encode())
+                                ec_path = EQUIV_CACHE / f"{eh.hexdigest()[:32]}.json"
+                                cached_eq = None
+                                if ec_path.exists():
+                                    try:
+                                        cached_eq = json.loads(ec_path.read_text())
+                                    except (OSError, ValueError):
+                                        cached_eq = None
+                                if cached_eq and cached_eq.get("trials", 0) >= op_trials:
+                                    cached_cnt += 1
+                                    continue
+                                if syms is None:
+                                    syms = equiv.SymIndex(tgt, wbre_config.DATA)
+                                eq_res = equiv.check_equiv(
+                                    fn,
+                                    tgt,
+                                    *loc,
+                                    syms=syms,
+                                    runs=48,
+                                    budget_ms=250.0,
+                                    trials=op_trials,
+                                    opcode=op,
+                                )
+                                total_ms += eq_res.elapsed_ms
+                                if eq_res.status != "EQUIV":
+                                    op_err = f"opcode {op} ({op:#x}): " + equiv.render(eq_res)
+                                    break
+                                EQUIV_CACHE.mkdir(parents=True, exist_ok=True)
+                                tmp_ec = ec_path.with_suffix(f".{os.getpid()}.tmp")
+                                tmp_ec.write_text(json.dumps({"trials": op_trials, "op": op}))
+                                tmp_ec.replace(ec_path)
+                            if op_err is None:
+                                equiv_funcs.append(n)
+                                lines.append(
+                                    f"EQUIV {n} ({len(impl_ops)} opcodes, {cached_cnt} cached, {total_ms:.0f}ms)"
+                                )
+                                continue
+                            err = op_err
                     else:
                         fp = equiv.obj_fingerprint(fn, tgt, *loc)
                         eh = hashlib.sha256(equiv_salt)
@@ -303,7 +357,7 @@ def main(argv: list[str] | None = None) -> int:
 
     cxx = lint_src.files([ROOT / "src", ROOT / "include"])
     if a.files:
-        fmt = [f.resolve() for f in a.files]
+        fmt = [f.resolve() for f in a.files if f.suffix in lint_src.SUFFIXES]
     elif a.base:
         fmt = [f for f in changed_files(a.base) if f.suffix in lint_src.SUFFIXES]
     else:
@@ -334,6 +388,10 @@ def main(argv: list[str] | None = None) -> int:
     seeds_by_sym = equiv.load_regression_seeds()
     if a.files:
         sources = [f.resolve() for f in a.files if f.suffix in CPP | STANDALONE]
+        if any(f.suffix == ".inc" and "ops" in f.parts for f in a.files):
+            op_run_cpp = (ROOT / "src" / "game" / "operation_run.cpp").resolve()
+            if op_run_cpp.is_file() and op_run_cpp not in sources:
+                sources.append(op_run_cpp)
     else:
         sources = sorted((ROOT / "src").rglob("*.cpp")) + [f for f in cxx if f.suffix in STANDALONE]
     jobs = []

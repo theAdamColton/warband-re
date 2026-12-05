@@ -47,3 +47,28 @@ case 2133:
 case 2222:
     res = (*(const int *)0x448f99c != 0);
     break;
+
+case 2008:
+    if (cur_mission)
+        cur_mission->cam_color_source = (int)vals[0];
+    break;
+
+case 2154:
+    set_param(local_variables, 0xa);
+    break;
+
+case 2155:
+    set_param(local_variables, 0xa);
+    break;
+
+case 2375:
+    *(long long *)((char *)cur_mission + 0xcd58) = rgl_cur_msec[*(int *)((char *)cur_mission + 0xcd50)];
+    break;
+
+case 2376:
+    *(long long *)((char *)cur_mission + 0xcd68) = rgl_cur_msec[*(int *)((char *)cur_mission + 0xcd60)];
+    break;
+
+case 2377:
+    *(long long *)((char *)cur_mission + 0xcd78) = rgl_cur_msec[*(int *)((char *)cur_mission + 0xcd70)];
+    break;

@@ -747,6 +747,35 @@ int rglString::search_string(const rglString &other, int start) const
     return -1;
 }
 
+bool rglString::check_int_value(int &value)
+{
+    value = 0;
+    int len = length;
+    if (len <= 0)
+        return true;
+    bool neg = false;
+    for (int i = 0; i < len; i++)
+    {
+        if (i == 0 && data[0] == '-')
+            neg = true;
+        else
+        {
+            char c = data[i];
+            if ((unsigned char)(c - '0') <= 9)
+                value = c - '0' + value * 10;
+            else if (c == '\r' || c == '\n')
+            {
+                // end of line: keep the digits parsed so far
+            }
+            else
+                return false;
+        }
+    }
+    if (neg)
+        value = -value;
+    return true;
+}
+
 // WBRE_EQUIV _ZN9rglString13get_int_valueEv: compiler codegen only - value/char register choice in the loop body and 8-byte padding of the cold return block
 int rglString::get_int_value()
 {

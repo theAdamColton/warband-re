@@ -8,6 +8,7 @@
 #include <algorithm>
 
 #include "rgl_entity.h"
+#include "rgl_mesh_ctor.h"
 #include "../../include/rgl_skeleton_frames.h"
 
 inline rglMesh_lod::~rglMesh_lod()
@@ -42,6 +43,34 @@ inline void rglMesh_lod::transform_matrix_to_parent(rglMatrix_frame frame)
 {
     for (std::vector<rglMesh *>::iterator p = meshes.begin(); p < meshes.end(); p++)
         (*p)->f_278 = frame.transform_to_parent((*p)->f_278);
+}
+
+// WBRE_EQUIV _ZN11rglMesh_lod20insert_mesh_lod_copyERKS_iRK15rglMatrix_frameRKj: same loop, create_copy vs
+// inline-constructed mesh branches and add_mesh_aux call; GCC allocates the iterator/params to different
+// registers and spills three values instead of two (1795 vs 1872 bytes)
+inline void rglMesh_lod::insert_mesh_lod_copy(rglMesh_lod const &src, int a, rglMatrix_frame const &frame,
+                                              unsigned int const &b)
+{
+    for (std::vector<rglMesh *>::const_iterator it = src.meshes.begin(); it < src.meshes.end(); ++it)
+    {
+        rglMesh *mesh;
+        if (a == -1)
+        {
+            mesh = (*it)->create_copy();
+            mesh->f_278 = (*it)->f_278;
+        }
+        else
+        {
+            mesh = new rglMesh;
+            mesh->material = (*it)->material;
+            if (mesh->material)
+                mesh->material->f_1a0++;
+            mesh->f_278 = (*it)->f_278;
+        }
+        meshes.push_back(mesh);
+        if (a != -1)
+            mesh->add_mesh_aux(*it, frame, a, b, false);
+    }
 }
 
 // Deletes every mesh the entity owns and empties both lists.

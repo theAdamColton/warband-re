@@ -363,6 +363,9 @@ class rglMesh_lod
 
     void transform_matrix_to_parent(rglMatrix_frame frame);
 
+    void insert_mesh_lod_copy(rglMesh_lod const &src, int a, rglMatrix_frame const &frame,
+                              unsigned int const &b);
+
     void deform_to_time(float const &time);
 
     std::vector<rglMesh *> meshes;

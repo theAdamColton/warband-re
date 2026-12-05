@@ -273,7 +273,9 @@ class Mission
     bool battle_started;                                     // 0xc864 set by setup_battle_scene
     char pad_c865[0xcc88 - 0xc865];                          // 0xc865
     Mission_team_count team_counts[8];                       // 0xcc88
-    char pad_cd48[0xd77c - 0xcd48];                          // 0xcd48
+    char pad_cd48[0xd774 - 0xcd48];                          // 0xcd48
+    int field_d774;                                          // 0xd774
+    char pad_d778[0xd77c - 0xd778];                          // 0xd778
     unsigned int field_d77c;                                 // 0xd77c bit 0: the player stands with a weapon
     float field_d780;                                        // 0xd780
     float field_d784;                                        // 0xd784
@@ -483,6 +485,63 @@ class Mission
         }
     }
 
+    void replace_scene_props(int kind_no, int new_kind_no)
+    {
+        int i = mission_objects.first();
+        while (i < mission_objects.num)
+        {
+            if ((mission_objects[i].meta_type == 0 || mission_objects[i].meta_type == 10) &&
+                mission_objects[i].m_1c0.same_as(mob_kinds[kind_no].name))
+            {
+                mission_objects[i].sub_kind_no = new_kind_no;
+                mission_objects[i].m_1c0 = mob_kinds[new_kind_no].name;
+            }
+            i++;
+            while (i < mission_objects.num && !mission_objects[i].valid)
+                i++;
+        }
+    }
+
+    // Number of friendly agents normalised against the friendly-team total.
+    // WBRE_EQUIV _ZN7Mission24compute_normalized_countEi: the 0.2/2.5 clamps differ only in codegen (ours ucomiss f,0.2 + jb with a CMPNLTSS-based select, target ucomiss 0.2,f + jbe with a CMPNLESS-based select); identical arithmetic and rounding
+    int compute_normalized_count(int team_no)
+    {
+        int total = 0;
+        // The per-team counts this reads sit 0xc below the team_counts member.
+        const Mission_team_count *counts = (const Mission_team_count *)((const char *)this + 0xcc7c);
+        for (int i = 0; i < 8; i++)
+            if (team_relations[team_no][i] > 0)
+                total += counts[i].count_0;
+        if (total == 0)
+            return 0;
+        if (player_agent_no < 0)
+            return 0;
+        Agent &agent = agents[(unsigned)player_agent_no];
+        int team = agent.team;
+        if (team < 0)
+            return 0;
+        int v = field_d774;
+        if (team_relations[team_no][team] < 0)
+            v = -field_d774;
+        float k = 1.25f + 4.0f * rgl_config.m_at_0x84;
+        float f = ((float)v + 15.0f) / 15.0f;
+        if (f >= 0.2f)
+        {
+            if (f > 2.5f)
+                f = 2.5f;
+        }
+        else
+            f = 0.2f;
+        float x = (1.0f / (f * k)) * (float)total;
+        float fl = floorf(x);
+        int n = (int)fl;
+        if (!(x - fl <= 0.5f))
+            n++;
+        if (n <= 0)
+            n = 1;
+        return n;
+    }
+
     // WBRE_EQUIV _ZN7Mission30fix_mission_objects_visibilityEv: GCC merges the meta_type 1/5 compares into one masked compare and hoists the entity pointer load above the m_197f0 test; identical logic and branches
     void fix_mission_objects_visibility()
     {
@@ -532,6 +591,7 @@ class Mission
     static bool use_true_random_faces;
 
     void issue_order_to_group(const int &agent_no, const int &order);
+    void issue_order_to_group_class(const int &team_no, const int &group_class, const int &order);
     void set_player_horse_position_client(int agent_no);
     void set_player_position_client(int agent_no);
     void update_last_control_record_dt(const float &dt);
@@ -541,6 +601,7 @@ class Mission
     int get_riding_order_from_group_class(const int &team_no, const int &group_class);
     int get_use_only_blunt_weapons_order_from_group_class(const int &team_no, const int &group_class);
     void set_use_only_melee_weapons(const int &team_no, const int &group_class);
+    void set_use_only_blunt_weapons(const int &team_no, const int &group_class, const int &use_blunt);
     void set_use_only_ranged_weapons(const int &team_no, const int &group_class);
     void set_hold_fire(const int &team_no, const int &group_class, const int &hold_fire);
     bool check_defend_dir_blocks_attack_dir(const int &defend_dir, const int &attack_dir) const;

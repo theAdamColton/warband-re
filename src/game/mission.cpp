@@ -806,6 +806,53 @@ int Mission::get_use_only_blunt_weapons_order_from_group_class(const int &team_n
     return result;
 }
 
+// Sets the group's weapon mode to blunt-only (field_c 3) or off-blunt (2),
+// rescanning the agents only when the blunt state actually changes.
+// WBRE_EQUIV _ZN7Mission26set_use_only_blunt_weaponsERKiS1_S1_: the target hoists both use_blunt-derived values (the != 0 test and the sbb/not/add field_c encoding) above the group-pointer math and keeps the old==2 test in flags across the field_c store, while GCC interleaves them differently; identical field_c update, change guard, mode/num guards and agent scan
+void Mission::set_use_only_blunt_weapons(const int &team_no, const int &group_class, const int &use_blunt)
+{
+    Group_orders *g = *(Group_orders **)((char *)this + ((long)team_no + 0x537) * 32 + 16);
+    bool was_blunt = g[group_class].field_c == 2;
+    g[group_class].field_c = use_blunt == 0 ? 3 : 2;
+    if (was_blunt == (use_blunt != 0))
+        return;
+    if (basic_game.mode == 1)
+        return;
+    int i = 0;
+    while (i < agents.num && !agents[i].valid)
+        i++;
+    for (; i < agents.num;)
+    {
+        Agent &agent = agents[i];
+        if (agent.status == 1)
+        {
+            unsigned int cls = (unsigned)agent.group_no_client;
+            if (basic_game.mode == 0)
+            {
+                if (cls > 7)
+                    cls = 7;
+            }
+            else if (cls > 0xfa)
+                cls = 0xfa;
+            if (team_no == cls)
+            {
+                if (agent.get_class() == group_class)
+                {
+                    if (agent.no != cur_mission->player_agent_no && agent.controller == 1)
+                    {
+                        agent.weapon_mode = 0;
+                        agent.weapon_mode_dirty = true;
+                        agent.ai_state_timer = 0.0f;
+                    }
+                }
+            }
+        }
+        i++;
+        while (i < agents.num && !agents[i].valid)
+            i++;
+    }
+}
+
 // WBRE_EQUIV _ZN7Mission26set_use_only_melee_weaponsERKiS1_: loop bound is re-read from agents.num in the target (r8d reloaded after get_class) where GCC keeps it in a different register, changing the scan/skip layout (422 vs 419 bytes); identical search and field updates
 void Mission::set_use_only_melee_weapons(const int &team_no, const int &group_class)
 {
@@ -1229,4 +1276,32 @@ void Mission::create_ai_mesh()
     ai_mesh.build_face_mesh(*ai_mesh_face);
     ai_mesh.build_edge_mesh(*ai_mesh_edge);
     ai_mesh.build_vertex_mesh(*ai_mesh_vertex);
+}
+
+// Issues an order to the group whose leader is agent_no.
+// WBRE_EQUIV _ZN7Mission20issue_order_to_groupERKiS1_: the group clamps compile to branches with out-of-line stores here while the target uses cmovae, and the group-scan local layout differs (the -1 message value gets its own stack slot); the count compare keeps the target's unsigned pointer-division semantics; identical team clamp, group scan, calls and display guard
+void Mission::issue_order_to_group(int const &agent_no, int const &order)
+{
+    Agent &agent = agents[(unsigned)agent_no];
+    int team = agent.group_no_client;
+    if (basic_game.mode == 0)
+    {
+        if ((unsigned)team > 7)
+            team = 7;
+    }
+    else if ((unsigned)team > 0xfa)
+        team = 0xfa;
+    if (basic_game.mode != 1)
+        agent.clear_agent_special_classes_with_leader();
+    int group_class = 0;
+    for (; group_class < (unsigned long)(teams[team].groups_end - teams[team].groups); group_class++)
+    {
+        if (teams[team].groups[group_class].field_0 == agent_no)
+            issue_order_to_group_class(team, group_class, order);
+    }
+    if (basic_game.mode != 1)
+    {
+        int none = -1;
+        display_order_message(team, none, agent_no, order);
+    }
 }

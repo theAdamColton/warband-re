@@ -109,6 +109,29 @@ bool rglContainer_widget::handle_event(rglWindow_event e)
     return rgl_container_dispatch_event(this, e);
 }
 
+// WBRE_EQUIV _ZN19rglContainer_widget12handle_tasksEv: identical logic (scan children for event bit
+// 0x10000, set owner's value_i to the index, fire owner's handle_event, then the base handle_tasks);
+// the target calls set_value_i unconditionally through the vtable while ours speculatively
+// devirtualizes it (vtable-entry compare against rglWidget_base::set_value_i with a virtual-call
+// fallback for overrides), plus different register allocation/scheduling.
+void rglContainer_widget::handle_tasks()
+{
+    if ((f_dc & (int)task_condition) != 0 && (task & 4) != 0 && f_2f0)
+    {
+        int found = -1;
+        for (size_t i = 0; i < m_children.size(); i++)
+        {
+            if (m_children[i]->check_event((rglWindow_event)0x10000))
+                found = (int)i;
+        }
+        rglWidget_base *owner = (rglWidget_base *)f_2f0;
+        if (found != -1)
+            owner->set_value_i(found);
+        owner->handle_event((rglWindow_event)0x10000);
+    }
+    rglWidget_base::handle_tasks();
+}
+
 bool rglPopup::handle_event(rglWindow_event e)
 {
     if (rglContainer_widget::handle_event(e))

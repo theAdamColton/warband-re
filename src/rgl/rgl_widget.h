@@ -200,7 +200,11 @@ class rglWidget_base
     }
     virtual void _vpad16() {}
     virtual void _vpad17() {}
-    virtual void _vpad18() {}
+    // vtable slot 23 (+0xa8) in the target binary (was an unidentified _vpad18 stub).
+    virtual bool check_event(rglWindow_event e)
+    {
+        return (events & (unsigned int)e) != 0;
+    }
     virtual void clear_events()
     {
         events = 0;
@@ -355,12 +359,7 @@ class rglWidget_base
         text_is_password = v;
     }
 
-    bool check_event(rglWindow_event e)
-    {
-        return (events & (unsigned int)e) != 0;
-    }
-
-  private:
+  protected:
     rglTimer timer_08;                      // 0x08
     rglTimer anim_timer;                    // 0x18 color animation
     rglTimer timer_28;                      // 0x28

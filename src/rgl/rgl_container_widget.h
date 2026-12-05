@@ -78,7 +78,22 @@ class rglContainer_widget : public rglWidget_base
         child->parent = this;
         update_child(child);
     }
-    virtual void remove_child(rglWidget_base *child, const bool &flag);
+    // WBRE_EQUIV _ZN19rglContainer_widget12remove_childEP14rglWidget_baseRKb: identical logic (linear
+    // search, optional delete, vector erase); GCC emits the erase tail compare with swapped operands
+    // (cmp rsi,r9 vs cmp r9,rsi) and a shorter jmp to the shared ret block.
+    virtual void remove_child(rglWidget_base *child, const bool &flag)
+    {
+        for (size_t i = 0; i < m_children.size(); i++)
+        {
+            if (m_children[i] == child)
+            {
+                if (flag && child)
+                    delete child;
+                m_children.erase(m_children.begin() + i);
+                return;
+            }
+        }
+    }
     virtual bool is_over_widget(const rglWidget_base *child, const rglVec2 &pos);
 
     // WBRE_EQUIV _ZN19rglContainer_widget6renderEP17rglRender_contextRfRK7rglVec2S5_: same logic;

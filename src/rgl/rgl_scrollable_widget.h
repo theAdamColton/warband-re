@@ -174,7 +174,7 @@ class rglScrollbar_widget : public rglWidget_base
         add_event((rglWindow_event)0x10000);
     }
 
-    void scroll_up_down(float param)
+    void scroll_up_down(float param) __attribute__((noinline))
     {
         float dim = ((float *)&layout_size)[f_6a8];
         float delta = param * 0.0005f * f_6ac / dim;

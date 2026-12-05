@@ -20,9 +20,24 @@ class rglString
 {
   public:
     rglString &operator=(char const *s);
+    rglString &operator=(const rglString &s);
     void append(int const &value);
+    void convert_to_lowercase();
+    ~rglString();
     char data_[20];
 };
+
+enum TIMER_COMMAND
+{
+    TIMER_RESET,
+    TIMER_START,
+    TIMER_STOP,
+    TIMER_ADVANCE,
+    TIMER_GETABSOLUTETIME,
+    TIMER_GETAPPTIME,
+    TIMER_GETELAPSEDTIME
+};
+extern double DXUtil_Timer(TIMER_COMMAND);
 
 class rglCritical_section
 {
@@ -68,6 +83,8 @@ extern Basic_game basic_game;
 class Network_player
 {
   public:
+    void set_active_state(int state);
+
     int status;                      // 0x0000
     char pad_4[0x20 - 0x04];         // 0x0004
     char disconnecting;              // 0x0020
@@ -99,11 +116,73 @@ class Multiplayer_data
     void disconnect_player_later_with_notification(const int &player_idx);
     void kick_player_later_with_notification(const int &player_idx);
     int get_player_with_agent_id(const int &agent_id);
+    bool activate_player(const unsigned long long &id, const unsigned char *name, const int &name_len,
+                         const int &player_idx, const int &mode, const long long &field_190,
+                         const rglString &name_string, const unsigned int &field_f440, const int &field_f444,
+                         unsigned long long *data, unsigned int field_f468, unsigned int field_f46c);
 };
 
 extern Multiplayer_data multiplayer_data;
 extern unsigned long rgl_cur_msec[5];
 extern unsigned int vc_rand_seed;
+extern void *cur_mission;
+
+// One packet still queued for sending; its rglString at +0x10 is destroyed on clear.
+struct Packet_queue_entry
+{
+    char pad_0[0x10];
+    rglString string;
+    char pad_18[0xc8 - 0x10 - sizeof(rglString)];
+};
+
+// One group (troop class) of a team, 0x10c0 bytes. Only the fields the
+// multiplayer team reset writes are named.
+struct Group_orders
+{
+    char data[0x10c0];
+};
+
+static void init_team_groups(char *team, const int &team_no)
+{
+    *(int *)(team + 8) = team_no;
+    std::vector<Group_orders> *groups = (std::vector<Group_orders> *)(team + 0x10);
+    groups->clear();
+    for (int i = 0; i < 9; i++)
+    {
+        Group_orders g;
+        *(int *)(g.data + 0x00) = -1;
+        *(int *)(g.data + 0x04) = 0;
+        *(int *)(g.data + 0x08) = 0;
+        *(int *)(g.data + 0x0c) = 3;
+        *(int *)(g.data + 0x10) = 1;
+        for (int t = 0; t < 4; t++)
+        {
+            *(int *)(g.data + 0x18 + t * 0x10) = 2;
+            *(unsigned long *)(g.data + 0x20 + t * 0x10) = rgl_cur_msec[2];
+        }
+        *(int *)(g.data + 0x58) = 0;
+        *(int *)(g.data + 0x5c) = -1;
+        *(float *)(g.data + 0x60) = 20.0f;
+        *(float *)(g.data + 0x64) = 20.0f;
+        *(float *)(g.data + 0x68) = 20.0f;
+        *(int *)(g.data + 0x70) = 0;
+        *(int *)(g.data + 0x74) = 0;
+        *(int *)(g.data + 0x78) = 0;
+        *(int *)(g.data + 0x80) = 0;
+        *(float *)(g.data + 0x88) = 0;
+        *(float *)(g.data + 0x8c) = 0.001f;
+        *(int *)(g.data + 0x90) = 0;
+        *(int *)(g.data + 0x98) = 0;
+        *(int *)(g.data + 0x9c) = 4;
+        *(int *)(g.data + 0xa0) = 2;
+        *(float *)(g.data + 0xa4) = 20.0f;
+        *(float *)(g.data + 0xa8) = 20.0f;
+        *(float *)(g.data + 0xac) = 20.0f;
+        *(int *)(g.data + 0xb4) = -1;
+        *(int *)(g.data + 0xb8) = 0;
+        groups->push_back(g);
+    }
+}
 
 // WBRE_EQUIV _ZN16Multiplayer_data41disconnect_player_later_with_notificationERKi: this/index register
 // swap, extra redundant index scaling and reloads around the inlined vector push_back/disconnect tail.
@@ -342,4 +421,72 @@ void Multiplayer_data::edit_server_value_without_update(const int &a, const int 
     void **tables = (void **)((char *)this + 0xfdb300);
     *(rglVec3 *)((char *)tables[ta * 3] + (long long)idx * 48 + 0xc) = v;
     network_manager.crit_.leave(true);
+}
+
+// WBRE_EQUIV _ZN16Multiplayer_data15activate_playerERKyPKhRKiS5_S5_RKxRK9rglStringRKjS5_Pyjj: same
+// mode gates, player-slot writes, string copies, RNG draws and two queue clears; GCC uses a different
+// callee-saved set/prologue and the local team-reset helper's stack layout differs.
+bool Multiplayer_data::activate_player(const unsigned long long &id, const unsigned char *name,
+                                       const int &name_len, const int &player_idx, const int &mode,
+                                       const long long &field_190, const rglString &name_string,
+                                       const unsigned int &field_f440, const int &field_f444,
+                                       unsigned long long *data, unsigned int field_f468,
+                                       unsigned int field_f46c)
+{
+    if (mode == 1)
+    {
+        if (*(int *)((char *)this + 0xfc) <= *(int *)((char *)this + 0xf4))
+            return false;
+    }
+    else if (mode == 2)
+    {
+        if (*(int *)((char *)this + 0x100) <= *(int *)((char *)this + 0xf4))
+            return false;
+    }
+    else if (mode != 3)
+        return false;
+
+    char *base = (char *)this + (long long)player_idx * 0x103c8;
+    Network_player *player = (Network_player *)(base + 0x158);
+    *(unsigned long long *)(base + 0xfd10) = id;
+    *(int *)(base + 0x10518) = name_len;
+    for (int i = 0; i < name_len; i++)
+        *(unsigned char *)(base + 0xfd18 + i) = name[i];
+
+    player->set_active_state(2);
+    double now = DXUtil_Timer(TIMER_GETAPPTIME);
+    *(double *)(base + 0x170) = now;
+    *(unsigned char *)(base + 0x178) = 0;
+    *(int *)(base + 0xf308) = mode;
+    *(long long *)(base + 0x190) = field_190;
+    *(double *)(base + 0x198) = -1000.0;
+    *(unsigned char *)(base + 0x1a0) = 0;
+
+    rglString *string_1 = (rglString *)(base + 0xf310);
+    *string_1 = name_string;
+    rglString *string_2 = (rglString *)(base + 0xf3a8);
+    *string_2 = *string_1;
+    string_2->convert_to_lowercase();
+
+    *(unsigned int *)(base + 0xf440) = field_f440;
+    *(int *)(base + 0xf444) = field_f444;
+    for (int i = 0; i < 4; i++)
+        *(unsigned long long *)(base + 0xf448 + i * 8) = data[i];
+    *(unsigned int *)(base + 0xf468) = field_f468;
+    *(int *)(base + 0xf46c) = field_f46c;
+
+    unsigned int r = vc_rand_seed * 0x343fd + 0x269ec3;
+    vc_rand_seed = r;
+    int value = (r >> 16) & 0x3ff;
+    *(int *)(base + 0xf554) = value;
+    *(int *)(base + 0xf550) = value;
+
+    ((std::vector<Packet_queue_entry> *)(base + 0xf488))->clear();
+    ((std::vector<Packet_queue_entry> *)(base + 0xf4a0))->clear();
+
+    char *player_base = base + 0x158;
+    *(void **)(player_base + 0xf320) = *(void **)(player_base + 0xf318);
+
+    init_team_groups((char *)cur_mission + 8 + ((long long)player_idx + 0x537) * 0x20, player_idx);
+    return true;
 }

@@ -484,3 +484,156 @@ void Agent::select_and_set_formation_pos(const rglVec3 &pos, const float &radius
     select_and_set_destination_with_limit(pos, radius, o.formation_face, limit);
     formation_target = o.formation_pos;
 }
+
+// One input-history record walked by get_ai_input: 0x30 bytes, the control
+// flags at 0x20 and the rgl_cur_msec[2] timestamp at 0x28.
+struct Agent_input_record
+{
+    char data[0x20];
+    int flags;      // 0x20 control flag bits contributed by this record
+    long long time; // 0x28 rgl_cur_msec[2] value it expires at
+};
+
+// Flag bits get_ai_input ORs into control.agent_flags_hi per attack/defend
+// input state (field_9078: 0..3) and per field_9070 (0..3).
+static const int ai_input_flags_lo[4] = {65536, 16384, 8192, 32768};
+static const int ai_input_flags_hi[8] = {4096, 1024, 512, 2048, 9, 10, 11, 12};
+
+// WBRE_EQUIV _ZN5Agent12get_ai_inputEfR11Control_rec: same logic and calls; GCC differs in the upper-clamp blend form (packed cmpnless vs scalar cmpnltss), loop rotation of the input-record walk, frame size and block layout
+// Fills the outgoing Control_rec: normalises the look direction's pitch part,
+// derives the new look angle, folds in the flag bits of every expired input
+// record, then applies the attack/defend input state's flag bits.
+void Agent::get_ai_input(float, Control_rec &control)
+{
+    control.agent_flags_lo = field_8bf8;
+    control.agent_flags_hi = field_8bfc;
+    float z = field_8be8;
+    if (z < -0.999f)
+        z = -0.999f;
+    else if (z > 0.999f)
+        z = 0.999f;
+    look_dir.z = z;
+    float len = sqrtf(look_dir.x * look_dir.x + look_dir.y * look_dir.y);
+    float u = sqrtf(1.0f - z * z);
+    if (u - 1e-7f > len || len > u + 1e-7f)
+    {
+        if (len > 1e-9f)
+        {
+            float s = u / len;
+            look_dir.x *= s;
+            look_dir.y *= s;
+        }
+        else
+        {
+            look_dir.y = u;
+            look_dir.x = 0.0f;
+        }
+    }
+    float angle = atan2f(-field_8be0, field_8be4);
+    set_look_dirf_server(angle);
+
+    Agent_input_record *rec = (Agent_input_record *)input_cur;
+    bool advanced = false;
+    if (rec != (Agent_input_record *)input_end)
+    {
+        while (1)
+        {
+            if ((long long)rgl_cur_msec[2] <= rec->time)
+                break;
+            control.agent_flags_hi |= rec->flags;
+            *(Control_rec *)input_control = control;
+            if ((char *)rec == input_stop - 0x30)
+            {
+                delete (char *)input_start;
+                char **node = input_list;
+                input_list = node + 1;
+                char *block = *(char **)((char *)node + 8);
+                input_start = block;
+                rec = (Agent_input_record *)block;
+                input_cur = block;
+                input_stop = block + 0x1e0;
+            }
+            else
+            {
+                rec = (Agent_input_record *)((char *)rec + 0x30);
+                input_cur = (char *)rec;
+            }
+            advanced = true;
+            if ((char *)rec == input_end)
+                break;
+        }
+    }
+    control.agent_flags_hi |= *(int *)(input_control + 0x20);
+    int mode = field_9070;
+    if (mode < 0)
+        goto check_timer;
+apply_state:
+    {
+        int flags = control.agent_flags_hi & 0xfffc01ff;
+        control.agent_flags_hi = flags;
+        if (agent_class == 2)
+            goto clear_held;
+        if (agent_class == 1 && field_9074 == 0)
+            goto timer_state;
+        int idx = field_9070;
+        int v = -1;
+        if ((unsigned)idx <= 3)
+            v = flags | ai_input_flags_hi[idx];
+        control.agent_flags_hi = v;
+    }
+held:
+    if (field_9078 == -2)
+    {
+        control.agent_flags_hi &= 0xfffc1fff;
+        field_9078 = -1;
+    }
+    return;
+
+clear_held:
+    control.agent_flags_hi &= 0xffffe1ff;
+    field_9070 = -1;
+    goto held;
+
+timer_state:
+    if (mode == -2)
+    {
+        control.agent_flags_hi &= 0xffffe1ff;
+        field_9070 = -1;
+    }
+    goto held;
+
+check_timer:
+    if (field_9078 < 0)
+        goto timer_state;
+    {
+        int t = field_90a0 - 1;
+        int flags = control.agent_flags_hi & 0xfffc01ff;
+        control.agent_flags_hi = flags;
+        if ((unsigned)t > 1)
+        {
+            int idx = field_9078;
+            int v = -1;
+            if ((unsigned)idx <= 3)
+                v = flags | ai_input_flags_lo[idx];
+            control.agent_flags_hi = v;
+            field_9088 = rgl_cur_msec[field_9080];
+            goto timer_state;
+        }
+        float secs = (float)(long long)(rgl_cur_msec[field_9080] - field_9088) / 100000.0f;
+        if (field_907c > secs)
+        {
+            int idx = field_9078;
+            int v = -1;
+            if ((unsigned)idx <= 3)
+                v = flags | ai_input_flags_lo[idx];
+            control.agent_flags_hi = v;
+            goto timer_state;
+        }
+        field_9078 = -1;
+        if (mode == -2)
+        {
+            control.agent_flags_hi &= 0xffffe1ff;
+            field_9070 = -1;
+        }
+    }
+}

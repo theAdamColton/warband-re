@@ -17,6 +17,7 @@
 #include "../src/rgl/rgl_particle_system.h"
 #include "../src/rgl/rgl_fmod.h"
 #include "../src/rgl/rgl_light.h"
+#include "client_network.h"
 
 // One entry of the shared `actions` table; 0x148 bytes. The fields the
 // reconstructed code reads sit at 0xa5 (a behaviour flag) and 0x144 (the
@@ -685,6 +686,7 @@ class Agent
     void set_look_dir_z_client(const float &z);
     void set_movement_dirf_client(const float &angle);
     void set_look_dirf_server(const float &angle);
+    void get_ai_input(float, Control_rec &control);
     void set_look_dirf_client(const float &angle);
     void start_parry_action(int current);
     void match_move_dir_with_look_dir(float dt);
@@ -958,20 +960,39 @@ class Agent
   public:
     int field_8bd0; // 0x8bd0
   private:
-    char pad_8bd4[0x8bf8 - 0x8bd4];  // 0x8bd4
-    int field_8bf8;                  // 0x8bf8
-    int field_8bfc;                  // 0x8bfc
-    char pad_8c00[0x8c80 - 0x8c00];  // 0x8c00
+    char pad_8bd4[0x8be0 - 0x8bd4]; // 0x8bd4
+    float field_8be0;               // 0x8be0 atan2 pair (y source, negated)
+    float field_8be4;               // 0x8be4 atan2 pair (x source)
+    float field_8be8;               // 0x8be8 look pitch input, clamped to +-0.999 into look_dir.z
+    char pad_8bec[0x8bf8 - 0x8bec];
+    int field_8bf8; // 0x8bf8 copied to control.agent_flags_lo
+    int field_8bfc; // 0x8bfc copied to control.agent_flags_hi
+    char pad_8c00[0x8c18 - 0x8c00];
+    char *input_cur;   // 0x8c18 current input-history record
+    char *input_start; // 0x8c20 start of the current input block
+    char *input_stop;  // 0x8c28 end of the current input block
+    char **input_list; // 0x8c30 walks the input block headers (+8: next block)
+    char *input_end;   // 0x8c38 end of the input records
+    char pad_8c40[0x8c58 - 0x8c40];
+    char input_control[0x25]; // 0x8c58 copy of the latest Control_rec
+    char pad_8c7d[0x8c80 - 0x8c7d];
     Agent_cache_record ai_cache[16]; // 0x8c80 nearby agents, nearest first
     int num_ai_cache;                // 0x9000
     char pad_9004[0x9050 - 0x9004];  // 0x9004
     int preferred_weapon_slot;       // 0x9050 weapon slot kept when the rating ties to it (-1 none)
     char pad_9054[0x9068 - 0x9054];  // 0x9054
     bool weapon_mode_dirty;          // 0x9068 re-run auto_select_weapon_mode on the next AI state change
-    char pad_9069[0x9090 - 0x9069];  // 0x9069
-    int num_attackers;               // 0x9090
-    int attack_action;               // 0x9094 attack ready action being played
-    int attack_release;              // 0x9098 its release action
+    char pad_9069[0x9070 - 0x9069];
+    int field_9070;   // 0x9070 attack/defend input state (-2: held, <0: none, 0..3: index)
+    int field_9074;   // 0x9074 checked for agent_class 1 before re-applying field_9070
+    int field_9078;   // 0x9078 input timer state (-2: clears a flag bit, <0: skip)
+    float field_907c; // 0x907c seconds threshold vs the field_9080 timer
+    int field_9080;   // 0x9080 rgl_cur_msec index of the input timer
+    char pad_9084[0x9088 - 0x9084];
+    unsigned long field_9088; // 0x9088 rgl_cur_msec value the input timer was set to
+    int num_attackers;        // 0x9090
+    int attack_action;        // 0x9094 attack ready action being played
+    int attack_release;       // 0x9098 its release action
   public:
     int agent_class;                    // 0x909c
     int field_90a0;                     // 0x90a0

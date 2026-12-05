@@ -8,6 +8,7 @@
 #include "game.h"
 #include "module_ini_options.h"
 #include "rgl_window_manager.h"
+#include "tableau_manager_data.h"
 #include "../src/rgl/rgl_button.h"
 #include "../src/rgl/rgl_scene.h"
 #include "../src/rgl/rgl_widget.h"
@@ -71,6 +72,40 @@ class Character_window : public Game_window
         {
             delete scene;
             scene = 0;
+        }
+    }
+
+    // WBRE_EQUIV _ZN16Character_window28adjust_character_image_ratioEP14rglWidget_baseRKib: identical guards, ratio expression, calls and values; only the block layout (compute block inline vs out of line, inverted m_4ea0 branch polarity), xmm registers and stack slots differ
+    void adjust_character_image_ratio(rglWidget_base *widget, int const &index, bool param_3)
+    {
+        if (!widget || index < 0)
+            return;
+        Tableau_manager_data *data = &tableau_manager.data[index];
+        float a_x = data->mesh_a.x;
+        if (a_x != 0.0f)
+            return;
+        float b_x = data->mesh_b.x;
+        float a_y = data->mesh_a.y;
+        float w = b_x - a_x;
+        float h = data->mesh_b.y - a_y;
+        float scale = 1.0f;
+        if (rgl_window_manager.m_4ea0 == 0 ||
+            (rgl_window_manager.m_4ea1 == 0 && !(rgl_window_manager.m_feb8 <= 0.5f)))
+        {
+            float ratio = ((float)rgl_window_manager.m_c38 * w) /
+                          ((float)rgl_window_manager.m_client_height * h * (w / h));
+            if (!(ratio > 1.0f))
+                return;
+            scale = ratio * 0.75f;
+        }
+        float scaled_w = w / scale;
+        rglVec2 mesh_a_rect{0.0f, a_y};
+        rglVec2 mesh_b_rect{scaled_w, h};
+        widget->meshes[0]->rescale_mesh_2d(mesh_a_rect, mesh_b_rect);
+        if (param_3)
+        {
+            rglTrueVec3 offset{b_x * 0.5f - scaled_w * 0.5f, 0.0f, 0.0f};
+            widget->meshes[0]->translate_vertices(offset);
         }
     }
 

@@ -26,7 +26,8 @@ enum rglWindow_event
 enum rglWidget_mesh_kind
 {
     RGL_WIDGET_MESH_0 = 0,
-    RGL_WIDGET_MESH_4 = 4
+    RGL_WIDGET_MESH_4 = 4,
+    RGL_WIDGET_MESH_6 = 6
 };
 
 class rglWidget_base
@@ -282,7 +283,56 @@ class rglWidget_base
     virtual void handle_tasks();
     virtual void focus_released();
     virtual void focus_obtained();
-    virtual rglVec2 update_text();
+    // WBRE_EQUIV _ZN14rglWidget_base11update_textEv: same mesh creation/material/new-mesh set_mesh, f_223 sorting-key fixups, password asterisk loop and add_text branches, set_text_color call and returned vec2; GCC inlines the virtual set_mesh body and orders the password/font tests differently, giving a smaller frame (1047 vs 1253 bytes)
+    virtual rglVec2 update_text() __attribute__((noinline))
+    {
+        if (!meshes[6])
+        {
+            rglMesh *mesh = new rglMesh();
+            mesh->material = rgl_rm.get_ui_font_material();
+            set_mesh(RGL_WIDGET_MESH_6, mesh);
+        }
+        if (f_223)
+        {
+            rglMesh *mesh = meshes[6];
+            if (mesh->f_2c4 != 1)
+            {
+                mesh->f_2c4 = 1;
+                mesh->sorting_key_valid = false;
+            }
+            if (mesh->vertex_data_id != 1)
+            {
+                mesh->vertex_data_id = 1;
+                mesh->sorting_key_valid = false;
+            }
+        }
+        rglVec2 result;
+        if (text_is_password)
+        {
+            rglString stars;
+            for (int i = 0; i < text.get_length(); i++)
+                stars.append('*');
+            meshes[6]->clear();
+            if (m_font)
+                result = m_font->add_text(stars, text_position.y, text_size, *meshes[6], -1u, text_position.x,
+                                          layout_size.x, f_2dc, 0.3f);
+            else
+                result = rgl_default_font->add_text(stars, text_position.y, text_size, *meshes[6], -1u,
+                                                    text_position.x, layout_size.x, f_2dc, 0.3f);
+        }
+        else
+        {
+            meshes[6]->clear();
+            if (m_font)
+                result = m_font->add_text(text, text_position.y, text_size, *meshes[6], -1u, text_position.x,
+                                          layout_size.x, f_2dc, 0.3f);
+            else
+                result = rgl_default_font->add_text(text, text_position.y, text_size, *meshes[6], -1u,
+                                                    text_position.x, layout_size.x, f_2dc, 0.3f);
+        }
+        set_text_color(color);
+        return rglVec2{text_position.x + result.x, result.y};
+    }
     virtual void set_text_color(const unsigned int &c);
     virtual void set_highlight_text_color(const unsigned int &c)
     {

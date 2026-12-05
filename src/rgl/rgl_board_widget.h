@@ -8,6 +8,7 @@
 class rglBoard_widget : public rglContainer_widget
 {
   public:
+    rglBoard_widget(rglString const &name) : rglContainer_widget(name) {}
     virtual ~rglBoard_widget() {}
 };
 

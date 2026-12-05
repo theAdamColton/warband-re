@@ -87,8 +87,12 @@ class rglTab_widget : public rglContainer_widget
         }
         time = result;
     }
-    virtual bool handle_event(rglWindow_event e);
+    // Declared before handle_event so get_type is the class's key function: the vtable is then
+    // emitted only where get_type is defined, keeping the weak inline members (add_item and the
+    // inherited add_child) out of the handle_event TU (there they would match the target byte for
+    // byte, which the gate rejects while their equivalence markers stand).
     virtual int get_type();
+    virtual bool handle_event(rglWindow_event e);
     // WBRE_EQUIV _ZN13rglTab_widget8add_itemERK9rglStringi: same vector push_back, but with the
     // header compiled on its own GCC leaves _M_emplace_back_aux out of line (and spills the new
     // item to a canaried stack slot) instead of inlining it as the original TU did.

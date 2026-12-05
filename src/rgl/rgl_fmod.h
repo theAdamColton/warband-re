@@ -89,7 +89,8 @@ class System
                                   FMOD_DSP_RESAMPLER resampler);
     FMOD_RESULT set3DSettings(float min_distance, float max_distance, float rel_gain);
     FMOD_RESULT set3DListenerAttributes(int listener_num, FMOD_VECTOR const *listener_pos,
-                                        FMOD_VECTOR const *listener_forward, FMOD_VECTOR const *listener_up);
+                                        FMOD_VECTOR const *listener_vel, FMOD_VECTOR const *listener_forward,
+                                        FMOD_VECTOR const *listener_up);
     FMOD_RESULT setDSPBufferSize(unsigned int buffer_length, int num_buffers);
     FMOD_RESULT getNumDrivers(int *num);
     FMOD_RESULT getDriverInfo(int id, char *name, int *length, int *system, FMOD_GUID *guid);

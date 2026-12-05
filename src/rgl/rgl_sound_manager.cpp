@@ -100,6 +100,7 @@ class rglSound_manager
     void reset();
     void initialize();
     void stop_sound(int id);
+    void stop_all_sounds(bool stop_every);
     void stop_current_track(int id);
     void stop_all_music();
     FMOD::Sound *get_sound(int const &id);
@@ -334,7 +335,7 @@ void rglSound_manager::set_listener_frame_impl(rglSound_manager *sm, rglMatrix_f
     FMOD_VECTOR forward = {-sm->listener_frame.rot_u.x, -sm->listener_frame.rot_u.y,
                            -sm->listener_frame.rot_u.z};
     FMOD_VECTOR up = {sm->listener_frame.rot_f.x, sm->listener_frame.rot_f.y, sm->listener_frame.rot_f.z};
-    sm->system->set3DListenerAttributes(0, &pos, &forward, &up);
+    sm->system->set3DListenerAttributes(0, &pos, nullptr, &forward, &up);
 }
 
 void rglSound_manager::set_listener_frame(rglMatrix_frame const &frame)
@@ -368,6 +369,48 @@ void rglSound_manager::stop_sound(int id)
     FMOD::Channel *channel;
     system->getChannel(id, &channel);
     channel->stop();
+}
+
+// WBRE_EQUIV _ZN16rglSound_manager15stop_all_soundsEb: same channel scan (getIndex guard, getChannel,
+// isPlaying/getMode loop-flag, stop_sound on loop or param), same identity-frame listener reset;
+// only frame layout, register allocation and basic-block placement differ (422 vs 419 bytes)
+void rglSound_manager::stop_all_sounds(bool stop_every)
+{
+    if (rgl_config.m_at_0xe8 != 0)
+        return;
+    for (int i = 0; i < 100; i++)
+    {
+        bool looping = false;
+        bool skip = false;
+        for (int j = 0; j < 2; j++)
+        {
+            int index;
+            ptrs[j]->getIndex(&index);
+            if (index == i)
+            {
+                skip = true;
+                break;
+            }
+            FMOD::Channel *channel;
+            system->getChannel(i, &channel);
+            bool playing = false;
+            channel->isPlaying(&playing);
+            if (playing)
+            {
+                unsigned int mode = 0;
+                channel->getMode(&mode);
+                if (mode & 6)
+                    looping = true;
+            }
+        }
+        if (skip)
+            continue;
+        if (looping || stop_every)
+            stop_sound(i);
+    }
+    rglMatrix_frame frame;
+    frame.identity();
+    set_listener_frame(frame);
 }
 
 void rglSound_manager::stop_current_track(int id)

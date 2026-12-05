@@ -135,3 +135,19 @@ void rglPhysicsManager::end_world(int index)
     m_ragdolls[index].constraints.clear();
     f_18 -= 1;
 }
+
+// WBRE_EQUIV _ZN17rglPhysicsManager21find_entity_with_dataEPK12rglBody_part: identical logic; codegen differs (target cmp rdx,rcx/jb with tail-jump loop rotation, ours cmp rcx,rdx/jbe with do-while; same load order end-for-end)
+void *rglPhysicsManager::find_entity_with_data(const rglBody_part *body_part)
+{
+    void **cur = m_vec78.data();
+    void **end = cur + m_vec78.size();
+    if (cur >= end)
+        return 0;
+    do
+    {
+        if (*(const rglBody_part **)((*(char **)cur) + 0x18) == body_part)
+            return *cur;
+        cur++;
+    } while (cur < end);
+    return 0;
+}

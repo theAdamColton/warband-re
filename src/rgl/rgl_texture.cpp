@@ -23,6 +23,16 @@ unsigned int rglTexture::get_top_surface()
     return (m_level == 1) ? m_surface : m_depth_stencil;
 }
 
+// WBRE_EQUIV _ZN10rglTexture15get_cur_handle0Ev: identical logic; codegen differs (GCC 5 preloads xor eax,eax and flips the m_loaded branch polarity, target jumps to the cold zero-return block)
+unsigned int rglTexture::get_cur_handle0()
+{
+    if ((m_flags & 0x10000000) && m_type == 2)
+        return m_cur_handle;
+    if (m_loaded)
+        return (unsigned int)m_handles[0];
+    return 0;
+}
+
 unsigned int rglTexture::get_cur_handle(float t)
 {
     if (m_loaded == 0)

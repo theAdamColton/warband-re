@@ -722,6 +722,32 @@ int rglResource_manager::init_image_textures()
     return 0;
 }
 
+// WBRE_EQUIV _ZN19rglResource_manager13get_techniqueERK9rglString: same scan of m_ondemand_textures calling same_as on each name and skipping null entries; GCC rotates the loop (entry check plus two back edges) and keeps begin/this in rbp/r12 instead of rbx/r12
+rglTexture *rglResource_manager::get_technique(rglString const &name)
+{
+    for (std::vector<rglTexture *>::iterator it = m_ondemand_textures.begin();
+         it != m_ondemand_textures.end(); ++it)
+    {
+        if ((*it)->m_name.same_as(name))
+        {
+            if (*it)
+                return *it;
+        }
+    }
+    return 0;
+}
+
+// WBRE_EQUIV _ZN19rglResource_manager22create_hlsl_techniquesEv: same m_shader_objects walk and lazy add_technique store into shader+0x378 for HLSL shaders; ours places the call in the loop's cold block and rotates the increment/end test, semantics identical
+void rglResource_manager::create_hlsl_techniques()
+{
+    for (std::vector<void *>::iterator it = m_shader_objects.begin(); it != m_shader_objects.end(); ++it)
+    {
+        rglShader *shader = (rglShader *)*it;
+        if ((shader->f_ac & 0x20000000) != 0 && !shader->m_technique)
+            shader->m_technique = add_technique(shader->f_288);
+    }
+}
+
 // WBRE_EQUIV _ZN19rglResource_manager13add_techniqueERK9rglString: target inlines the std::vector grow path (_M_emplace_back_aux); ours calls it out of line and spills the local for the stack protector
 void *rglResource_manager::add_technique(rglString const &name)
 {

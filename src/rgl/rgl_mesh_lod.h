@@ -81,4 +81,21 @@ inline void rglEntity::remove_meta_mesh(rglMeta_mesh *mesh)
         delete mesh;
 }
 
+inline void rglMesh_lod::deform_to_time(float const &time)
+{
+    for (std::vector<rglMesh *>::iterator p = meshes.begin(); p < meshes.end(); p++)
+    {
+        rglMesh *mesh = *p;
+        rglMesh *base = mesh;
+        while (!base->has_own_faces)
+            base = base->base_mesh;
+        if (base->deform.count > 0)
+        {
+            float value = (float)base->deform.data[base->deform.count - 1];
+            value = std::min(time, value);
+            mesh->deform_time_b = value;
+        }
+    }
+}
+
 #endif

@@ -93,6 +93,7 @@ class rglShader : public rglResource
     rglString f_288;              // 0x288
     rglShader_stage m_stages[4];  // 0x320
     int f_370;                    // 0x370 count of m_stages (max 4)
+    void *m_technique;            // 0x378 matching HLSL technique (lazy in create_hlsl_techniques)
 };
 
 class rglMaterial : public rglResource

@@ -60,6 +60,13 @@ bool_tail:
     return result;
 }
 
+bool Achievement_manager::is_bool_array(int a)
+{
+    if (a == 7 || a == 26)
+        return true;
+    return is_bool_stat2(a);
+}
+
 void Achievement_manager::set_achievement_stat(int a, int b)
 {
     set_achievement_stat(a, 0, b);

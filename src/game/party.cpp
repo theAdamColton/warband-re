@@ -28,6 +28,8 @@ extern Module_ini_options module_ini_options;
 
 // Small game-state helpers reached by tail call; the originals live elsewhere.
 float get_visibility_helper();
+float party_speed_helper();                 // 0xe6b6d0: time-dependent speed multiplier
+void party_process_ai_path_helper(Party *); // 0xe6b750: walk the party's AI path
 
 void Party::set_move_mode_point(const rglVec2 &p, rglQuad *q)
 {
@@ -154,6 +156,19 @@ void Party::update_behavior()
     move_point_valid = 1;
 done:
     field_31c = 0;
+}
+
+float Party::get_speed()
+{
+    if (__builtin_expect(!(flags & 0x200), 1))
+        return party_speed_helper();
+    return 15.0f * speed;
+}
+
+void Party::process_ai_path()
+{
+    if (__builtin_expect(move_point_reset != 0, 1))
+        party_process_ai_path_helper(this);
 }
 
 float Party::get_visibility() const

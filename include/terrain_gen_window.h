@@ -10,6 +10,9 @@
 #include "rgl_window_manager.h"
 #include "../src/rgl/rgl_scene.h"
 #include "../src/rgl/rgl_simple_button.h"
+#include "../src/rgl/rgl_snprintf.h"
+#include "../src/rgl/rgl_string.h"
+#include "../src/rgl/rgl_text_box.h"
 #include "../src/rgl/rgl_widget.h"
 
 // Terrain generation parameters shared by the generator and this window.
@@ -160,9 +163,26 @@ class Terrain_gen_window : public Game_window
         terrain_gen.key_14 = key;
     }
 
-    void set_enabled_text(rglSimple_button *button);
+    void set_enabled_text(rglSimple_button *button)
+    {
+        if (button->get_value_i() != 0)
+            button->set_text("Enabled");
+        else
+            button->set_text("Disabled");
+    }
 
-    void update_random_seed_box(int index);
+    void update_random_seed_box(int index)
+    {
+        char buf[512];
+        const int *seeds = (const int *)((const char *)this + 0x178);
+        rgl_snprintf(buf, sizeof buf, "%d", seeds[index]);
+
+        typedef double (*set_text_fn)(rglWidget_base *, const rglString &);
+        set_text_fn set_text;
+        set_text = ((set_text_fn *)(*(void ***)m_390[index]))[0x198 / sizeof(void *)];
+        rglString text(buf);
+        set_text(m_390[index], text);
+    }
 
     // WBRE_EQUIV _ZN18Terrain_gen_window14update_buttonsEv: identical values, calls and
     // branches; the target reaches the virtual set_value_f slot through the usual
@@ -279,7 +299,9 @@ class Terrain_gen_window : public Game_window
     rglWidget_base *m_328;       // 0x328
     rglWidget_base *m_330;       // 0x330
     rglWidget_base *m_338;       // 0x338
-    char pad_340[0x3c0 - 0x340]; // 0x340
+    char pad_340[0x390 - 0x340]; // 0x340
+    rglText_box *m_390[3];       // 0x390 random seed text boxes
+    char pad_3a8[0x3c0 - 0x3a8]; // 0x3a8
     rglSimple_button *m_3c0;     // 0x3c0
     rglSimple_button *m_3c8;     // 0x3c8
     rglSimple_button *m_3d0;     // 0x3d0

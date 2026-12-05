@@ -40,8 +40,7 @@ extern void append_bits_from_uint32_to_buffer(unsigned int *buffer, int &pos, un
 extern void read_bits_from_buffer_to_uint32(unsigned int const *buffer, int &pos, unsigned int &value,
                                             int const &bits, int const &sign_bits);
 
-static __attribute__((noinline)) void network_buffer_ensure_capacity(Network_buffer &buffer,
-                                                                     int const &needed)
+static inline void network_buffer_ensure_capacity(Network_buffer &buffer, int const &needed)
 {
     if (needed > buffer.capacity_bits_)
     {
@@ -63,7 +62,11 @@ struct MPL_event;
 
 struct Network_manager
 {
-    char pad_0[0x48];
+    char pad_0[0x38];
+    int field_38; // 0x38
+    int field_3c; // 0x3c
+    char pad_40[0x44 - 0x40];
+    int field_44;  // 0x44
     int item_bits; // 0x48
 
     void get_create_new_missile_event(MPL_event &event, int const &missile_no);
@@ -111,6 +114,8 @@ static float const missile_speed_scale = 0.05f;
 static int const missile_minus_one = -1;
 static int const missile_thirty_two_bits = 32;
 static int const missile_zero_offset = 0;
+static int const agent_position_bits = 7;
+static int const agent_position_offset = -3;
 
 // Defined here, where the mission loops inline it; other files call the
 // out-of-line copy.
@@ -144,6 +149,62 @@ void Mission::multiplayer_callback_write_missile_to_buffer(int missile_no, Netwo
     buffer.append_int(missile.f_204c, missile_thirty_two_bits, missile_zero_offset);
     buffer.append_int(missile.item_id, network_manager.item_bits, missile_minus_one);
     buffer.append_int(missile.f_2054, missile_thirty_two_bits, missile_zero_offset);
+}
+
+// WBRE_EQUIV _ZN7Mission42multiplayer_callback_write_agent_to_bufferEiR14Network_buffer: GCC keeps the agent base in one register across the appends and outlines the two later capacity growths differently; identical field order, item-slot loop and quantised speed/status bits
+int Mission::multiplayer_callback_write_agent_to_buffer(int agent_no, Network_buffer &buffer)
+{
+    Agent &agent = agents[(unsigned)agent_no];
+    buffer.append_int(agent.player_no, network_manager.field_38, missile_minus_one);
+    buffer.append_int(agent.troop_no, network_manager.field_44, missile_minus_one);
+    buffer.append_int(agent.team, network_manager.field_3c, missile_minus_one);
+    buffer.append_int(agent.group_no_client, network_manager.field_38, missile_minus_one);
+    int field_bits = missile_thirty_two_bits;
+    int field_offset = missile_zero_offset;
+    buffer.append_int(agent.field_2e0, field_bits, field_offset);
+    for (int i = 0; i < 10; i++)
+    {
+        int needed = buffer.num_bits_ + network_manager.item_bits;
+        if (needed > buffer.capacity_bits_)
+            network_buffer_ensure_capacity(buffer, needed);
+        unsigned int value = agent.item_slot[i].item_id + 1;
+        int bits = network_manager.item_bits;
+        append_bits_from_uint32_to_buffer((unsigned int *)buffer.ptr_, buffer.write_bit_, value, bits);
+        buffer.num_bits_ += bits;
+    }
+    buffer.append_int(agent.item.item_id, network_manager.item_bits, missile_minus_one);
+    buffer.append_int(agent.horse_agent_no, missile_ten_bits, missile_minus_one);
+    buffer.append_int(agent.rider_agent_no, missile_ten_bits, missile_minus_one);
+    buffer.append_vec3(agent.position, missile_position_bits, missile_position_scale,
+                       missile_position_offset);
+
+    float scaled = (agent.face_angle + 4.0f) / 0.01f;
+    float whole = floorf(scaled);
+    int speed = (int)whole;
+    if (0.5f < scaled - whole)
+        speed = (int)whole + 1;
+    unsigned int needed = buffer.num_bits_ + 10;
+    if ((int)needed > buffer.capacity_bits_)
+        network_buffer_ensure_capacity(buffer, needed);
+    unsigned int speed_value = (unsigned int)speed;
+    int speed_bits = 10;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.ptr_, buffer.write_bit_, speed_value,
+                                      speed_bits);
+    buffer.num_bits_ += 10;
+
+    buffer.append_int(agent.position_offset[0], agent_position_bits, agent_position_offset);
+    buffer.append_int(agent.position_offset[1], agent_position_bits, agent_position_offset);
+    buffer.append_int(agent.position_offset[2], agent_position_bits, agent_position_offset);
+
+    unsigned int status_value = agent.status != 1;
+    needed = buffer.num_bits_ + 1;
+    if ((int)needed > buffer.capacity_bits_)
+        network_buffer_ensure_capacity(buffer, needed);
+    unsigned int status_bits = 1;
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.ptr_, buffer.write_bit_, status_value,
+                                      status_bits);
+    buffer.num_bits_ += 1;
+    return 0;
 }
 
 // WBRE_EQUIV _ZN7Mission47multiplayer_callback_create_missile_from_bufferEiR14Network_bufferRKbS3_: the bound check folds write_bit + 12 <= num_bits into write_bit + 11 < num_bits (constant and branch polarity) and GCC lays the speed block out cold; identical logic
@@ -546,6 +607,81 @@ void Mission::update_last_control_record_dt(const float &dt)
     *(float *)((char *)this + 0xdbfc + (unsigned)idx * 0x118) = dt;
 }
 
+// WBRE_EQUIV _ZN7Mission29update_player_control_recordsEv: target coalesces the contiguous player/mount field ranges into qword stack stores while GCC keeps them in xmm registers before the final record copy; identical field capture, ring trimming and indexing
+void Mission::update_player_control_records()
+{
+    int count = m_53bd4;
+    if (count > 0x80)
+    {
+        int start = m_53bd0;
+        while (count > 0x80)
+        {
+            count--;
+            start = (start + 1) % 0x400;
+        }
+        m_53bd0 = start;
+        m_53bd4 = 0x80;
+        count = 0x80;
+    }
+    if (player_agent_no < 0)
+        return;
+    Agent *player = &agents[player_agent_no];
+    Agent *mount = player;
+    if (player->horse_agent_no >= 0)
+        mount = &agents[player->horse_agent_no];
+    if (!mount->input)
+        return;
+
+    Player_control_record record = {};
+    record.type = mount->type;
+    record.look_yaw_extra = player->look_yaw_extra;
+    record.look_dir_x = player->look_dir.x;
+    record.look_dir_y = player->look_dir.y;
+    record.look_dir_z = player->look_dir.z;
+    record.look_dir_w = player->look_dir.w;
+    record.look_turn_rate = player->look_turn_rate;
+    record.look_turn_time = player->look_turn_time;
+    record.agent_flags_lo = (unsigned int)player->agent_flags;
+    record.agent_flags_hi = (unsigned int)(player->agent_flags >> 32);
+    record.face_look_dir = player->face_look_dir;
+    record.anim_record_agent = anim_record_agent;
+    record.kick_vel_x = mount->kick_vel_x;
+    record.kick_vel_y = mount->kick_vel_y;
+    record.face_angle = mount->face_angle;
+    record.position = player->position;
+    record.field_9258 = mount->field_9258;
+    record.integrate_flag = *(int *)&mount->integrate_flag;
+    record.gait_flags = mount->gait_flags;
+    record.ground_quad = mount->ground_quad;
+    record.input_frame = mount->input->frame;
+    record.position_delta = mount->position_delta;
+    record.vel = mount->vel;
+    record.pos_vel = mount->pos_vel;
+    record.field_2a0 = mount->field_2a0;
+    record.field_2a4 = mount->field_2a4;
+    record.integrate_dt =
+        (int)(rgl_cur_msec[mount->integrate_timer_type] - (unsigned long)mount->integrate_msec);
+    record.field_9310_dt = (int)(rgl_cur_msec[mount->field_9310] - (unsigned long)mount->field_9318);
+    record.action_slot0_state = mount->action_slot[0].state;
+    record.action_slot0_field8 = mount->action_slot[0].field_08;
+    record.action_slot0_action_id = mount->action_slot[0].action_id;
+    record.action_slot1_state = mount->action_slot[1].state;
+    float blend = 0.0f;
+    rglSkeleton *skeleton = mount->input->skeleton;
+    if (skeleton->num_anim_channels > 1)
+        blend = skeleton->pose->blend;
+    record.pose_blend = blend;
+    record.equipment_weight = (int)mount->equipment_weight;
+    record.rider_agent_no = mount->rider_agent_no;
+    record.field_9450 = mount->field_9450;
+    record.turn_rate_limit = mount->turn_rate_limit;
+    record.turn_blend = mount->turn_blend;
+
+    int index = (count + m_53bd0) % 0x400;
+    memcpy(&player_control_records[index], &record, 0x114);
+    m_53bd4 = count + 1;
+}
+
 static const int order_map[8] = {2, 0, 1, 11, 14, 0, 0, 0};
 
 // WBRE_EQUIV _ZN7Mission31add_new_player_animation_recordEiRKiS1_: identical logic; the this+0x59d00 pointer load is scheduled into r10 before the % 0x400's cdq in the target but ours defers it to rdx after the cdq (179 vs 170 bytes)
@@ -669,6 +805,92 @@ void Mission::set_use_only_ranged_weapons(const int &team_no, const int &group_c
 {
     Group_orders *g = *(Group_orders **)((char *)this + ((long)team_no + 0x537) * 32 + 16);
     g[group_class].field_c = 1;
+    if (basic_game.mode == 1)
+        return;
+    int i = 0;
+    while (i < agents.num && !agents[i].valid)
+        i++;
+    for (; i < agents.num;)
+    {
+        Agent &agent = agents[i];
+        if (agent.status == 1)
+        {
+            unsigned int cls = (unsigned)agent.group_no_client;
+            if (basic_game.mode == 0)
+            {
+                if (cls > 7)
+                    cls = 7;
+            }
+            else if (cls > 0xfa)
+                cls = 0xfa;
+            if (team_no == cls)
+            {
+                if (agent.get_class() == group_class)
+                {
+                    if (agent.no != cur_mission->player_agent_no && agent.controller == 1)
+                    {
+                        agent.weapon_mode = 0;
+                        agent.weapon_mode_dirty = true;
+                        agent.ai_state_timer = 0.0f;
+                    }
+                }
+            }
+        }
+        i++;
+        while (i < agents.num && !agents[i].valid)
+            i++;
+    }
+}
+
+// WBRE_EQUIV _ZN7Mission13set_hold_fireERKiS1_S1_: target clamps the client group class with a branch (cmovae) where GCC uses cmovbe and keeps the option-1 scan bound in a different register; identical fire-order encoding and agent scans
+void Mission::set_hold_fire(const int &team_no, const int &group_class, const int &hold_fire)
+{
+    Group_orders *g = *(Group_orders **)((char *)this + ((long)team_no + 0x537) * 32 + 16);
+    if (module_ini_options.use_fire_orders)
+    {
+        if (hold_fire == 0)
+        {
+            g[group_class].fire_order = 1;
+        }
+        else if (hold_fire == 1)
+        {
+            g[group_class].fire_order = 0;
+            if (basic_game.mode != 1)
+            {
+                int i = 0;
+                while (i < agents.num && !agents[i].valid)
+                    i++;
+                for (; i < agents.num;)
+                {
+                    Agent &agent = agents[i];
+                    unsigned int cls = (unsigned)agent.group_no_client;
+                    if (basic_game.mode == 0)
+                    {
+                        if (cls > 7)
+                            cls = 7;
+                    }
+                    else if (cls > 0xfa)
+                        cls = 0xfa;
+                    if (team_no == cls && agent.get_class() == group_class && agent.type == 0 &&
+                        agent.status == 1)
+                    {
+                        vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+                        int r = (int)((vc_rand_seed >> 16) & 0x7fff) % 15817;
+                        agent.field_8bb0 =
+                            rgl_cur_msec[agent.field_8ba8] - (int)((0.3f - (float)r / 15817.0f) * 100000.0f);
+                    }
+                    agents.next(i);
+                }
+            }
+        }
+        else if (hold_fire == 2)
+        {
+            g[group_class].fire_order = 0;
+        }
+        return;
+    }
+
+    g[group_class].hold_fire = hold_fire;
     if (basic_game.mode == 1)
         return;
     int i = 0;

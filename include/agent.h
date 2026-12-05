@@ -41,7 +41,8 @@ struct Agent_action_slot
 {
     int state;                // 0x00
     int channel;              // 0x04
-    char pad_08[0x14 - 0x08]; // 0x08
+    int field_08;             // 0x08
+    char pad_0c[0x14 - 0x0c]; // 0x0c
     int action_id;            // 0x14
     int action_id_b;          // 0x18
     float progress;           // 0x1c
@@ -852,7 +853,7 @@ class Agent
     unsigned long attack_msec;        // 0x0288 when the current attack direction was chosen
     char pad_290[0x2a0 - 0x290];      // 0x0290
     float field_2a0;                  // 0x02a0 copied from the mount
-    char pad_2a4[0x2a8 - 0x2a4];      // 0x02a4
+    float field_2a4;                  // 0x02a4
     int controller;                   // 0x02a8 1: AI
     char pad_2ac[0x2c0 - 0x2ac];      // 0x02ac
   public:
@@ -868,7 +869,7 @@ class Agent
   private:
     Item item;                       // 0x02d4 own item (horses); item_id -1 none
     float rider_yaw_offset;          // 0x02dc (horses) centre of the rider's allowed body turn
-    char pad_2e0[0x2e4 - 0x2e0];     // 0x02e0
+    int field_2e0;                   // 0x02e0
     rglVec3 position_delta;          // 0x02e4 eased back towards 0 by readjust_position_delta
     float kick_vel_x;                // 0x02f4 horizontal velocity x for throw/kick speed
     float kick_vel_y;                // 0x02f8 horizontal velocity y for throw/kick speed
@@ -956,7 +957,11 @@ class Agent
     float formation_rank;               // 0x8b78 forward offset in the formation
     float formation_jitter_x;           // 0x8b7c
     float formation_jitter_y;           // 0x8b80
-    char pad_8b84[0x8bd0 - 0x8b84];     // 0x8b84
+    char pad_8b84[0x8ba8 - 0x8b84];     // 0x8b84
+    int field_8ba8;                     // 0x8ba8 rgl_cur_msec index for field_8bb0
+    char pad_8bac[0x8bb0 - 0x8bac];     // 0x8bac
+    unsigned long field_8bb0;           // 0x8bb0 random AI recheck time
+    char pad_8bb8[0x8bd0 - 0x8bb8];     // 0x8bb8
   public:
     int field_8bd0; // 0x8bd0
   private:
@@ -1033,7 +1038,9 @@ class Agent
     float slope;                        // 0x9244 smoothed ground pitch along the facing (radians)
     char pad_9248[0x924c - 0x9248];     // 0x9248
     int weapon_mode;                    // 0x924c current weapon mode chosen by set_weapon_mode
-    char pad_9250[0x9260 - 0x9250];     // 0x9250
+    char pad_9250[0x9258 - 0x9250];     // 0x9250
+    float field_9258;                   // 0x9258
+    char pad_925c[0x9260 - 0x925c];     // 0x925c
     int sprint_energy;                  // 0x9260 forward movement input; sprinting needs > 0
     int move_side;                      // 0x9264 sideways movement input
     char pad_9268[0x92a4 - 0x9268];     // 0x9268
@@ -1058,7 +1065,8 @@ class Agent
     rglAI_mesh_face *ai_face;           // 0x93b8 AI-mesh face the agent stands on
     char pad_93c0[0x9434 - 0x93c0];     // 0x93c0
     float walk_anim_speed;              // 0x9434
-    char pad_9438[0x9454 - 0x9438];     // 0x9438
+    char pad_9438[0x9450 - 0x9438];     // 0x9438
+    float field_9450;                   // 0x9450
     float body_rotation_min;            // 0x9454
     float body_rotation_max;            // 0x9458
     char pad_945c[0x9470 - 0x945c];     // 0x945c

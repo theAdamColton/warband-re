@@ -150,6 +150,52 @@ struct Mission_team_count
     char pad_8[0x18 - 0x8];
 };
 
+// One entry of the player control record ring; 0x118 bytes at 0xdbd0.
+struct Player_control_record
+{
+    int type;                    // 0x000
+    float look_yaw_extra;        // 0x004
+    float look_dir_x;            // 0x008
+    float look_dir_y;            // 0x00c
+    float look_dir_z;            // 0x010
+    float look_dir_w;            // 0x014
+    float look_turn_rate;        // 0x018
+    float look_turn_time;        // 0x01c
+    unsigned int agent_flags_lo; // 0x020
+    unsigned int agent_flags_hi; // 0x024
+    bool face_look_dir;          // 0x028
+    char pad_29[0x30 - 0x29];    // 0x029
+    Agent *anim_record_agent;    // 0x030
+    float kick_vel_x;            // 0x038
+    float kick_vel_y;            // 0x03c
+    float face_angle;            // 0x040
+    rglVec3 position;            // 0x044
+    float field_9258;            // 0x054
+    int integrate_flag;          // 0x058
+    unsigned int gait_flags;     // 0x05c
+    rglQuad *ground_quad;        // 0x060
+    rglMatrix_frame input_frame; // 0x068
+    rglVec3 position_delta;      // 0x0a8
+    rglVec3 vel;                 // 0x0b8
+    rglVec3 pos_vel;             // 0x0c8
+    float field_2a0;             // 0x0d8
+    float field_2a4;             // 0x0dc
+    int integrate_dt;            // 0x0e0
+    int field_9310_dt;           // 0x0e4
+    int action_slot0_state;      // 0x0e8
+    int action_slot0_field8;     // 0x0ec
+    int action_slot0_action_id;  // 0x0f0
+    int action_slot1_state;      // 0x0f4
+    float pose_blend;            // 0x0f8
+    int equipment_weight;        // 0x0fc
+    int rider_agent_no;          // 0x100
+    float field_9450;            // 0x104
+    char pad_108[0x10c - 0x108]; // 0x108
+    float turn_rate_limit;       // 0x10c
+    float turn_blend;            // 0x110
+    char pad_114[0x118 - 0x114]; // 0x114
+};
+
 // One entry of the player's animation record ring; 0x18 bytes.
 struct Player_animation_record
 {
@@ -208,14 +254,25 @@ class Mission
     rglEntity *edit_marker_entity;                           // 0xdac8
     char pad_dad0[0xdad8 - 0xdad0];                          // 0xdad0
     rglEntity *edit_entity;                                  // 0xdad8 edit-mode marker entity
-    char pad_dae0[0xdb94 - 0xdae0];                          // 0xdae0
+    char pad_dae0[0xdae8 - 0xdae0];                          // 0xdae0
+    rglMatrix_frame cam_start;                               // 0xdae8
+    rglMatrix_frame cam_target;                              // 0xdb28
+    int cam_lerp_timer_type;                                 // 0xdb68
+    char pad_db6c[0xdb74 - 0xdb6c];                          // 0xdb6c
+    float cam_lerp_duration;                                 // 0xdb74
+    int cam_lerp_timer_index;                                // 0xdb78
+    char pad_db7c[0xdb80 - 0xdb7c];                          // 0xdb7c
+    unsigned long cam_lerp_start_msec;                       // 0xdb80
+    char pad_db88[0xdb90 - 0xdb88];                          // 0xdb88
+    int cam_lerp_angle;                                      // 0xdb90
     unsigned int cam_color_source;                           // 0xdb94
     unsigned int cam_color_target;                           // 0xdb98
     float cam_color_duration;                                // 0xdb9c
     int cam_color_timer_type;                                // 0xdba0
     char pad_dba4[0xdba8 - 0xdba4];                          // 0xdba4
     unsigned long cam_color_start_msec;                      // 0xdba8
-    char pad_dbb0[0x53bd0 - 0xdbb0];                         // 0xdbb0
+    char pad_dbb0[0xdbd0 - 0xdbb0];                          // 0xdbb0
+    Player_control_record player_control_records[0x400];     // 0xdbd0
     int m_53bd0;                                             // 0x53bd0
     int m_53bd4;                                             // 0x53bd4
     Player_animation_record player_animation_records[0x400]; // 0x53bd8
@@ -409,17 +466,20 @@ class Mission
     void set_player_horse_position_client(int agent_no);
     void set_player_position_client(int agent_no);
     void update_last_control_record_dt(const float &dt);
+    void update_player_control_records();
     int get_gap_distance_from_group_class(const int &team_no, const int &group_class);
     int get_order_from_group_class(const int &team_no, const int &group_class);
     int get_riding_order_from_group_class(const int &team_no, const int &group_class);
     int get_use_only_blunt_weapons_order_from_group_class(const int &team_no, const int &group_class);
     void set_use_only_melee_weapons(const int &team_no, const int &group_class);
     void set_use_only_ranged_weapons(const int &team_no, const int &group_class);
+    void set_hold_fire(const int &team_no, const int &group_class, const int &hold_fire);
     bool check_defend_dir_blocks_attack_dir(const int &defend_dir, const int &attack_dir) const;
     bool check_attack_crush_trough_block(const int &victim_no, const int &attacker_no, const Item &item,
                                          Missile *missile, Blow &blow, Attack_rec &attack);
     float get_swing_power(const int &agent_no, const int &target_agent_no, bool flag) const;
     void multiplayer_callback_write_missile_to_buffer(int missile_no, Network_buffer &buffer);
+    int multiplayer_callback_write_agent_to_buffer(int agent_no, Network_buffer &buffer);
     void multiplayer_callback_create_missile_from_buffer(int, Network_buffer &, bool const &, bool const &);
     unsigned int add_missile_aux(bool const &, rglVec3 const &, rglVec3 const &, rglVec3 const &,
                                  Item const &, Item const &, int, float, int);

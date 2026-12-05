@@ -489,6 +489,9 @@ class Game
     // is defined inline in game_party_join.h.
     void remove_party(int party_no);
     void party_join_party(int party_a, int party_b, bool flip_hero_flag);
+    // Animates the campaign-map water meshes; defined inline in
+    // game_update_water.h.
+    void update_water();
 
     // Detaches a party from its current attachment, then re-attaches it to
     // one of the special parties (main/first/second) or sets its flag.

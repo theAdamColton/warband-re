@@ -42,6 +42,8 @@ class rglCombo_label_widget : public rglContainer_widget
 
     virtual bool handle_event(rglWindow_event e);
 
+    void create_controls();
+
     virtual int get_type()
     {
         return 0xe;
@@ -82,6 +84,11 @@ class rglCombo_label_widget : public rglContainer_widget
     }
 
   private:
+    // Reconstructed out of line (see rgl_combo_label_widget.cpp); the original
+    // defines it in the same translation unit as create_controls().
+    rglWidget_base *create_combo_label_button(rglContainer_widget *, bool const &, float const &,
+                                              float const &, rglVec2 const &);
+
     char pad_3cc[0x3d0 - 0x3cc];    // 0x3c8
     rglWidget_base *m_left;         // 0x3d0
     rglWidget_base *m_right;        // 0x3d8

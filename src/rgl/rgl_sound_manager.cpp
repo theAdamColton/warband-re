@@ -18,6 +18,7 @@ int rgl_snprintf(char *buf, unsigned long size, const char *fmt, ...);
 #include "rgl_string.h"
 
 #include "../../include/game_sounds.h"
+#include "../../include/language_manager.h"
 #include "../../include/rgl_math.h"
 
 class rglIO_Stream;
@@ -71,6 +72,7 @@ class rglCritical_section
 class rglSound
 {
   public:
+    rglSound();
     float get_volume() const;
     float get_frequency() const;
     float get_priority() const;
@@ -117,6 +119,7 @@ class rglSound_manager
     void play_sound(rglString const &name, rglSound_properties const &props);
     void check_streams();
     void read_track(rglIO_Stream &stream, rglString const &name);
+    void read_sound(rglIO_Stream &stream, rglString const &name, int const &id);
     int load_sound(rglString const &name, bool stream);
     static FMOD_RESULT channel_callback(FMOD_CHANNEL *channel, FMOD_CHANNEL_CALLBACKTYPE type, void *userdata,
                                         void *userdata2);
@@ -689,4 +692,71 @@ int rglSound_manager::load_sound(rglString const &name, bool stream)
         return (int)tracks.size() - 1;
     }
     return sound_file_not_found(name);
+}
+
+// WBRE_EQUIV _ZN16rglSound_manager10read_soundER12rglIO_StreamRK9rglStringRKi: same probe order (module languages path, module path, base languages path, base path), same four fcaseopen/fclose pairs, same load_sound/flags handling and the same FMOD getDefaults/setDefaults/getLength tail; GCC 5.4 keeps `this` in rbp instead of r13 and lays out the cold blocks differently (973B vs 1081B)
+// Reads one sound entry: probes the module and the base-game sound directories
+// for the file (plain first, then the language sub-directory) and loads
+// whichever variant exists. The `id` parameter is unused by the original.
+void rglSound_manager::read_sound(rglIO_Stream &stream, rglString const &name, int const &id)
+{
+    (void)id;
+    rglSound *sound = new rglSound();
+    sounds.push_back((FMOD::Sound *)sound);
+    stream >> sound->name >> sound->flags;
+    if (!rgl_config.m_at_0xe8)
+    {
+        char path[0x200];
+        _IO_FILE *file;
+        {
+            rglString language(language_manager.m_3ecf0);
+            rgl_snprintf(path, sizeof path, "%sSounds/languages/%s/%s", name.char_p(), language.char_p(),
+                         sound->name.char_p());
+        }
+        if ((file = fcaseopen(path, "r")))
+            fclose(file);
+        else
+            rgl_snprintf(path, sizeof path, "%sSounds/%s", name.char_p(), sound->name.char_p());
+        if ((file = fcaseopen(path, "r")))
+            fclose(file);
+        else
+        {
+            rglString language(language_manager.m_3ecf0);
+            rgl_snprintf(path, sizeof path, "%sSounds/languages/%s/%s", get_base_path(), language.char_p(),
+                         sound->name.char_p());
+        }
+        if ((file = fcaseopen(path, "r")))
+            fclose(file);
+        else
+            rgl_snprintf(path, sizeof path, "%sSounds/%s", get_base_path(), sound->name.char_p());
+        if ((file = fcaseopen(path, "r")))
+        {
+            fclose(file);
+            if (sound->flags & 8)
+                sound->name = path;
+            else
+                sound->id = rgl_sound_manager.load_sound(rglString(path), !(sound->flags & 1));
+        }
+        else
+        {
+            sound->name.clear();
+        }
+    }
+    else
+    {
+        sound->name.clear();
+    }
+    if (sound->id >= 0)
+    {
+        float spacing;
+        float min_distance;
+        int loop;
+        unsigned int length;
+        rgl_sound_manager.tracks[sound->id]->getDefaults(&sound->frequency, &spacing, &min_distance, &loop);
+        rgl_sound_manager.tracks[sound->id]->setDefaults(sound->frequency, spacing, min_distance,
+                                                         (int)(sound->get_priority() * 250.0f));
+        rgl_sound_manager.tracks[sound->id]->getLength(&length, 2);
+        sound->num_sample_points = length;
+        sound->duration = (float)length / sound->frequency;
+    }
 }

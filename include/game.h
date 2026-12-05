@@ -1796,7 +1796,8 @@ class Game
     int field_14174; // 0x14174
     char pad_14178[0x141a8 - 0x14178];
     Troop_kind *troop_kinds; // 0x141a8 base of the 0x1070-stride troop table
-    char pad_141b0[0x141b8 - 0x141b0];
+    int field_141b0;         // 0x141b0
+    char pad_141b4[0x141b8 - 0x141b4];
     int field_141b8; // 0x141b8 party id (first special party)
     int field_141bc; // 0x141bc party id (second special party)
     char pad_141c0[0x141c4 - 0x141c0];
@@ -1808,7 +1809,8 @@ class Game
     int report_gold; // 0x141e0 nonzero: the player is told of gold lost
     char pad_141e4[0x141f8 - 0x141e4];
     char *field_141f8; // 0x141f8 faction relation rows (0xd48 stride)
-    char pad_14200[0x14208 - 0x14200];
+    int field_14200;   // 0x14200
+    char pad_14204[0x14208 - 0x14204];
     Site *sites; // 0x14208
     char pad_14210[0x14218 - 0x14210];
     Quest *quests; // 0x14218 base of the 0xda0-stride quest table

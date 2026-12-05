@@ -28,9 +28,9 @@ typedef Sentence Conversation_sentence;
 // One sentence option; 0xa8 bytes.
 struct Sentence_option
 {
-    int flags;      // 0x00
+    int flags;      // 0x00 sentence index
     int f04;        // 0x04
-    char pad_08[8]; // 0x08
+    int f08;        // 0x08 sentence flags
     rglString text; // 0x10
 };
 

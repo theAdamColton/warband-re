@@ -158,3 +158,95 @@ void Conversation_manager::get_player_sentence_options(int &count)
     }
     options_count = count;
 }
+
+// WBRE_EQUIV _ZN20Conversation_manager20get_sentence_optionsEP15Sentence_optioniRib: same logic; target inlines rglHash_vector<Party>::first()/next() while GCC emits calls, and frame/scheduling differ.
+void Conversation_manager::get_sentence_options(Sentence_option *options, int max_count, int &count,
+                                                bool flag)
+{
+    count = 0;
+    int limit = max_count < 0x400 ? max_count : 0x400;
+    if (num_sentences <= 0 || limit <= 0)
+        return;
+
+    for (int i = 0; i < num_sentences && count < limit; i++)
+    {
+        if (!get_sentence_match(i, flag))
+            continue;
+        Conversation_sentence &sentence = sentences[i];
+        int sub = 0;
+        int sub_limit;
+        unsigned int kind = sentence.flags & 0xf000;
+        if (kind == 0x2000)
+        {
+            // Iterate over the live parties.
+            sub = cur_game->parties.first();
+            sub_limit = cur_game->parties.end_id;
+            if (sub >= sub_limit)
+                continue;
+        }
+        else
+        {
+            switch (kind)
+            {
+            case 0x1000:
+                sub_limit = cur_game->field_14200;
+                break;
+            case 0x3000:
+                sub_limit = cur_game->field_141b0;
+                break;
+            case 0x4000:
+                sub_limit = 100;
+                break;
+            case 0x5000:
+                sub_limit = 1000;
+                break;
+            default:
+                sub_limit = 1;
+                break;
+            }
+            if ((kind == 0x1000 || kind == 0x3000) && sub >= sub_limit)
+                continue;
+        }
+
+        for (;;)
+        {
+            cur_game->conv_sentence_option = sub;
+            if (sentence.conditions.run(2))
+            {
+                Sentence_option &option = options[count];
+                option.flags = i;
+                option.f04 = sub;
+
+                // Hash the sentence's text and use the translated variant
+                // stored next to the matching original.
+                unsigned int hash = 0;
+                for (unsigned int j = 0; j < (unsigned int)sentence.m_98.length; j++)
+                    hash = (hash * 59 + sentence.m_98[j]) % Language_Manager::NUM_BUCKETS;
+
+                const rglString *variant = 0;
+                int const known = (int)language_manager.ids[hash].size();
+                for (int j = 0; j < known; j++)
+                {
+                    if (language_manager.ids[hash][j].same_as(sentence.m_98))
+                    {
+                        variant = &language_manager.texts[hash][j];
+                        break;
+                    }
+                }
+                rglString processed =
+                    basic_game.process_text(variant ? *variant : *(const rglString *)&sentence, false);
+                option.text = processed;
+                option.f08 = sentence.flags;
+                count++;
+            }
+            if (kind == 0x2000)
+                cur_game->parties.next(sub);
+            else
+                sub++;
+            if (sub >= sub_limit)
+                break;
+            if (count >= limit)
+                return;
+        }
+    }
+}

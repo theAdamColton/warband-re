@@ -167,3 +167,27 @@ case 2270:
 case 2272:
     set_param(local_variables, (long long)*(const int *)((const char *)cur_game + 0x1449c));
     break;
+
+case 2100:
+    set_param(local_variables, vals[0] << vals[1]);
+    break;
+
+case 2101:
+    set_param(local_variables, vals[0] >> vals[1]);
+    break;
+
+case 2107:
+    set_param(local_variables, vals[0] * vals[1]);
+    break;
+
+case 2122:
+    set_param(local_variables, vals[1] * vals[2]);
+    break;
+
+case 2130:
+    set_param(local_variables, (long long)*(const int *)0x40f6368 * vals[0]);
+    break;
+
+case 2381:
+    set_param(local_variables, (long long)cur_mission->compute_normalized_count(0));
+    break;

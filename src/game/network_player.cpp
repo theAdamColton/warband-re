@@ -99,6 +99,61 @@ void Network_player::reset_bought_item_ids()
     }
 }
 
+// WBRE_EQUIV _ZN14Network_player46find_packet_size_and_average_dt_to_send_packetEv: identical logic and blends; register allocation/scheduling differ and the 300 clamp uses `cmp eax,300; jle` vs the target's `cmp eax,299; jle` (same outcome: size 300 lands in either arm) (codegen only)
+void Network_player::find_packet_size_and_average_dt_to_send_packet()
+{
+    const float three_hundred = 300.0f;
+    float packets_per_sec = (float)field_f53c;
+    float buffered = (float)field_f544;
+    float denom = packets_per_sec * 0.25f;
+    float alt = packets_per_sec * 0.125f + three_hundred;
+    if (alt > denom)
+        denom = alt;
+    float dt = 1.0f / (buffered / denom);
+    if (dt < 0.03333334f)
+        dt = 0.03333334f;
+    else if (dt > 0.1f)
+        dt = 0.1f;
+    int size = (int)(0.125f * (packets_per_sec * 1.2f));
+    int other = (int)(dt * buffered);
+    if (other > size)
+        size = other;
+    float fsize;
+    if (size > 300)
+    {
+        if (size > 1350)
+            size = 1350;
+        fsize = (float)size;
+    }
+    else
+    {
+        size = 300;
+        fsize = three_hundred;
+    }
+    float val = dt;
+    if (buffered < fsize / dt)
+        val = fsize / buffered;
+    field_f538 = val;
+    field_f540 = size;
+}
+
+// WBRE_EQUIV _ZNK14Network_player15item_is_defaultERKi: identical logic; register allocation (id in r8d vs edi, troop ptr in rdi vs rsi), reversed loop compares, one alignment nop, and the inlined inv_count switch table uses rip-relative instead of absolute addressing (codegen only)
+bool Network_player::item_is_default(int const &id) const
+{
+    const Troop_kind &troop = cur_game->troop_kinds[cur_mission->agents[field_f384].troop_no];
+    for (int i = 0; i < 10; i++)
+    {
+        if (troop.f_1008[i].item_id == id)
+            return 1;
+    }
+    for (int i = 0; i < troop.inv_count(); i++)
+    {
+        if (troop.inv[i].item_id == id)
+            return 1;
+    }
+    return 0;
+}
+
 void Network_player::set_active_state(int state)
 {
     if (status == 1)

@@ -169,7 +169,11 @@ class Network_player
     unsigned long long field_f4e0;                 // 0xf4e0
     char pad_f4e8[0xf508 - 0xf4e8];                // 0xf4e8
     void *field_f508;                              // 0xf508
-    char pad_f510[0xf548 - 0xf510];                // 0xf510
+    char pad_f510[0xf538 - 0xf510];                // 0xf510
+    float field_f538;                              // 0xf538 average dt actually sent
+    int field_f53c;                                // 0xf53c packets per second target
+    int field_f540;                                // 0xf540 packet size in bytes
+    int field_f544;                                // 0xf544 number of packets buffered
     void *field_f548;                              // 0xf548
     char pad_f550[0x103c8 - 0xf550];               // 0xf550
 };

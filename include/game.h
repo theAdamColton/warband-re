@@ -621,8 +621,89 @@ class Game
         return count_troops_in_party(param_2, param_1, param_4) - old;
     }
 
-    // Counts the troops of the given kind in a party; defined out of line.
-    int count_troops_in_party(int troop, int party_no, bool kind);
+    // Counts the troops of the given kind in a party.
+    // WBRE_EQUIV _ZN4Game21count_troops_in_partyEiib: same inline party lookups, stack filter and count; GCC 5.4 lays out the kind branch blocks and assigns saved registers differently
+    __attribute__((noinline)) int count_troops_in_party(int troop, int party_no, bool kind)
+    {
+        int total = 0;
+        int i = 0;
+        while (get_party_ref(parties, party_no).num_stacks > i)
+        {
+            Party &party = get_party_ref(parties, party_no);
+            if (party.stacks[i].troop == troop)
+            {
+                if (!kind)
+                {
+                    if (!(parties[party_no].stacks[i].flags & 1))
+                        total += parties[party_no].stacks[i].cur;
+                }
+                else
+                {
+                    if (parties[party_no].stacks[i].flags & 1)
+                        total += parties[party_no].stacks[i].cur;
+                }
+            }
+            i++;
+        }
+        return total;
+    }
+
+    // Relative strength of two parties, in the [-20, 20] range: the ratio of
+    // the two sides' effective members, scaled by how large the forces are,
+    // then adjusted by each side's leader skill.
+    // WBRE_EQUIV _ZN4Game24compute_number_advantageEiii: same counts, clamping and skill adjustment; GCC 5.4 merges the size clamp into branchless SSE min/max and assigns saved registers differently
+    int compute_number_advantage(int party_a, int party_b, int party_c)
+    {
+        int members = 0;
+        int wounded = 0;
+        int prisoners = 0;
+        int heroes = 0;
+        float strength_b = 0.0f;
+        if ((unsigned)party_b < (unsigned)parties.end_id && game_party_is_valid(parties, party_b))
+        {
+            get_total_counts_in_party_aux(party_b, members, wounded, prisoners, heroes);
+            strength_b = (float)(members - wounded);
+        }
+        float strength_a = 0.0f;
+        if ((unsigned)party_a < (unsigned)parties.end_id && game_party_is_valid(parties, party_a))
+            strength_a = (float)parties[party_a].count_members(0x110);
+        float strength_c = 0.0f;
+        if (party_c >= 0 && (unsigned)party_c < (unsigned)parties.end_id &&
+            game_party_is_valid(parties, party_c))
+        {
+            get_total_counts_in_party_aux(party_c, members, wounded, prisoners, heroes);
+            strength_c = (float)(members - wounded);
+        }
+
+        float ratio = (strength_c + strength_a) / strength_b;
+        if (ratio < 1.0f)
+            ratio = 1.0f - 1.0f / ratio;
+        else
+            ratio = ratio - 1.0f;
+
+        float size = (strength_c + strength_a + strength_b) / 50.0f;
+        float scale = size;
+        if (size < 0.5f)
+            scale = 0.5f;
+        else if (scale > 1.0f)
+            scale = 1.0f;
+
+        float value = ratio * scale;
+        float base = floorf(value);
+        int result = (int)base;
+        if (value - base > 0.5f)
+            result++;
+
+        if ((unsigned)party_a < (unsigned)parties.end_id && game_party_is_valid(parties, party_a))
+            result += parties[party_a].get_skill_level(0xf) / 2;
+        if ((unsigned)party_b < (unsigned)parties.end_id && game_party_is_valid(parties, party_b))
+            result -= parties[party_b].get_skill_level(0xf) / 2;
+        if (result > 20)
+            result = 20;
+        if (result < -20)
+            result = -20;
+        return result;
+    }
 
     // Removes troops from a party; defined out of line.
     int remove_troops_from_party(int party_no, int troop, int count, bool a, bool b);

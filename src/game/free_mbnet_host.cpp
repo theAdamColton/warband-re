@@ -31,7 +31,7 @@ extern "C"
         operator delete(host);
     }
 
-    // WBRE_EQUIV mbnet_host_create: codegen-only diffs: GCC schedules the first set_option arg setup in reverse order (edx/esi before edi) and merges the two epilogues with a jmp instead of duplicating pop/ret in the failure block
+    // WBRE_WIP mbnet_host_create: codegen-only diffs: GCC schedules the first set_option arg setup in reverse order (edx/esi before edi) and merges the two epilogues with a jmp instead of duplicating pop/ret in the failure block [demoted seed=0x30d0c8b4e4f8344b: insufficient coverage: only 1/6 target blocks executed]
     void *mbnet_host_create(const MBNetHostEndpoint *addr)
     {
         MBNetHost *host = new MBNetHost;

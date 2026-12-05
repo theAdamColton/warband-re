@@ -109,5 +109,8 @@
   ],
   "_ZNK5Agent19get_immediate_enemyEv": [
     "0x5350038321ba2b07"
+  ],
+  "mbnet_host_create": [
+    "0x30d0c8b4e4f8344b"
   ]
 }

@@ -184,6 +184,42 @@ struct rglMat3
         rot_f.w = 0.0f;
     }
 
+    // WBRE_EQUIV _ZN7rglMat320rotate_about_forwardERKf: same sincosf inputs and the same row0/row2 componentwise rotation with w cleared; the target packs the x/y pairs into single stores and schedules the products differently (register allocation/codegen only)
+    // Rotates the side/up axes about the forward axis by a (radians).
+    __attribute__((stack_protect)) void rotate_about_forward(const float &a)
+    {
+        float s, c;
+        sincosf(a, &s, &c);
+        float m00 = rot_s.x, m01 = rot_s.y, m02 = rot_s.z;
+        float m20 = rot_u.x, m21 = rot_u.y, m22 = rot_u.z;
+        rot_s.x = m00 * c - m20 * s;
+        rot_s.y = m01 * c - m21 * s;
+        rot_s.z = m02 * c - m22 * s;
+        rot_u.x = m20 * c + m00 * s;
+        rot_u.y = m21 * c + m01 * s;
+        rot_u.z = m22 * c + m02 * s;
+        rot_s.w = 0.0f;
+        rot_u.w = 0.0f;
+    }
+
+    // WBRE_EQUIV _ZN7rglMat317rotate_about_sideERKf: same sincosf inputs and the same row1/row2 componentwise rotation with w cleared; the target packs the x/y pairs into single stores and schedules the products differently (register allocation/codegen only)
+    // Rotates the forward/up axes about the side axis by a (radians).
+    __attribute__((stack_protect)) void rotate_about_side(const float &a)
+    {
+        float s, c;
+        sincosf(a, &s, &c);
+        float m10 = rot_f.x, m11 = rot_f.y, m12 = rot_f.z;
+        float m20 = rot_u.x, m21 = rot_u.y, m22 = rot_u.z;
+        rot_f.x = m10 * c + m20 * s;
+        rot_f.y = m11 * c + m21 * s;
+        rot_f.z = m12 * c + m22 * s;
+        rot_u.x = m20 * c - m10 * s;
+        rot_u.y = m21 * c - m11 * s;
+        rot_u.z = m22 * c - m12 * s;
+        rot_f.w = 0.0f;
+        rot_u.w = 0.0f;
+    }
+
     // A direction given relative to these axes, in parent coordinates.
     rglVec3 transform_to_parent(const rglVec3 &p) const;
     // Axes given relative to these axes, in parent coordinates.

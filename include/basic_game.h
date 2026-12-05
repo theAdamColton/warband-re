@@ -39,6 +39,15 @@ class Custom_data
         for (int i = 0; i < n; ++i)
             stream << data[i];
     }
+    // WBRE_EQUIV _ZN11Custom_data10load_stateER12rglIO_Stream: identical read-int/resize/read-loop logic; GCC 5.4 differs only in register allocation (target keeps r14/r15 for the realloc path) and cold-path scheduling
+    void load_state(rglIO_Stream &stream)
+    {
+        int n;
+        stream >> n;
+        data.resize(n);
+        for (int i = 0; i < n; ++i)
+            stream >> data[i];
+    }
 
     std::vector<long long> data; // 0x00
 };

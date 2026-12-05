@@ -151,3 +151,61 @@ void *rglPhysicsManager::find_entity_with_data(const rglBody_part *body_part)
     } while (cur < end);
     return 0;
 }
+
+// vtable pointer installed before destroying the havok lifo allocator (Havok-internal symbol).
+extern char _ZTV15hkLifoAllocator[];
+
+// WBRE_EQUIV _ZN17rglPhysicsManager9end_havokEv: same world refcount release, allocator teardown and
+// havok quit order; GCC 5 materialises the 16-bit CAS halves in the opposite registers (ecx/edx vs
+// edx/ecx), reloads f_30 for the releasing vcall, and sibling-calls hkMemoryInitUtil::quit instead
+// of call+pop+ret.
+void rglPhysicsManager::end_havok()
+{
+    if (f_30 && *(rgl_u16 *)((char *)f_30 + 0xa))
+    {
+        rgl_u32 *count = (rgl_u32 *)((char *)f_30 + 8);
+        rgl_u32 cur;
+        rgl_u32 next;
+        do
+        {
+            cur = *count;
+            next = ((cur - 1) & 0xffffu) | (cur & 0xffff0000u);
+        } while (!__sync_bool_compare_and_swap(count, cur, next));
+        if (((cur - 1) & 0xffffu) == 0)
+        {
+            typedef void (*release_fn)(void *);
+            ((release_fn *)f_30)[4](f_30);
+        }
+    }
+    hkMemoryAllocator *alloc = (hkMemoryAllocator *)f_20;
+    if (alloc)
+    {
+        *(void **)alloc = _ZTV15hkLifoAllocator + 0x10;
+        alloc->~hkMemoryAllocator();
+        f_20 = 0;
+    }
+    hkBaseSystem::quit();
+    hkMemoryInitUtil::quit();
+}
+
+void rglPhysicsManager::ragdoll_initialize_end(int index)
+{
+    hkpPhysicsSystem *system = (hkpPhysicsSystem *)m_ragdolls[index].system;
+    hkpGroupFilterUtil::disableCollisionsBetweenConstraintBodies(
+        *(hkpConstraintInstance *const *const *)((char *)system + 0x20), *(int *)((char *)system + 0x28), 9);
+    hkpInertiaTensorComputer::optimizeInertiasOfConstraintTree(
+        *(hkpConstraintInstance *const *const *)((char *)system + 0x20), *(int *)((char *)system + 0x28),
+        *(hkpRigidBody **)*(void **)((char *)system + 0x10), 1.5f);
+    ((hkpWorld *)f_30)->addPhysicsSystem(system);
+}
+
+// WBRE_EQUIV _ZN17rglPhysicsManager4initEv: identical end/clear/zero sequence; only the vector
+// clear loop's bound comparison operand order differs (cmp rbx,rbp vs cmp rbp,rbx).
+void rglPhysicsManager::init()
+{
+    if (f_30)
+        end_physics_world(true);
+    m_ragdolls.clear();
+    f_18 = 0;
+    f_1c = 0;
+}

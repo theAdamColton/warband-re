@@ -15,6 +15,39 @@ class hkpConstraintInstance;
 class hkpPhysicsSystem;
 class hkContainerHeapAllocator;
 
+class hkMemoryAllocator
+{
+  public:
+    ~hkMemoryAllocator();
+};
+
+class hkBaseSystem
+{
+  public:
+    static void quit();
+};
+
+class hkMemoryInitUtil
+{
+  public:
+    static void quit();
+};
+
+class hkpGroupFilterUtil
+{
+  public:
+    static void disableCollisionsBetweenConstraintBodies(hkpConstraintInstance const *const *constraints,
+                                                         int numConstraints, int filter);
+};
+
+class hkpInertiaTensorComputer
+{
+  public:
+    static void optimizeInertiasOfConstraintTree(hkpConstraintInstance *const *constraints,
+                                                 int numConstraints, hkpRigidBody *rootBody,
+                                                 float inertiaFactor);
+};
+
 template <class T, class A> class hkArray
 {
 };
@@ -45,6 +78,7 @@ class hkpWorld
   public:
     void removeEntity(hkpEntity *entity);
     void removePhysicsSystem(const hkpPhysicsSystem *system);
+    void addPhysicsSystem(const hkpPhysicsSystem *system);
 };
 
 struct rglPhysicsRagdoll
@@ -87,6 +121,9 @@ class rglPhysicsManager
     void remove_entity(hkpEntity *entity);
     void set_entity_filter_with_body_flags(void *entity, int flags);
     void set_character_position(hkpCharacterProxy *proxy, rglVec3 pos, bool b);
+    void end_physics_world(bool b);
+    void ragdoll_initialize_end(int index);
+    void end_havok();
 
   private:
     void init();

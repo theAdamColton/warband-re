@@ -19,7 +19,7 @@ class rglTerrain_map
         int field_c;  // 0x0c
     };
 
-    // WBRE_EQUIV _ZNK14rglTerrain_map13get_height_atE7rglVec2RfRi: identical height-field lookup and bilinear/triangle interpolation; GCC 5.4 allocates registers and folds the index clamps/branches differently (616 vs 718 bytes)
+    // WBRE_WIP _ZNK14rglTerrain_map13get_height_atE7rglVec2RfRi: identical height-field lookup and bilinear/triangle interpolation; GCC 5.4 allocates registers and folds the index clamps/branches differently (616 vs 718 bytes) [demoted seed=0x8464d3850fc96088: stop mismatch: target=fault:0xffff96c29dda8 vs ours=fault:0xffff96c29ddb0]
     void get_height_at(rglVec2 pos, float &height, int &info) const
     {
         float inv = 1.0f / m_cell_size;

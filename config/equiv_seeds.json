@@ -101,6 +101,9 @@
   "_ZNK14Network_player27get_value_of_original_itemsEv": [
     "0xec308dc7623c934"
   ],
+  "_ZNK14rglTerrain_map13get_height_atE7rglVec2RfRi": [
+    "0x8464d3850fc96088"
+  ],
   "_ZNK17rglComposite_body4copyEv": [
     "0xd1e6fa1edd6b1f94"
   ],

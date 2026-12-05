@@ -115,6 +115,13 @@ class Operation
 class Statement_block
 {
   public:
+    Statement_block()
+    {
+        operations = 0;
+        num_operations = 0;
+        parsed = false;
+    }
+
     ~Statement_block()
     {
         if (operations)

@@ -15,6 +15,17 @@
 // to re-arm.
 struct Trigger
 {
+    Trigger()
+    {
+        check_timer_type = 0;
+        delay_timer_type = 0;
+        rearm_timer_type = 0;
+        check_msec = rgl_cur_msec[0];
+        delay_msec = check_msec;
+        rearm_msec = check_msec;
+        status = 0;
+    }
+
     void read(rglIO_Stream &stream, char const *name, int trigger_no)
     {
         stream >> check_interval;
@@ -114,11 +125,11 @@ struct Trigger
     Statement_block conditions;   // 0x010
     Statement_block consequences; // 0x0b8
     int check_timer_type;         // 0x160 rgl_cur_msec index
-    unsigned long check_msec;     // 0x168
+    long long check_msec;         // 0x168
     int delay_timer_type;         // 0x170 rgl_cur_msec index
-    unsigned long delay_msec;     // 0x178
+    long long delay_msec;         // 0x178
     int rearm_timer_type;         // 0x180 rgl_cur_msec index
-    unsigned long rearm_msec;     // 0x188
+    long long rearm_msec;         // 0x188
 };
 
 #endif

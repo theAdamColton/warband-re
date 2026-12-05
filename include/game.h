@@ -11,6 +11,8 @@
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_io.h"
 #include "../src/rgl/rgl_snprintf.h"
+#include "../src/rgl/rgl_gl_common.h"
+#include "../src/rgl/rgl_vec4_to_argb.h"
 #include "achievement_manager.h"
 
 #include "basic_game.h"
@@ -361,6 +363,8 @@ static __attribute__((noinline)) int game_party_is_valid(rglHash_vector<Party> &
 }
 
 class Troop;
+
+extern "C" char *__strcpy_chk(char *dest, const char *src, unsigned long long size);
 
 class Game
 {
@@ -980,6 +984,100 @@ class Game
         }
     }
 
+    // Prefixes the global mod_dir with the selected module's directory (the
+    // Steam Workshop path when the module came from Steam, otherwise
+    // "Modules/<name>/") and copies mod_dir plus `file_name` into a static
+    // buffer which it returns.
+    char *mod_direct(const char *file_name)
+    {
+        extern bool is_selected_module_from_steam;
+        extern rglString mod_dir;
+        rglString get_path_of_workshop_item(rglString name);
+        if (is_selected_module_from_steam)
+        {
+            mod_dir = get_path_of_workshop_item(field_a8);
+            mod_dir.append(rglString("/"));
+        }
+        else
+        {
+            mod_dir = "";
+            mod_dir.append(rglString("Modules/"));
+            mod_dir.append(field_a8);
+            mod_dir.append(rglString("/"));
+        }
+        static char directed_file_name[0x100];
+        directed_file_name[0] = 0;
+        __strcpy_chk(directed_file_name, mod_dir.char_p(), 0x100);
+        strcat(directed_file_name, file_name);
+        return directed_file_name;
+    }
+
+    // Blends the stance value (0 = neutral, positive = aggressive, negative =
+    // cautious) into a colour, dimmed and tinted green when `dim` is set.
+    // WBRE_EQUIV _ZN4Game21get_color_from_stanceEfi: identical blend formulas, operands and order; the target keeps the rglVec3 in a stack slot (reloading it for each component and storing the 1.0 defaults up front) while GCC 5.4 keeps it in xmm registers and drops the dead default stores - pure codegen difference.
+    unsigned int get_color_from_stance(float stance, int dim)
+    {
+        rglVec3 col;
+        col.x = 1.0f;
+        col.y = 1.0f;
+        col.z = 1.0f;
+        if (stance >= -0.0001f)
+        {
+            if (stance > 0.0001f)
+            {
+                float inv = 1.0f - stance;
+                col.x = inv * 0.75f + stance * 0.5f;
+                col.y = inv * 0.95f + stance;
+                col.z = inv * 0.65f + stance * 0.2f;
+            }
+        }
+        else
+        {
+            float neg = -stance;
+            col.x = neg * 0.95f + (stance + 1.0f) * 0.95f;
+            col.y = neg * 0.0f + (stance + 1.0f) * 0.65f;
+            col.z = col.y;
+        }
+        if (dim == 0)
+        {
+            col.y = col.y * 0.65f + 0.2f;
+            col.x = col.x * 0.65f + 0.2f;
+            col.z = 0.2f + 0.7f * (col.z * 0.65f);
+        }
+        col.w = 1.0f;
+        return rgl_vec4_to_argb(col);
+    }
+
+    // WBRE_EQUIV _ZN4Game32update_average_difficulty_ratingEv: identical slider chain, operand order and running-average arithmetic; the target branches on field_778 to pick the 0.75/1.0 scale and schedules the float chain differently - pure codegen difference.
+    // Folds the option-slider difficulty into a running average of the
+    // difficulty rating over time.
+    void update_average_difficulty_rating()
+    {
+        extern unsigned long rgl_cur_msec[];
+        float scale = field_778 != 0 ? 0.75f : 1.0f;
+        float value = (rgl_config.m_at_0x84 - 0.5f) * 0.15f + 1.0f;
+        value *= scale;
+        value *= 1.0f - (float)rgl_config.m_at_0x48 * 0.09f;
+        value *= 1.0f - (float)rgl_config.m_at_0x4c * 0.15f;
+        float wpn = (float)(rgl_config.m_at_0x54 - 2) * 0.15f + 1.0f;
+        float pow_ = (float)(rgl_config.m_at_0x58 - 2) * 0.2f + 1.0f;
+        value *= wpn;
+        value *= pow_;
+        if (rgl_config.m_at_0x7c == 1)
+            value *= 1.2f;
+        float old_total = field_144b8;
+        float now = (float)(long)rgl_cur_msec[0] / 100000.0f;
+        float dt = now - field_144bc;
+        field_144bc = now;
+        float w = ((float)rgl_config.lance_difficulty * 0.05f + 0.95f) * value;
+        w *= (float)rgl_config.m_at_0x50 * 0.05f + 0.9f;
+        float old_avg = field_144b4;
+        int rating = (int)(w * 100.01f);
+        float total = dt + old_total;
+        field_144b8 = total;
+        field_144b4 = ((float)rating * dt + old_avg * old_total) / total;
+    }
+
     // Mark a quest as succeeded (the success flag and the "succeeded" bit),
     // show its name in the message log and play the success sound.
     void succeed_quest(int quest_no)
@@ -994,6 +1092,21 @@ class Game
         rgl_window_manager.post_qued_msg_line(rglString(buf), 0xff90ff28);
         rglSound_properties props;
         game_sounds.play_sound_code(4, &props, 0);
+    }
+
+    // Mark a quest as failed, show its name in the message log and play the
+    // failure sound.
+    void fail_quest(int quest_no)
+    {
+        Quest &quest = quests[quest_no];
+        quest.m_398 |= 0x1800;
+        rglString name = quest.m_260;
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, language_manager.get_text(rglString("ui_quest_failed_value")).char_p(),
+                     name.char_p());
+        rgl_window_manager.post_qued_msg_line(rglString(buf), 0xffd02028);
+        rglSound_properties props;
+        game_sounds.play_sound_code(6, &props, 0);
     }
 
     // Clear a quest's state, show its name in the message log and play the
@@ -1385,7 +1498,9 @@ class Game
     // Data members (public: script.cpp and the party methods reach them).
     // Offsets are absolute from the object start; access specifiers do not
     // change layout or codegen.
-    char pad_0[0x1e0];
+    char pad_0[0xa8];
+    rglString field_a8; // 0x00a8 selected module name (mod_direct appends it)
+    char pad_b0[0x1e0 - 0x140];
     rglString party_groups[9]; // 0x01e0 names of the nine party groups
     int main_party;            // 0x0738 the player's party id
     char pad_73c[0x74c - 0x73c];
@@ -1452,7 +1567,8 @@ class Game
     float field_144ac;     // 0x144ac
     float field_144b0;     // 0x144b0
     float field_144b4;     // 0x144b4
-    float field_144b8;     // 0x144b8
+    float field_144b8;     // 0x144b8 running total of the difficulty-rating weights
+    float field_144bc;     // 0x144bc time stamp of the last update_average_difficulty_rating
     rglString field_144c0; // 0x144c0
     int field_14558;       // 0x14558
     char pad_1455c[0x164a0 - 0x1455c];

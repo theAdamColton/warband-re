@@ -13,7 +13,6 @@
 #include "../../include/rgl_random.h"
 #include "../rgl/rgl_capsule.h"
 #include "../rgl/rgl_entity.h"
-#include "../rgl/rgl_mesh_lod.h"
 #include "../rgl/rgl_physics_manager.h"
 #include "../rgl/rgl_scene.h"
 #include "../rgl/rgl_scene_ai_face.h"
@@ -949,4 +948,52 @@ int Agent::get_number_of_enemies_following()
             count += add;
     }
     return count;
+}
+
+// WBRE_EQUIV _ZN5Agent12end_rag_dollEb: identical control flow, field offsets, loop structure (incl. the iterator-form meta-mesh deform loop) and calls; only codegen differs: the target keeps `this` in rbx and spills it to the stack (rbx doubles as a loop index) while ours keeps it in r14, and the mode-check block sits inline instead of at the end (557 vs 553 bytes)
+// Ends the agent's ragdoll: hands the physics world back, re-deforms the
+// skeleton's meshes once the frames are set up again, drops the items the
+// agent still holds on the ground and registers the corpse for fading.
+void Agent::end_rag_doll(bool flag)
+{
+    rgl_physics_manager.end_world(field_93f8);
+    field_9390 = 0;
+    field_93c0 = 0;
+    if (status != 1)
+    {
+        if (type == 0)
+            make_hands_parallel_to_ground();
+        rglSkeleton *skel = input->skeleton;
+        if (skel->field_98 == 0)
+        {
+            skel->setup_frames();
+            for (size_t i = 0; i < skel->meshes.size(); i++)
+                skel->deform_mesh(skel->meshes[i], true);
+            for (size_t i = 0; i < skel->meta_meshes.size(); i++)
+            {
+                rglMeta_mesh *mm = skel->meta_meshes[i];
+                for (int j = 0; j < mm->num_lods; j++)
+                {
+                    std::vector<rglMesh *> &meshes = mm->lods[j].meshes;
+                    std::vector<rglMesh *>::iterator it = meshes.begin();
+                    while (it < meshes.end())
+                        skel->deform_mesh(*it++, true);
+                }
+            }
+        }
+        skel->field_98 = 1;
+        if (basic_game.mode != 1 && (basic_game.mode != 0 || no != cur_mission->player_agent_no))
+        {
+            rglVec3 o = input->frame.o;
+            if (o.x >= -1.0f && o.y >= -1.0f && o.z >= -1.0f)
+                leave_items_to_ground();
+        }
+    }
+    if (field_9388 <= flag)
+    {
+        cur_mission->add_corpse_to_fade(this, true, flag);
+        field_9384 = 4;
+        field_9388 = 1;
+        field_92f8 = rgl_cur_msec[field_92f0];
+    }
 }

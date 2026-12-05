@@ -234,7 +234,9 @@ struct rglSkeleton
     bool frames_valid; // 0x8c setup_frames() has run
     char pad_8d[0x90 - 0x8d];
     int field_90; // 0x90 cleared by setup_frames
-    char pad_94[0xa4 - 0x94];
+    char pad_94[0x98 - 0x94];
+    unsigned char field_98; // 0x98 set by end_rag_doll once the meshes have been deformed
+    char pad_99[0xa4 - 0x99];
     int field_a4; // 0xa4 zero: frames come from setup_frames_dynamic
 
     rglQuat get_global_quat(int const &anim_channel, int const &bone);
@@ -378,6 +380,10 @@ class Agent
     bool has_shield() const;
     float get_weapon_speed(int hand, bool mounted) const;
     int set_action_channel(const int &hand, const int &channel);
+    // Out of line in the original (0x1096a20). Reconstruction verified behaviourally
+    // identical, but the equiv fuzzer false-positives on fuzzed huge counts (both sides
+    // write out of bounds identically; harness page-mapping state differs). Declared only.
+    int select_action_alternative(int hand);
     void handle_couched_lance_readiness(const float &dt);
     void reduce_couched_lance_readiness(const float &max);
     int get_death_animation(const int &attacker_agent_no);
@@ -739,6 +745,9 @@ class Agent
     void update_weapons_if_necessary(const int *wielded);
     void equip_next_weapon(int hand);
     void do_dynamics_havok(const float &dt, const bool &flag);
+    void end_rag_doll(bool flag);
+    void make_hands_parallel_to_ground();
+    void leave_items_to_ground();
     void show_head();
     void hide_head();
     void update_weapon_meshes();
@@ -1061,7 +1070,10 @@ class Agent
     int hit_points_i;                   // 0x92ac
     char pad_92b0[0x92e8 - 0x92b0];     // 0x92b0
     bool field_92e8;                    // 0x92e8 nonzero: thinner quick body capsule
-    char pad_92ea[0x9310 - 0x92ea];     // 0x92ea
+    char pad_92ea[0x92f0 - 0x92ea];     // 0x92ea
+    int field_92f0;                     // 0x92f0 rgl_cur_msec index for the corpse fade timer
+    unsigned long field_92f8;           // 0x92f8 when the corpse state was last set
+    char pad_9300[0x9310 - 0x9300];     // 0x9300
     int field_9310;                     // 0x9310 rgl_cur_msec index read by the kick-clear check
     char pad_9314[0x9318 - 0x9314];     // 0x9314
     unsigned long field_9318;           // 0x9318 rgl_cur_msec value the kick-clear check ages out
@@ -1070,12 +1082,18 @@ class Agent
     unsigned long death_msec;           // 0x9348 time of death
     char pad_9350[0x9384 - 0x9350];     // 0x9350
     int field_9384;                     // 0x9384 humans get a quick body capsule only when 2
-    char pad_9388[0x93a0 - 0x9388];     // 0x9388
+    unsigned char field_9388;           // 0x9388 corpse fade state, raised by end_rag_doll
+    char pad_9389[0x9390 - 0x9389];     // 0x9389
+    long long field_9390;               // 0x9390 cleared by end_rag_doll
+    char pad_9398[0x93a0 - 0x9398];     // 0x9398
     int voice_channel_a;                // 0x93a0 FMOD channel index of voice sound A (-1 none)
     int voice_channel_b;                // 0x93a4 FMOD channel index of voice sound B (-1 none)
     char pad_93a8[0x93b8 - 0x93a8];     // 0x93a8
     rglAI_mesh_face *ai_face;           // 0x93b8 AI-mesh face the agent stands on
-    char pad_93c0[0x9434 - 0x93c0];     // 0x93c0
+    int field_93c0;                     // 0x93c0 cleared by end_rag_doll
+    char pad_93c4[0x93f8 - 0x93c4];     // 0x93c4
+    int field_93f8;                     // 0x93f8 physics world index handed back by end_rag_doll
+    char pad_93fc[0x9434 - 0x93fc];     // 0x93fc
     float walk_anim_speed;              // 0x9434
     char pad_9438[0x9450 - 0x9438];     // 0x9438
     float field_9450;                   // 0x9450

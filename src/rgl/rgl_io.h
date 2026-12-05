@@ -869,6 +869,33 @@ class rglInput_binary_file_stream : public rglIO_Input_binary_file_stream
 class rglIO_Output_text_file_stream : public rglIO_text_stream
 {
   public:
+    // WBRE_EQUIV _ZN29rglIO_Output_text_file_streamD1Ev: identical branches and side effects (open gate, discard -> clear+fclose, else flush tail with unconditional m_flushed_length store + fflush, fclose only when the write count matches, error/open flags set on every open path); codegen only: target pushes r15 + frame and merges the success/no-pending fclose into one shared call with a single flag block, GCC 5.4 keeps five pushes and duplicates the fclose/flag tails (329 vs 276 bytes)
+    // WBRE_EQUIV _ZN29rglIO_Output_text_file_streamD2Ev: same function as D1 (alias in the target); same reasoning
+    ~rglIO_Output_text_file_stream()
+    {
+        if (open)
+        {
+            if (discard)
+            {
+                m_b.clear();
+                fclose(m_file);
+            }
+            else if (m_flushed_length < m_b.length)
+            {
+                int n = fwrite(m_b.char_p() + m_flushed_length, 1, m_b.length - m_flushed_length, m_file);
+                bool ok = n == m_b.length - m_flushed_length;
+                m_flushed_length = m_b.length;
+                fflush(m_file);
+                if (ok)
+                    fclose(m_file);
+            }
+            else
+                fclose(m_file);
+            error = true;
+            open = false;
+        }
+    }
+
     // WBRE_EQUIV _ZN29rglIO_Output_text_file_stream5flushEv: discard branch should be placed last, error zeroed before the open test
     bool flush()
     {

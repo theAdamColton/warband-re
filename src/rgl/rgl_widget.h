@@ -505,4 +505,26 @@ inline void rglWidget_base::set_text_size(const rglVec2 &s)
     }
 }
 
+inline void rglWidget_base::add_extra_text(const rglString &text, const rglVec2 &pos)
+{
+    if (m_font)
+        m_font->add_text(text, pos.y, text_size, *meshes[6], -1u, pos.x, layout_size.x, 0, 0.3f);
+    else
+        rgl_default_font->add_text(text, pos.y, text_size, *meshes[6], -1u, pos.x, layout_size.x, 0, 0.3f);
+    if (f_223)
+    {
+        rglMesh *mesh = meshes[6];
+        if (mesh->f_2c4 != 1)
+        {
+            mesh->f_2c4 = 1;
+            mesh->sorting_key_valid = false;
+        }
+        if (mesh->vertex_data_id != 1)
+        {
+            mesh->vertex_data_id = 1;
+            mesh->sorting_key_valid = false;
+        }
+    }
+}
+
 #endif

@@ -107,6 +107,8 @@ inline void read_bits_from_buffer(unsigned char const *src, int &pos, void *dst,
 }
 
 class Network_buffer;
+class MPL_event;
+struct Packet_contents_rec;
 static __attribute__((noinline)) void network_buffer_ensure_capacity(Network_buffer &buffer,
                                                                      int const &needed);
 // Appends `bits` bits taken from the low end of the `data` byte block at bit
@@ -248,6 +250,10 @@ class Network_buffer
 
     __attribute__((noinline)) void append_uint16(unsigned short const &value, int const &bits,
                                                  int const &offset);
+
+    // Out of line (global); defined in src/game/network_buffer.cpp.
+    void append_event(MPL_event const &event, unsigned int const &a, unsigned int const &b,
+                      Packet_contents_rec *packet);
 
     // Out of line (global); defined in src/game/network_buffer.cpp.
     rglVec3 read_position(int const &unused, int const &bits, float const &min, float const &scale);
@@ -434,6 +440,78 @@ class Network_buffer
         if (bits == 32)
             return *(float *)&v;
         return (float)v * scale + min;
+    }
+
+    // WBRE_EQUIV _ZN14Network_buffer17read_matrix_frameERKiRKfS3_S1_S3_S3_: the original TU's inline
+    // budget leaves the two bit-read helpers as out-of-line calls, while this standalone header TU
+    // inlines them; register allocation and frame layout differ, identical reads/conversion.
+    // Reads a full matrix frame: the origin first (three quantised values, or
+    // a raw 128-bit block), then the orientation as a quaternion (four
+    // quantised values, or a raw 128-bit block), converted into the basis.
+    rglMatrix_frame read_matrix_frame(int const &bits0, float const &min0, float const &scale0,
+                                      int const &bits1, float const &min1, float const &scale1)
+    {
+        rglMatrix_frame frame;
+        rglQuat q;
+        if (bits0 * 3 + bits1 * 4 + write_bit_ <= num_bits_)
+        {
+            if (bits0 == 32)
+            {
+                int raw = 0x80;
+                int zero = 0;
+                read_bits_from_buffer(ptr_, write_bit_, &frame.o, raw, zero);
+            }
+            else
+            {
+                unsigned int x = 0;
+                unsigned int y = 0;
+                unsigned int z = 0;
+                int sign_bits = 0;
+                read_bits_from_buffer_to_uint32((unsigned int const *)ptr_, write_bit_, x, bits0, sign_bits);
+                read_bits_from_buffer_to_uint32((unsigned int const *)ptr_, write_bit_, y, bits0, sign_bits);
+                read_bits_from_buffer_to_uint32((unsigned int const *)ptr_, write_bit_, z, bits0, sign_bits);
+                frame.o.w = 0.0f;
+                frame.o.y = (float)y * scale0 + min0;
+                frame.o.z = (float)z * scale0 + min0;
+                frame.o.x = (float)x * scale0 + min0;
+            }
+            if (bits1 == 32)
+            {
+                int raw = 0x80;
+                int zero = 0;
+                read_bits_from_buffer(ptr_, write_bit_, &q, raw, zero);
+            }
+            else
+            {
+                unsigned int w = 0;
+                unsigned int x = 0;
+                unsigned int y = 0;
+                unsigned int z = 0;
+                int sign_bits = 0;
+                read_bits_from_buffer_to_uint32((unsigned int const *)ptr_, write_bit_, w, bits1, sign_bits);
+                read_bits_from_buffer_to_uint32((unsigned int const *)ptr_, write_bit_, x, bits1, sign_bits);
+                read_bits_from_buffer_to_uint32((unsigned int const *)ptr_, write_bit_, y, bits1, sign_bits);
+                read_bits_from_buffer_to_uint32((unsigned int const *)ptr_, write_bit_, z, bits1, sign_bits);
+                q.w = (float)w * scale1 + min1;
+                q.x = (float)x * scale1 + min1;
+                q.y = (float)y * scale1 + min1;
+                q.z = (float)z * scale1 + min1;
+            }
+        }
+        float qw = q.w;
+        float qx = q.x;
+        float qy = q.y;
+        float qz = q.z;
+        frame.rot_s.x = 1.0f - (2.0f * qy * qy + 2.0f * qz * qz);
+        frame.rot_s.y = 2.0f * qy * qx + 2.0f * qw * qz;
+        frame.rot_s.z = 2.0f * qx * qz - 2.0f * qw * qy;
+        frame.rot_f.x = 2.0f * qy * qx - 2.0f * qw * qz;
+        frame.rot_f.y = 1.0f - (2.0f * qz * qz + 2.0f * qx * qx);
+        frame.rot_f.z = 2.0f * qy * qz + 2.0f * qw * qx;
+        frame.rot_u.x = 2.0f * qx * qz + 2.0f * qw * qy;
+        frame.rot_u.y = 2.0f * qy * qz - 2.0f * qw * qx;
+        frame.rot_u.z = 1.0f - (2.0f * qx * qx + 2.0f * qy * qy);
+        return frame;
     }
 
     // Reads three component values (three `bits`-wide fields); at 32 bits the

@@ -66,3 +66,103 @@ void Network_buffer::append_position(int const &unused, rglVec3 const &v, int co
     }
     num_bits_ += bits * 3;
 }
+class MPL_event
+{
+  public:
+    long long f0_;                     // 0x000 id
+    unsigned short type;               // 0x008
+    char pad_a[2];                     // 0x00a
+    int num_bits_;                     // 0x00c write position in bits
+    unsigned char data_[0x20c - 0x10]; // 0x010
+    int total_bits_;                   // 0x20c
+    int int_210_;                      // 0x210
+    int int_214_;                      // 0x214
+    int flag_218_;                     // 0x218
+    int flag_21c_;                     // 0x21c
+    double double_220_;                // 0x220
+};
+
+struct Packet_contents_rec
+{
+    unsigned int id;           // 0x000 packet id
+    char pad_4[4];             // 0x004
+    double timestamp;          // 0x008
+    int num_ack_ids;           // 0x010
+    int num_table_entries;     // 0x014
+    unsigned int ack_ids[250]; // 0x018
+};
+
+// WBRE_EQUIV _ZN14Network_buffer12append_eventERK9MPL_eventRKjS4_P19Packet_contents_rec: register
+// allocation differs (event/this kept in rbx/rbp swapped) and instruction scheduling of the three
+// inlined capacity-growth/bit-write blocks differs slightly; identical reads/writes and appends.
+// Appends one event: its 6-bit type, the size-prefixed event payload (relative
+// to the event's base value) and its raw bit block, then records its id in the
+// packet's ack list.
+void Network_buffer::append_event(MPL_event const &event, unsigned int const &a, unsigned int const &b,
+                                  Packet_contents_rec *packet)
+{
+    int needed = num_bits_ + 6;
+    if (needed > capacity_bits_)
+    {
+        while (needed > capacity_bits_)
+            capacity_bits_ += capacity_bits_;
+        unsigned char *p = new unsigned char[capacity_bits_ >> 3];
+        int bytes = num_bits_ >> 3;
+        if (num_bits_ & 7)
+            bytes++;
+        memcpy(p, ptr_, bytes);
+        if (heap_)
+            operator delete(heap_);
+        heap_ = p;
+        ptr_ = p;
+    }
+    int six = 6;
+    int zero = 0;
+    append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, event.type, six);
+    num_bits_ += 6;
+
+    unsigned int value = a - event.int_210_;
+    unsigned int bits = b;
+    needed = num_bits_ + bits;
+    if (needed > capacity_bits_)
+    {
+        while (needed > capacity_bits_)
+            capacity_bits_ += capacity_bits_;
+        unsigned char *p = new unsigned char[capacity_bits_ >> 3];
+        int bytes = num_bits_ >> 3;
+        if (num_bits_ & 7)
+            bytes++;
+        memcpy(p, ptr_, bytes);
+        if (heap_)
+            operator delete(heap_);
+        heap_ = p;
+        ptr_ = p;
+    }
+    append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, value, bits);
+    num_bits_ += bits;
+
+    int total = event.total_bits_;
+    needed = num_bits_ + total;
+    if (needed > capacity_bits_)
+    {
+        while (needed > capacity_bits_)
+            capacity_bits_ += capacity_bits_;
+        unsigned char *p = new unsigned char[capacity_bits_ >> 3];
+        int bytes = num_bits_ >> 3;
+        if (num_bits_ & 7)
+            bytes++;
+        memcpy(p, ptr_, bytes);
+        if (heap_)
+            operator delete(heap_);
+        heap_ = p;
+        ptr_ = p;
+    }
+    append_bits_to_buffer(ptr_, write_bit_, event.data_, total);
+    num_bits_ += total;
+
+    if (packet)
+    {
+        packet->ack_ids[packet->num_ack_ids] = (unsigned int)event.f0_;
+        packet->num_ack_ids++;
+    }
+}

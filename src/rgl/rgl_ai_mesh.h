@@ -12,14 +12,17 @@
 
 #include "rgl_io.h"
 
-// Priority-queue entries of the AI path finder; compared by cost only.
+class rglAI_mesh_face;
+
+// Priority-queue entries of the AI path finder; compared by total cost only.
 struct rglAIque_element
 {
-    float f_0;
-    int f_4;
+    rglAI_mesh_face *face; // 0x00
+    float f_8;             // 0x08 cost from the start
+    float f_c;             // 0x0c estimated total cost
     bool operator<(const rglAIque_element &other) const
     {
-        return f_0 < other.f_0;
+        return f_c < other.f_c;
     }
 };
 struct rglAIque_element2
@@ -91,6 +94,23 @@ template <class T> class rglList
         m_tail = v;
         ++m_count;
         return v;
+    }
+
+    // Returns the whole live list to the pool's free list.
+    void clear()
+    {
+        if (m_head)
+        {
+            pool *p = m_pool;
+            T *tail = m_head;
+            while (tail->next)
+                tail = tail->next;
+            tail->next = p->free;
+            p->free = m_head;
+            m_head = 0;
+            m_tail = 0;
+            m_count = 0;
+        }
     }
 
     T *m_head;    // 0x00
@@ -266,12 +286,88 @@ class rglAI_mesh_face
     }
 };
 
+// The vertex list's push_back_new is inlined at its call sites, while the
+// edge and face versions stay out of line (as in the original build).
+template <> __attribute__((noinline)) inline rglAI_mesh_edge *rglList<rglAI_mesh_edge>::push_back_new()
+{
+    pool *p = m_pool;
+    rglAI_mesh_edge *v;
+    if (p->free)
+    {
+        v = p->free;
+    }
+    else
+    {
+        rglAI_mesh_edge *block = new rglAI_mesh_edge[p->page_size];
+        p->pages.push_back(block);
+        for (int i = 0; i < p->page_size - 1; i++)
+            block[i].next = &block[i + 1];
+        __builtin_memcpy(&v, &block, sizeof v);
+        block[p->page_size - 1].next = 0;
+    }
+    p->free = v->next;
+    v->clear();
+    if (m_head)
+    {
+        m_tail->next = v;
+        m_tail = v;
+        ++m_count;
+        return v;
+    }
+    m_head = v;
+    m_tail = v;
+    ++m_count;
+    return v;
+}
+
+template <> __attribute__((noinline)) inline rglAI_mesh_face *rglList<rglAI_mesh_face>::push_back_new()
+{
+    pool *p = m_pool;
+    rglAI_mesh_face *v;
+    if (p->free)
+    {
+        v = p->free;
+    }
+    else
+    {
+        rglAI_mesh_face *block = new rglAI_mesh_face[p->page_size];
+        p->pages.push_back(block);
+        for (int i = 0; i < p->page_size - 1; i++)
+            block[i].next = &block[i + 1];
+        __builtin_memcpy(&v, &block, sizeof v);
+        block[p->page_size - 1].next = 0;
+    }
+    p->free = v->next;
+    v->clear();
+    if (m_head)
+    {
+        m_tail->next = v;
+        m_tail = v;
+        ++m_count;
+        return v;
+    }
+    m_head = v;
+    m_tail = v;
+    ++m_count;
+    return v;
+}
+
 template <class T> struct rglAI_mesh_list
 {
     T *head;    // 0x00
     T *tail;    // 0x08
     void *pool; // 0x10
     int count;  // 0x18
+};
+
+// One point of an AI path: a position on a mesh edge plus the edge itself.
+struct rglPath_edge
+{
+    float x;               // 0x00
+    float y;               // 0x04
+    float z;               // 0x08
+    char pad_c[4];         // 0x0c
+    rglAI_mesh_edge *edge; // 0x10
 };
 
 // The heap queues are kept as raw pointers so the class destructor stays a
@@ -297,6 +393,243 @@ class rglAI_mesh
             ::operator delete(m_at_28);
         if (m_at_8)
             ::operator delete(m_at_8);
+    }
+
+    // WBRE_EQUIV _ZN10rglAI_mesh18get_path_bwn_facesEP15rglAI_mesh_faceS1_PS1_P12rglPath_edgeRiS5_RKiRKf: same heap setup, A* expansion and path collapse; GCC 5.4 schedules the priority-queue and edge-interpolation float temporaries in different SSE registers
+    bool get_path_bwn_faces(rglAI_mesh_face *start, rglAI_mesh_face *goal, rglAI_mesh_face **path_faces,
+                            rglPath_edge *path_edges, int &path_length, int &iterations, int const &side,
+                            float const &t)
+    {
+        rglAIque_vector *open = reinterpret_cast<rglAIque_vector *>(&m_at_8);
+        *open = rglAIque_vector();
+
+        advance_stamp();
+
+        float dx = goal->f_38 - start->f_38;
+        float dy = goal->f_3c - start->f_3c;
+        float dist = sqrtf(dx * dx + dy * dy);
+
+        start->f_30 = (long long)start;
+        start->f_28 = m_0 + 1;
+
+        rglAIque_element element;
+        element.face = start;
+        element.f_8 = 0.0f;
+        element.f_c = dist;
+        open->push_back(element);
+        std::push_heap(open->begin(), open->end(), std::less<rglAIque_element>());
+
+        iterations = 0;
+
+        while (goal->f_28 <= m_0)
+        {
+            if (open->begin() == open->end())
+            {
+                path_length = 0;
+                return false;
+            }
+            if (open->front().f_c >= 1000000.0f)
+            {
+                path_length = 0;
+                return false;
+            }
+
+            iterations = iterations + 1;
+
+            element = open->front();
+            std::pop_heap(open->begin(), open->end(), std::less<rglAIque_element>());
+            open->pop_back();
+
+            rglAI_mesh_face *face = element.face;
+            float cost = element.f_8;
+            int stamp = m_0;
+
+            for (int i = 0; i < face->vertex_count; i++)
+            {
+                rglAI_mesh_face *neighbour = face->neighbours[i];
+                if (!neighbour || !neighbour->f_a4 || neighbour->f_28 > stamp)
+                    continue;
+
+                stamp = stamp + 1;
+                neighbour->f_30 = (long long)face;
+                neighbour->f_28 = stamp;
+
+                rglAI_mesh_edge *edge = face->edges[i];
+                float ndx = face->f_38 - neighbour->f_38;
+                float ndy = face->f_3c - neighbour->f_3c;
+                float g = cost + sqrtf(ndx * ndx + ndy * ndy);
+                if (neighbour == edge->f_18)
+                    g += edge->f_38[side];
+                else
+                    g += edge->f_38[side + 2];
+
+                float hx = goal->f_38 - neighbour->f_38;
+                float hy = goal->f_3c - neighbour->f_3c;
+                float h = sqrtf(hx * hx + hy * hy);
+
+                element.face = neighbour;
+                element.f_8 = g;
+                element.f_c = g + h;
+                open->push_back(element);
+                std::push_heap(open->begin(), open->end(), std::less<rglAIque_element>());
+            }
+
+            face->f_28 = stamp + 2;
+            if (goal->f_28 > stamp)
+                break;
+        }
+
+        rglAI_mesh_face *chain[0x2005];
+        int count;
+        if (start == goal)
+        {
+            chain[0] = start;
+            count = 1;
+        }
+        else
+        {
+            rglAI_mesh_face *f = goal;
+            count = 0;
+            while (true)
+            {
+                chain[count] = f;
+                f = (rglAI_mesh_face *)f->f_30;
+                count = count + 1;
+                if (f == start || count > 0x1fff)
+                    break;
+            }
+            chain[count] = start;
+            count = count + 1;
+        }
+
+        int path_count;
+        int face_last;
+        int edge_last;
+        if (count <= 0x3ff)
+        {
+            path_count = count;
+            face_last = count - 1;
+            edge_last = count - 1;
+        }
+        else
+        {
+            path_count = 0x400;
+            face_last = 0x3ff;
+            edge_last = 0x3ff;
+        }
+        int stop = count - 1 - path_count;
+        path_length = path_count;
+
+        int chain_index = count - 2;
+        int out_index = 0;
+        rglAI_mesh_face *current = start;
+        rglAI_mesh_face *next = start;
+
+        while (true)
+        {
+            int vertex_count = current->vertex_count;
+            path_faces[out_index] = next;
+
+            int k = 0;
+            if (vertex_count > 0)
+            {
+                while (k < vertex_count && current->neighbours[k] != next)
+                    k++;
+                if (k >= vertex_count)
+                    k = 0;
+            }
+
+            rglAI_mesh_edge *edge = current->edges[k];
+            path_edges[out_index].edge = edge;
+            path_edges[out_index].x = edge->a->f_8 + (edge->b->f_8 - edge->a->f_8) * t;
+            path_edges[out_index].y = edge->a->f_c + (edge->b->f_c - edge->a->f_c) * t;
+            path_edges[out_index].z = edge->a->f_10 + (edge->b->f_10 - edge->a->f_10) * t;
+            out_index = out_index + 1;
+
+            current = next;
+            if (chain_index == stop)
+                break;
+            chain_index = chain_index - 1;
+            next = chain[chain_index];
+        }
+
+        if (path_count != 1)
+        {
+            for (int i = 0; i < path_count - 2; i++)
+                path_edges[i] = path_edges[i + 1];
+        }
+
+        rglAI_mesh_face *goal_face = path_faces[face_last];
+        path_edges[edge_last].x = goal_face->f_38;
+        path_edges[edge_last].y = goal_face->f_3c;
+        path_edges[edge_last].z = goal_face->f_40;
+        return true;
+    }
+
+    // WBRE_EQUIV _ZN10rglAI_mesh11read_streamER19rglIO_binary_stream: same list clear, allocation, read order and face rebuild; GCC 5.4 assigns the vertex/edge arrays and stream pointer to different registers, shifting the inlined vertex-list page-fill loop
+    // Replaces the mesh contents with the serialized form written by dump_to_stream.
+    void read_stream(rglIO_binary_stream &stream)
+    {
+        m_vertices.clear();
+        m_edges.clear();
+        m_faces.clear();
+
+        int vertex_count;
+        stream >> vertex_count;
+        rglAI_mesh_vertex **vertices = new rglAI_mesh_vertex *[vertex_count];
+        for (int i = 0; i < vertex_count; i++)
+        {
+            rglAI_mesh_vertex *v = m_vertices.push_back_new();
+            vertices[i] = v;
+            stream >> v->f_8;
+            stream >> v->f_c;
+            stream >> v->f_10;
+        }
+
+        int edge_count;
+        stream >> edge_count;
+        rglAI_mesh_edge **edges = new rglAI_mesh_edge *[edge_count];
+        for (int i = 0; i < edge_count; i++)
+        {
+            int tmp;
+            rglAI_mesh_edge *e = m_edges.push_back_new();
+            edges[i] = e;
+            stream >> tmp;
+            stream >> tmp;
+            e->a = vertices[tmp];
+            stream >> tmp;
+            e->b = vertices[tmp];
+            stream >> tmp;
+            stream >> tmp;
+        }
+
+        int face_count;
+        stream >> face_count;
+        for (int i = 0; i < face_count; i++)
+        {
+            rglAI_mesh_face *f = m_faces.push_back_new();
+            stream >> f->vertex_count;
+            for (int j = 0; j < f->vertex_count; j++)
+            {
+                int idx;
+                stream >> idx;
+                f->vertices[j] = vertices[idx];
+            }
+            for (int j = 0; j < f->vertex_count; j++)
+            {
+                int idx;
+                stream >> idx;
+                f->set_edge(j, edges[idx]);
+            }
+            stream >> f->f_98;
+            if (f->f_98 <= 0)
+                f->f_98 = 0;
+            else
+                stream >> f->f_a0;
+        }
+
+        delete[] vertices;
+        delete[] edges;
     }
 
     // WBRE_EQUIV _ZN10rglAI_mesh14dump_to_streamER19rglIO_binary_stream: second face-index loop compares operands in the opposite order

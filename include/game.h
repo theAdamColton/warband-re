@@ -52,6 +52,9 @@ static inline int item_sort_value(const Item &item)
     return (x - fl <= 0.5f) ? i : i + 1;
 }
 
+// Number of inventory slots a hero of a given (capped) skill level carries.
+static const int k_hero_inv_slots[11] = {30, 36, 42, 48, 54, 60, 66, 72, 78, 84, 96};
+
 // One entry of the global troop/skill table (Game::troop_kinds); 0x1070 bytes.
 // Named fields at their absolute offsets; the rest is opaque padding.
 struct Troop_kind
@@ -104,21 +107,25 @@ struct Troop_kind
     char pad_278[0x288 - 0x278];
     int upgrade_troop; // 0x288 nonzero: the troop can upgrade
     char pad_28c[0x290 - 0x28c];
-    int strength;                 // 0x290
-    int agility;                  // 0x294
-    int f298;                     // 0x298
-    int f29c;                     // 0x29c
-    unsigned int skill_levels[6]; // 0x2a0 4-bit skill levels, eight per word
-    float f2b8[7];                // 0x2b8 (28 bytes)
-    int experience;               // 0x2d4 hero experience
-    float health;                 // 0x2d8 hero hit points (percent)
-    int f2dc;                     // 0x2dc
-    int f2e0;                     // 0x2e0
-    int f2e4;                     // 0x2e4
-    int level;                    // 0x2e8
-    int troop_class;              // 0x2ec default group class
-    Item inv[96];                 // 0x2f0..0x5f0 the troop's inventory items
-    unsigned int gold;            // 0x5f0
+    int strength; // 0x290
+    int agility;  // 0x294
+    int f298;     // 0x298
+    int f29c;     // 0x29c
+    union
+    {
+        unsigned int skill_levels[6];   // 0x2a0 4-bit skill levels, eight per word
+        unsigned short skill_words[12]; // 0x2a0 the same bytes as 16-bit words
+    };
+    float f2b8[7];     // 0x2b8 (28 bytes)
+    int experience;    // 0x2d4 hero experience
+    float health;      // 0x2d8 hero hit points (percent)
+    int f2dc;          // 0x2dc
+    int f2e0;          // 0x2e0
+    int f2e4;          // 0x2e4
+    int level;         // 0x2e8
+    int troop_class;   // 0x2ec default group class
+    Item inv[96];      // 0x2f0..0x5f0 the troop's inventory items
+    unsigned int gold; // 0x5f0
     char pad_5f4[0x1008 - 0x5f4];
     Item f_1008[10]; // 0x1008..0x1058 the ten equipment slots
     char pad_1058[0x1070 - 0x1058];
@@ -596,6 +603,44 @@ class Game
             return;
         }
         quest.m_398 = (quest.m_398 & ~0x100) | 0x200;
+    }
+
+    // How many instances of item_id troop_no carries: over its inventory
+    // slots (a hero's count depends on its skill level, everyone else uses the
+    // flat 0x5a), plus its ten equipment slots when `equipment` is set.
+    // WBRE_EQUIV _ZN4Game29count_item_instances_on_troopEiib: identical slots,
+    // comparisons and counting loops; the target keeps the capped skill level in
+    // 64-bit registers (cmovg rax,rdx, no sign-extension before the table index)
+    // while GCC 5.4 here keeps it in eax and sign-extends it.
+    int count_item_instances_on_troop(int item_id, int troop_no, bool equipment)
+    {
+        const Troop_kind &troop = troop_kinds[troop_no];
+        int slots;
+        if (troop.flags & 0x10)
+        {
+            int level = troop.skill_words[3] & 0xf;
+            int max = skills[12].max_level;
+            if (level > max)
+                level = max;
+            slots = (level >= 0 && level <= 10) ? k_hero_inv_slots[level] : 0x60;
+        }
+        else
+            slots = 0x5a;
+        int count = 0;
+        for (int i = 0; i < slots; i++)
+        {
+            if (troop.inv[i].item_id == item_id)
+                count++;
+        }
+        if (equipment)
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                if (troop.f_1008[i].item_id == item_id)
+                    count++;
+            }
+        }
+        return count;
     }
 
     // Gold amount as display text.

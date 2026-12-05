@@ -6,6 +6,7 @@
 
 #include <ctime>
 
+#include "../../include/game_screen.h"
 #include "../../include/game_window.h"
 #include "../../include/rgl_math.h"
 #include "../rgl/rgl_gl_common.h"
@@ -28,12 +29,25 @@ extern neosmart::neosmart_event_t_ *hEvent_directx;
 
 // --- get_hk_vec ---
 
+typedef float hkFloat4 __attribute__((vector_size(16)));
+
 struct hkVector4f
 {
-    float v[4];
+    union
+    {
+        float v[4];
+        hkFloat4 q;
+    };
+    char extra;
 };
 
-hkVector4f get_hk_vec(const rglVec3 &v);
+// WBRE_EQUIV _Z10get_hk_vecRK7rglVec3: only the scheduling order of the independent 1.0f constant load and v.z load differs (target loads z first); the packed SSE result is identical.
+hkVector4f get_hk_vec(const rglVec3 &v)
+{
+    hkVector4f result;
+    result.q = hkFloat4{v.x, v.y, v.z, 1.0f};
+    return result;
+}
 
 // --- move_speed_map ---
 
@@ -67,11 +81,38 @@ bool postfx_different(const rglPostFX_params *a, const rglPostFX_params *b)
 
 // --- delete_game_windows ---
 
-void delete_game_windows();
+void delete_game_windows()
+{
+    Game_window **window = game_screen.m_windows;
+    Game_window **end = window + 0x100 / sizeof(Game_window *);
+    do
+    {
+        if (*window)
+        {
+            delete *window;
+            *window = 0;
+        }
+        ++window;
+    } while (window != end);
+}
 
 // --- DXUtil_Timer_Init ---
 
-void DXUtil_Timer_Init();
+extern "C" unsigned long long SDL_GetPerformanceFrequency();
+
+int dx_timer_initialized;
+unsigned long long dx_timer_frequency;
+int dx_timer_valid;
+
+void DXUtil_Timer_Init()
+{
+    if (dx_timer_initialized == 0)
+    {
+        dx_timer_initialized = 1;
+        dx_timer_valid = 1;
+        dx_timer_frequency = SDL_GetPerformanceFrequency();
+    }
+}
 
 // --- finish_directx_calls_Imp ---
 

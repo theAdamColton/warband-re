@@ -64,7 +64,15 @@ extern "C"
     }
 }
 
-int mbnet_socket_create_tcp(const MBNetAddress *);
+namespace mbnet
+{
+extern "C" long long socket(int, int, int);
+}
+
+int mbnet_socket_create_tcp(const MBNetAddress *)
+{
+    return (int)mbnet::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+}
 
 struct MBNetAddressInfo
 {

@@ -71,6 +71,207 @@ inline void rglScene::get_neighbour_ai_mesh_face_for_position_aux(const rglVec3 
     }
 }
 
+// One rglScene spatial-grid cell (rglScene_map layout), viewed through the
+// AI-face list stored at 0x30; the cell stride is 0x50.
+struct rglScene_ai_grid_cell
+{
+    char pad_00[0x30];
+    std::vector<rglAI_mesh_face *> faces; // 0x30
+    char pad_48[0x08];                    // 0x48 entity entry (unused here)
+};
+
+// Grid-accelerated nearest-face search. The cell containing pos is checked
+// first: a face whose polygon contains pos (all edge cross products >= 0) and
+// whose plane lies within 1.5 of pos.z is returned at once. Otherwise the 3x3
+// neighbourhood (centre first, then the eight neighbours in bounds) is scanned
+// for the face with the smallest cost (largest edge crossing plus the height
+// penalty, at most 10 and below the running best); the first cell that yields
+// a candidate wins. Kept noinline so the caller below keeps a real call site
+// (as in the original build), mirroring rglScene_map::insert_body_aux.
+// WBRE_EQUIV _ZNK8rglScene48get_nearest_ai_mesh_face_for_position_using_gridERK7rglVec3: identical centre-cell fast path, 3x3 neighbour scan, crossing/penalty cost and first-candidate-wins semantics; GCC 5.4 keeps idx in a stack array and iterates the nine offsets through a switch loop where the target unrolls a nine-way jump table over hand-computed cell addresses, so only register allocation, block layout and the (behaviour-free) re-scan of stale cell pointers differ
+__attribute__((noinline)) inline rglAI_mesh_face *
+rglScene::get_nearest_ai_mesh_face_for_position_using_grid(const rglVec3 &pos) const
+{
+    if (!m_ai_mesh_stamp)
+        return 0;
+
+    int idx[2];
+    for (int j = 0; j < 2; j++)
+    {
+        float f = (pos.v[j] - m_min.v[j]) / m_cell_size.v[j];
+        if (f <= 0.0f)
+            idx[j] = 0;
+        else
+        {
+            int last = (j == 0 ? m_grid_width : m_grid_height) - 1;
+            if (f >= (float)last)
+                idx[j] = last;
+            else
+                idx[j] = (int)f + 1;
+        }
+    }
+
+    rglScene_ai_grid_cell **rows = (rglScene_ai_grid_cell **)m_rows;
+    rglScene_ai_grid_cell *cell = rows[idx[0]] + idx[1];
+    if (cell->faces.begin() != cell->faces.end())
+    {
+        for (std::vector<rglAI_mesh_face *>::const_iterator it = cell->faces.begin(); it != cell->faces.end();
+             ++it)
+        {
+            rglAI_mesh_face *part = *it;
+            if (!part->f_a4)
+                continue;
+            int count = part->vertex_count;
+            bool inside = true;
+            for (int i = 0; i < count; i++)
+            {
+                rglAI_mesh_vertex *b = part->vertices[i];
+                rglAI_mesh_vertex *a = part->vertices[(i + 1) % count];
+                float cross = (a->f_8 - b->f_8) * (pos.y - b->f_c) - (a->f_c - b->f_c) * (pos.x - b->f_8);
+                if (cross < 0.0f)
+                {
+                    inside = false;
+                    break;
+                }
+            }
+            if (inside)
+            {
+                rglAI_mesh_vertex *v = part->vertices[0];
+                float plane_z =
+                    v->f_10 - ((pos.x - v->f_8) * part->f_44 + (pos.y - v->f_c) * part->f_48) / part->f_4c;
+                float d = pos.z - plane_z;
+                if (d < 0.0f)
+                    d = -d;
+                if (d < 1.5f && d < 10000.0f)
+                    return part;
+            }
+        }
+    }
+
+    rglAI_mesh_face *result = 0;
+    float best = 10000.0f;
+    int x = idx[0];
+    int y = idx[1];
+    int width = m_grid_width;
+    int height = m_grid_height;
+    for (int k = 0; k < 9; k++)
+    {
+        // Centre cell first, then the eight neighbours in the target's order;
+        // each neighbour is bounds-checked on its varying coordinate only (the
+        // target skips out-of-range neighbours by re-reading a stale cell
+        // pointer, which re-scans an already-scanned list and is inert).
+        int cx = x;
+        int cy = y;
+        bool ok;
+        switch (k)
+        {
+        case 0:
+            ok = true;
+            break;
+        case 1:
+            cy = y - 1;
+            ok = y > 0;
+            break;
+        case 2:
+            cy = y + 1;
+            ok = y + 1 < height;
+            break;
+        case 3:
+            cx = x - 1;
+            ok = x > 0;
+            break;
+        case 4:
+            cx = x + 1;
+            ok = x + 1 < width;
+            break;
+        case 5:
+            cx = x - 1;
+            cy = y - 1;
+            ok = x > 0 && y > 0;
+            break;
+        case 6:
+            cx = x - 1;
+            cy = y + 1;
+            ok = x > 0 && y + 1 < height;
+            break;
+        case 7:
+            cx = x + 1;
+            cy = y - 1;
+            ok = x + 1 < width && y > 0;
+            break;
+        default:
+            cx = x + 1;
+            cy = y + 1;
+            ok = x + 1 < width && y + 1 < height;
+            break;
+        }
+        if (!ok)
+            continue;
+        rglScene_ai_grid_cell *n = rows[cx] + cy;
+        if (n->faces.begin() == n->faces.end())
+            continue;
+        result = 0;
+        for (std::vector<rglAI_mesh_face *>::const_iterator it = n->faces.begin(); it != n->faces.end(); ++it)
+        {
+            rglAI_mesh_face *part = *it;
+            if (!part->f_a4)
+                continue;
+            int count = part->vertex_count;
+            float dist = 0.0f;
+            bool any = false;
+            if (count > 0)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    rglAI_mesh_vertex *a = part->vertices[i];
+                    rglAI_mesh_vertex *b = part->vertices[(i + 1) % count];
+                    float dx = b->f_8 - a->f_8;
+                    float dy = b->f_c - a->f_c;
+                    float len = sqrtf(dx * dx + dy * dy);
+                    float nx, ny;
+                    if (len > 0.0f)
+                    {
+                        nx = dx / len;
+                        ny = dy / len;
+                    }
+                    else
+                    {
+                        nx = 0.0f;
+                        ny = 1.0f;
+                    }
+                    float cross = ny * (pos.x - a->f_8) - nx * (pos.y - a->f_c);
+                    if (!(cross < 0.0f))
+                    {
+                        if (cross > dist)
+                            dist = cross;
+                        any = true;
+                    }
+                }
+            }
+            if (!any)
+                dist = 0.0f;
+            rglAI_mesh_vertex *v = part->vertices[0];
+            float plane_z =
+                v->f_10 - ((pos.x - v->f_8) * part->f_44 + (pos.y - v->f_c) * part->f_48) / part->f_4c;
+            float d = pos.z - plane_z;
+            float penalty;
+            if (d > -1.0f && d < 0.1f)
+                penalty = 0.0f;
+            else
+                penalty = fabsf(d);
+            float cost = dist + penalty;
+            if (cost > 10.0f && cost < best)
+            {
+                best = cost;
+                result = part;
+            }
+        }
+        if (result)
+            break;
+    }
+    return result;
+}
+
 // Linear scan over every AI-mesh face: the face whose polygon contains pos (or
 // comes closest to it) wins; a face directly under/above pos (cost 0) beats any
 // offset face.

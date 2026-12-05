@@ -41,7 +41,9 @@ class Network_player
     char pad_f420[0xf440 - 0xf420];                     // 0x0f420
     std::vector<Packet_contents_rec *> resent_packets;  // 0x0f440
     std::vector<Packet_contents_rec *> unacked_packets; // 0x0f458
-    char pad_f470[0xf56c - 0xf470];                     // 0x0f470
+    char pad_f470[0xf4e8 - 0xf470];                     // 0x0f470
+    rglVec3 position;                                   // 0x0f4e8
+    char pad_f4f8[0xf56c - 0xf4f8];                     // 0x0f4f8
     int resent_packet_count;                            // 0x0f56c
     char pad_f570[0x103c8 - 0xf570];                    // 0x0f570
 };
@@ -108,6 +110,7 @@ class Server_network
     void broadcast_event_to_players_on_map_except_player(const MPL_event &event, const int &except);
     void broadcast_event_to_all_players(const MPL_event &event);
     float get_network_player_priority_multiplier(const int &a, const int &b) const;
+    float get_agent_priority_multiplier(const int &agent_no, const int &player_no) const;
     void process_viewing_presentation_event(const int &player_idx, const unsigned int &value);
     void item_use_approved(const int &param);
     bool can_view_team_message(const int &sender, const int &receiver);
@@ -289,6 +292,70 @@ void Server_network::broadcast_event_to_players_on_map_with_distance(const MPL_e
 float Server_network::get_network_player_priority_multiplier(const int &a, const int &b) const
 {
     return 1000.0f;
+}
+
+// WBRE_EQUIV _ZNK14Server_network29get_agent_priority_multiplierERKiS1_: identical logic; our early returns split the epilogue while the target keeps one result slot and a shared exit, changing instruction scheduling/register allocation
+float Server_network::get_agent_priority_multiplier(const int &agent_no_ref, const int &player_no_ref) const
+{
+    int agent_no = agent_no_ref;
+    if (agent_no < 0 || agent_no >= cur_mission->agents.num_allocated)
+        return 10.0f;
+    const Agent &agent = cur_mission->agents[agent_no];
+    if (!agent.valid)
+        return 10.0f;
+    if (agent_no == cur_mission->player_agent_no)
+        return 10000.0f;
+
+    const Network_player &src = multiplayer_data.players[player_no_ref];
+    int src_agent_no = src.agent_no;
+    bool use_agent = src_agent_no >= 0 && src_agent_no < cur_mission->agents.num_allocated &&
+                     cur_mission->agents[src_agent_no].valid;
+    rglVec3 src_pos;
+    rglVec3 src_dir;
+    src_dir.x = 0.0f;
+    src_dir.y = 0.0f;
+    src_dir.z = 0.0f;
+    if (use_agent)
+    {
+        const Agent &src_agent = cur_mission->agents[src_agent_no];
+        src_pos = src_agent.position;
+        src_dir = *(const rglVec3 *)((const char *)&src_agent + 0x9478);
+    }
+    else
+    {
+        src_pos = src.position;
+    }
+
+    float dx = agent.position.x - src_pos.x;
+    float dy = agent.position.y - src_pos.y;
+    float dz = agent.position.z - src_pos.z;
+    float dist_sq = dy * dy + dx * dx + dz * dz;
+    float dist = sqrtf(dist_sq);
+    if (dist > 1.0e-10f)
+    {
+        float inv = 1.0f / dist;
+        dx *= inv;
+        dy *= inv;
+        dz *= inv;
+    }
+    else
+    {
+        dx = 0.0f;
+        dy = 1.0f;
+        dz = 0.0f;
+    }
+    if (dist < 10.0f)
+        return 1000.0f;
+    float mult = 70.0f / (dist + 10.0f);
+    mult *= mult;
+    if (!use_agent)
+        return mult;
+    float dot = dx * src_dir.x + dy * src_dir.y + dz * src_dir.z;
+    if (dot > 0.5f)
+        return mult * (dot * 3.0f + 1.0f);
+    if (dot < 0.0f)
+        return mult * 0.2f;
+    return mult;
 }
 
 void Server_network::process_viewing_presentation_event(const int &player_idx, const unsigned int &value)

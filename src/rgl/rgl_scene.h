@@ -10,6 +10,7 @@
 
 #include "../../include/rgl_math.h"
 #include "rgl_light.h"
+#include "rgl_vec.h"
 
 class rglEntity;
 class rglParticle_system;
@@ -42,6 +43,7 @@ class rglScene
                                                      const int &max_depth, int depth,
                                                      rglAI_mesh_face *&result, float &distance) const;
     rglAI_mesh_face *get_nearest_ai_mesh_face_for_position(const rglVec3 &pos);
+    rglAI_mesh_face *get_nearest_ai_mesh_face_for_position_using_grid(const rglVec3 &pos) const;
     // The face near pos among the neighbours of face (two levels deep), or null.
     inline rglAI_mesh_face *get_neighbour_ai_mesh_face_for_position(const rglVec3 &pos,
                                                                     rglAI_mesh_face *face);
@@ -176,10 +178,12 @@ class rglScene
     rglEntity *create_entity(int type);
 
   private:
-    char pad_0[0x08];  // 0x00
-    int m_grid_width;  // 0x08 spatial-grid rows (rglScene_map layout)
-    int m_grid_height; // 0x0c spatial-grid columns
-    char pad_10[0x28 - 0x10];
+    char pad_0[0x08];         // 0x00
+    int m_grid_width;         // 0x08 spatial-grid rows (rglScene_map layout)
+    int m_grid_height;        // 0x0c spatial-grid columns
+    rglVec2 m_min;            // 0x10 grid lower bound (x/y)
+    rglVec2 m_max;            // 0x18 grid upper bound (x/y)
+    rglVec2 m_cell_size;      // 0x20 grid cell size (x/y)
     void *m_rows;             // 0x28 row array (rglScene_map::Cell*), cell stride 0x50
     char pad_30[0x98 - 0x30]; // 0x30
 

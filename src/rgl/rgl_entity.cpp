@@ -119,3 +119,18 @@ void rglMesh::update_sorting_key()
     sorting_key = (long long)(vertices << 20) + (((long long)(*faces << 19) | (unsigned int)key) +
                                                  (m->index + (long long)(m->shader->index << 10)));
 }
+
+// The heavy entity-drawing body render() delegates to: a large static in the
+// original, reconstructed separately. Left undefined here so render() keeps its
+// real tail-call site.
+extern void wbre_entity_render_body(rglEntity *entity, rglRender_context *ctx,
+                                    rglRender_prerequisites &prereqs);
+
+void rglEntity::render(rglRender_context *ctx, rglRender_prerequisites &prereqs)
+{
+    if (__builtin_expect(f_170, 1))
+    {
+        wbre_entity_render_body(this, ctx, prereqs);
+        return;
+    }
+}

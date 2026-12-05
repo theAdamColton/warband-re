@@ -80,7 +80,7 @@ class Presentation_container
         return (int)objects.size() - 1;
     }
 
-    // WBRE_EQUIV _ZN22Presentation_container22add_fill_slider_objectEii: identical widget construction,
+    // WBRE_WIP _ZN22Presentation_container22add_fill_slider_objectEii: identical widget construction, [demoted seed=0xb6ddbf92dc6355b: insufficient coverage: only 1/25 target blocks executed]
     // mesh loads/copies, scale_vertices call and values; as with add_slider_object the target reaches the
     // virtual set_value_f slot through a devirtualisation guard while our non-virtual header setter is
     // inlined directly, so only that guard/register/block layout differs.

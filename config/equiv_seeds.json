@@ -32,6 +32,9 @@
   "_ZN19Mission_object_kindD2Ev": [
     "0xd49df92e7f7b5917"
   ],
+  "_ZN22Presentation_container22add_fill_slider_objectEii": [
+    "0xb6ddbf92dc6355b"
+  ],
   "_ZN22Presentation_container37add_mesh_object_with_tableau_materialEiii": [
     "0x5e780126cb0d813a"
   ],

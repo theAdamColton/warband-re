@@ -129,7 +129,7 @@ class Presentation_container
         return (int)objects.size() - 1;
     }
 
-    // WBRE_EQUIV _ZN22Presentation_container45add_image_button_object_with_tableau_materialEiii: same
+    // WBRE_WIP _ZN22Presentation_container45add_image_button_object_with_tableau_materialEiii: same [demoted seed=0x40b8471990986d82: insufficient coverage: only 1/36 target blocks executed]
     // calls, values, mesh/material order and side effects (get_mesh_via_copy/get_tableau_material/
     // set_material twice for the mesh-id path, create_tableau_mesh twice for the negative path, plus the
     // same set_text_flags devirtualisation); only the inlined constructor's vptr store placement, a few

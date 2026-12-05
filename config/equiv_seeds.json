@@ -47,6 +47,9 @@
   "_ZN22Presentation_container37add_mesh_object_with_tableau_materialEiii": [
     "0x5e780126cb0d813a"
   ],
+  "_ZN22Presentation_container45add_image_button_object_with_tableau_materialEiii": [
+    "0x40b8471990986d82"
+  ],
   "_ZN23Banner_selection_window5checkEf": [
     "0x1c40ce7778e79a49"
   ],

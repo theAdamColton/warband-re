@@ -51,7 +51,7 @@ class rglScrollable_widget : public rglContainer_widget
         child->update_children();
     }
 
-    // WBRE_EQUIV _ZN20rglScrollable_widget6renderEP17rglRender_contextRfRK7rglVec2S5_: same teardown loop, viewport/camera setup, clip-plane builds, camera copy and base render; GCC uses a pointer loop rather than index for the callback queue clear, emits the ratio clamp as a branch rather than the cmpltss blend, and duplicates the shared camera-finalise/memcpy tail per branch (1400 vs 1324 bytes)
+    // WBRE_WIP _ZN20rglScrollable_widget6renderEP17rglRender_contextRfRK7rglVec2S5_: same teardown loop, viewport/camera setup, clip-plane builds, camera copy and base render; GCC uses a pointer loop rather than index for the callback queue clear, emits the ratio clamp as a branch rather than the cmpltss blend, and duplicates the shared camera-finalise/memcpy tail per branch (1400 vs 1324 bytes) [demoted seed=0x8ffb08f8883fb63e: run #1 (small): stop mismatch: target=ret vs ours=fault:0x2]
     virtual void render(rglRender_context *ctx, float &time, const rglVec2 &a, const rglVec2 &b) override
     {
         (void)ctx;

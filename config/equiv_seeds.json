@@ -62,6 +62,9 @@
   "_ZN20rglScrollable_widget4tickEf": [
     "0xf279bc49016b9b5c"
   ],
+  "_ZN20rglScrollable_widget6renderEP17rglRender_contextRfRK7rglVec2S5_": [
+    "0x8ffb08f8883fb63e"
+  ],
   "_ZN22Presentation_container15add_mesh_objectEi": [
     "0xed59cc02b576f465"
   ],

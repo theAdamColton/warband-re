@@ -204,6 +204,36 @@ case 498: // set network_manager.m_at_0xc
         *(int *)((char *)&network_manager + 0xc) = (int)vals[0];
     break;
 
+case 480: // set_param network_manager.m_at_0x8
+    if (basic_game.mode != 0)
+        set_param(local_variables, *(int *)((char *)&network_manager + 0x8));
+    break;
+
+case 482: // set_param network_manager.m_at_0x14
+    if (basic_game.mode != 0)
+        set_param(local_variables, *(int *)((char *)&network_manager + 0x14));
+    break;
+
+case 487: // set_param network_manager.m_at_0x0
+    if (basic_game.mode != 0)
+        set_param(local_variables, *(int *)((char *)&network_manager + 0x0));
+    break;
+
+case 490: // set_param multiplayer_data.m_at_0xfc
+    if (basic_game.mode != 0)
+        set_param(local_variables, *(int *)((char *)&multiplayer_data + 0xfc));
+    break;
+
+case 495: // set_param network_manager.m_at_0x10
+    if (basic_game.mode != 0)
+        set_param(local_variables, *(int *)((char *)&network_manager + 0x10));
+    break;
+
+case 497: // set_param network_manager.m_at_0xc
+    if (basic_game.mode != 0)
+        set_param(local_variables, *(int *)((char *)&network_manager + 0xc));
+    break;
+
 case 47: // set_player_troop
 {
     int troop_no = (int)vals[0];

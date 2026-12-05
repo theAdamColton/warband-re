@@ -91,6 +91,8 @@ class rglResource_manager
     void create_hlsl_techniques();
     int init_image_textures();
     void *add_technique(rglString const &name);
+    void create_resources_from_stream(rglIO_Stream &stream, rglString const &name, int const &flag, bool b);
+    void export_recent_resources_to_stream(rglIO_Stream &stream);
 
   public:
     rglMaterial *get_material(rglString const &name);

@@ -1222,6 +1222,8 @@ class rglOutput_binary_file_stream_auto_flush : public rglIO_binary_stream
 class rglInput_text_file_stream : public rglIO_text_stream
 {
   public:
+    rglInput_text_file_stream() : m_file(0), f_150(true) {}
+
     rglInput_text_file_stream &operator<<(rglStream_manip const &)
     {
         return *this;
@@ -1261,6 +1263,9 @@ class rglInput_text_file_stream : public rglIO_text_stream
     {
         return *this;
     }
+
+    FILE *m_file; // 0x148
+    bool f_150;   // 0x150
 };
 
 // Input text file stream: loads the whole file into the text buffer.

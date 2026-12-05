@@ -6,6 +6,7 @@
 #include <ctype.h>
 #include <math.h>
 #include <utility>
+#include <sys/stat.h>
 
 #include "rgl_gl_common.h"
 #include "rgl_io.h"
@@ -14,6 +15,7 @@
 #include "rgl_entity.h"
 #include "rgl_mesh_bounds.h"
 #include "rgl_mesh_lod.h"
+#include "rgl_music_track.h"
 #include "rgl_shader_extra.h"
 #include "rgl_texture.h"
 
@@ -509,6 +511,153 @@ rglMaterial *rglResource_manager::get_dynamic_material(rglString const &name, rg
     rglString reg_name("dynamic_material");
     register_resource(m, reg_name, flag);
     return m;
+}
+
+// WBRE_EQUIV _ZN19rglResource_manager17register_resourceEP11rglResourceRK9rglStringRKi: identical name-index insert, per-type duplicate warnings, id counters, mesh-name check and final pointer push; target inlines/reorders the same_as loops and uses rglResource*-typed vector helpers where our cached header keeps rglBody/rglSkeleton_anim/0x568 as void*, so code layout and helper symbols differ
+void rglResource_manager::register_resource(rglResource *resource, rglString const &name, int const &index)
+{
+    resource->f_a4 = -1;
+    for (size_t i = 0; i < m_at_0x10.size(); ++i)
+    {
+        if (name.same_as(m_at_0x10[i]))
+        {
+            resource->f_a4 = (int)i;
+            goto found;
+        }
+    }
+    resource->f_a4 = (int)m_at_0x10.size();
+    m_at_0x10.push_back(name);
+
+found:
+    resource->f_a8 = index;
+
+    if (resource->resource_type() == 1)
+    {
+        if (rgl_config.edit_mode != 0)
+        {
+            for (std::vector<rglMesh *>::iterator it = m_at_0x40.begin(); it != m_at_0x40.end(); ++it)
+            {
+                if ((*it)->m_name.same_as(resource->m_name))
+                    rgl_post_warning_line("attempt to reregister mesh %s->new mesh will be ignored",
+                                          (*it)->m_name.char_p());
+            }
+        }
+        if (resource->m_name.get_length() < 2)
+            rgl_error("Mesh names should have at least 2 characters: rename \"%s\", in file \"%s\"",
+                      resource->m_name.char_p(), name.char_p());
+        rglMesh *mesh = static_cast<rglMesh *>(resource);
+        m_at_0x40.push_back(mesh);
+        m_at_0x470 = 0;
+    }
+    else if (resource->resource_type() == 2)
+    {
+        if (rgl_config.edit_mode != 0)
+        {
+            for (std::vector<rglTexture *>::iterator it = m_rt_textures.begin(); it != m_rt_textures.end();
+                 ++it)
+            {
+                if (resource->m_name.get_length() != 0 && (*it)->m_name.get_length() != 0 &&
+                    (*it)->m_name.same_as(resource->m_name))
+                    rgl_post_warning_line("attempt to reregister texture %s->new texture will be ignored",
+                                          (*it)->m_name.char_p());
+            }
+        }
+        rglTexture *texture = static_cast<rglTexture *>(resource);
+        texture->m_at_0xb0 = m_at_0x0;
+        if (++m_at_0x0 > 1000)
+            m_at_0x0 = 1;
+        m_rt_textures.push_back(texture);
+    }
+    else if (resource->resource_type() == 4)
+    {
+        if (rgl_config.edit_mode != 0)
+        {
+            for (std::vector<void *>::iterator it = m_shader_objects.begin(); it != m_shader_objects.end();
+                 ++it)
+            {
+                rglResource *other = static_cast<rglResource *>(*it);
+                if (resource->m_name.get_length() != 0 && other->m_name.get_length() != 0 &&
+                    other->m_name.same_as(resource->m_name))
+                    rgl_post_warning_line("attempt to reregister shader %s->new shader will be ignored",
+                                          other->m_name.char_p());
+            }
+        }
+        rglShader *shader = static_cast<rglShader *>(resource);
+        shader->index = m_at_0x8;
+        if (++m_at_0x8 > 1000)
+            m_at_0x8 = 1;
+        m_shader_objects.emplace_back(static_cast<void *>(shader));
+    }
+    else if (resource->resource_type() == 3)
+    {
+        if (rgl_config.edit_mode != 0)
+        {
+            for (std::vector<rglMaterial *>::iterator it = m_materials.begin(); it != m_materials.end(); ++it)
+            {
+                if (resource->m_name.get_length() != 0 && (*it)->m_name.get_length() != 0 &&
+                    (*it)->m_name.same_as(resource->m_name))
+                    rgl_post_warning_line("attempt to reregister material %s->new material will be ignored",
+                                          (*it)->m_name.char_p());
+            }
+        }
+        rglMaterial *material = static_cast<rglMaterial *>(resource);
+        material->index = m_rt_material_index;
+        if (++m_rt_material_index > 1000)
+            m_rt_material_index = 1;
+        m_materials.push_back(material);
+    }
+    else if (resource->resource_type() == 6)
+    {
+        if (rgl_config.edit_mode != 0)
+        {
+            for (std::vector<void *>::iterator it = m_bodies.begin(); it != m_bodies.end(); ++it)
+            {
+                rglResource *other = static_cast<rglResource *>(*it);
+                if (other->m_name.same_as(resource->m_name))
+                    rgl_post_warning_line("attempt to reregister body %s->new body will be ignored",
+                                          other->m_name.char_p());
+            }
+        }
+        m_bodies.emplace_back(static_cast<void *>(resource));
+    }
+    else if (resource->resource_type() == 7)
+    {
+        if (rgl_config.edit_mode != 0)
+        {
+            for (std::vector<rglSkeleton_model *>::iterator it = m_skeleton_models.begin();
+                 it != m_skeleton_models.end(); ++it)
+            {
+                if ((*it)->m_name.same_as(resource->m_name))
+                    rgl_post_warning_line(
+                        "attempt to reregister skeleton model %s->new skeleton model will be ignored",
+                        (*it)->m_name.char_p());
+            }
+        }
+        rglSkeleton_model *model = static_cast<rglSkeleton_model *>(resource);
+        m_skeleton_models.emplace_back(std::move(model));
+    }
+    else if (resource->resource_type() == 8)
+    {
+        if (rgl_config.edit_mode != 0)
+        {
+            for (std::vector<void *>::iterator it = m_skeleton_anims.begin(); it != m_skeleton_anims.end();
+                 ++it)
+            {
+                rglResource *other = static_cast<rglResource *>(*it);
+                if (other->m_name.same_as(resource->m_name))
+                    rgl_post_warning_line(
+                        "attempt to reregister skeleton anim %s->new skeleton anim will be ignored",
+                        other->m_name.char_p());
+            }
+        }
+        m_skeleton_anims.emplace_back(static_cast<void *>(resource));
+    }
+    else
+    {
+        rgl_error("Unrecognized resource type.");
+    }
+
+    m_at_0x568.push_back(resource);
 }
 
 rglMaterial *rglResource_manager::get_material_for_mesh(rglString const &material_name,

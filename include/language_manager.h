@@ -25,6 +25,9 @@ class Language_Manager
     const rglString &get_text(const rglString &id);
     const rglString *get_data_text(const rglString &id);
     void load_csv_file(const rglString &path);
+    // The two-letter code of a language's display name ("English" -> "en");
+    // names it does not know pass through unchanged.
+    rglString get_language_two_char_code(rglString name);
 
     std::vector<rglString> ids[NUM_BUCKETS];    // 0x00000
     std::vector<rglString> texts[NUM_BUCKETS];  // 0x14ec8
@@ -52,5 +55,58 @@ inline Language_Manager::Language_Manager()
 inline Language_Manager::~Language_Manager() = default;
 
 extern Language_Manager language_manager;
+
+inline rglString Language_Manager::get_language_two_char_code(rglString name)
+{
+    if (name == "Chinese (Simplified)")
+        return "cns";
+    if (name == "Chinese (Traditional)")
+        return "cnt";
+    if (name == "Cesky")
+        return "cz";
+    if (name == "Dansk")
+        return "da";
+    if (name == "Deutsch")
+        return "de";
+    if (name == "Greek")
+        return "el";
+    if (name == "English")
+        return "en";
+    if (name == "Espanol")
+        return "es";
+    if (name == "Suomi")
+        return "fi";
+    if (name == "Francais")
+        return "fr";
+    if (name == "Hrvatski")
+        return "hr";
+    if (name == "Magyar")
+        return "hu";
+    if (name == "Italiano")
+        return "it";
+    if (name == "Nihongo")
+        return "ja";
+    if (name == "NihongoNew")
+        return "jp";
+    if (name == "Norsk")
+        return "nb";
+    if (name == "Nederlands")
+        return "nl";
+    if (name == "Polski")
+        return "pl";
+    if (name == "Portugues")
+        return "pt";
+    if (name == "Russkiy")
+        return "ru";
+    if (name == "Slovencina")
+        return "sk";
+    if (name == "Slovenscina")
+        return "sl";
+    if (name == "Svenska")
+        return "sv";
+    if (name == "Turkce")
+        return "tr";
+    return name;
+}
 
 #endif

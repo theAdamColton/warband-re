@@ -202,3 +202,145 @@ void Client_network::client_consume_inputs_from_multiplayer(bool const &flag)
 
     *(int *)((char *)&multiplayer_data.field_fdb5c0 + 4) = 1;
 }
+
+// The client-side per-cell tables the server pushes to us: two tables of
+// 0x34-byte cells, one std::vector each, inside the multiplayer block.
+struct Client_data_cell
+{
+    int f00;
+    int f04;
+    int f08;
+    int f0c;
+    int f10;
+    int f14;
+    char pad_18[4];
+    int f1c;
+    int f20;
+    int f24;
+    char pad_28[4];
+    int f2c;
+    int f30;
+};
+
+struct Client_table_block
+{
+    char pad_0[0xfdb330];
+    std::vector<Client_data_cell> client_tables_[2];
+};
+
+// WBRE_EQUIV _ZN14Client_network27reset_table_data_to_defaultERKiS1_: identical entry store, the a==0
+// remainder switch over the same 29 cases (jump table at 0x1432780 vs ours locally emitted) and the a==1
+// parity stores; block order and branch polarity differ (register allocation only).
+void Client_network::reset_table_data_to_default(int const &table, int const &index)
+{
+    Client_table_block &block = *reinterpret_cast<Client_table_block *>(&multiplayer_data);
+    block.client_tables_[table][index].f2c = 0;
+    if (table == 0)
+    {
+        int r = index % basic_game.server_table_widths[0];
+        if ((unsigned int)r <= 28)
+        {
+            switch (r)
+            {
+            case 0:
+                block.client_tables_[0][index].f0c = 0;
+                block.client_tables_[0][index].f10 = 0;
+                block.client_tables_[0][index].f14 = 0;
+                break;
+            case 1:
+                block.client_tables_[0][index].f04 = 0;
+                break;
+            case 2:
+                block.client_tables_[0][index].f04 = 0;
+                break;
+            case 3:
+                block.client_tables_[0][index].f00 = 1;
+                break;
+            case 4:
+                block.client_tables_[0][index].f00 = -2;
+                break;
+            case 5:
+                block.client_tables_[0][index].f00 = -2;
+                break;
+            case 6:
+                block.client_tables_[0][index].f04 = 0;
+                break;
+            case 7:
+                block.client_tables_[0][index].f04 = 0;
+                break;
+            case 8:
+                block.client_tables_[0][index].f00 = -1;
+                break;
+            case 9:
+                block.client_tables_[0][index].f00 = -1;
+                break;
+            case 10:
+                block.client_tables_[0][index].f00 = 0;
+                break;
+            case 11:
+                block.client_tables_[0][index].f00 = 0;
+                break;
+            case 12:
+                block.client_tables_[0][index].f00 = 0;
+                break;
+            case 13:
+                block.client_tables_[0][index].f00 = 0;
+                break;
+            case 14:
+                block.client_tables_[0][index].f00 = 0;
+                break;
+            case 15:
+                block.client_tables_[0][index].f00 = 0;
+                break;
+            case 16:
+                block.client_tables_[0][index].f00 = 0;
+                break;
+            case 17:
+                block.client_tables_[0][index].f00 = 0;
+                break;
+            case 18:
+                block.client_tables_[0][index].f00 = -1;
+                break;
+            case 19:
+                block.client_tables_[0][index].f00 = -1;
+                break;
+            case 20:
+                block.client_tables_[0][index].f00 = -1;
+                break;
+            case 21:
+                block.client_tables_[0][index].f00 = -1;
+                break;
+            case 22:
+                block.client_tables_[0][index].f00 = 0;
+                break;
+            case 23:
+                block.client_tables_[0][index].f00 = 0;
+                break;
+            case 24:
+                block.client_tables_[0][index].f00 = 0;
+                break;
+            case 25:
+                block.client_tables_[0][index].f00 = 0;
+                break;
+            case 26:
+                block.client_tables_[0][index].f00 = 0;
+                break;
+            case 27:
+                block.client_tables_[0][index].f00 = -1;
+                break;
+            case 28:
+                block.client_tables_[0][index].f00 = 0;
+                break;
+            }
+        }
+    }
+    else if (table == 1)
+    {
+        int t = (unsigned int)index >> 31;
+        int r = ((index + t) & 1) - t;
+        if (r == 0)
+            block.client_tables_[1][index].f00 = 0;
+        else if (r == 1)
+            block.client_tables_[1][index].f08 = 0;
+    }
+}

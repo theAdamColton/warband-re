@@ -239,6 +239,63 @@ rglString TurkceEkler::eklehal_de(const rglString &s)
     return out;
 }
 
+rglString TurkceEkler::eklehal_ce(const rglString &s)
+{
+    rglString copy = s;
+    rglString harf = sonHarf(s);
+    rglString unlu = sonUnlu(s);
+    rglString out;
+    if (harfUnluInce(unlu))
+    {
+        out = harfSertlesmesiOlur(s) ? c_ : rglString("c");
+        out = out + "e";
+    }
+    else
+    {
+        out = harfSertlesmesiOlur(s) ? c_ : rglString("c");
+        out = out + "a";
+    }
+    return out;
+}
+
+rglString TurkceEkler::ekle_sahis3_cogul(const rglString &s)
+{
+    rglString sesli = iyelikEkiSeslisiStr(s);
+    rglString harf = harfSertlesmesiOlur(s) ? "t" : "d";
+    rglString unlu = harfUnluInce(sonUnlu(s)) ? "e" : "a";
+    return harf + sesli + "r" + "l" + unlu + "r";
+}
+
+rglString TurkceEkler::ekle_ait(const rglString &s)
+{
+    rglString harf = sonHarf(s);
+    rglString unlu = sonUnlu(s);
+    rglString out;
+    if (harfUnluInce(unlu))
+    {
+        out = harfUnluDuz(unlu) ? "i" : u_;
+        out = out + "n";
+        if (harfUnlu(harf))
+        {
+            rglString n = "n";
+            n.append(out);
+            out = n;
+        }
+    }
+    else
+    {
+        out = harfUnluDuz(unlu) ? i_ : "u";
+        out = out + "n";
+        if (harfUnlu(harf))
+        {
+            rglString n = "n";
+            n.append(out);
+            out = n;
+        }
+    }
+    return out;
+}
+
 // WBRE_EQUIV _ZN11TurkceEkler16harfUnluYuvarlakERK9rglString: GCC block ordering differs (the shared `return true` cleanup block is laid out inline before the two-character check instead of out-of-line after it), though the control flow and result are identical.
 bool TurkceEkler::harfUnluYuvarlak(const rglString &s)
 {

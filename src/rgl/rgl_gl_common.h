@@ -113,6 +113,7 @@ class rglConfig
 {
   public:
     bool use_ondemand_textures() const;
+    bool get_use_vertex_shaders();
     void read(_IO_FILE *f);
     void write(_IO_FILE *f);
     void process_item(rglString &key, rglString &value);

@@ -98,6 +98,7 @@ class Network_buffer
     }
     void append_int(int const &value, int const &bits, int const &num_bits);
     void append_uint(unsigned int const &value, int const &bits, int const &num_bits);
+    void append_uint16(unsigned short const &value, int const &bits, int const &num_bits);
     void append_float(float const &value, int const &bits, float const &scale, float const &offset);
     void append_vec3(rglVec3 const &v, int const &bits, float const &scale, float const &offset);
     void append_string(rglString const &s, int const &bits);
@@ -190,6 +191,7 @@ class MBNetPeer
 
 struct Multiplayer_data
 {
+    void disconnect_player_later_with_notification(int const &player);
     char pad_0[0x54];
     char field_54; // 0x54: a server search / server thread is running
     char pad_55[0x1a8 - 0x55];
@@ -203,12 +205,18 @@ extern Multiplayer_data multiplayer_data;
 struct Client_network
 {
     void reset_table_data_to_default(int const &a, int const &b);
+    void client_produce_outputs_to_multiplayer_all();
+    void client_consume_inputs_from_multiplayer(bool const &flag);
 };
 
 struct Server_network
 {
     Server_network();
     void reset_table_data_to_default(int const &a, int const &b);
+    void reset();
+    void server_consume_inputs_from_multiplayer();
+    void handle_packet_losses();
+    void server_produce_outputs_to_multiplayer_all();
 };
 
 struct Mission
@@ -246,7 +254,7 @@ extern void *communicate_as_server_search(void *arg);
 void *communicate_as_client(void *arg);
 extern unsigned long rgl_cur_msec[5];
 extern int get_num_bits_required_for_unsigned_amount(unsigned int value);
-extern int mbnet_protocol_receive_incoming_commands(void *host, bool *flag);
+extern "C" int mbnet_protocol_receive_incoming_commands(void *host, bool *flag);
 extern void mbnet_protocol_send_keep_alives_and_ping(void *host);
 // Serialisation bit-width constants (DAT_01434xxx), passed by reference.
 extern int g_cf0;
@@ -515,6 +523,13 @@ class Network_manager
     void get_notify_change_team_event(MPL_event &e, int const &a, int const &b);
     void get_notify_change_troop_event(MPL_event &e, int const &a, int const &b);
     void get_team_data_event(MPL_event &e, int const &team);
+    void get_create_new_player_event(MPL_event &e, int const &a, rglString const &b, unsigned int const &c,
+                                     int const &d, unsigned long long const *e6, int const &f, int const &g,
+                                     unsigned long long const &h);
+    void get_request_to_join_granted_event(MPL_event &e, int const &a, int const &b, int const &c,
+                                           unsigned int const &d, int const &e5, int const &f, int const &g,
+                                           int const &h, rglString const &i, rglString const &j,
+                                           unsigned long long const &k, unsigned long long const &l);
     void get_server_settings_event(MPL_event &e, int const &a, int const &b, int const &c);
 
     void get_change_gold_event(MPL_event &e, unsigned int const &param);
@@ -588,7 +603,20 @@ class Network_manager
                                               float const &h);
 
   private:
-    char pad_0[0x38];
+    int field_0;                 // 0x00
+    int field_4;                 // 0x04
+    int field_8;                 // 0x08
+    int field_c;                 // 0x0c
+    int field_10;                // 0x10
+    int field_14;                // 0x14
+    int field_18;                // 0x18
+    int field_1c;                // 0x1c
+    int field_20;                // 0x20
+    int field_24;                // 0x24
+    int field_28;                // 0x28
+    int field_2c;                // 0x2c
+    int field_30;                // 0x30
+    int field_34;                // 0x34
     int nb_0xfb_;                // 0x38
     int nb_5_;                   // 0x3c
     int nb_a_;                   // 0x40
@@ -605,24 +633,33 @@ class Network_manager
     char mutex_a0_[40];          // 0xa0 pthread_mutex_t
     char pad_c8[8];              // 0xc8
     void *host_;                 // 0xd0
-    char pad_d8[16];             // 0xd8
+    int field_d8;                // 0xd8
+    int field_dc;                // 0xdc
+    int field_e0;                // 0xe0
+    char pad_e4[4];              // 0xe4
     void *thread_;               // 0xe8
     int field_f0;                // 0xf0
     char pad_f4[0x1c];           // 0xf4
     void *ptr_110_;              // 0x110
     char pad_118[16];            // 0x118
     void *ptr_128_;              // 0x128
-    char pad_130[0x178 - 0x130]; // 0x130
+    char pad_130[0x170 - 0x130]; // 0x130
+    double field_170;            // 0x170
     bool field_178;              // 0x178
     char pad_179[0x180 - 0x179]; // 0x179
     char pad_180[0x98];          // 0x180 rglString
     char pad_218[0x98];          // 0x218 rglString
     void *ptr_2b0_;              // 0x2b0
-    char pad_2b8[0x2d0 - 0x2b8]; // 0x2b8
+    void *field_2b8;             // 0x2b8
+    void *field_2c0;             // 0x2c0
+    char pad_2c8[8];             // 0x2c8
     void *ptr_2d0_;              // 0x2d0
-    char pad_2d8[0x2f0 - 0x2d8]; // 0x2d8
+    void *field_2d8;             // 0x2d8
+    void *field_2e0;             // 0x2e0
+    bool field_2e8;              // 0x2e8
+    char pad_2e9[0x2f0 - 0x2e9]; // 0x2e9
     double field_2f0;            // 0x2f0 last statistics timestamp
-    char pad_2f8[0x2fc - 0x2f8]; // 0x2f8
+    int field_2f8;               // 0x2f8
     int field_2fc;               // 0x2fc
     int field_300;               // 0x300
     int field_304;               // 0x304
@@ -632,6 +669,131 @@ class Network_manager
 extern Network_manager network_manager;
 
 extern "C" int SDL_AtomicSet(int *atomic, int value);
+
+extern "C" void mbnet_host_destroy(void *host);
+extern "C" void *SteamGameServer();
+extern "C" void SteamGameServer_Shutdown();
+extern "C" void *SteamUser();
+extern unsigned long rgl_delta_msec;
+extern float rgl_dt[5];
+
+// Steam interface used at shutdown: vfunc 4 takes (uint32, uint16).
+class ISteamUserShutdown
+{
+  public:
+    virtual void f0() = 0;
+    virtual void f1() = 0;
+    virtual void f2() = 0;
+    virtual void f3() = 0;
+    virtual void f4(unsigned int a, unsigned short b) = 0;
+};
+
+// WBRE_EQUIV _ZN15Network_manager13reset_networkEv: identical disconnect/pump/destroy sequences, timer
+// arithmetic and Steam shutdown; only register allocation, frame layout and loop rotation differ.
+void Network_manager::reset_network()
+{
+    crit_.enter(true);
+    char *mp = reinterpret_cast<char *>(&multiplayer_data);
+    bool should_pump = false;
+    if (basic_game.mode == 1 && multiplayer_data.field_54 == 0)
+    {
+        if (*reinterpret_cast<int *>(mp + 0x158) != 0)
+        {
+            int i = 0;
+            multiplayer_data.disconnect_player_later_with_notification(i);
+            should_pump = true;
+        }
+    }
+    else
+    {
+        int i = 1;
+        do
+        {
+            Network_player &player = *reinterpret_cast<Network_player *>(mp + 0x158 + i * 0x103c8);
+            if (player.status != 0)
+            {
+                multiplayer_data.disconnect_player_later_with_notification(i);
+                should_pump = true;
+            }
+            i++;
+        } while (i <= 249);
+    }
+    if (should_pump)
+    {
+        double start = DXUtil_Timer(TIMER_GETAPPTIME);
+        double prev = start;
+        do
+        {
+            bool flag = false;
+            int count = 0;
+            void *host = network_manager.host_;
+            for (;;)
+            {
+                int received = mbnet_protocol_receive_incoming_commands(host, &flag);
+                if (received <= 0)
+                    break;
+                if (count > 999)
+                    break;
+                count++;
+            }
+            if (basic_game.mode == 1)
+            {
+                Client_network *client =
+                    reinterpret_cast<Client_network *>(reinterpret_cast<char *>(&network_manager) + 0x170);
+                flag = false;
+                client->client_consume_inputs_from_multiplayer(flag);
+                client->client_produce_outputs_to_multiplayer_all();
+            }
+            else
+            {
+                Server_network *server =
+                    reinterpret_cast<Server_network *>(reinterpret_cast<char *>(&network_manager) + 0xf0);
+                server->server_consume_inputs_from_multiplayer();
+                server->handle_packet_losses();
+                server->server_produce_outputs_to_multiplayer_all();
+            }
+            struct timespec ts;
+            ts.tv_sec = 0;
+            ts.tv_nsec = 0x2625a00;
+            nanosleep(&ts, nullptr);
+            double now = DXUtil_Timer(TIMER_GETAPPTIME);
+            float dt = (float)(now - prev);
+            rgl_dt[0] = dt;
+            long long ms = (long long)(100000.0f * dt);
+            rgl_cur_msec[0] += ms;
+            rgl_delta_msec = ms;
+            double now2 = DXUtil_Timer(TIMER_GETAPPTIME);
+            if (start + 1.5 <= now2)
+                break;
+            prev = now;
+        } while (true);
+    }
+    mbnet_host_destroy(host_);
+    Network_player *player = reinterpret_cast<Network_player *>(mp + 0x158);
+    Network_player *end = reinterpret_cast<Network_player *>(mp + 0x158) + 250;
+    for (; player != end; ++player)
+        player->reset();
+    field_2e8 = 0;
+    field_178 = 0;
+    field_170 = -1.0;
+    *reinterpret_cast<int *>(mp + 0xf4) = 0;
+    *reinterpret_cast<int *>(mp + 0xf8) = 0;
+    *reinterpret_cast<int *>(mp + 0xf0) = -1;
+    reinterpret_cast<Server_network *>(reinterpret_cast<char *>(this) + 0xf0)->reset();
+    host_ = 0;
+    field_dc = 0;
+    field_e0 = 0;
+    if (SteamGameServer())
+        SteamGameServer_Shutdown();
+    if (SteamUser() && *reinterpret_cast<char *>(mp + 0xfdbf60))
+    {
+        ISteamUserShutdown *user = reinterpret_cast<ISteamUserShutdown *>(SteamUser());
+        user->f4(__builtin_bswap32(*reinterpret_cast<unsigned int *>(mp + 0xfdbf64)),
+                 *reinterpret_cast<unsigned short *>(mp + 0xfdbf68));
+        *reinterpret_cast<char *>(mp + 0xfdbf60) = 0;
+    }
+    crit_.leave(true);
+}
 
 int Network_manager::get_new_session_id() const
 {
@@ -1550,6 +1712,110 @@ void Network_manager::get_team_data_event(MPL_event &e, int const &team)
     buffer.append_int(team_data[team][2], g_d24, g_d20);
     buffer.append_uint((unsigned int)team_data[team][3], g_d1c, g_d18);
     buffer.append_uint((unsigned int)team_data[team][1], g_d2c, g_d28);
+    e.append_buffer(buffer);
+}
+
+// WBRE_EQUIV _ZN15Network_manager27get_create_new_player_eventER9MPL_eventRKiRK9rglStringRKjS3_PKyS3_S3_RS9_: identical
+// field widths, per-element 64-bit bit appends (word-wise vs the target's byte-wise inline loop), capacity
+// growth and trailing appends; only register/frame allocation and the cold grow block's placement differ.
+// Create-new-player event serialisation constants (kept file-local so the function
+// stands alone for the equivalence checker).
+static int const cnp_int_num_bits = -1;
+static int const cnp_string_bits = 50;
+static int const cnp_int2_bits = 10;
+static int const cnp_int2_num_bits = -1;
+static int const cnp_tail_num_bits = -1;
+
+void Network_manager::get_create_new_player_event(MPL_event &e, int const &a, rglString const &b,
+                                                  unsigned int const &c, int const &d,
+                                                  unsigned long long const *e6, int const &f, int const &g,
+                                                  unsigned long long const &h)
+{
+    e.type = 3;
+    Network_buffer buffer;
+    buffer.append_int(a, nb_0xfb_, cnp_int_num_bits);
+    buffer.append_string(b, cnp_string_bits);
+    buffer.append_uint(c, 1, 0);
+    buffer.append_int(d, cnp_int2_bits, cnp_int2_num_bits);
+    for (int i = 0; i < 4; i++)
+    {
+        int needed = buffer.num_bits_ + 64;
+        if (needed > buffer.f1_)
+        {
+            while (needed > buffer.f1_)
+                buffer.f1_ += buffer.f1_;
+            unsigned char *p = new unsigned char[buffer.f1_ >> 3];
+            int bytes = buffer.num_bits_ >> 3;
+            if (buffer.num_bits_ & 7)
+                bytes++;
+            memcpy(p, buffer.ptr_, bytes);
+            if (buffer.data_)
+                operator delete(buffer.data_);
+            buffer.data_ = p;
+            buffer.ptr_ = p;
+        }
+        unsigned long long v = e6[i];
+        network_buffer_append_bits_inline((unsigned int *)buffer.ptr_, buffer.bit_state_, (unsigned int)v,
+                                          32);
+        network_buffer_append_bits_inline((unsigned int *)buffer.ptr_, buffer.bit_state_,
+                                          (unsigned int)(v >> 32), 32);
+        buffer.num_bits_ += 64;
+    }
+    buffer.append_int(f, nb_5_, cnp_tail_num_bits);
+    buffer.append_int(g, nb_b_, cnp_tail_num_bits);
+    e.append_buffer(buffer);
+}
+
+// Request-to-join-granted event serialisation constants (kept file-local so the function
+// stands alone for the equivalence checker).
+static int const rtj_head_num_bits = -1;
+static int const rtj_b_bits = 2;
+static int const rtj_b_num_bits = 0;
+static int const rtj_a_num_bits = 0;
+static int const rtj_j_bits = 50;
+static int const rtj_i_bits = 400;
+
+extern void append_bits_to_buffer(unsigned char *dest, int &bit_state, void const *src, int num_bits);
+
+// WBRE_EQUIV _ZN15Network_manager33get_request_to_join_granted_eventER9MPL_eventRKiS3_S3_RKjS3_S3_S3_S3_RK9rglStringS8_RKySA_: identical
+// field widths, 64-bit bit appends via append_bits_to_buffer, capacity growth and string appends; only
+// register/frame allocation and the cold grow call placement differ.
+void Network_manager::get_request_to_join_granted_event(MPL_event &e, int const &a, int const &b,
+                                                        int const &c, unsigned int const &d, int const &e5,
+                                                        int const &f, int const &g, int const &h,
+                                                        rglString const &i, rglString const &j,
+                                                        unsigned long long const &k,
+                                                        unsigned long long const &l)
+{
+    e.type = 0x3f;
+    Network_buffer buffer;
+    {
+        unsigned int value = 1;
+        unsigned int bits = 1;
+        append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, bits);
+    }
+    buffer.num_bits_ += 1;
+    buffer.append_int(a, nb_0xfb_, rtj_head_num_bits);
+    buffer.append_int(b, rtj_b_bits, rtj_b_num_bits);
+    buffer.append_uint16((unsigned short)c, 16, 0);
+    buffer.append_uint(d, 32, 0);
+    buffer.append_uint16((unsigned short)e5, 16, 0);
+    {
+        unsigned int v = f;
+        buffer.append_uint(v, network_manager.nb_a_, rtj_a_num_bits);
+    }
+    {
+        unsigned int v = g;
+        buffer.append_uint(v, network_manager.nb_a_, rtj_a_num_bits);
+    }
+    buffer.append_int(h, 32, 0);
+    buffer.ensure_capacity(buffer.num_bits_ + 64);
+    append_bits_to_buffer(buffer.ptr_, buffer.bit_state_, &k, 64);
+    buffer.num_bits_ += 64;
+    buffer.ensure_capacity(buffer.num_bits_ + 64);
+    append_bits_to_buffer(buffer.ptr_, buffer.bit_state_, &l, 64);
+    buffer.append_string(j, rtj_j_bits);
+    buffer.append_string(i, rtj_i_bits);
     e.append_buffer(buffer);
 }
 

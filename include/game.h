@@ -483,6 +483,12 @@ class Game
     // defined out of line elsewhere.
     void add_track(int party_no, const rglVec3 &pos, const float &radius);
     void get_track_frame(Track &track);
+    // Moves every member of party_a into party_b and (when party_b is the
+    // player's party) re-seeds the member appearance table, then removes
+    // party_a. remove_party is defined out of line elsewhere; party_join_party
+    // is defined inline in game_party_join.h.
+    void remove_party(int party_no);
+    void party_join_party(int party_a, int party_b, bool flip_hero_flag);
 
     // Detaches a party from its current attachment, then re-attaches it to
     // one of the special parties (main/first/second) or sets its flag.

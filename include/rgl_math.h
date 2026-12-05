@@ -168,7 +168,7 @@ struct rglMat3
 
     // WBRE_EQUIV _ZN7rglMat315rotate_about_upERKf: identical sincosf inputs and row0/row1 rotation with w cleared; GCC schedules the products/register allocation differently but performs the same stores (the original local array keeps a canary, forced here with stack_protect)
     // Rotates the side/forward axes about the up axis by a (radians).
-    __attribute__((stack_protect)) void rotate_about_up(const float &a)
+    __attribute__((stack_protect, noinline)) void rotate_about_up(const float &a)
     {
         float s, c;
         sincosf(a, &s, &c);

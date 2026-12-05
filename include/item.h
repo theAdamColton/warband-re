@@ -102,6 +102,7 @@ struct Item_kind
     void get_holster_frame(rglMatrix_frame &frame, int &bone, int &flags) const;
     const rglString *get_plural_name() const;
     bool has_meta_mesh_for_modifier(int modifier);
+    std::vector<rglMesh *> get_meshes_for_modifier_(int modifier);
     int get_default_ammo_item_id() const;
     int get_bone_no_to_attach() const;
     rglMatrix_frame get_weapon_frame() const;
@@ -599,6 +600,66 @@ inline int Item_kind::get_bone_no_to_attach() const
     if (c == 7)
         r = 0xc;
     return r;
+}
+
+// The melee weapon's attachment frame. Default is the identity basis; item
+// kinds flagged 0x40000 in the low capability bits get a mirrored basis,
+// and kinds with the high properties bit get a fixed rotated basis (or a
+// sheathed-style basis plus origin offset for the 0xa0000000 tag).
+__attribute__((stack_protect, noinline)) inline rglMatrix_frame Item_kind::get_weapon_frame() const
+{
+    rglMatrix_frame frame;
+    frame.rot_s.x = 1.0f;
+    frame.rot_s.y = 0.0f;
+    frame.rot_s.z = 0.0f;
+    frame.rot_f.x = 0.0f;
+    frame.rot_f.y = 1.0f;
+    frame.rot_f.z = 0.0f;
+    frame.rot_u.x = 0.0f;
+    frame.rot_u.y = 0.0f;
+    frame.rot_u.z = 1.0f;
+    frame.o.x = 0.0f;
+    frame.o.y = 0.0f;
+    frame.o.z = 0.0f;
+    if ((capabilities & 0xff000ULL) == 0x40000ULL)
+    {
+        frame.rot_f.x = -0.0f;
+        frame.rot_f.y = -1.0f;
+        frame.rot_f.z = -0.0f;
+        frame.rot_s.x = -1.0f;
+        frame.rot_s.y = -0.0f;
+        frame.rot_s.z = -0.0f;
+    }
+    else if (properties & 0x4000000000000ULL)
+    {
+        if ((capabilities & 0x7f0000000ULL) == 0xa0000000ULL)
+        {
+            frame.rot_f.x = -0.0f;
+            frame.rot_f.y = -1.0f;
+            frame.rot_f.z = -0.0f;
+            frame.rot_u.x = -0.0f;
+            frame.rot_u.y = -0.0f;
+            frame.rot_u.z = -1.0f;
+            float angle = 0.725f;
+            frame.rotate_about_up(angle);
+            frame.o.x = 0.0f;
+            frame.o.z = 0.0f;
+            frame.o.y = missile_len * 0.01f;
+        }
+        else
+        {
+            // The original stores the four axes as packed 8-byte constants
+            // (rot_s = {-0.999334, -0.0364919, -0, 0}, rot_f = {0.0364919,
+            // -0.999334, 0, 0}); the disassembly shows DImode stores.
+            unsigned long long *axes = (unsigned long long *)&frame;
+            axes[0] = 0xbd157887bf7fd45aULL;
+            axes[1] = 0x80000000ULL;
+            axes[3] = 0;
+            axes[2] = 0xbf7fd45a3d157887ULL;
+            frame.o.y = missile_len * 0.01f - 0.2f;
+        }
+    }
+    return frame;
 }
 
 // Index of the item kind named `name`, or 0 when no kind matches. A valid

@@ -327,6 +327,54 @@ bool Item_kind::has_meta_mesh_for_modifier(int modifier)
     return (~best) >> 31;
 }
 
+// WBRE_EQUIV _ZN9Item_kind24get_meshes_for_modifier_Ei: identical selection loop, warning/push-back path, meta-mesh creation and vector copy (same reload-after-alloc memmove shape); only codegen differs (target keeps best/count/entry-ptr in rbx/r8/rdx and lays the cold blocks out differently, 486 vs 485 bytes)
+// Collects every LOD mesh of the item's meta mesh for `modifier`: the first
+// default (untagged) entry is the fallback, any entry whose modifier bit is
+// set wins; the meta mesh is created on first use. An invalid variation warns
+// and falls back to the entry before the table (never taken in practice).
+std::vector<rglMesh *> Item_kind::get_meshes_for_modifier_(int modifier)
+{
+    unsigned long long mask = 1ULL << modifier;
+    int count = modifier_count;
+    int best = -1;
+    if (count > 0)
+    {
+        int i = 0;
+        unsigned long long *p = (unsigned long long *)((char *)this + 0x348);
+        do
+        {
+            unsigned long long flags = *p;
+            if ((flags & 0xf000000000000000ULL) == 0)
+            {
+                if (best == -1)
+                    best = i;
+                if (mask & flags)
+                    best = i;
+            }
+            i++;
+            p = (unsigned long long *)((char *)p + 0xa0);
+        } while (count != i);
+    }
+    rglMeta_mesh *mesh;
+    if (best < 0)
+    {
+        rgl_warning("(invalid item variation) give error here?");
+        mesh = (rglMeta_mesh *)meta_mesh_ptrs[-1];
+        mesh->lods[0].meshes.push_back((rglMesh *)0);
+    }
+    else
+    {
+        mesh = (rglMeta_mesh *)meta_mesh_ptrs[best];
+        if (!mesh)
+        {
+            mesh = rgl_rm.create_meta_mesh_copy(meta_mesh_entries[best].mesh_name, true);
+            meta_mesh_ptrs[best] = mesh;
+        }
+    }
+    std::vector<rglMesh *> src = mesh->lods[0].meshes;
+    return src;
+}
+
 // WBRE_EQUIV _ZNK9Item_kind24get_default_ammo_item_idEv: identical type->ammo mapping (incl. branchless sbb/and/sub) and scan loop; GCC 5.4 tail-merges the two `return -1` exits (118B) while the target splits them with `mov eax,-1` hoisted before the guard (126B)
 int Item_kind::get_default_ammo_item_id() const
 {

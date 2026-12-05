@@ -3,20 +3,20 @@
 //   uv run tools/gate.py --fix src/game/ops/ops_ui_scene.inc
 
 case 1019: // disable something (byte @0x40f5b28)
-    ((char *)&rgl_full_mode_activated7)[-4] = 0;
-    break;
+((char *)&rgl_full_mode_activated7)[-4] = 0;
+break;
 
 case 1020: // enable something (byte @0x40f5b28)
-    ((char *)&rgl_full_mode_activated7)[-4] = 1;
-    break;
+((char *)&rgl_full_mode_activated7)[-4] = 1;
+break;
 
 case 1064: // add xp as reward
-    _ZN4Game16add_xp_as_rewardEi(cur_game, (int)vals[0]);
-    break;
+_ZN4Game16add_xp_as_rewardEi(cur_game, (int)vals[0]);
+break;
 
 case 988: // set game field 0x77c
-    *(int *)((char *)cur_game + 0x77c) = (int)vals[0];
-    break;
+*(int *)((char *)cur_game + 0x77c) = (int)vals[0];
+break;
 
 case 945: // set presentation overlay id
 {
@@ -37,6 +37,49 @@ case 945: // set presentation overlay id
 }
 
 case 960: // set game field 0x197f4
-    if (cur_game != 0)
-        *(int *)((char *)cur_game + 0x197f4) = (vals[0] == 0);
+if (cur_game != 0)
+    *(int *)((char *)cur_game + 0x197f4) = (vals[0] == 0);
+break;
+
+case 902: // set presentation container scale
+if (cur_presentation_container != 0)
+    *(float *)((char *)cur_presentation_container + 0x30) = (float)vals[0] * 0.01f;
+break;
+
+case 1025: // start presentation conversation
+*(int *)((char *)cur_game + 0x141f0) = (int)vals[0];
+*(int *)((char *)cur_game + 0x141ec) = 5;
+*(char *)((char *)cur_game + 0x141e8) = 1;
+*(int *)((char *)cur_game + 0x141f4) = (int)vals[1];
+break;
+
+case 916: // add combo button object
+if (cur_presentation_container != 0)
+    set_param(local_variables, ((int (*)(void *))0x1064c90)(cur_presentation_container));
+break;
+
+case 917: // add text box object
+if (cur_presentation_container != 0)
+    set_param(local_variables, ((int (*)(void *))0x1065510)(cur_presentation_container));
+break;
+
+case 919: // add simple text box object
+if (cur_presentation_container != 0)
+    set_param(local_variables,
+              ((Presentation_container *)cur_presentation_container)->add_text_box_simple_object());
+break;
+
+case 1062: // add xp to troop
+{
+    int troop_no = (int)vals[1];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+        cur_game->add_xp_to_troop(troop_no, (int)vals[0]);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
     break;
+}

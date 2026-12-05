@@ -63,6 +63,7 @@ struct rglWindow_manager
     }
     void clear_all();
     void display();
+    void init();
 
 // Replace the overlay (tooltip) mesh; clear_lines also blanks its text lines.
 #ifndef WBRE_NO_INLINE_SET_OVERLAY_MESH
@@ -144,10 +145,15 @@ struct rglWindow_manager
     bool m_4ea3; // 0x4ea3
     bool m_4ea4; // 0x4ea4
     char pad_4ea5[0x4ea8 - 0x4ea5];
-    int m_mouse_wheel; // 0x4ea8 accumulated wheel delta this frame
-    int m_4eac;        // 0x4eac last key / input code
-    char pad_4eb0[0xfeb8 - 0x4eb0];
-    float m_feb8; // 0xfeb8
+    int m_mouse_wheel;              // 0x4ea8 accumulated wheel delta this frame
+    int m_4eac;                     // 0x4eac last key / input code
+    int m_4eb0;                     // 0x4eb0
+    int m_4eb4;                     // 0x4eb4
+    rglMeta_mesh m_meta_meshes[32]; // 0x4eb8 (32 * 0x1a8 = 0x3500) -> 0x83b8
+    char pad_83b8[0xfdb8 - 0x83b8];
+    float m_fdb8[32]; // 0xfdb8 per-window value 1000000.0f
+    float m_fe38[32]; // 0xfe38 per-window value 0.1f
+    float m_feb8;     // 0xfeb8
     char pad_febc[0xff3c - 0xfebc];
     bool m_ff3c; // 0xff3c
     bool m_ff3d; // 0xff3d

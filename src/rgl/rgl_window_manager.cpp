@@ -26,6 +26,76 @@ extern "C"
     int SDL_SetRelativeMouseMode(int enabled);
 }
 
+// Per-window reset block inside rglWindow_manager: 32 of them, stride 0x3d0,
+// starting at offset 0x8508. init() resets the five two-pointer lists and
+// zeroes the leading qword.
+namespace rglWindow_reset_block_layout
+{
+struct block
+{
+    long long zero_qword; // 0x00
+    char pad_08[0x68 - 0x08];
+    char *list_e_begin; // 0x68
+    char *list_e_end;   // 0x70
+    char pad_78[0x80 - 0x78];
+    char *list_b_begin; // 0x80
+    char *list_b_end;   // 0x88
+    char pad_90[0x98 - 0x90];
+    char *list_c_begin; // 0x98
+    char *list_c_end;   // 0xa0
+    char pad_a8[0xb0 - 0xa8];
+    char *list_d_begin; // 0xb0
+    char *list_d_end;   // 0xb8
+    char pad_c0[0xc8 - 0xc0];
+    char *list_a_begin; // 0xc8
+    char *list_a_end;   // 0xd0
+};
+} // namespace rglWindow_reset_block_layout
+
+// WBRE_EQUIV _ZN17rglWindow_manager4initEv: same 32-iteration reset (two float arrays,
+// clear_mesh_links_nomaterial, the four size-checked list resets with the same shift/magic
+// tests, the 0x20-stride owned-pointer delete loop and the leading qword zero); GCC hoists
+// the three division magics into registers and allocates the loop cursors differently
+// (366 vs 377 bytes)
+void rglWindow_manager::init()
+{
+    m_4eb0 = 0;
+    m_4eb4 = 0;
+    for (int i = 0; i < 32; i++)
+    {
+        m_fdb8[i] = 1000000.0f;
+        m_fe38[i] = 0.1f;
+        rglMeta_mesh &meta = m_meta_meshes[i];
+        meta.clear_mesh_links_nomaterial();
+        rglWindow_reset_block_layout::block *blk =
+            (rglWindow_reset_block_layout::block *)((char *)this + 0x8508 + i * 0x3d0);
+        long long d = (long long)blk->list_b_end - (long long)blk->list_b_begin;
+        if ((d >> 2) * 0xcccccccccccccccdLL != 0)
+            blk->list_b_end = blk->list_b_begin;
+        d = (long long)blk->list_c_end - (long long)blk->list_c_begin;
+        if ((d >> 3) * 0xaaaaaaaaaaaaaaabLL != 0)
+            blk->list_c_end = blk->list_c_begin;
+        d = (long long)blk->list_a_end - (long long)blk->list_a_begin;
+        if ((d >> 1) * 0xaaaaaaaaaaaaaaabLL != 0)
+            blk->list_a_end = blk->list_a_begin;
+        d = (long long)blk->list_e_end - (long long)blk->list_e_begin;
+        if ((d >> 3) * 0x8e38e38e38e38e39LL != 0)
+            blk->list_e_end = blk->list_e_begin;
+        if (((long long)blk->list_d_end - (long long)blk->list_d_begin) >> 5 != 0)
+        {
+            for (char *e = blk->list_d_begin; e != blk->list_d_end; e += 0x20)
+            {
+                char *owned = *(char **)(e + 8);
+                if (owned)
+                    delete owned;
+            }
+            blk->list_d_end = blk->list_d_begin;
+        }
+        blk->zero_qword = 0;
+    }
+    basic_game.m_81d0 = true;
+}
+
 void rglWindow_manager::set_mouse_visible(bool visible)
 {
     m_mouse_visible = visible;

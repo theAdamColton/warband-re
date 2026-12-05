@@ -16,6 +16,7 @@
 #include "../rgl/rgl_particle_system_manager.h"
 #include "../rgl/rgl_physics_manager.h"
 #include "../rgl/rgl_scene.h"
+#include "../../include/rgl_sound_manager.h"
 #include "../rgl/rgl_scene_ai_face.h"
 #include "../rgl/rgl_sphere.h"
 
@@ -1175,4 +1176,109 @@ bool Agent::weapon_mode_available(int mode) const
         slot++;
         count++;
     }
+}
+
+// Stops the looping weapon sound and forgets its channel.
+static void stop_loop_sound(int &channel)
+{
+    if (channel < 0)
+        return;
+    rgl_sound_manager.stop_sound(channel);
+    channel = -1;
+}
+
+// WBRE_EQUIV _ZN5Agent21handle_combat_actionsERKf: the two action-info helpers are class-static (weak) here so GCC inlines all three call sites instead of emitting calls (the target keeps them out of line)
+// Combat actions of one tick: the weapon-mesh/motion-blur reset when an attack
+// or defence is being switched to, otherwise (a human with a weapon in hand)
+// the melee/ranged attack handling and the defence of the current direction.
+void Agent::handle_combat_actions(const float &dt)
+{
+    if (controller == 2 || (controller != 1 && basic_game.mode != 1))
+        check_attack_defense_direction();
+
+    // The parry timer ramps up while defending and drains otherwise.
+    if (is_defend_action(action_slot[1].state))
+    {
+        float v = dt * 3.0f + field_90d8;
+        field_90d8 = 1.0f < v ? 1.0f : v;
+    }
+    else
+    {
+        float v = field_90d8 - dt * 3.0f;
+        field_90d8 = v < 0.0f ? 0.0f : v;
+    }
+
+    int which = -1;
+    int stage = -1;
+    int atk_type = 0;
+    int dir = -1;
+    if (action_slot[1].state >= 0)
+    {
+        get_attack_action_info(action_slot[1].state, which, atk_type);
+        get_defend_action_info(action_slot[1].state, stage, dir);
+    }
+
+    bool switching = (action_slot[0].action_id & 0xfff) > 0x20 && action_slot[0].state >= 0 &&
+                     (actions_table->base[action_slot[0].state].data[0xa5] & 4) != 0;
+    if (!switching)
+        switching = (action_slot[1].action_id & 0xfff) > 0x3f;
+    if (!switching && (unsigned)(action_slot[0].state - 0x14) < 5)
+        switching =
+            which == 1 || (item_slot[wielded[1]].item_id >= 0 && field_a10 == 0 && (dir == 5 || dir == 0));
+
+    if (switching)
+    {
+        field_90a0 = 0;
+        if (rgl_HLSL_mode != 0 && wielded[0] >= 0)
+        {
+            rglMeta_mesh *mm = (rglMeta_mesh *)entity_ptrs[wielded[0] + 9];
+            if (mm != 0 && mm->num_lods != 0)
+            {
+                rglMesh *mesh = mm->lods[mm->cur_lod].meshes[0];
+                mesh->f_174 = 0;
+                mesh->color = 0xffffffff;
+            }
+        }
+        if (action_slot[1].state >= 0 && (action_slot[1].action_id & 0xfff) <= 0x3f)
+        {
+            int w = 0;
+            int t = 0;
+            get_attack_action_info(action_slot[1].state, w, t);
+            if (w == 0 && (unsigned)(action_slot[0].state - 0x14) < 5)
+                return;
+            int hand = 1;
+            int channel = -64;
+            set_action_channel(hand, channel);
+        }
+        agent_class = 0;
+        return;
+    }
+
+    Item item = get_weapon_item(0);
+    if (Agent::type == 0)
+    {
+        rglSkeleton *sk = input->skeleton;
+        if (!sk->frames_valid)
+            sk->setup_frames();
+        weapon_bone_frame = frame.transform_to_parent(sk->bones[19].frame);
+        int id = item.item_id < 0 ? 0 : item.item_id;
+        int t = (unsigned char)item_kinds[id].properties;
+        if ((unsigned)(t - 2) <= 2 || item.item_id < 0)
+        {
+            if (basic_game.mode == 1)
+            {
+                if (cur_mission->player_agent_no == no)
+                    handle_combat_actions_melee_client(dt);
+            }
+            else
+                handle_combat_actions_melee(dt);
+        }
+        else if ((unsigned)(t - 0x10) <= 1 || (unsigned)(t - 8) <= 2)
+            handle_combat_actions_ranged(dt);
+        if ((unsigned)(t - 8) > 2 && (unsigned)(t - 0x10) > 1)
+            stop_loop_sound(loop_sound_channel);
+        if (basic_game.mode != 1 || cur_mission->player_agent_no == no)
+            handle_combat_actions_defend();
+    }
+    update_cur_weapon_offset_for_lancer();
 }

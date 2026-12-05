@@ -363,6 +363,10 @@ class Agent
                      rglVec3 const &, int);
     void ragdoll_recursive_add_force(const rglVec3 &force, const int &bone, const int &prev);
     void handle_combat_actions_melee_client(const float &dt);
+    void handle_combat_actions_melee(const float &dt);
+    void handle_combat_actions_ranged(const float &dt);
+    void handle_combat_actions_defend();
+    void handle_combat_actions(const float &dt);
     void set_human_ride_animation();
     void get_attack_action(const int &hand, const int &dir, int &ready_action, int &release_action) const;
     void get_defend_action(const int &dir_flags, int &ready_action, int &release_action) const;
@@ -869,18 +873,26 @@ class Agent
     int field_1dc;                    // 0x01dc nonzero: an attack release can't be cancelled into a parry
     char pad_1e0[0x220 - 0x1e0];      // 0x01e0
     float field_220;                  // 0x0220 reset to -2e7 when the weapons change
-    char pad_224[0x260 - 0x224];      // 0x0224
-    float field_260;                  // 0x0260 reset to -2e7 when the weapons change
-    char pad_264[0x270 - 0x264];      // 0x0264
-    int defend_timer_type;            // 0x0270 rgl_cur_msec index
-    unsigned long defend_msec;        // 0x0278 when the current defend direction was chosen
-    int attack_timer_type;            // 0x0280 rgl_cur_msec index
-    unsigned long attack_msec;        // 0x0288 when the current attack direction was chosen
-    char pad_290[0x2a0 - 0x290];      // 0x0290
-    float field_2a0;                  // 0x02a0 copied from the mount
-    float field_2a4;                  // 0x02a4
-    int controller;                   // 0x02a8 1: AI
-    char pad_2ac[0x2c0 - 0x2ac];      // 0x02ac
+    char pad_224[0x230 - 0x224];      // 0x0224
+    union
+    {
+        rglMatrix_frame weapon_bone_frame; // 0x0230 world frame of bone 19 (the hand)
+        struct
+        {
+            char pad_230[0x260 - 0x230];
+            float field_260; // 0x0260 reset to -2e7 when the weapons change
+            char pad_264[0x270 - 0x264];
+        };
+    };
+    int defend_timer_type;       // 0x0270 rgl_cur_msec index
+    unsigned long defend_msec;   // 0x0278 when the current defend direction was chosen
+    int attack_timer_type;       // 0x0280 rgl_cur_msec index
+    unsigned long attack_msec;   // 0x0288 when the current attack direction was chosen
+    char pad_290[0x2a0 - 0x290]; // 0x0290
+    float field_2a0;             // 0x02a0 copied from the mount
+    float field_2a4;             // 0x02a4
+    int controller;              // 0x02a8 1: AI
+    char pad_2ac[0x2c0 - 0x2ac]; // 0x02ac
   public:
     float height_scale; // 0x02c0
   private:
@@ -1092,7 +1104,8 @@ class Agent
     char pad_9398[0x93a0 - 0x9398];     // 0x9398
     int voice_channel_a;                // 0x93a0 FMOD channel index of voice sound A (-1 none)
     int voice_channel_b;                // 0x93a4 FMOD channel index of voice sound B (-1 none)
-    char pad_93a8[0x93b8 - 0x93a8];     // 0x93a8
+    int loop_sound_channel;             // 0x93a8 FMOD channel of the looping weapon sound (-1 none)
+    char pad_93ac[0x93b8 - 0x93ac];     // 0x93ac
     rglAI_mesh_face *ai_face;           // 0x93b8 AI-mesh face the agent stands on
     int field_93c0;                     // 0x93c0 cleared by end_rag_doll
     char pad_93c4[0x93f8 - 0x93c4];     // 0x93c4

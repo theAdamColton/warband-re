@@ -35,6 +35,7 @@ class rglTable_row : public rglContainer_widget
 
     int f_3cc;  // 0x3cc: index of the next free column
     bool f_3d0; // 0x3d0
+    bool f_3d1; // 0x3d1: hidden flag (Multiplayer_client_window::apply_filter)
 };
 
 class rglScrollable_widget : public rglContainer_widget
@@ -283,8 +284,12 @@ class rglTable_widget : public rglContainer_widget
     float f_172c[1];     // 0x172c: per-column x offset (fraction)
     float f_1730[1];     // 0x1730: per-column width (fraction)
     char pad_1734[0x1770 - 0x1734];
+
+  public:
     std::vector<rglWidget_base *> f_1770; // 0x1770
-    int f_1788;                           // 0x1788
+
+  private:
+    int f_1788; // 0x1788
     char pad_178c[4];
     float f_1790;               // 0x1790
     float f_1794;               // 0x1794

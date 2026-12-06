@@ -97,9 +97,44 @@ class rglIni_file
         }
     }
 
-    int find_key(const rglString &key);
-    long get_int_value_with_key(const rglString &key);
-    float get_float_value_with_key(const rglString &key);
+    // WBRE_EQUIV _ZN11rglIni_file8find_keyERK9rglString: GCC 5.4 register allocation: target keeps key in r14 and mirrors the index into r13 for the return, ours keeps key in r13 and returns ebx directly; identical loop logic
+    int find_key(const rglString &key)
+    {
+        int i = 0;
+        while (i < count)
+        {
+            if (entries[i].key.same_as(key))
+                return i;
+            i++;
+        }
+        return -1;
+    }
+
+    // WBRE_EQUIV _ZN11rglIni_file22get_int_value_with_keyERK9rglString: GCC 5.4 loop rotation and register allocation (ours places the increment on the loop-back edge, target at loop head); identical logic
+    long get_int_value_with_key(const rglString &key)
+    {
+        int i = 0;
+        while (i < count)
+        {
+            if (entries[i].key.same_as(key))
+                return strtol(entries[i].value.char_p(), nullptr, 10);
+            i++;
+        }
+        return 0;
+    }
+
+    // WBRE_EQUIV _ZN11rglIni_file24get_float_value_with_keyERK9rglString: GCC 5.4 loop rotation and register allocation (ours places the increment on the loop-back edge, target at loop head); identical logic
+    float get_float_value_with_key(const rglString &key)
+    {
+        int i = 0;
+        while (i < count)
+        {
+            if (entries[i].key.same_as(key))
+                return (float)strtod(entries[i].value.char_p(), nullptr);
+            i++;
+        }
+        return 0;
+    }
     // WBRE_EQUIV _ZN11rglIni_file22get_hex_value_with_keyERK9rglString: GCC 5.4 prologue scheduling (interleaved mov/push) and register allocation (running pointer for same_as via rbp vs index-based); loop structure produces 199B vs target 177B
     unsigned int get_hex_value_with_key(const rglString &key)
     {

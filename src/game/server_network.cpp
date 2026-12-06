@@ -117,6 +117,7 @@ class Network_manager
     void get_player_quit_event(MPL_event &e, int const &param);
     void get_item_use_approve_event(MPL_event &e, int const &param);
     void get_send_message_team_server_event(MPL_event &e, int const &a, rglString const &s);
+    void get_send_message_all_server_event(MPL_event &e, int const &a, rglString const &s);
     void ensure_server_table_size(int const &a, int const &b);
 
     int f0;
@@ -205,6 +206,7 @@ class Server_network
     void item_use_approved(const int &param);
     bool can_view_team_message(const int &sender, const int &receiver);
     void process_send_message_team_event(const int &sender_no, const rglString &message);
+    void process_send_message_all_event(const int &sender_no, const rglString &message);
     bool can_view_message(const int &sender, const int &receiver);
     void process_server_settings_change_event(const int &a, const int &b, const int &c);
     void process_troop_change_event(const int &a, const int &b);
@@ -1160,6 +1162,92 @@ void Server_network::process_send_message_team_event(const int &sender_no, const
         do
         {
             if (can_view_team_message(sender_no, receiver))
+                q->add_event_to_send(event);
+            receiver++;
+            q++;
+        } while (receiver != 250);
+    }
+}
+
+// WBRE_EQUIV _ZN14Server_network30process_send_message_all_eventERKiRK9rglString: identical guards, inlined label lookups (hash/scan/STR NOT FOUND twice), appends, killfeed colour/flag and 1..249 receiver loop; only codegen differs (temporaries in different stack slots, receiver loop counter/spill layout, 1612 vs 1644 bytes)
+void Server_network::process_send_message_all_event(const int &sender_no, const rglString &message)
+{
+    rglString msg("");
+    Network_player &sender_player = multiplayer_data.players[sender_no];
+    if (sender_player.team_no == 2)
+    {
+        msg.append(rglString("*"));
+        {
+            rglString label("ui_capital_spec");
+            int h = 0;
+            for (int i = 0; i < label.get_length(); i++)
+                h = (label[i] + h * 59) % 3571;
+            std::vector<rglString> &bucket = language_manager.ids[h];
+            const rglString *found = 0;
+            for (int i = 0; i < (int)bucket.size(); i++)
+                if (bucket[i].same_as(label))
+                {
+                    found = &language_manager.texts[h][i];
+                    break;
+                }
+            if (found)
+                msg.append(*found);
+            else
+            {
+                language_manager.not_found = "STR NOT FOUND: ";
+                language_manager.not_found.append(label);
+                msg.append(language_manager.not_found);
+            }
+        }
+        msg.append(rglString("* "));
+    }
+    else if (!(cur_mission->agents.is_valid(sender_player.agent_no) &&
+               cur_mission->agents[sender_player.agent_no].is_alive()))
+    {
+        msg.append(rglString("*"));
+        {
+            rglString label("ui_capital_dead");
+            int h = 0;
+            for (int i = 0; i < label.get_length(); i++)
+                h = (label[i] + h * 59) % 3571;
+            std::vector<rglString> &bucket = language_manager.ids[h];
+            const rglString *found = 0;
+            for (int i = 0; i < (int)bucket.size(); i++)
+                if (bucket[i].same_as(label))
+                {
+                    found = &language_manager.texts[h][i];
+                    break;
+                }
+            if (found)
+                msg.append(*found);
+            else
+            {
+                language_manager.not_found = "STR NOT FOUND: ";
+                language_manager.not_found.append(label);
+                msg.append(language_manager.not_found);
+            }
+        }
+        msg.append(rglString("* "));
+    }
+    msg.append(rglString("["));
+    msg.append(sender_player.name);
+    msg.append(rglString("] "));
+    msg.append(message);
+    if (can_view_message(sender_no, multiplayer_data.local_player_no) && sender_player.field_f3a0 == 0)
+    {
+        int color = (int)0xffcccccc;
+        bool flag = true;
+        rgl_window_manager.post_message_line(msg, color, flag);
+    }
+    if (basic_game.mode != 1)
+    {
+        MPL_event event;
+        network_manager.get_send_message_all_server_event(event, sender_no, message);
+        int receiver = 1;
+        Network_player *q = multiplayer_data.players + 1;
+        do
+        {
+            if (can_view_message(sender_no, receiver))
                 q->add_event_to_send(event);
             receiver++;
             q++;

@@ -13,6 +13,10 @@ class rglCombo_label_widget : public rglContainer_widget
   public:
     ~rglCombo_label_widget() {}
 
+    // noinline base: widget_create_combo_label() makes a plain out-of-line call to the
+    // container constructor and stores the combo-label vtable after it, like the target.
+    rglCombo_label_widget(const rglString &name) : rglContainer_widget(name) {}
+
     // WBRE_EQUIV _ZN21rglCombo_label_widget11set_value_iEi: same clamp/branch logic; target carries a stack canary and 0x18 frame plus block-reordered bounds checks (97B vs 142B), ours keeps value_i/store order identical
     virtual void set_value_i(int v) __attribute__((noinline))
     {
@@ -89,6 +93,7 @@ class rglCombo_label_widget : public rglContainer_widget
     rglWidget_base *create_combo_label_button(rglContainer_widget *, bool const &, float const &,
                                               float const &, rglVec2 const &);
 
+  public:
     char pad_3cc[0x3d0 - 0x3cc];    // 0x3c8
     rglWidget_base *m_left;         // 0x3d0
     rglWidget_base *m_right;        // 0x3d8

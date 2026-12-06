@@ -32,6 +32,12 @@ class rglTable_row : public rglContainer_widget
 class rglScrollable_widget : public rglContainer_widget
 {
   public:
+    rglScrollable_widget() = default;
+    // noinline base: create_scrollable_widget() makes a plain out-of-line call to the
+    // container constructor, stores the scrollable vtable after it and constructs the
+    // embedded render context, like the target.
+    rglScrollable_widget(const rglString &name) : rglContainer_widget(name), m_3d0() {}
+
     virtual int get_type()
     {
         return 8;
@@ -137,10 +143,9 @@ class rglScrollable_widget : public rglContainer_widget
     }
 
     void presentation_set_alpha(unsigned int alpha);
-    virtual ~rglScrollable_widget()
-    {
-        reinterpret_cast<rglRender_context *>(reinterpret_cast<char *>(this) + 0x3d0)->~rglRender_context();
-    }
+    // The embedded render context (0x3d0..0x6f0) is destroyed by implicit member
+    // destruction, in the same order as the target's destructor.
+    virtual ~rglScrollable_widget() {}
 
     virtual void tick(float dt) override;
 
@@ -148,11 +153,14 @@ class rglScrollable_widget : public rglContainer_widget
     void do_updates_for_size_change();
 
   public:
-    char pad_3cc[0x818 - 0x3cc];
+    char pad_3cc[0x3d0 - 0x3cc];
+    rglRender_context m_3d0;       // 0x3d0: embedded render context (0x320 bytes)
+    char pad_6f0[0x818 - 0x6f0];   // 0x6f0: camera lives here (see render())
     rglScrollbar_widget *f_818[2]; // 0x818
     int f_828[2];                  // 0x828
     rglContainer_widget *f_830;    // 0x830
     rglVec2 f_838;                 // 0x838
+    rglVec2 f_840;                 // 0x840 (object size 0x848)
 };
 
 class rglTable_widget : public rglContainer_widget

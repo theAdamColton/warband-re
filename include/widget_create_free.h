@@ -5,11 +5,18 @@
 #ifndef WBRE_WIDGET_CREATE_FREE_H
 #define WBRE_WIDGET_CREATE_FREE_H
 
+#include "../src/rgl/rgl_camera.h"
+#include "../src/rgl/rgl_combo_label_widget.h"
 #include "../src/rgl/rgl_container_widget.h"
 #include "../src/rgl/rgl_progressbar_widget.h"
+#include "../src/rgl/rgl_render_context.h"
 #include "../src/rgl/rgl_resource_manager.h"
+#include "../src/rgl/rgl_scrollable_widget.h"
 #include "../src/rgl/rgl_simple_button.h"
 #include "../src/rgl/rgl_widget.h"
+
+#include "language_manager.h"
+#include "widget_create.h"
 
 // A progress bar at (x, y) sized (w, h): the "progressbar" mesh copy scaled
 // by (w / 0.642, h / 0.02, 1) plus the raw "progressbar_handle" mesh as its
@@ -92,6 +99,150 @@ inline rglWidget_base *widget_create_number_box_button(rglContainer_widget *pare
         rglString name(up ? "small_arrow_up_hl" : "small_arrow_down_hl");
         set_mesh(button, (rglWidget_mesh_kind)5, rgl_rm.get_mesh(name)->create_copy());
     }
+    typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+    ((add_child_fn *)(*(void ***)parent))[0x1e8 / sizeof(void *)](parent, button);
+    return button;
+}
+
+// A scrollable replacement for `parent`: a fresh rglScrollable_widget (0x848 bytes) named
+// parent->m_318 + "_s", with its own render context (0x3d0) and orthographic camera (0x6f0,
+// identity frame, left/right/top/bottom = -1/1/1/-1, near 1, far 1000), no scrollbars or board
+// yet; `scrollbar` becomes the vertical scrollbar slot when non-null. The old `parent` becomes
+// the board (f_830) and a child of the new widget, then the widget takes `pos`/`size`.
+inline rglScrollable_widget *create_scrollable_widget(rglContainer_widget *parent, rglVec2 const &pos,
+                                                      rglVec2 const &size, rglScrollbar_widget *scrollbar)
+{
+    rglScrollable_widget *widget;
+    {
+        rglString suffix("_s");
+        rglString name = parent->m_318 + suffix;
+        widget = new rglScrollable_widget(name);
+        rglCamera *cam = reinterpret_cast<rglCamera *>(reinterpret_cast<char *>(widget) + 0x6f0);
+        cam->frame.identity();
+        cam->perspective = 1;
+        cam->left_handed = 0;
+        cam->left = -1.0f;
+        cam->right = 1.0f;
+        cam->bottom = -1.0f;
+        cam->top = 1.0f;
+        cam->nearz = 1.0f;
+        cam->farz = 1000.0f;
+        cam->compute_clip_planes();
+        widget->f_818[0] = nullptr;
+        widget->f_818[1] = nullptr;
+        widget->f_830 = nullptr;
+        widget->f_828[0] = 0;
+        widget->f_828[1] = 0;
+        widget->f_838 = rglVec2{0.0f, 0.0f};
+        widget->f_840 = rglVec2{0.0f, 0.0f};
+    }
+    if (scrollbar != nullptr)
+        widget->f_818[1] = scrollbar;
+    widget->f_830 = parent;
+    // Slot cast keeps the container call a plain indirect call (add_child is defined inline in
+    // the header, so a direct call would get devirtualised).
+    typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+    ((add_child_fn *)(*(void ***)widget))[0x1e8 / sizeof(void *)](widget, parent);
+    widget->local_position = pos;
+    if (widget->parent != nullptr)
+        widget->parent->update_child(widget);
+    else
+        widget->position = widget->local_position;
+    widget->update_children();
+    // Slot cast keeps the set_size() call a plain indirect call.
+    typedef void (*set_size_fn)(rglWidget_base *, rglVec2 const &);
+    ((set_size_fn *)(*(void ***)widget))[0xf0 / sizeof(void *)](widget, size);
+    widget->update_sliders();
+    return widget;
+}
+
+// WBRE_WIP _Z25widget_create_combo_labelP19rglContainer_widgetRK9rglStringRKfS5_S5_: fully reconstructed - identical calls, stores and control flow (the (-1,-1,0) ini branch builds parent->m_318 + "_" + name and calls the shared text-settings helper; the else branch positions/re-parents, runs update_children and set_text_size(f3,f3); the tail sizes the widget from text_size*50 and adds it to parent), only GCC codegen differs (target keeps parent in rbp and f3 in r12, ours swaps them and caches the set_text_size stack slot in rbp; the 50/0.04 constant loads and the x50/y50 multiplies are scheduled the other way round with commuted operands; the cold string block and EH landing pads pack into 740B vs the target's 761B). Unicorn EQUIV cannot verify it: the ini branch calls widget_apply_text_settings, whose body is the original TU's local static helper at 0xebb570 (3472B, unnamed in the target so the equiv runner cannot resolve the relocation), so every fuzz run ERRORs on the unresolved relocation before executing.
+// A combo label at (f1, f2) sized (f3, f3) of text: when (f1, f2, f3) is (-1, -1, 0) the text
+// settings are read from the ini table via the shared text-settings helper with the key
+// parent->m_318 + "_" + name; otherwise the widget is positioned at (f1, f2) (re-parented through
+// update_child when it already has a parent) and given the (f3, f3) text size. The widget is sized
+// (50 * text_size.x * 0.04 * 8.2, 0.04 * (text_size.y * 50)), its controls are built and it is
+// added to `parent`.
+inline rglWidget_base *widget_create_combo_label(rglContainer_widget *parent, rglString const &name,
+                                                 float const &f1, float const &f2, float const &f3)
+{
+    rglCombo_label_widget *widget = new rglCombo_label_widget(name);
+    widget->m_label = nullptr;
+    widget->m_left = nullptr;
+    widget->m_right = nullptr;
+    widget->f_2fc = 0;
+    widget->f_300 = 0;
+    widget->m_400 = true;
+    if (f1 == -1.0f && f2 == -1.0f && f3 == 0.0f)
+    {
+        rglString underscore("_");
+        rglString prefixed = parent->m_318 + underscore;
+        widget_apply_text_settings(widget, prefixed + name);
+    }
+    else
+    {
+        widget->local_position.x = f1;
+        widget->local_position.y = f2;
+        if (widget->parent != nullptr)
+            widget->parent->update_child(widget);
+        else
+            widget->position = widget->local_position;
+        // Slot casts keep the virtual calls plain indirect calls.
+        typedef void (*update_children_fn)(rglWidget_base *);
+        ((update_children_fn *)(*(void ***)widget))[0xe8 / sizeof(void *)](widget);
+        typedef void (*set_text_size_fn)(rglWidget_base *, rglVec2 const &);
+        ((set_text_size_fn *)(*(void ***)widget))[0x100 / sizeof(void *)](widget, rglVec2{f3, f3});
+    }
+    // text_size is protected in rglWidget_base; read the two floats by offset (0x2d0/0x2d4).
+    float x50 = 50.0f * *(float *)((char *)widget + 0x2d0);
+    float y50 = *(float *)((char *)widget + 0x2d4) * 50.0f;
+    widget->size.y = y50;
+    widget->size.x = x50;
+    typedef void (*set_size_fn)(rglWidget_base *, rglVec2 const &);
+    ((set_size_fn *)(*(void ***)widget))[0xf0 / sizeof(void *)](widget,
+                                                                rglVec2{x50 * 0.04f * 8.2f, 0.04f * y50});
+    widget->create_controls();
+    // Slot cast keeps the container call a plain indirect call.
+    typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+    ((add_child_fn *)(*(void ***)parent))[0x1e8 / sizeof(void *)](parent, widget);
+    return widget;
+}
+
+// WBRE_WIP _Z32widget_create_transparent_buttonP19rglContainer_widgetRK9rglStringS3_RKfS5_S5_RKi: fully reconstructed - a transparent (text-only) rglSimple_button whose ini branch (f1,f2,f3)==(-1,-1,0) builds the key parent->m_318 + "_" + name and calls the shared text-settings helper, the else branch positions it at (f1,f2), sets text flags (unknown|0x200), highlight text colour 0xff007700 and text size (f3,f3); the text is looked up through language_manager.get_text when it begins with "ui_"; the widget is added to parent. Unicorn EQUIV cannot verify it: the ini branch calls widget_apply_text_settings, whose body is the original TU's local static helper at 0xebb570 (3472B, unnamed in the target so the equiv runner cannot resolve the relocation), so every fuzz run ERRORs on the unresolved relocation before executing; the residual delta is also codegen-only (the target devirtualises set_text_flags/set_highlight_text_color with a vtable-slot compare against the base address plus an inline fallback, ours devirtualises them to the inlined base bodies).
+// A transparent (text-only) rglSimple_button: when (f1, f2, f3) is (-1, -1, 0) its text settings are
+// read from the ini table with the key parent->m_318 + "_" + name; otherwise it is positioned at
+// (f1, f2), given text flags (unknown | 0x200), highlight colour 0xff007700 and text size (f3, f3).
+// `text` is shown as-is, or looked up through the language manager when it begins with "ui_".
+inline rglSimple_button *widget_create_transparent_button(rglContainer_widget *parent, rglString const &name,
+                                                          rglString const &text, float const &f1,
+                                                          float const &f2, float const &f3,
+                                                          int const &unknown)
+{
+    rglSimple_button *button = new rglSimple_button();
+    if (f1 == -1.0f && f2 == -1.0f && f3 == 0.0f)
+    {
+        rglString underscore("_");
+        rglString prefixed = parent->m_318 + underscore;
+        widget_apply_text_settings(button, prefixed + name);
+    }
+    else
+    {
+        button->set_position(rglVec2{f1, f2});
+        unsigned int flags = (unsigned int)unknown | 0x200u;
+        button->set_text_flags(flags);
+        unsigned int highlight = 0xff007700u;
+        button->set_highlight_text_color(highlight);
+        // Slot cast keeps the set_text_size() call a plain indirect call.
+        typedef void (*set_text_size_fn)(rglWidget_base *, rglVec2 const &);
+        ((set_text_size_fn *)(*(void ***)button))[0x100 / sizeof(void *)](button, rglVec2{f3, f3});
+    }
+    // Slot cast keeps the set_text() call a plain indirect call.
+    typedef double (*set_text_fn)(rglWidget_base *, rglString const &);
+    if (text.begins_with(rglString("ui_")))
+        ((set_text_fn *)(*(void ***)button))[0x198 / sizeof(void *)](button, language_manager.get_text(text));
+    else
+        ((set_text_fn *)(*(void ***)button))[0x198 / sizeof(void *)](button, text);
+    // Slot cast keeps the container call a plain indirect call.
     typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
     ((add_child_fn *)(*(void ***)parent))[0x1e8 / sizeof(void *)](parent, button);
     return button;

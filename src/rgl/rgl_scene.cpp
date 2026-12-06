@@ -9,6 +9,8 @@
 #include "rgl_entity.h"
 #include "rgl_gl_common.h"
 #include "rgl_light.h"
+#include "rgl_mesh_ctor.h"
+#include "rgl_resource_manager.h"
 #include "rgl_particle_system.h"
 #include "rgl_physics_manager.h"
 #include "rgl_renderer.h"
@@ -517,4 +519,31 @@ void rglScene::render_in_passes(rglRender_context *ctx, int pass, int num_passes
     };
     render_list(m_static_entities);
     render_list(m_entities);
+}
+
+// Returns an existing scene mesh drawn with `material` that still has room for
+// more particle corners (fewer than 16000 face corners), creating and caching
+// a fresh one otherwise. A null material means the resource manager's
+// "default" material.
+// WBRE_EQUIV _ZN8rglScene31get_particle_mesh_with_materialEP11rglMaterial: identical default-material path (instruction-for-instruction), search predicate (material match plus the face-corner count /72 < 16000 modular-reciprocal compare), mesh construction store set, the three post-construction writes (material, vertex_data_id, f_2c4) and the vector push_back; only codegen differs -- GCC 5.4 rotates the counted search loop (adding a zero-trip guard and an index-increment-first layout) where the target keeps a top-tested count-vs-index loop, and inlines the vector growth with a reordered overflow branch and a different cold-path layout (1841 vs 1854 bytes)
+rglMesh *rglScene::get_particle_mesh_with_material(rglMaterial *material)
+{
+    if (material == 0)
+        material = rgl_rm.get_default_material();
+    for (size_t i = 0; i < m_meshes.size(); ++i)
+    {
+        rglMesh *mesh = m_meshes[i];
+        rglCorner const *const cb = &*mesh->face_corners.begin();
+        rglCorner const *const ce = &*mesh->face_corners.end();
+        long long cspan = (long long)ce - (long long)cb;
+        if (mesh->material == material &&
+            (unsigned long long)((cspan >> 3) * 0x8e38e38e38e38e39LL) <= 0x3e7fULL)
+            return mesh;
+    }
+    rglMesh *mesh = new rglMesh();
+    mesh->material = material;
+    mesh->vertex_data_id = 1;
+    mesh->f_2c4 = 1;
+    m_meshes.push_back(mesh);
+    return mesh;
 }

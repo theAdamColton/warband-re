@@ -385,7 +385,7 @@ class Presentation_container
         return (int)objects.size() - 1;
     }
 
-    // WBRE_EQUIV _ZN22Presentation_container15add_object_itemEiRK9rglString: the target's inlined [demoted: flaky insufficient coverage 1/27]
+    // WBRE_WIP _ZN22Presentation_container15add_object_itemEiRK9rglString: the target's inlined [demoted: flaky insufficient coverage 1/27] [demoted seed=0x9adb53c04cafb7bf: insufficient coverage: only 1/27 target blocks executed]
     // rglCombo_button::add_item uses the vector's const& emplace_back_aux while the standalone
     // add_item definition our TU sees uses its rvalue overload (rglString has no move ctor, so the
     // called copy constructor and resulting items are identical); only that relocation differs.

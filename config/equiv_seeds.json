@@ -63,6 +63,9 @@
   "_ZN14Server_network33update_server_confirmed_sent_dataER14Network_playerPKjRKi": [
     "0x95c9d2446659ce51@80"
   ],
+  "_ZN14rglTerrain_map25check_point_can_see_pointERK7rglVec3S2_": [
+    "0x6a64cb41bddbf6e7@9"
+  ],
   "_ZN15Game_log_window5checkEf": [
     "0x4e38f0cc1fbf7f68@15"
   ],
@@ -163,6 +166,9 @@
   "_ZN22Presentation_container15add_mesh_objectEi": [
     "0xed59cc02b576f465"
   ],
+  "_ZN22Presentation_container15add_object_itemEiRK9rglString": [
+    "0x9adb53c04cafb7bf"
+  ],
   "_ZN22Presentation_container15set_object_textEiR9rglString": [
     "0xa6e7485167347e30"
   ],
@@ -250,6 +256,9 @@
   ],
   "_ZN7Mission13set_hold_fireERKiS1_S1_": [
     "0xe992ad6f89bda04a@1"
+  ],
+  "_ZN7Mission15enter_edit_modeEv": [
+    "0x8c6891044ede58@53"
   ],
   "_ZN7Mission21get_mission_cam_colorEv": [
     "0x73083fd4d6d3c7d3@9"

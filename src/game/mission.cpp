@@ -1479,7 +1479,7 @@ void Mission::create_ai_mesh()
 // WBRE_EQUIV _ZN7Mission20issue_order_to_groupERKiS1_: the group clamps compile to branches with out-of-line stores here while the target uses cmovae, and the group-scan local layout differs (the -1 message value gets its own stack slot); the count compare keeps the target's unsigned pointer-division semantics; identical team clamp, group scan, calls and display guard
 // Builds the editor's marker entities (the AI-mesh visualisation entity and
 // the water-level quad marking the edited entity) and shows the mouse.
-// WBRE_EQUIV _ZN7Mission15enter_edit_modeEv: GCC 5.4 inlines the std::vector<rglMesh*>::push_back fast path at the four mesh pushes (the target calls the shared weak instance out of line) and assigns the mesh/string temporaries to different registers and stack slots (0xd8 vs 0xe8 frame); identical add_entity/new/material/push/compute_radius/build/set_radius sequence, vertex constants (±1000/water_level), corner colour 0x663333ff and f_2cc/f_2ec/f_170 stores
+// WBRE_WIP _ZN7Mission15enter_edit_modeEv: GCC 5.4 inlines the std::vector<rglMesh*>::push_back fast path at the four mesh pushes (the target calls the shared weak instance out of line) and assigns the mesh/string temporaries to different registers and stack slots (0xd8 vs 0xe8 frame); identical add_entity/new/material/push/compute_radius/build/set_radius sequence, vertex constants (±1000/water_level), corner colour 0x663333ff and f_2cc/f_2ec/f_170 stores [demoted seed=0x8c6891044ede58: run #53 (cret#1=ptr): call #5 before fault differs: target=_ZN9rglStringD1Ev((('stack', ????????????????),)) vs ours=<no]
 void Mission::enter_edit_mode()
 {
     if (!edit_marker_entity)

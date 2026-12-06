@@ -1197,7 +1197,7 @@ inline void Mission::delete_mission_object(int instance_no, bool const &broadcas
 }
 // Removes an agent from the mission, its physics world and agent grid, tells
 // the network peers, and recycles its stable-vector id.
-// WBRE_EQUIV _ZN7Mission12delete_agentEiRKb: identical control flow, calls and state changes; GCC 5.4 keeps the agent pointer in a callee-saved register across the re-reads (1151B vs 1180B) and schedules the grid unlink, refcount CAS and stable-vector push differently
+// WBRE_WIP _ZN7Mission12delete_agentEiRKb: identical control flow, calls and state changes; GCC 5.4 keeps the agent pointer in a callee-saved register across the re-reads (1151B vs 1180B) and schedules the grid unlink, refcount CAS and stable-vector push differently [demoted seed=0x8cfb851caa980573: run #62 (m8:0x48050000=ptr): stop mismatch: target=ret vs ours=fault:0xfffff875272fc]
 inline void Mission::delete_agent(int agent_no, bool const &broadcast)
 {
     Agent *agent = &agents[agent_no];

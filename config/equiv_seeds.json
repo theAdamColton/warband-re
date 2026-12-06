@@ -218,6 +218,9 @@
   "_ZN5Party27raise_stack_to_non_prisonerEi": [
     "0xb04803050f6cf874@1"
   ],
+  "_ZN7Mission12delete_agentEiRKb": [
+    "0x8cfb851caa980573@62"
+  ],
   "_ZN7Mission13set_hold_fireERKiS1_S1_": [
     "0xe992ad6f89bda04a@1"
   ],

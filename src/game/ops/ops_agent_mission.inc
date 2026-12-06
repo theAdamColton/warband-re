@@ -81,3 +81,70 @@ case 1997: // set current tableau scene field_3f8
         *(int *)(*(void **)(begin + (count - 1) * 8) + 0x3f8) = (int)vals[0];
     break;
 }
+
+case 1998: // clear current tableau scene field_3fc
+{
+    char *begin = *(char **)0x40f3ef8;
+    char *end = *(char **)0x40f3f00;
+    long long count = (end - begin) >> 3;
+    if (count != 0)
+        *(int *)(*(void **)(begin + (count - 1) * 8) + 0x3fc) = 0;
+    break;
+}
+
+case 1701: // get game field 0x758 (0x760 when operand 1 is set)
+    set_param(local_variables,
+              (long long) * (int *)((char *)cur_game + (vals[1] != 0 ? 0x760 : 0x758)));
+    break;
+
+case 1705: // get game field 0x75c (0x764 when operand 1 is set)
+    set_param(local_variables,
+              (long long) * (int *)((char *)cur_game + (vals[1] != 0 ? 0x764 : 0x75c)));
+    break;
+
+case 1712: // agent slot is in use?
+{
+    int agent_no = (int)vals[0];
+    res = false;
+    if (agent_no >= 0 && agent_no < cur_mission->agents.num_allocated)
+        res = cur_mission->agents[agent_no].valid != 0;
+    break;
+}
+
+case 1788: // team relation is negative?
+    if ((unsigned long long)vals[0] <= 7 && (unsigned long long)vals[1] <= 7)
+        res = cur_mission->team_relations[vals[0]][vals[1]] < 0;
+    break;
+
+case 1810: // count scene prop instances
+{
+    int kind_no = (int)vals[1];
+    if (kind_no < 0 || num_mob_kinds <= kind_no)
+    {
+        char msg[0x200];
+        rgl_snprintf(msg, sizeof msg, "SCRIPT WARNING ON OPCODE %d: Invalid Scene_prop ID: %d",
+                     current_opcode, kind_no);
+        char buf[0x400];
+        rgl_snprintf(buf, sizeof buf, "%s; LINE NO: %d:", msg, current_operation_no);
+        post_message_to_screen(rglString(buf), *(const int *)0x143c184);
+        rgl_log.m_b.append(rglString(buf));
+        rgl_log.m_b.append(rglString(" "));
+        if (rgl_log.m_auto_flush)
+        {
+            if (rgl_log.discard)
+                rgl_log.m_b.clear();
+            else if (rgl_log.open && rgl_log.m_flushed_length < rgl_log.m_b.length)
+            {
+                fwrite(rgl_log.m_b.char_p() + rgl_log.m_flushed_length, 1,
+                       rgl_log.m_b.length - rgl_log.m_flushed_length, rgl_log.m_file);
+                rgl_log.m_flushed_length = rgl_log.m_b.length;
+                fflush(rgl_log.m_file);
+            }
+        }
+        _ZN17rglIO_text_streamlsEPKc(&rgl_log, "\n");
+        num_script_errors = 1;
+    }
+    else
+        set_param(local_variables, (long long)cur_mission->get_num_instances_of_scene_prop(kind_no));
+    break;
+}

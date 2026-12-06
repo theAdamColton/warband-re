@@ -379,3 +379,110 @@ case 949: // object obtain focus
         ((Presentation_container *)cur_presentation_container)->object_obtain_focus(index);
     break;
 }
+
+case 944: // add mesh object with item id
+{
+    int item_no = (int)vals[1];
+    if (cur_presentation_container == 0)
+        break;
+    if (item_no >= 0 && item_no < num_item_kinds)
+        set_param(local_variables,
+                  ((int (*)(void *, int))0x1079900)(cur_presentation_container, item_no));
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d", current_opcode,
+                     item_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 985: // autosave notice
+{
+    rglString text("ui_autosaving");
+    post_message_to_screen(language_manager.get_text(text), -1);
+}
+save_current_game(-1, 0);
+break;
+
+case 1090: // set info page tableau
+{
+    int info_page = (int)vals[0];
+    if (info_page < 0 || info_page >= *(int *)((char *)cur_game + 0x14230))
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Info_page ID: %d",
+                     current_opcode, info_page);
+        report_script_error(buf);
+        break;
+    }
+    int tableau = (int)vals[1];
+    long long diff = *(long long *)0x40f3ee8 - *(long long *)0x40f3ee0;
+    unsigned long count = (unsigned long)(diff >> 3) * 0x7d6343eb1a1f58d1ULL;
+    if (tableau < 0 || (unsigned long)tableau >= count)
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT WARNING ON OPCODE %d: Invalid Tableau ID: %d",
+                     current_opcode, tableau);
+        report_script_error(buf);
+        break;
+    }
+    *(int *)(*(char **)((char *)cur_game + 0x14228) + vals[0] * 0xb90 + 0xb88) = (int)vals[1];
+    break;
+}
+
+case 925: // set object size
+{
+    int index = (int)vals[0];
+    bool valid = cur_presentation_container != 0 && index >= 0 &&
+                 (unsigned long)index <
+                     (((unsigned long)((char **)cur_presentation_container)[1] -
+                       (unsigned long)((char **)cur_presentation_container)[0]) /
+                      8);
+    if (!valid)
+        valid = ((bool (*)(int *))0x9de3a3)(&index);
+    if (valid && check_register_no((int)vals[1]))
+        ((void (*)(void *, int, rglVec2 const &))0x1068950)(
+            cur_presentation_container, (int)vals[0],
+            *(rglVec2 const *)(0x40f6850 + (vals[1] << 6)));
+    break;
+}
+
+case 926: // set object position
+{
+    int index = (int)vals[0];
+    bool valid = cur_presentation_container != 0 && index >= 0 &&
+                 (unsigned long)index <
+                     (((unsigned long)((char **)cur_presentation_container)[1] -
+                       (unsigned long)((char **)cur_presentation_container)[0]) /
+                      8);
+    if (!valid)
+        valid = ((bool (*)(int *))0x9de3a3)(&index);
+    if (valid && check_register_no((int)vals[1]))
+        ((Presentation_container *)cur_presentation_container)
+            ->set_object_position((int)vals[0], *(rglVec2 const *)(0x40f6850 + (vals[1] << 6)));
+    break;
+}
+
+case 947: // hide or unhide object by operand 1
+{
+    int index = (int)vals[0];
+    bool valid = cur_presentation_container != 0 && index >= 0 &&
+                 (unsigned long)index <
+                     (((unsigned long)((char **)cur_presentation_container)[1] -
+                       (unsigned long)((char **)cur_presentation_container)[0]) /
+                      8);
+    if (!valid)
+        valid = ((bool (*)(int *))0x9de3a3)(&index);
+    if (valid)
+    {
+        rglWidget_base *widget =
+            ((Presentation_container *)cur_presentation_container)->m_0[(int)vals[0]];
+        if ((int)vals[1] == 0)
+            widget->hide();
+        else
+            widget->unhide();
+    }
+    break;
+}

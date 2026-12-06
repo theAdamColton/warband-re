@@ -271,3 +271,93 @@ case 2717: // item field d04
     }
     break;
 }
+
+case 2718: // item swing damage
+{
+    int item_no = (int)vals[0];
+    if (item_no >= 0 && item_no < num_item_kinds)
+        set_param(local_variables, (long long)(unsigned char)item_kinds[vals[0]].swing_damage);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d", current_opcode,
+                     item_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 2719: // item swing damage type
+{
+    int item_no = (int)vals[0];
+    if (item_no >= 0 && item_no < num_item_kinds)
+        set_param(local_variables, (long long)((item_kinds[vals[0]].swing_damage >> 8) & 3));
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d", current_opcode,
+                     item_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 2720: // item thrust damage
+{
+    int item_no = (int)vals[0];
+    if (item_no >= 0 && item_no < num_item_kinds)
+        set_param(local_variables, (long long)(unsigned char)item_kinds[vals[0]].thrust_damage);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d", current_opcode,
+                     item_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 2721: // item thrust damage type
+{
+    int item_no = (int)vals[0];
+    if (item_no >= 0 && item_no < num_item_kinds)
+        set_param(local_variables, (long long)((item_kinds[vals[0]].thrust_damage >> 8) & 3));
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d", current_opcode,
+                     item_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 2722: // item horse charge
+{
+    int item_no = (int)vals[0];
+    if (item_no >= 0 && item_no < num_item_kinds)
+        set_param(local_variables, (long long)item_kinds[vals[0]].horse_charge);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d", current_opcode,
+                     item_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 2700: // item weight
+{
+    int item_no = (int)vals[0];
+    if (item_no >= 0 && item_no < num_item_kinds)
+        set_param(local_variables, (long long)(item_kinds[vals[0]].weight * 100));
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d", current_opcode,
+                     item_no);
+        report_script_error(buf);
+    }
+    break;
+}

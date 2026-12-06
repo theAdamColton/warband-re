@@ -271,3 +271,96 @@ case 1675: // add party template to party
     }
     break;
 }
+
+case 1649: // party field 0x21c as result
+    if (check_party_no((int)vals[1]))
+        set_param(local_variables, (long long)cur_game->parties[(int)vals[1]].f21c);
+    break;
+
+case 1532: // clear troop inventory
+{
+    int troop_no = (int)vals[0];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+    {
+        Troop_kind &troop = cur_game->troop_kinds[vals[0]];
+        for (int i = 0; i < 96; i++)
+            troop.inv[i].item_id = -1;
+    }
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1493: // set item probability in merchandise
+    if (vals[0] >= 0 && vals[0] < (long long)num_item_kinds)
+        item_kinds[vals[0]].field_d08 = (float)vals[1] * 0.01f;
+    break;
+
+case 1506: // get troop type
+{
+    int troop_no = (int)vals[1];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+        set_param(local_variables, (long long)(int)(cur_game->troop_kinds[vals[1]].flags & 0xf));
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1508: // troop is wounded
+{
+    int troop_no = (int)vals[0];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+    {
+        // module_ini_options.m_d0 for the player's troop, otherwise m_cc.
+        float limit = *reinterpret_cast<const float *>(
+            troop_no == cur_game->player_troop ? 0x448f8b0ULL : 0x448f8acULL);
+        res = limit > cur_game->troop_kinds[troop_no].health;
+    }
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1513: // add merchandise to troop from faction
+{
+    int troop_no = (int)vals[0];
+    int faction_no = (int)vals[1];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+    {
+        if (faction_no >= 0 && faction_no < *(int *)((char *)cur_game + 0x14200))
+        {
+            _ZN4Game24add_merchandise_to_troopEiiii(cur_game, (int)vals[2], (int)vals[3], troop_no,
+                                                    faction_no);
+        }
+        else
+        {
+            char buf[512];
+            rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Faction ID: %d",
+                         current_opcode, faction_no);
+            report_script_error(buf);
+        }
+    }
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}

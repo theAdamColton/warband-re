@@ -729,3 +729,84 @@ case 2302:
     set_param(local_variables, value);
     break;
 }
+
+case 2149: // store_troop_gold
+{
+    int troop_no = (int)vals[1];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+        set_param(local_variables, (long long)cur_game->troop_kinds[vals[1]].gold);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 2230: // store_item_value
+{
+    int item_no = (int)vals[1];
+    if (item_no >= 0 && item_no < num_item_kinds)
+        set_param(local_variables, (long long)item_kinds[vals[1]].value);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d",
+                     current_opcode, item_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 2389:
+{
+    if (check_register_no((int)vals[0]))
+        *(int *)((char *)cur_game + 0x1a4) = (int)vals[0];
+    if (check_register_no((int)vals[1]))
+        *(int *)((char *)cur_game + 0x1a0) = (int)vals[1];
+    break;
+}
+
+case 2017: // mission_cam_set_target_agent
+{
+    if (cur_mission)
+    {
+        int agent_no = (int)vals[0];
+        bool valid = false;
+        if (agent_no >= 0 && agent_no < *(int *)((char *)cur_mission + 0xc))
+        {
+            long chunk = *(long *)(*(long *)((char *)cur_mission + 0x28) + (long)(agent_no >> 4) * 8);
+            valid = *(int *)(chunk + (long)(agent_no & 0xf) * 0x94c0 + 8) != 0;
+        }
+        if (!valid)
+            valid = ((bool (*)(int *))0x9de553)(&agent_no);
+        if (valid)
+        {
+            *(int *)((char *)cur_mission + 0xdb88) = (int)vals[0];
+            *(int *)((char *)cur_mission + 0xdb8c) = (int)vals[1];
+        }
+    }
+    break;
+}
+
+case 2294: // get_party_ai_current_object
+    if (check_party_no((int)vals[1]))
+        set_param(local_variables, (long long)cur_game->parties[(unsigned int)vals[1]].behavior_target);
+    break;
+
+case 2171: // store_character_level
+{
+    int troop_no = (int)vals[1];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+        set_param(local_variables, (long long)cur_game->troop_kinds[vals[1]].level);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}

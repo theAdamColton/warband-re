@@ -69,9 +69,10 @@ class Conversation_manager
             }
         }
     }
-    // WBRE_WIP _ZN20Conversation_managerD1Ev: codegen differs (empty body vs full member destruction)
-    // WBRE_WIP _ZN20Conversation_managerD2Ev: codegen differs (empty body vs full member destruction)
-    ~Conversation_manager() {}
+    ~Conversation_manager()
+    {
+        delete[] sentences;
+    }
 
   private:
     int num_sentences;                     // 0x00
@@ -85,7 +86,7 @@ class Conversation_manager
     int current_sentence;                  // 0x24
     int f28;                               // 0x28
     int options_count;                     // 0x2c
-    char options_data[0x2a030 - 0x30];     // 0x30
+    Sentence_option options_data[1024];    // 0x30
     Sentence_option partner_options[1024]; // 0x2a030
     bool f_54030;                          // 0x54030
     char pad_54031[0x54038 - 0x54031];

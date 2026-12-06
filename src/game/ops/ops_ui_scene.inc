@@ -486,3 +486,133 @@ case 947: // hide or unhide object by operand 1
     }
     break;
 }
+
+case 1070: // clear top byte of selected party flags
+if (check_party_no((int)vals[0]))
+{
+    _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]);
+    Party &party = _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]);
+    *(unsigned long long *)((char *)&party + 0x258) &= 0x00ffffffffffffffULL;
+}
+break;
+
+case 913: // add image button object
+{
+    if (cur_presentation_container == 0)
+        break;
+    int mesh_id = (int)vals[0];
+    int highlight_mesh_id = (int)vals[1];
+    bool valid = mesh_id >= 0 && mesh_id < *(int *)0x215b308;
+    if (valid)
+        valid = highlight_mesh_id >= 0 && highlight_mesh_id < *(int *)0x215b308;
+    if (!valid)
+    {
+        int bad = (mesh_id < 0 || mesh_id >= *(int *)0x215b308) ? mesh_id : highlight_mesh_id;
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Mesh ID: %d", current_opcode,
+                     bad);
+        report_script_error(buf);
+        break;
+    }
+    set_param(local_variables, ((Presentation_container *)cur_presentation_container)
+                                   ->add_image_button_object(mesh_id, highlight_mesh_id));
+    break;
+}
+
+case 1080: // set party size range
+{
+    long long min = vals[0];
+    long long max = vals[1];
+    if (min < 0)
+        min = 0;
+    else if (min > 0x65)
+        min = 0x65;
+    if (max < 0)
+        max = 0;
+    else if (max > 0x65)
+        max = 0x65;
+    if (min <= max)
+    {
+        cur_game->field_14458 = (int)min;
+        cur_game->field_1445c = (int)max;
+    }
+    break;
+}
+
+case 951: // set object container overlay
+{
+    int index = (int)vals[0];
+    bool valid = cur_presentation_container != 0 && index >= 0 &&
+                 (unsigned long)index <
+                     (((unsigned long)((char **)cur_presentation_container)[1] -
+                       (unsigned long)((char **)cur_presentation_container)[0]) /
+                      8);
+    if (!valid)
+        valid = ((bool (*)(int *))0x9de3a3)(&index);
+    if (!valid)
+        break;
+    int overlay = (int)vals[1];
+    if (overlay != -1)
+    {
+        bool overlay_valid = cur_presentation_container != 0 && overlay >= 0 &&
+                             (unsigned long)overlay <
+                                 (((unsigned long)((char **)cur_presentation_container)[1] -
+                                   (unsigned long)((char **)cur_presentation_container)[0]) /
+                                  8);
+        if (!overlay_valid)
+            overlay_valid = ((bool (*)(int *))0x9de3a3)(&overlay);
+        if (!overlay_valid)
+            break;
+    }
+    ((void (*)(void *, int const &, int const &))0x1058500)(cur_presentation_container, index,
+                                                            overlay);
+    break;
+}
+
+case 991: // store rounded level experience threshold
+{
+    unsigned long long index = (unsigned long long)vals[0];
+    if (index > 0x3f)
+        break;
+    float value = (float)*(int *)(0x143c1e0 + index * 4) * *(float *)0x448fa44;
+    float floored = floorf(value);
+    float frac = value - floored;
+    int result = (int)floored + !(frac <= 0.5f);
+    set_param(local_variables, result);
+    break;
+}
+
+case 903: // presentation object exists?
+{
+    int presentation_no = (int)vals[0];
+    if (presentation_no < 0 || presentation_no >= *(int *)0x40f3f48)
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Presentation ID: %d",
+                     current_opcode, presentation_no);
+        report_script_error(buf);
+        break;
+    }
+    long long wanted = vals[0];
+    if (game_screen.active_windows().back() == 10)
+    {
+        char *window = (char *)game_screen.window(10);
+        rglWidget_base **begin = *(rglWidget_base ***)(window + 0x158);
+        rglWidget_base **end = *(rglWidget_base ***)(window + 0x160);
+        bool found = false;
+        for (rglWidget_base **p = begin; p != end; ++p)
+        {
+            if ((long long)*(int *)((char *)*p + 0x18) == wanted)
+            {
+                found = true;
+                break;
+            }
+        }
+        res = found;
+    }
+    else if (cur_presentation_container != 0)
+        res = (long long)*(int *)((char *)cur_presentation_container + 0x18) == wanted;
+    else
+        res = false;
+    break;
+}

@@ -58,6 +58,14 @@ case 61: // conversation active?
     res = (cur_game->field_14174 != 0);
     break;
 
+case 62: // set third person view
+    if ((long long)cur_game->field_14174 != vals[0])
+    {
+        cur_game->field_14174 = (int)vals[0];
+        cur_mission->reset_first_third_person_view();
+    }
+    break;
+
 case 417: // multiplayer mode is server?
     res = (basic_game.mode == 2 || basic_game.mode == 3);
     break;
@@ -175,6 +183,11 @@ case 486: // set network_manager.m_at_0x18
         *(int *)((char *)&network_manager + 0x18) = (vals[0] != 0);
     break;
 
+case 370: // set_param achievement stat
+    set_param(local_variables,
+              (long long)achievement_manager.get_achievement_stat((int)vals[1], (int)vals[2]));
+    break;
+
 case 371: // set achievement stat
     achievement_manager.set_achievement_stat((int)vals[0], (int)vals[1], (int)vals[2]);
     break;
@@ -202,6 +215,11 @@ case 496: // set network_manager.m_at_0x10
 case 498: // set network_manager.m_at_0xc
     if (basic_game.mode != 0 && (unsigned long long)vals[0] <= 0x64)
         *(int *)((char *)&network_manager + 0xc) = (int)vals[0];
+    break;
+
+case 478: // set_param network_manager.m_at_0x1c
+    if (basic_game.mode != 0)
+        set_param(local_variables, (long long)*(int *)((char *)&network_manager + 0x1c));
     break;
 
 case 480: // set_param network_manager.m_at_0x8
@@ -253,6 +271,11 @@ case 270: // set_param rgl_config.m_at_0x84 scaled by 1000
     set_param(local_variables, (long long)(int)(1000.0f * rgl_config.m_at_0x84));
     break;
 
+case 271: // set rgl_config.m_at_0x84 from battle size (scaled by 1000)
+    if ((unsigned long long)vals[0] <= 0x3e8)
+        rgl_config.m_at_0x84 = (float)vals[0] * 0.001f;
+    break;
+
 case 499: // set_param network_manager.m_at_0x2c
     if (basic_game.mode != 0)
         set_param(local_variables, *(int *)((char *)&network_manager + 0x2c));
@@ -293,10 +316,34 @@ case 420: // initialize team relations
     break;
 }
 
+case 103: // conversation party can join main party
+{
+    int party_no = *(int *)((char *)&conversation_man + 0x18);
+    res = party_no >= 0 && _ZNK4Game20party_can_join_partyEiib(cur_game, party_no,
+                                                               cur_game->main_party, false);
+    break;
+}
+
 case 104: // conversation partner can join main party
 {
     int party_no = *(int *)((char *)&conversation_man + 0x18);
     res = party_no >= 0 && _ZNK4Game20party_can_join_partyEiib(cur_game, party_no,
                                                                cur_game->main_party, true);
+    break;
+}
+
+case 438: // set res from active player's bool field at 0xf558
+{
+    int player_no = (int)vals[0];
+    bool valid = basic_game.mode != 0 && (unsigned)player_no <= 0xf9 &&
+                 multiplayer_data.players[player_no].status == 2;
+    if (!valid)
+        valid = ((bool (*)(const int *))0x9de319)(&player_no);
+    if (valid)
+    {
+        unsigned char value =
+            *(unsigned char *)((char *)&multiplayer_data.players[0] + vals[0] * 0x103c8 + 0xf558);
+        res = current_opcode < 0 ? (value == 1) : (value != 0);
+    }
     break;
 }

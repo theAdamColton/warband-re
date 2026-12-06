@@ -18,6 +18,14 @@
 
 class rglScrollbar_widget;
 
+// The render context embeds its camera at 0xb8; rglScrollable_widget::render copies the
+// widget's own camera (0x6f0) over it as one 0x128-byte, 8-byte-aligned block.
+struct alignas(8) rglCamera_block
+{
+    rglCamera cam;   // 0x000
+    char pad_120[8]; // 0x120
+};
+
 class rglTable_row : public rglContainer_widget
 {
   public:
@@ -57,20 +65,21 @@ class rglScrollable_widget : public rglContainer_widget
         child->update_children();
     }
 
-    // WBRE_WIP _ZN20rglScrollable_widget6renderEP17rglRender_contextRfRK7rglVec2S5_: same teardown loop, viewport/camera setup, clip-plane builds, camera copy and base render; GCC uses a pointer loop rather than index for the callback queue clear, emits the ratio clamp as a branch rather than the cmpltss blend, and duplicates the shared camera-finalise/memcpy tail per branch (1400 vs 1324 bytes) [demoted seed=0x8ffb08f8883fb63e: run #1 (small): stop mismatch: target=ret vs ours=fault:0x2]
+    // WBRE_EQUIV _ZN20rglScrollable_widget6renderEP17rglRender_contextRfRK7rglVec2S5_: same reset/teardown loop, viewport+camera setup, clip-plane builds, camera copy and base render; only codegen differs: GCC keeps the callback-array base/end in registers instead of reloading them per iteration, inlines the ratio clamp with a cmpnltss blend, and duplicates the shared camera-finalise/copy tail per branch (1366 vs 1324 bytes)
     virtual void render(rglRender_context *ctx, float &time, const rglVec2 &a, const rglVec2 &b) override
     {
-        (void)ctx;
         rglRender_context &c = *reinterpret_cast<rglRender_context *>(reinterpret_cast<char *>(this) + 0x3d0);
-        rglCamera *cam = reinterpret_cast<rglCamera *>(reinterpret_cast<char *>(this) + 0x6f0);
+        rglCamera_block &cam_block =
+            *reinterpret_cast<rglCamera_block *>(reinterpret_cast<char *>(this) + 0x6f0);
+        rglCamera &cam = cam_block.cam;
 
         c.m_rt_0x38 = nullptr;
         c.m_rt_0x48 = nullptr;
-        c.m_at_0x50 = -1;
         c.m_at_0x240 = 0;
         c.m_at_0x298 = 0;
-        for (rglRender_callback **it = c.m_at_0x278; it != c.m_at_0x280; ++it)
-            (*it)->clear_queues();
+        c.m_at_0x50 = -1;
+        for (size_t i = 0; i < (size_t)(c.m_at_0x280 - c.m_at_0x278); i++)
+            c.m_at_0x278[i]->clear_queues();
 
         float width = (float)rgl_window_manager.m_c38;
         float height = (float)rgl_window_manager.m_client_height;
@@ -92,14 +101,14 @@ class rglScrollable_widget : public rglContainer_widget
             float inv_ratio = height / rgl_window_manager.m_c00;
             float ratio = width / inv_ratio;
             ratio = ratio < 1.0f ? 1.0f : ratio;
-            cam->perspective = 0;
-            cam->farz = 501.0f;
-            cam->top = h * 0.5f;
-            cam->nearz = 0;
-            cam->left = -w * 0.5f * ratio;
-            cam->right = w * 0.5f * ratio;
-            cam->bottom = -h * 0.5f;
-            cam->compute_clip_planes();
+            cam.perspective = 0;
+            cam.farz = 501.0f;
+            cam.top = h * 0.5f;
+            cam.nearz = 0;
+            cam.left = w * -0.5f * ratio;
+            cam.right = w * 0.5f * ratio;
+            cam.bottom = h * -0.5f;
+            cam.compute_clip_planes();
             if (rgl_window_manager.m_4ea3 == 0)
             {
                 ox = (ox - 0.5f) * ratio + 0.5f;
@@ -107,28 +116,28 @@ class rglScrollable_widget : public rglContainer_widget
             else
             {
                 c.m_viewport_x = (int)((width - inv_ratio) * 0.5f) + (int)(inv_ratio * position.x);
-                ox = position.x + w * 0.5f * ratio;
+                ox = position.x + 0.5f * w * ratio;
             }
         }
         else
         {
-            cam->perspective = 0;
-            cam->farz = 501.0f;
-            cam->top = h * 0.5f;
-            cam->nearz = 0;
-            cam->left = -w * 0.5f;
-            cam->right = w * 0.5f;
-            cam->bottom = -h * 0.5f;
-            cam->compute_clip_planes();
+            cam.perspective = 0;
+            cam.farz = 501.0f;
+            cam.top = h * 0.5f;
+            cam.nearz = 0;
+            cam.left = w * -0.5f;
+            cam.right = w * 0.5f;
+            cam.bottom = h * -0.5f;
+            cam.compute_clip_planes();
         }
 
-        cam->frame.identity();
-        cam->frame.o.x = ox;
-        cam->frame.o.y = oy;
-        cam->frame.o.z = 400.0f;
-        cam->compute_clip_planes();
+        cam.frame.identity();
+        cam.frame.o.x = ox;
+        cam.frame.o.y = oy;
+        cam.frame.o.z = 400.0f;
+        cam.compute_clip_planes();
 
-        __builtin_memcpy(reinterpret_cast<char *>(&c) + 0xb8, cam, 0x128);
+        *reinterpret_cast<rglCamera_block *>(reinterpret_cast<char *>(&c) + 0xb8) = cam_block;
         time += 1.0f;
         rglContainer_widget::render(&c, time, a, b);
     }

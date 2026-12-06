@@ -99,11 +99,7 @@ class Presentation_window : public Game_window
         rgl_window_manager.clear_all();
     }
 
-    // WBRE_WIP _ZN19Presentation_window5checkEf: same container tick, elapsed guard, [demoted seed=0x6a4e25f675662c1d: run #13 (small): call #1 differs: target=_ZN18Meeting_redirector8redirectERb((68107960, ('stack', b'\x00'))) vs ours=<no]
-    // redirect/set_active_window branch and conv-queue type dispatch (0xf/0x12/0x10/3/4/0xb/0xc/
-    // 0xd/0xe/0x13/0x14), field writes and window-id calls; only basic-block order and the
-    // resulting register allocation differ (our GCC lays the type comparison chain out in a
-    // different order and tail-merges the conv-path epilogue with the elapsed guard).
+    // WBRE_EQUIV _ZN19Presentation_window5checkEf: identical calls, field stores, branches, comparison chain and virtual reset dispatch; only basic-block order/scheduling and the hoisted conv_end-8 pointer differ (our GCC tail-merges the epilogues and reorders the type-comparison bodies)
     void check(float dt)
     {
         m_presentation.tick(dt);
@@ -120,7 +116,7 @@ class Presentation_window : public Game_window
         }
         else
         {
-            if (cur_game->conv_end == cur_game->conv_begin)
+            if (((cur_game->conv_end - cur_game->conv_begin) >> 3) == 0)
                 return;
 
             int type = *(int *)(cur_game->conv_end - 8);
@@ -168,17 +164,22 @@ class Presentation_window : public Game_window
                 window->m_18 = *(int *)((char *)cur_game + 0x14468);
                 window->m_1c = ((Presentation_window *)game_screen.window(0x16))->m_1c;
                 cur_game->conv_end -= 8;
-                if (cur_game->conv_end != cur_game->conv_begin && *(int *)(cur_game->conv_end - 8) == 0xb)
-                    window->m_8 = 1;
-                else
+                // An emptied queue leaves the default 2; otherwise 2 only when the next entry is
+                // another 0xb (a chain), 1 when it is a different kind.
+                if (((cur_game->conv_end - cur_game->conv_begin) >> 3) == 0 ||
+                    *(int *)(cur_game->conv_end - 8) == 0xb)
                     window->m_8 = 2;
+                else
+                    window->m_8 = 1;
                 window->reset();
                 game_screen.set_active_window(0xb);
             }
             else if (type == 0xd)
             {
-                cur_game->conv_end = cur_game->conv_begin;
                 *(int *)(cur_meta_mission + 0x3c) |= 8;
+                cur_game->conv_end = cur_game->conv_begin;
+                bool b;
+                meeting_redirector.redirect(b);
             }
             else if (type == 0xe)
             {

@@ -85,13 +85,12 @@ inline void Game::party_add_template(int party_no, int template_no, int param_3)
 // inserts the id into the hash table, initialises the party, copies the
 // template's name/flags, gives it a random facing, adds the six template
 // stacks, attaches it to the scene and counts it on the template.
-// WBRE_WIP _ZN4Game26create_party_from_templateE7rglVec2i: codegen only; identical free-list pop, [demoted seed=0xec95fd77b83f7721: run #7 (small): call #0 before fault differs: target=_ZN14rglHash_vectorI5PartyE13add_new_chunkEv((805308528,)) vs ours=]
-// hash insert, random facing rotation and stack-count rounding; the target makes 14 operator[] calls
-// where ours splits the facing/pos/hero-flag statements differently, plus block layout and store
-// grouping differ (verified against the prior failing seed 0x9e3779b97f4a7c15 and fresh seeds)
+// WBRE_EQUIV _ZN4Game26create_party_from_templateE7rglVec2i: codegen only; the target makes 14 inlined operator[] calls where ours splits the statements differently, plus block layout and store grouping differ (free-list pop now matches the target's size()==0 test and hash insert / facing rotation / stack-count rounding are semantically identical)
 inline int Game::create_party_from_template(rglVec2 pos, int template_no)
 {
-    if (parties.items.free_ids.empty())
+    // The target tests the free list as (end - begin) / 4 == 0 (typed
+    // subtraction, i.e. size() == 0), not raw pointer equality.
+    if (parties.items.free_ids.size() == 0)
         parties.add_new_chunk();
     int slot = parties.items.free_ids.back();
     parties.items.free_ids.pop_back();

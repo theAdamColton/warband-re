@@ -73,9 +73,10 @@ inline rglWidget_base *create_longer_button(rglContainer_widget *parent, const r
 
 // WBRE_EQUIV _Z19create_short_buttonP19rglContainer_widgetRK9rglStringfff: GCC 5.4 picks a different
 // register allocation (r12/r13 + cached leas vs rbp/rbx + rematerialised leas) and reschedules the
-// argument setup; the logic is identical to the original.
-inline rglWidget_base *create_short_button(rglContainer_widget *parent, const rglString &text, float a,
-                                           float b, float c)
+// argument setup; the logic is identical to the original. noinline keeps callers' real out-of-line
+// call sites (the original binary has this as its own weak function).
+__attribute__((noinline)) inline rglWidget_base *
+create_short_button(rglContainer_widget *parent, const rglString &text, float a, float b, float c)
 {
     rglString down("short_button_down");
     rglString up("short_button");
@@ -83,9 +84,9 @@ inline rglWidget_base *create_short_button(rglContainer_widget *parent, const rg
 }
 
 // WBRE_EQUIV _Z20create_medium_buttonP19rglContainer_widgetRK9rglStringfff: same codegen difference as
-// create_short_button() above.
-inline rglWidget_base *create_medium_button(rglContainer_widget *parent, const rglString &text, float a,
-                                            float b, float c)
+// create_short_button() above (noinline keeps callers' real out-of-line call sites).
+__attribute__((noinline)) inline rglWidget_base *
+create_medium_button(rglContainer_widget *parent, const rglString &text, float a, float b, float c)
 {
     rglString down("medium_button_down");
     rglString up("medium_button");

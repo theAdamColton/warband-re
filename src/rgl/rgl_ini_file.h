@@ -123,8 +123,8 @@ class rglIni_file
         return 0;
     }
 
-    // WBRE_EQUIV _ZN11rglIni_file24get_float_value_with_keyERK9rglString: GCC 5.4 loop rotation and register allocation (ours places the increment on the loop-back edge, target at loop head); identical logic
-    float get_float_value_with_key(const rglString &key)
+    // WBRE_EQUIV _ZN11rglIni_file24get_float_value_with_keyERK9rglString: GCC 5.4 loop rotation and register allocation (ours places the increment on the loop-back edge, target at loop head); identical logic. noinline keeps callers' real out-of-line call sites (the original binary has this as its own function).
+    __attribute__((noinline)) float get_float_value_with_key(const rglString &key)
     {
         int i = 0;
         while (i < count)

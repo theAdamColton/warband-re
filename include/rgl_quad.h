@@ -216,58 +216,54 @@ class rglQuad : public rglBody_part
         }
         refresh_min_max();
     }
-    // WBRE_WIP _ZN7rglQuad8box_min_Ev: fails gate --seed 0x2d6a602102915e6c (run #1): return (xmm01) differs: target=0x7ffffffff00000001 vs ours=0x70000000100000001; was EQUIV: identical min-reduction math; GCC picks non-fused
-    // load/minss/movaps instead of the target's fused minss-mem, plus a loop-alignment nop and
-    // different return-packing register schedule.
+    // WBRE_EQUIV _ZN7rglQuad8box_min_Ev: same count-guarded scan (assert on <= 0, no loop when
+    // vertex_count == 1, do-while over world_vertices[1..vertex_count)) and identical fused
+    // minss-with-memory-operand loop body, packing and stack-protector epilogue; differs only in
+    // the count register (ecx vs edx), the 32-bit (n-2)+7 vs sign-extended n+5 end-pointer
+    // computation, the n == 1 branch placement and the cmp operand order (codegen only).
     virtual rglVec3 box_min_()
     {
         if (!(vertex_count > 0))
             __assert_fail("num_edges > 0", "/home/taleworlds/Develop/MBExp/Program/src/../../rgl/rglBody.h",
                           733, "virtual rglVec3 rglQuad::box_min_()");
         rglVec3 result = world_vertices[0];
-        float mx = result.x;
-        float my = result.y;
-        float mz = result.z;
-        for (int i = 1; i < vertex_count; i++)
+        const rglVec3 *p = &world_vertices[1];
+        const rglVec3 *last = &world_vertices[vertex_count];
+        if (vertex_count != 1)
         {
-            const rglVec3 &v = world_vertices[i];
-            if (v.x < mx)
-                mx = v.x;
-            if (v.y < my)
-                my = v.y;
-            if (v.z < mz)
-                mz = v.z;
+            do
+            {
+                result.x = (result.x < p->x) ? result.x : p->x;
+                result.y = (result.y < p->y) ? result.y : p->y;
+                result.z = (result.z < p->z) ? result.z : p->z;
+                ++p;
+            } while (p != last);
         }
-        result.x = mx;
-        result.y = my;
-        result.z = mz;
         return result;
     }
-    // WBRE_WIP _ZN7rglQuad8box_max_Ev: fails gate --seed 0x98fd41d0bbdeb95e (run #1): return (xmm01) differs: target=0x20000000100000010 vs ours=0x40000001000000028; was EQUIV: identical max-reduction math; GCC picks non-fused
-    // load/maxss/movaps instead of the target's fused maxss-mem, plus a loop-alignment nop and
-    // different return-packing register schedule.
+    // WBRE_EQUIV _ZN7rglQuad8box_max_Ev: same count-guarded scan (assert on <= 0, no loop when
+    // vertex_count == 1, do-while over world_vertices[1..vertex_count)) and identical fused
+    // maxss-with-memory-operand loop body, packing and stack-protector epilogue; differs only in
+    // the count register (ecx vs edx), the 32-bit (n-2)+7 vs sign-extended n+5 end-pointer
+    // computation, the n == 1 branch placement and the cmp operand order (codegen only).
     virtual rglVec3 box_max_()
     {
         if (!(vertex_count > 0))
             __assert_fail("num_edges > 0", "/home/taleworlds/Develop/MBExp/Program/src/../../rgl/rglBody.h",
-                          742, "virtual rglVec3 rglQuad::box_max_()");
+                          742, "virtual rglQuad::box_max_()");
         rglVec3 result = world_vertices[0];
-        float mx = result.x;
-        float my = result.y;
-        float mz = result.z;
-        for (int i = 1; i < vertex_count; i++)
+        const rglVec3 *p = &world_vertices[1];
+        const rglVec3 *last = &world_vertices[vertex_count];
+        if (vertex_count != 1)
         {
-            const rglVec3 &v = world_vertices[i];
-            if (mx < v.x)
-                mx = v.x;
-            if (my < v.y)
-                my = v.y;
-            if (mz < v.z)
-                mz = v.z;
+            do
+            {
+                result.x = (result.x > p->x) ? result.x : p->x;
+                result.y = (result.y > p->y) ? result.y : p->y;
+                result.z = (result.z > p->z) ? result.z : p->z;
+                ++p;
+            } while (p != last);
         }
-        result.x = mx;
-        result.y = my;
-        result.z = mz;
         return result;
     }
     // WBRE_EQUIV _ZN7rglQuadaSERKS_: identical semantics (copy field_8/vertex_count, copy

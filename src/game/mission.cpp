@@ -156,7 +156,12 @@ void Mission::multiplayer_callback_write_missile_to_buffer(int missile_no, Netwo
     buffer.append_int(missile.f_2054, missile_thirty_two_bits, missile_zero_offset);
 }
 
-// WBRE_WIP _ZN7Mission42multiplayer_callback_write_agent_to_bufferEiR14Network_buffer: GCC keeps the agent base in one register across the appends and outlines the two later capacity growths differently; identical field order, item-slot loop and quantised speed/status bits [demoted seed=0x924c8ef00dc8369a: run #71 (m4:0x44de808=0): call #22 differs: target=_Znam((4,)) vs ours=floorf((1137180672,))]
+// WBRE_EQUIV _ZN7Mission42multiplayer_callback_write_agent_to_bufferEiR14Network_buffer: same six
+// appends, same ten item-slot iterations (value + 1, item_bits), same append_vec3, the same
+// capacity check ahead of the quantised speed (floorf, round up when frac > 0.5) and the same
+// status bit; the growth is the same doubling loop + new[]/memcpy/delete, which the target leaves
+// in two cold outlined blocks (0xfdd4e0) while GCC 5.4 inlines it at all three call sites and keeps
+// the agent base in one register across the appends
 int Mission::multiplayer_callback_write_agent_to_buffer(int agent_no, Network_buffer &buffer)
 {
     Agent &agent = agents[(unsigned)agent_no];
@@ -183,14 +188,17 @@ int Mission::multiplayer_callback_write_agent_to_buffer(int agent_no, Network_bu
     buffer.append_vec3(agent.position, missile_position_bits, missile_position_scale,
                        missile_position_offset);
 
-    float scaled = (agent.face_angle + 4.0f) / 0.01f;
-    float whole = floorf(scaled);
-    int speed = (int)whole;
-    if (0.5f < scaled - whole)
-        speed = (int)whole + 1;
     unsigned int needed = buffer.num_bits_ + 10;
     if ((int)needed > buffer.capacity_bits_)
         network_buffer_ensure_capacity(buffer, needed);
+
+    float scaled = (agent.face_angle + 4.0f) / 0.01f;
+    float whole = floorf(scaled);
+    int speed = (int)whole;
+    // !(frac <= 0.5) keeps the target's unordered (NaN) increment: ucomiss sets
+    // CF for NaN, so the cmov rounds up even when frac is NaN.
+    if (!(scaled - whole <= 0.5f))
+        speed = (int)whole + 1;
     unsigned int speed_value = (unsigned int)speed;
     int speed_bits = 10;
     append_bits_from_uint32_to_buffer((unsigned int *)buffer.ptr_, buffer.write_bit_, speed_value,

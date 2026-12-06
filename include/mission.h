@@ -413,6 +413,60 @@ class Mission
     Agent_grid_node *free_grid_nodes;     // 0x59d58 recycled grid entries
     int last_key_press;                   // 0x59d60 0..3: the last of the four direction keys clicked
 
+    // The frame the camera should use this instant: while the lerp is running the
+    // two stored camera frames are blended with a smoothstep-style curve.
+    // WBRE_WIP _ZN7Mission24get_mission_cam_positionEv: body complete and byte-close (same size, same
+    // guards, same t = elapsed/100000.0f/duration smoothed by the atanf curve, same twelve
+    // (1-t)*cam_start + t*cam_target lerps into the local frame before ortogonalize()); the only byte
+    // diffs are the order of the independent lerps, branch polarity (jb vs ja) and the 0.0f comparison
+    // source (pxor vs .rodata). EQUIV cannot verify it because the harness seeds only rdi (the hidden
+    // sret pointer) for a no-parameter member return, leaving rsi (this) poisoned: both sides stop in
+    // block 1, equiv reports insufficient coverage 1/13
+    rglMatrix_frame get_mission_cam_position()
+    {
+        rglMatrix_frame frame;
+        if (cam_lerp_timer_type < 0 && cam_lerp_duration > 0.0f)
+        {
+            const float pi = 3.1415927f;
+            float t =
+                (float)((long long)rgl_cur_msec[cam_lerp_timer_index] - (long long)cam_lerp_start_msec) /
+                100000.0f / cam_lerp_duration;
+            if (t > 0.0f)
+            {
+                float angle = (float)cam_lerp_angle * pi;
+                t = atanf((t - 0.5f) * angle) / (atanf(0.5f * angle) + atanf(0.5f * angle)) + 0.5f;
+            }
+            if (t < 1.0f)
+            {
+                float a = 1.0f - t;
+                rglMatrix_frame m;
+                m.rot_s.x = a * cam_start.rot_s.x + t * cam_target.rot_s.x;
+                m.rot_s.y = a * cam_start.rot_s.y + t * cam_target.rot_s.y;
+                m.rot_s.z = a * cam_start.rot_s.z + t * cam_target.rot_s.z;
+                m.rot_f.x = a * cam_start.rot_f.x + t * cam_target.rot_f.x;
+                m.rot_f.y = a * cam_start.rot_f.y + t * cam_target.rot_f.y;
+                m.rot_f.z = a * cam_start.rot_f.z + t * cam_target.rot_f.z;
+                m.rot_u.x = a * cam_start.rot_u.x + t * cam_target.rot_u.x;
+                m.rot_u.y = a * cam_start.rot_u.y + t * cam_target.rot_u.y;
+                m.rot_u.z = a * cam_start.rot_u.z + t * cam_target.rot_u.z;
+                m.o.x = a * cam_start.o.x + t * cam_target.o.x;
+                m.o.y = a * cam_start.o.y + t * cam_target.o.y;
+                m.o.z = a * cam_start.o.z + t * cam_target.o.z;
+                m.ortogonalize();
+                frame = m;
+            }
+            else
+            {
+                frame = cam_target;
+            }
+        }
+        else
+        {
+            frame = cam_start;
+        }
+        return frame;
+    }
+
     // WBRE_EQUIV _ZN7Mission14add_item_armorER4ItemPi: target branches to the out-of-line modifier switches while GCC keeps them inline, and uses branches instead of cmov for the negative clamp
     static void add_item_armor(Item &item, int *stats)
     {

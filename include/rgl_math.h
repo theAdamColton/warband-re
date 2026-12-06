@@ -128,7 +128,7 @@ struct rglMat3
     // components into temporaries and keeps them in xmm registers across the
     // cross product, while GCC reloads them from this and allocates the
     // scaling registers differently (register allocation only).
-    void ortogonalize()
+    __attribute__((noinline)) void ortogonalize()
     {
         float len2 = rot_f.x * rot_f.x + rot_f.y * rot_f.y + rot_f.z * rot_f.z;
         float len = std::isnan(len2) ? sqrtf(len2) : sqrtf(len2);

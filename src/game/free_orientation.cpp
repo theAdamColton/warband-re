@@ -21,8 +21,8 @@ rglVec3 get_dir_from_orienation_look_dir(const rglVec3 &v, const float &angle, c
     rglVec3 r;
 
     sincosf(angle, &s, &c);
-    x = v.x * s - c * v.y;
-    y = c * v.x + s * v.y;
+    x = v.x * c - s * v.y;
+    y = s * v.x + v.y * c;
     len = sqrtf(y * y + x * x + 0.0f);
     if (len > 1e-10f)
     {

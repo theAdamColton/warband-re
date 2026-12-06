@@ -205,6 +205,7 @@ class ArgSpec:
     obj: tuple[
         tuple[int, int], ...
     ] = ()  # (offset, len) ranges of a known `const T&` object compared by content
+    plain: bool = False  # points at a scalar / math type / string: no vtable pointer at offset 0
 
 
 def stack_slot(k: int) -> int:
@@ -377,6 +378,32 @@ C_LIBC_SIGS: dict[str, list[tuple[str, bool]]] = {
 }
 
 
+# Pointee types that can't be polymorphic: their argument pages get no synthetic vtable pointer, so
+# the first field reads the run's data (a `const float &angle` used to read a pointer's low half)
+PLAIN_POINTEES = frozenset(
+    {
+        "bool",
+        "char",
+        "signed char",
+        "unsigned char",
+        "short",
+        "unsigned short",
+        "int",
+        "unsigned int",
+        "unsigned",
+        "long",
+        "unsigned long",
+        "long long",
+        "unsigned long long",
+        "float",
+        "double",
+    }
+)
+
+# libm functions that return results through pointer args (sin, cos): emulated for real in call traps
+LIBM_OUT_PARAMS = frozenset({"sincosf", "sincos"})
+
+
 def parse_arg_specs(demangled: str | None, symbol: str = "") -> list[ArgSpec] | None:
     """Parse SysV AMD64 argument register assignment from a demangled C++ signature."""
     if not demangled or "(" not in demangled:
@@ -457,7 +484,10 @@ def parse_arg_specs(demangled: str | None, symbol: str = "") -> list[ArgSpec] | 
                 # A const object (by ref or pointer) must be fully initialized at the call: compare it
                 if is_const and base in OBJ_RANGES:
                     obj = OBJ_RANGES[base]
-                specs.append(ArgSpec("ptr", gpr(), is_cstr=is_cstr, is_ref_scalar=ref_sz, obj=obj))
+                plain = is_cstr or base in PLAIN_POINTEES or base in OBJ_RANGES
+                specs.append(
+                    ArgSpec("ptr", gpr(), is_cstr=is_cstr, is_ref_scalar=ref_sz, obj=obj, plain=plain)
+                )
             elif norm == "float":
                 specs.append(ArgSpec("f32", xmm()))
             elif norm == "double":
@@ -1530,6 +1560,7 @@ class Sandbox:
         self.inline_helpers = inline_helpers
         self.rodata_ranges = rodata_ranges
         self.is_ours = is_ours
+        self.plain_arg_pages: frozenset[int] = frozenset()  # arg object bases without a vtable pointer
 
         mu = Uc(UC_ARCH_X86, UC_MODE_64)
         self.mu = mu
@@ -1863,6 +1894,27 @@ class Sandbox:
                 break
         return tuple(out)
 
+    def _write_libm_outputs(self, cname: str) -> None:
+        """Store the real results through a libm function's output pointers.
+
+        A stub that leaves them unwritten makes every output read back the same stack fill, so
+        mixing them up is invisible: sin/cos swapped in get_dir_from_orienation_look_dir merged
+        as EQUIV and turned fired missiles 90 degrees.
+        """
+        fmt, size = ("<f", 4) if cname.endswith("f") else ("<d", 8)
+        raw = self.mu.reg_read(UC_X86_REG_XMM0) & ((1 << (8 * size)) - 1)
+        x = struct.unpack(fmt, raw.to_bytes(size, "little"))[0]
+        try:
+            outs = [math.sin(x), math.cos(x)]
+        except (ValueError, OverflowError):  # inf/nan in: libm gives nan out
+            outs = [math.nan, math.nan]
+        for reg, val in zip((UC_X86_REG_RDI, UC_X86_REG_RSI), outs):
+            ptr = self.mu.reg_read(reg)
+            try:
+                self.mu.mem_write(ptr, struct.pack(fmt, val))
+            except (UcError, OverflowError, struct.error):
+                pass  # unmapped or wild pointer: leave memory as is (both sides alike)
+
     def _handle_call_trap(self, callee: int) -> bool:
         if callee == RET_ADDR:
             self._stop = "ret"
@@ -1922,6 +1974,8 @@ class Sandbox:
 
         call_idx = len(self._calls)
         self._calls.append((callee, args_t))
+        if cname in LIBM_OUT_PARAMS:
+            self._write_libm_outputs(cname)
 
         # Noreturn callees (__assert_fail, abort, __stack_chk_fail, throw) never return!
         if cname in NORETURN_FUNCS:
@@ -2028,6 +2082,7 @@ class Sandbox:
                 ARG_HEAP_BASE <= page_addr < VTABLE_BASE
                 and (page_addr & 0xFFFF) == 0
                 and (self._mode != "zero" or page_addr == ARG_HEAP_BASE)
+                and page_addr not in self.plain_arg_pages
             ):
                 obj_idx = ((page_addr - ARG_HEAP_BASE) >> 16) & 0xFF
                 struct.pack_into("<Q", data, 0, VTABLE_BASE + obj_idx * PAGE)
@@ -2683,6 +2738,11 @@ def _check_equiv_once(
         is_ours=True,
         loaded_obj=loaded,
     )
+
+    # Same base assignment as generate_inputs: the i-th pointer arg lives at ARG_HEAP_BASE + i * stride
+    ptr_specs = [sp for sp in (arg_specs or []) if sp.kind == "ptr"]
+    plain_pages = frozenset(ARG_HEAP_BASE + i * ARG_HEAP_STRIDE for i, sp in enumerate(ptr_specs) if sp.plain)
+    sb_t.plain_arg_pages = sb_o.plain_arg_pages = plain_pages
 
     cov_t: set[int] = set()
     cov_o: set[int] = set()

@@ -84,55 +84,43 @@ class rglManifold_body : public rglBody_part
 
     virtual void operator=(const rglManifold_body &other);
 
-    // WBRE_WIP _ZN16rglManifold_body8box_min_Ev: GCC 5.4 emits minss via temp reg (movss+minss+movaps) instead of minss with memory operand; differs in SSE register allocation for const load (xmm2 vs xmm0) and empty-check pattern (cmp vs sub/sar/test) [demoted seed=0xbe8ca5592afe4383: run #31 (small): stop mismatch: target=ret vs ours=steps]
+    // WBRE_EQUIV _ZN16rglManifold_body8box_min_Ev: same count-guarded scan (size = (finish-begin)>>4, skip when 0, do-while over faces); identical count-guarded scan and minss-with-memory-operand loop body; only the const load's SSE register differs (target xmm0, GCC 5.4 xmm1)
     virtual rglVec3 box_min_()
     {
-        float mx = 1000000.0f;
-        float my = 1000000.0f;
-        float mz = 1000000.0f;
-        const rglVec3 *p = faces.data();
-        const rglVec3 *end = p + faces.size();
-        while (p != end)
-        {
-            if (p->x < mx)
-                mx = p->x;
-            if (p->y < my)
-                my = p->y;
-            if (p->z < mz)
-                mz = p->z;
-            ++p;
-        }
         rglVec3 r;
-        r.x = mx;
-        r.y = my;
-        r.z = mz;
+        r.x = 1000000.0f;
+        r.y = 1000000.0f;
+        r.z = 1000000.0f;
         r.w = 0;
+        size_t n = faces.size();
+        const rglVec3 *p = faces.data();
+        for (size_t i = 0; i < n; ++i)
+        {
+            const rglVec3 &v = p[i];
+            r.x = (r.x < v.x) ? r.x : v.x;
+            r.y = (r.y < v.y) ? r.y : v.y;
+            r.z = (r.z < v.z) ? r.z : v.z;
+        }
         return r;
     }
 
-    // WBRE_WIP _ZN16rglManifold_body8box_max_Ev: GCC 5.4 emits maxss via temp reg (movss+maxss+movaps) instead of maxss with memory operand; differs in SSE register allocation for const load (xmm2 vs xmm0) and empty-check pattern (cmp vs sub/sar/test) [demoted seed=0x74297fcb67ba0523: run #19 (small): stop mismatch: target=ret vs ours=steps]
+    // WBRE_EQUIV _ZN16rglManifold_body8box_max_Ev: same count-guarded scan (size = (finish-begin)>>4, skip when 0, do-while over faces); identical count-guarded scan and maxss-with-memory-operand loop body; only the const load's SSE register differs (target xmm0, GCC 5.4 xmm1)
     virtual rglVec3 box_max_()
     {
-        float mx = -1000000.0f;
-        float my = -1000000.0f;
-        float mz = -1000000.0f;
-        const rglVec3 *p = faces.data();
-        const rglVec3 *end = p + faces.size();
-        while (p != end)
-        {
-            if (p->x > mx)
-                mx = p->x;
-            if (p->y > my)
-                my = p->y;
-            if (p->z > mz)
-                mz = p->z;
-            ++p;
-        }
         rglVec3 r;
-        r.x = mx;
-        r.y = my;
-        r.z = mz;
+        r.x = -1000000.0f;
+        r.y = -1000000.0f;
+        r.z = -1000000.0f;
         r.w = 0;
+        size_t n = faces.size();
+        const rglVec3 *p = faces.data();
+        for (size_t i = 0; i < n; ++i)
+        {
+            const rglVec3 &v = p[i];
+            r.x = (r.x > v.x) ? r.x : v.x;
+            r.y = (r.y > v.y) ? r.y : v.y;
+            r.z = (r.z > v.z) ? r.z : v.z;
+        }
         return r;
     }
 

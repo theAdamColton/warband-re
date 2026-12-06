@@ -746,10 +746,12 @@ def tick(
     ).splitlines()
     pending = [(r.removeprefix("refs/wbre-pr/"), sha) for r, sha in (x.split() for x in refs)]
     pending = [(n, s) for n, s in pending if st["done"].get(n) != s]
-    if not pending:
-        return
+    # Refresh even when idle: a direct push to master must republish _master.json, or every worker
+    # diffs its gate against a stale baseline and discards good batches as "regressions".
     ensure_worktree()
     refresh_master(st)
+    if not pending:
+        return
     for i in range(0, len(pending), max(1, batch_size)):
         process_batch(
             pending[i : i + max(1, batch_size)],

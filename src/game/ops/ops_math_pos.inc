@@ -23,6 +23,38 @@ case 719: // copy position register origin
         basic_game.position_registers[vals[0]].o = basic_game.position_registers[vals[1]].o;
     break;
 
+case 720: // move position register x
+    if (check_register_no((int)vals[0]))
+    {
+        float amount = (float)vals[1] * 0.01f;
+        rglMatrix_frame &frame = basic_game.position_registers[vals[0]];
+        if (vals[2] != 0)
+            frame.o.x += amount;
+        else
+        {
+            frame.o.x += frame.rot_s.x * amount;
+            frame.o.y += frame.rot_s.y * amount;
+            frame.o.z += frame.rot_s.z * amount;
+        }
+    }
+    break;
+
+case 721: // move position register y
+    if (check_register_no((int)vals[0]))
+    {
+        float amount = (float)vals[1] * 0.01f;
+        rglMatrix_frame &frame = basic_game.position_registers[vals[0]];
+        if (vals[2] != 0)
+            frame.o.y += amount;
+        else
+        {
+            frame.o.x += frame.rot_f.x * amount;
+            frame.o.y += frame.rot_f.y * amount;
+            frame.o.z += frame.rot_f.z * amount;
+        }
+    }
+    break;
+
 case 702: // get trigger object position
     if (check_register_no((int)vals[0]))
         basic_game.position_registers[vals[0]] = cur_game->spawn_frame;
@@ -150,4 +182,46 @@ case 746: // set position register scale z
     if (check_register_no((int)vals[0]))
         basic_game.position_registers[vals[0]].rot_u.z =
             (float)vals[1] / (float)basic_game.fixed_point_multiplier;
+    break;
+
+case 738: // rotate position register about side axis (fixed point)
+    if (check_register_no((int)vals[0]))
+    {
+        float angle = (float)vals[1] / (float)basic_game.fixed_point_multiplier * 0.017453292f;
+        basic_game.position_registers[vals[0]].rotate_about_side(angle);
+    }
+    break;
+
+case 739: // rotate position register about forward axis (fixed point)
+    if (check_register_no((int)vals[0]) && check_register_no((int)vals[0]))
+    {
+        float angle = (float)vals[1] / (float)basic_game.fixed_point_multiplier * 0.017453292f;
+        basic_game.position_registers[vals[0]].rotate_about_forward(angle);
+    }
+    break;
+
+case 726: // get position register x
+    if (check_register_no((int)vals[1]))
+    {
+        float value = (float)basic_game.fixed_point_multiplier *
+                      basic_game.position_registers[vals[1]].o.x;
+        float floored = floorf(value);
+        long long rounded = (long long)floored;
+        if (!(value - floored <= 0.5f))
+            ++rounded;
+        set_param(local_variables, rounded);
+    }
+    break;
+
+case 727: // get position register y
+    if (check_register_no((int)vals[1]))
+    {
+        float value = (float)basic_game.fixed_point_multiplier *
+                      basic_game.position_registers[vals[1]].o.y;
+        float floored = floorf(value);
+        long long rounded = (long long)floored;
+        if (!(value - floored <= 0.5f))
+            ++rounded;
+        set_param(local_variables, rounded);
+    }
     break;

@@ -110,6 +110,127 @@ class Tactical_window : public Game_window
         return result;
     }
 
+    // Id of the next camera-attachable agent when cycling the camera target in
+    // direction `dir` (> 0 forward, <= 0 backward) from the current camera agent
+    // m_4bc; when the scan runs off one end it wraps and scans from the other
+    // end. -1 when no agent qualifies. In multiplayer (network_manager.field_0
+    // >= 2) only agents of the local player's team count.
+    // WBRE_EQUIV _ZN15Tactical_window33find_next_camera_attachable_agentERKi: same two-pass scan (start
+    // after m_4bc via next()/backward valid skip, per-iteration first()/num reloads, camera_attachable +
+    // MP team gate, forward/backward valid skips, wrap from the other end); the target keeps the id in
+    // r12/spill slots and peels loop iterations with duplicated skip blocks, while our GCC shares one loop
+    // body (codegen only).
+    int find_next_camera_attachable_agent(int const &dir)
+    {
+        if (cur_mission->agents.num == 0)
+            return -1;
+        int id = m_4bc;
+        if (dir > 0)
+        {
+            cur_mission->agents.next(id);
+        }
+        else
+        {
+            id = m_4bc - 1;
+            int first = cur_mission->agents.first();
+            if (id >= first && !cur_mission->agents[id].valid)
+            {
+                do
+                {
+                    id--;
+                } while (id >= first && !cur_mission->agents[id].valid);
+            }
+        }
+        for (;;)
+        {
+            int first = cur_mission->agents.first();
+            if (dir > 0)
+            {
+                if (cur_mission->agents.num <= id)
+                    break;
+            }
+            else if (id < first)
+                break;
+            Agent &agent = cur_mission->agents[id];
+            if (agent.camera_attachable())
+            {
+                if (network_manager.field_0 <= 1u ||
+                    agent.team == multiplayer_data.players[multiplayer_data.local_player_slot].team)
+                    return id;
+            }
+            if (dir > 0)
+            {
+                id++;
+                if (id < cur_mission->agents.num && !cur_mission->agents[id].valid)
+                {
+                    int x = id + 1;
+                    while (cur_mission->agents.num != x && !cur_mission->agents[x].valid)
+                        x++;
+                    id = x;
+                }
+            }
+            else
+            {
+                id--;
+                int first2 = cur_mission->agents.first();
+                if (id >= first2 && !cur_mission->agents[id].valid)
+                {
+                    do
+                    {
+                        id--;
+                    } while (id >= first2 && !cur_mission->agents[id].valid);
+                }
+            }
+        }
+        // The scan ran off the end: wrap and scan from the other end.
+        if (dir <= 0)
+            id = cur_mission->agents.num - 1;
+        else
+            id = cur_mission->agents.first();
+        for (;;)
+        {
+            int first = cur_mission->agents.first();
+            if (dir > 0)
+            {
+                if (cur_mission->agents.num <= id)
+                    break;
+            }
+            else if (id < first)
+                break;
+            Agent &agent = cur_mission->agents[id];
+            if (agent.camera_attachable())
+            {
+                if (network_manager.field_0 <= 1u ||
+                    agent.team == multiplayer_data.players[multiplayer_data.local_player_slot].team)
+                    return id;
+            }
+            if (dir > 0)
+            {
+                id++;
+                if (id < cur_mission->agents.num && !cur_mission->agents[id].valid)
+                {
+                    int x = id + 1;
+                    while (cur_mission->agents.num != x && !cur_mission->agents[x].valid)
+                        x++;
+                    id = x;
+                }
+            }
+            else
+            {
+                id--;
+                int first2 = cur_mission->agents.first();
+                if (id >= first2 && !cur_mission->agents[id].valid)
+                {
+                    do
+                    {
+                        id--;
+                    } while (id >= first2 && !cur_mission->agents[id].valid);
+                }
+            }
+        }
+        return -1;
+    }
+
     // WBRE_EQUIV _ZN15Tactical_window13mouse_visibleEv: same guards, count and element flag tests;
     // the target derives the count with a signed `sar` and walks the array with an index in rax, while
     // our GCC uses an unsigned `shr` and a pointer-increment induction variable (codegen only).

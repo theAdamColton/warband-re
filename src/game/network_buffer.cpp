@@ -1,7 +1,89 @@
-// Out-of-line (global) Network_buffer position helpers. See
+// Out-of-line (global) Network_buffer packet-buffer constructor and position
+// helpers. See
 // include/network_buffer.h for the class layout and the bit-stream helpers.
 
 #include "../../include/network_buffer.h"
+
+// The manager's field at 0x38: the bit width the packet fields are written with.
+struct Network_manager_bits
+{
+    char pad_0[0x38];
+    int field_38_;
+};
+extern Network_manager_bits network_manager;
+
+// Doubles the storage until it holds `needed` bits, moving it off the inline
+// array; inlined into the packet-buffer constructor below.
+static inline void network_buffer_grow_for_bits(Network_buffer &buffer, int const &needed)
+{
+    if (needed <= buffer.capacity_bits_)
+        return;
+    int capacity = buffer.capacity_bits_;
+    while (needed > capacity)
+        capacity += capacity;
+    buffer.capacity_bits_ = capacity;
+    unsigned char *grown = new unsigned char[capacity >> 3];
+    int bytes = buffer.num_bits_ >> 3;
+    if (buffer.num_bits_ & 7)
+        bytes++;
+    memcpy(grown, buffer.ptr_, bytes);
+    if (buffer.heap_)
+        operator delete(buffer.heap_);
+    buffer.heap_ = grown;
+    buffer.ptr_ = grown;
+}
+
+// Builds a packet buffer holding `source`'s payload behind a header: the
+// payload byte count (three or four bytes longer, with a flag bit set when a
+// port is present), then the port + 1 (only when there is one) and `value`.
+// WBRE_EQUIV _ZN14Network_bufferC1ERKS_RKjRKt: same stores, appends, capacity doublings, memcpy lengths
+// and calls; only the scheduling differs (ours folds the two header stores into one branch and keeps the
+// bit width in a register) plus the dead write_bit_ = 11 store, which GCC drops here
+// WBRE_EQUIV _ZN14Network_bufferC2ERKS_RKjRKt: the completing-object alias of the same body as above; identical codegen-only differences
+Network_buffer::Network_buffer(Network_buffer const &source, unsigned int const &value,
+                               unsigned short const &port)
+{
+    f0_ = 0;
+    unsigned int source_f0 = source.f0_;
+    capacity_bits_ = 0x2ee0;
+    write_bit_ = 0;
+    num_bits_ = 0;
+    f6_ = 0;
+    heap_ = 0;
+    f0_ = source_f0;
+    f6_ = source.f6_;
+    int source_head_bits = source.num_bits_;
+    ptr_ = inline_;
+    int bytes = (source_head_bits >> 3) + ((source_head_bits & 7) != 0);
+    if (port == 0)
+    {
+        write_bit_ = 11;
+        *(unsigned int *)inline_ = bytes + 3;
+        write_bit_ = 12;
+        num_bits_ = 12;
+        *(unsigned int *)inline_ = (bytes + 3) & ~(basic_game.bit_masks[1] << 11);
+    }
+    else
+    {
+        write_bit_ = 11;
+        *(unsigned int *)inline_ = bytes + 4;
+        write_bit_ = 12;
+        num_bits_ = 12;
+        *(unsigned int *)inline_ = ((bytes + 4) & ~(basic_game.bit_masks[1] << 11)) | 0x800;
+        int bits = network_manager.field_38_;
+        network_buffer_grow_for_bits(*this, num_bits_ + bits);
+        append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, (unsigned int)port + 1, bits);
+        num_bits_ += bits;
+    }
+    network_buffer_grow_for_bits(*this, num_bits_ + 12);
+    append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, value, 12);
+    num_bits_ += 12;
+    int source_bits = source.num_bits_;
+    network_buffer_grow_for_bits(*this, num_bits_ + source_bits);
+    memcpy(ptr_ + (num_bits_ >> 3), source.ptr_, (source_bits >> 3) + ((source_bits & 7) != 0));
+    num_bits_ += source.num_bits_;
+    write_bit_ += source.num_bits_;
+}
 
 // Like read_vec3, but the first parameter is unused; the bits == 32 path
 // copies the raw 96-bit block (its w component stays untouched).

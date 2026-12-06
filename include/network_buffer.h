@@ -159,6 +159,11 @@ inline void append_bits_to_buffer(unsigned char *buffer, int &pos, void const *d
 class Network_buffer
 {
   public:
+    // Out of line (global); defined in src/game/network_buffer.cpp. Builds a
+    // packet buffer out of `source`: a header word, then the port and the
+    // value, then the source's payload.
+    Network_buffer(Network_buffer const &source, unsigned int const &value, unsigned short const &port);
+
     // Grows the storage (doubling) until it holds needed bits.
     void ensure_capacity(int const &needed)
     {

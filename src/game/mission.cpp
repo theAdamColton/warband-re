@@ -233,7 +233,7 @@ int Mission::multiplayer_callback_write_agent_to_buffer(int agent_no, Network_bu
 // quantised from a quaternion-like encoding of the 3x3 rotation (when the
 // trace is positive the four components come straight off the matrix, else the
 // largest diagonal element selects which component is which).
-// WBRE_WIP _ZN7Mission51multiplayer_callback_write_mission_object_to_bufferEiR14Network_bufferRKb: equiv DIFF when a rotation element is NaN (target quantises a component to 0, ours to 2019: comparison/branch order differs on unordered floats); same appends (type/kind/m_258 through Network_buffer::append_int, the flag as 32 bits, one capacity check for the 3x17 + 4x12 block, num_bits_ += 99) and the same quaternion-style encoding of the frame rotation, but GCC 5.4 keeps the matrix indices in more registers, spills the four components to its own frame slots and lays the quantisation out with a different frame (1639 vs 1446 bytes; frame layout, scheduling and rodata mapping only)
+// WBRE_EQUIV _ZN7Mission51multiplayer_callback_write_mission_object_to_bufferEiR14Network_bufferRKb: same appends (type/kind/m_258 through Network_buffer::append_int, the flag as 32 bits, one capacity check for the 3x17 + 4x12 block, num_bits_ += 99) and the same quaternion-style encoding of the frame rotation, but GCC 5.4 keeps the matrix indices in more registers, spills the four components to its own frame slots, lays out a bigger frame (1663 vs 1446 bytes) and keeps its own copy of the capacity-growth block instead of the target's shared .part clone (frame layout, scheduling and cold-block sharing only)
 void Mission::multiplayer_callback_write_mission_object_to_buffer(int object, Network_buffer &buffer,
                                                                   bool const &flag)
 {
@@ -277,9 +277,7 @@ void Mission::multiplayer_callback_write_mission_object_to_buffer(int object, Ne
         int p = next_index[k];
         int q = next_index[p];
         float length = sqrtf(m[5 * k] - (m[5 * p] + m[5 * q]) + object_one);
-        float inv = length;
-        if (length > object_zero)
-            inv = object_half / length;
+        float inv = (length == object_zero) ? length : object_half / length;
         components[k] = object_half * length;
         components[3] = (m[4 * p + q] - m[4 * q + p]) * inv;
         components[p] = (m[4 * k + p] + m[4 * p + k]) * inv;

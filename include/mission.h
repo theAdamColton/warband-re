@@ -1021,10 +1021,10 @@ class Mission
     // Swaps the backup copy of `old_item` for `new_item` (an agent's item whose
     // modifier has just changed). Only the extra slots and then the item slots
     // are searched.
-    // WBRE_WIP _ZN7Mission23update_backup_equipmentERK4ItemS2_: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #599): stop mismatch: target=fault:0xcb0 vs ours=ret; was EQUIV: identical search/replace logic (same two arrays, same match and ammunition rules, same writes); only codegen differs (ours keeps a single inlined loop pair with a hoisted type test and index-based addressing, the target duplicates the type test around the call and keeps the slot pointer in a register)
+    // WBRE_EQUIV _ZN7Mission23update_backup_equipmentERK4ItemS2_: the guard tests byte 0xd77e (bit 16 of field_d77c), and the two array searches are identical; GCC inlines replace_backup_equipment as one hoisted-type-test loop pair while the target duplicates the type test around the out-of-line set_modifier call and keeps the slot pointer in a register (codegen only)
     void update_backup_equipment(const Item &old_item, const Item &new_item)
     {
-        if (!((field_d77c >> 8) & 1))
+        if (!((field_d77c >> 16) & 1))
             return;
         if (replace_backup_equipment(extra_item_slots, 10, old_item, new_item))
             return;

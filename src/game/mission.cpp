@@ -128,7 +128,7 @@ template <class T> inline void rglStable_vector<T>::next(int &id)
         id++;
 }
 
-// WBRE_WIP _ZN7Mission44multiplayer_callback_write_missile_to_bufferEiR14Network_buffer: quantisation value and bit-count stack slots are swapped and the 0.5 rounding test is a branch instead of cmov; identical serialisation [demoted seed=0xc47b4f89f55f1752: run #59 (m4:0x42c9ef10=-1): call #3 differs: target=_Z33append_bits_from_uint32_to_bufferPjRiRKjS2_((4692750811720056832]
+// WBRE_EQUIV _ZN7Mission44multiplayer_callback_write_missile_to_bufferEiR14Network_buffer: identical serialisation; GCC keeps the quantised value and the 12-bit count in swapped stack slots and turns the 0.5 rounding test into a cmov where the target branches
 void Mission::multiplayer_callback_write_missile_to_buffer(int missile_no, Network_buffer &buffer)
 {
     Missile &missile = missiles[(unsigned)missile_no];
@@ -141,7 +141,9 @@ void Mission::multiplayer_callback_write_missile_to_buffer(int missile_no, Netwo
     float scaled = missile.f_2030 / 0.05f;
     float whole = floorf(scaled);
     unsigned int value = (int)whole;
-    if (0.5f < scaled - whole)
+    // !(frac <= 0.5) keeps the target's unordered (NaN) increment: ucomiss sets
+    // CF for NaN, so the cmov rounds up even when frac is NaN.
+    if (!(scaled - whole <= 0.5f))
         value = (int)whole + 1;
     needed = 12;
     append_bits_from_uint32_to_buffer((unsigned int *)buffer.ptr_, buffer.write_bit_, value, needed);
@@ -1067,10 +1069,10 @@ struct Region_map_scene
     Region_map_mesh *mesh; // 0x130
 };
 
-// WBRE_WIP _ZN7Mission23calculate_region_countsEPf: loop register allocation and the 0.2-fill unrolling differ (rdx/rax swap, 1 vs 2 stores per iteration) [demoted seed=0x8b35bd3ec3649eb3: run #87 (cret#0=ptr): stop mismatch: target=steps vs ours=fault:0xfffff2c100000]
 // Per-region weights of the map faces around the player's party: 0.2 when the
 // campaign map is not loaded, otherwise 10 / max(distance^2, 1) for every
 // face within 18 units of the party.
+// WBRE_EQUIV _ZN7Mission23calculate_region_countsEPf: 0.2-fill loop unrolling (1 vs 2 stores per iteration) and main-loop register allocation differ; identical logic
 void Mission::calculate_region_counts(float *counts)
 {
     for (int i = 0; i < 16; i++)
@@ -1100,7 +1102,7 @@ void Mission::calculate_region_counts(float *counts)
                 d = 1.0f;
             if (d < 324.0f)
             {
-                int region = face->region;
+                unsigned region = face->region;
                 if (region <= 15)
                     counts[region] += 10.0f / d;
             }

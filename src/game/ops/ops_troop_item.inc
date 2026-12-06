@@ -487,3 +487,51 @@ case 1641: // set party ai object
     if (check_party_no((int)vals[0]) && (vals[1] == -1 || check_party_no((int)vals[1])))
         *(int *)((char *)&cur_game->parties[(unsigned int)vals[0]] + 0x2c8) = (int)vals[1];
     break;
+
+case 1642: // set party field 0x2cc from position register
+    if (check_party_no((int)vals[0]) && check_register_no((int)vals[1]))
+        *(rglVec2 *)((char *)&cur_game->parties[(unsigned int)vals[0]] + 0x2cc) =
+            *(const rglVec2 *)&basic_game.position_registers[vals[1]];
+    break;
+
+case 1665: // get party behavior target when following
+    if (check_party_no((int)vals[1]))
+    {
+        long long value = -1;
+        if (cur_game->parties[(unsigned int)vals[1]].behavior == 8)
+            value = cur_game->parties[(unsigned int)vals[1]].behavior_target;
+        set_param(local_variables, value);
+    }
+    break;
+
+case 1678: // add particle system to party
+    if (check_party_no((int)vals[0]) && ((bool (*)(int))0x9ddc12)((int)vals[1]))
+        ((void (*)(Party *, int))0x1061de0)(&cur_game->parties[(unsigned int)vals[0]], vals[1]);
+    break;
+
+case 1679: // clear party and map-entity particle systems
+    if (check_party_no((int)vals[0]))
+    {
+        Party &party = cur_game->parties[(unsigned int)vals[0]];
+        party.m5410.clear();
+        if (party.map_entity)
+            party.map_entity->clear_particle_systems();
+    }
+    break;
+
+case 1698: // distribute party among party group
+    if (check_party_no((int)vals[0]) && check_party_no((int)vals[1]))
+        ((void (*)(Game *, const Party &, int))0x105eea0)(
+            cur_game, cur_game->parties[(unsigned int)vals[0]], vals[1]);
+    break;
+
+case 1492: // set all item probabilities
+{
+    int percent = (int)vals[0];
+    if (percent == 0)
+        percent = 100;
+    float value = (float)percent * 0.01f;
+    for (int i = 0; i < num_item_kinds; i++)
+        item_kinds[i].field_d08 = value;
+    break;
+}

@@ -1015,3 +1015,99 @@ case 151: // troop has equipment item
     }
     break;
 }
+
+case 132: // party_is_active
+{
+    unsigned int party_no = (unsigned int)vals[0];
+    if (party_no >= (unsigned int)cur_game->parties.end_id)
+    {
+        res = false;
+        break;
+    }
+    if (!game_party_is_valid(cur_game->parties, party_no))
+    {
+        res = false;
+        break;
+    }
+    Party &party = cur_game->parties[party_no];
+    res = ((party.flags & 0x1080100) == 0);
+    break;
+}
+
+case 350: // set_param selected profile's entry field at 0x9c
+{
+    int index = multiplayer_data.m_0;
+    if (index >= 0 &&
+        (unsigned long long)index <
+            (unsigned long long)(((char *)multiplayer_data.m_10 - (char *)multiplayer_data.m_8) /
+                                 0x118))
+        set_param(local_variables,
+                  (long long)*(int *)((char *)multiplayer_data.m_8 + (long long)index * 0x118 + 0x9c));
+    break;
+}
+
+case 72: // game_key_is_down
+{
+    if ((unsigned long long)vals[0] > 0x33)
+        break;
+    if (cur_game != 0 && cur_game->m_19630 != 0)
+    {
+        res = false;
+        break;
+    }
+    int control = (int)vals[0];
+    int primary = game_keys.keys[control][0];
+    int secondary = game_keys.keys[control][1];
+    if (primary >= 0)
+        res = (rgl_keys.down[primary] != 0) ||
+              (secondary >= 0 && rgl_keys.down[secondary] != 0);
+    else
+        res = (secondary >= 0 && rgl_keys.down[secondary] != 0);
+    break;
+}
+
+case 413: // set local player's selected troop
+{
+    if (basic_game.mode == 0)
+        break;
+    int slot = multiplayer_data.local_player_slot;
+    if (slot < 0)
+        break;
+    int *field = (int *)((char *)&multiplayer_data.players[0] + (long long)slot * 0x103c8 + 0xf4e8);
+    if (*field == vals[0])
+        break;
+    if (vals[0] != -1 && vals[0] >= (long long)*(int *)((char *)cur_game + 0x141b0))
+        break;
+    *field = (int)vals[0];
+    break;
+}
+
+case 440: // set player's ready state flags
+{
+    int player_no = (int)vals[0];
+    if (((bool (*)(const int *))0x9de378)(&player_no))
+    {
+        char value = (vals[1] != 0);
+        Network_player *player =
+            (Network_player *)((char *)&multiplayer_data.players[0] + vals[0] * 0x103c8);
+        *(char *)((char *)player + 0xf4f8) = value;
+        if (basic_game.mode != 1 && vals[2] != 0)
+            *(char *)((char *)player + 0xf4f9) = value;
+    }
+    break;
+}
+
+case 65: // set string register from a game key's control assignment
+{
+    int reg_no = (int)vals[0];
+    if (check_register_no(reg_no))
+    {
+        int control = (int)vals[1];
+        if (game_keys.keys[control][0] < 0)
+            basic_game.m_2cc0[reg_no] =
+                language_manager.get_text(rglString("ui_no_key_assigned"));
+        else
+            basic_game.m_2cc0[reg_no] = rgl_keys.get_key_description(game_keys.keys[control][0]);
+    }
+    break;
+}

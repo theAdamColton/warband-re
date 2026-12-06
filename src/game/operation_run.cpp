@@ -8,6 +8,7 @@
 
 #include "../../include/basic_game.h"
 #include "../../include/game.h"
+#include "../../include/game_keys.h"
 #include "../../include/game_screen.h"
 #include "../../include/mission.h"
 #include "../../include/multiplayer_data.h"

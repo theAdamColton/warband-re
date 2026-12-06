@@ -38,7 +38,28 @@ struct rglManifold_face
 class rglManifold
 {
   public:
-    bool regions_are_same(const int &i1, const int &i2, const bool &b);
+    // Whether regions i1 and i2 belong to the same region group: the two
+    // face tags, or (with `b`) the joker tags of the two faces.
+    // WBRE_EQUIV _ZN11rglManifold16regions_are_sameERKiS1_RKb: same tag/joker reads, same four equality tests and short-circuit order; only register allocation and block layout differ.
+    bool regions_are_same(const int &i1, const int &i2, const bool &b)
+    {
+        int tag1 = faces[i1].f_48;
+        int alt1 = -2;
+        int alt2 = -1;
+        if (tag1 == 99999999 && b)
+        {
+            tag1 = faces[i1].f_4c;
+            alt2 = faces[i1].f_50;
+        }
+        int tag2 = faces[i2].f_48;
+        if (tag2 == 99999999 && b)
+        {
+            int joker = faces[i2].f_50;
+            alt1 = joker < 0 ? -2 : joker;
+            tag2 = faces[i2].f_4c;
+        }
+        return tag2 == tag1 || alt1 == tag1 || tag2 == alt2 || alt1 == alt2;
+    }
 
     // Face-to-face path search (A* over the face graph). Reconstructed
     // elsewhere; declared so callers emit the real call site.

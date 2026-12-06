@@ -11,6 +11,8 @@
 // Weak template instances the game module carries out of line.
 // WBRE_EQUIV _ZN14rglHash_vectorI5PartyE4nextERi: codegen-only diff vs the target (scan keeps i/slot in swapped regs, first-probe index zext vs movsxd -- behavior-neutral since h is in [0,10006] -- magic-load scheduling and scan block layout); probe sequence, tries==1000 handling and scan semantics are identical.
 template void rglHash_vector<Party>::next(int &);
+// WBRE_EQUIV _ZN14rglHash_vectorI5PartyE5firstEv: peeled first probe plus the same increment/bound-check/slot-probe loop returning the same id; only register allocation and the index math's placement around the bound branch differ.
+template int rglHash_vector<Party>::first();
 template rglHash_vector<Party>::~rglHash_vector();
 
 // External state and helpers that live in other translation units.

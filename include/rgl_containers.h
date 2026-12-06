@@ -163,15 +163,17 @@ template <class T> class rglHash_vector
     {
         if (items.num_allocated <= 0)
             return end_id;
-        int id = 0;
-        if (items.chunks[0]->valid == 1)
-            return items.chunks[0]->id;
+        unsigned int id = 0;
+        unsigned int count = (unsigned int)items.num_allocated;
+        T *p = items.chunks[0];
+        if (p->valid == 1)
+            return p->id;
         for (;;)
         {
-            id++;
-            if (id >= items.num_allocated)
+            ++id;
+            if (count == id)
                 return end_id;
-            T *p = items.chunks[id >> 4] + (id & 15);
+            p = items.chunks[id >> 4] + (id & 15);
             if (p->valid == 1)
                 return p->id;
         }

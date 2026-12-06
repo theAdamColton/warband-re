@@ -4,11 +4,14 @@
 #ifndef WBRE_RGL_ENTITY_H
 #define WBRE_RGL_ENTITY_H
 
+#include <cmath>
 #include <cstddef>
 #include <cstring>
 #include <vector>
 
+#include "../../include/rgl_containers.h"
 #include "../../include/rgl_math.h"
+#include "rgl_physics_manager.h"
 #include "rgl_resource.h"
 #include "rgl_scene.h"
 #include "rgl_string.h"
@@ -369,7 +372,7 @@ __attribute__((noinline)) inline void rglMesh::set_material(rglMaterial *m)
         m->f_1a0++;
 }
 
-// A level-of-detail mesh group; owns its meshes (destructor in rgl_mesh_lod.h).
+// A level-of-detail mesh group; owns its meshes.
 class rglMesh_lod
 {
   public:
@@ -467,6 +470,37 @@ inline rglMeta_mesh::rglMeta_mesh()
     m_deform_state = 0;
 }
 
+// The two mesh-owning destructors: ~rglMeta_mesh clears the active lods' meshes
+// (leaving shared ones alone) and then the compiler destroys the rest of the
+// object (the name, then every lod's mesh vector). They live here rather than in
+// rgl_mesh_lod.h because rglEntity's destructor has to inline them.
+inline rglMesh_lod::~rglMesh_lod()
+{
+    rgl_delete_elements(meshes);
+}
+
+static inline void clear_meshes(rglMesh_lod &lod)
+{
+    size_t j = 0;
+    while (j < lod.meshes.size())
+    {
+        if (lod.meshes[j] && !lod.meshes[j]->is_shared)
+            delete lod.meshes[j];
+        lod.meshes[j] = 0;
+        j++;
+    }
+    lod.meshes.clear();
+}
+
+// WBRE_EQUIV _ZN12rglMeta_meshD2Ev: see D1
+// WBRE_EQUIV _ZN12rglMeta_meshD1Ev: same loops, but the standalone body keeps the lod cursor
+// off the end field and allocates registers differently (inlined in clear_all it is close)
+inline rglMeta_mesh::~rglMeta_mesh()
+{
+    for (int i = 0; i < num_lods; i++)
+        clear_meshes(lods[i]);
+}
+
 // Paints `color` onto the vertices of `mesh` (placed at `frame`) around `pos`.
 void spray_color_mesh(rglMesh *mesh, const rglMatrix_frame &frame, const rglVec3 &pos, const float &size,
                       const float &strength, const rglVec3 &color);
@@ -497,8 +531,33 @@ class rglEntity_body
     std::vector<rglMeta_mesh *> meta_meshes; // 0x58
 };
 
-// The entity's collision shape, reached through the subset of rglBody_part's
-// vtable that start() uses (set_frame at +0x48, box_min +0x58, box_max +0x60).
+// Runs an object's deleting destructor (vtable slot 1): the classes of the
+// polymorphic handles an entity owns are not visible in this header.
+typedef void (*rglDeletingDestructor)(void *);
+
+inline void rglDeleteOpaque(void *object)
+{
+    if (object)
+    {
+        void *const *vtable = *static_cast<void *const *const *>(object);
+        reinterpret_cast<rglDeletingDestructor *>(const_cast<void **>(vtable))[1](object);
+    }
+}
+
+// Swaps the shape of an entity's physics body. hkpRigidBody::setShape is
+// vtable slot 5; the Havok classes are opaque outside the physics manager.
+typedef void (*rglPhysics_set_shape_fn)(void *, hkpShape *);
+
+inline void rglPhysics_set_shape(void *physics_entity, hkpShape *shape)
+{
+    void *const *vtable = *static_cast<void *const *const *>(physics_entity);
+    reinterpret_cast<rglPhysics_set_shape_fn *>(const_cast<void **>(vtable))[5](physics_entity, shape);
+}
+
+// A rglBody_part seen through the subset of its vtable the base entity uses:
+// scale_body +0x40, set_frame +0x48, box_min +0x58, box_max +0x60 (rgl_body_part.h
+// is deliberately not included: with its inline bodies visible GCC speculates
+// devirtualised calls in change_frame_and_scale's loop).
 class rglEntity_shape
 {
   public:
@@ -509,7 +568,7 @@ class rglEntity_shape
     virtual void vf3() = 0;
     virtual void vf4() = 0;
     virtual void vf5() = 0;
-    virtual void vf6() = 0;
+    virtual void scale_body(const rglVec3 &s) = 0;
     virtual void set_frame(const rglMatrix_frame &frame) = 0;
     virtual void vf9() = 0;
     virtual rglVec3 *box_min() = 0;
@@ -519,11 +578,40 @@ class rglEntity_shape
 class rglEntity
 {
   public:
-    // WBRE_WIP _ZN9rglEntityD1Ev: the full 827B teardown is not reconstructed yet; this
-    // stub only exists so the compiler emits the vtable and the D0 deleting destructor,
-    // whose 18B body (call D1, operator delete) is a batch target.
-    // WBRE_WIP _ZN9rglEntityD2Ev: same stub as D1 (the 827B base-object destructor).
-    virtual ~rglEntity() __attribute__((noinline)) {}
+    // f_160/f_168 are polymorphic handles whose classes are not visible here; the
+    // entity owns them and releases each through its own deleting destructor.
+    // WBRE_EQUIV _ZN9rglEntityD1Ev: same teardown in the same order (mesh list, meta mesh list,
+    // shape, the two opaque handles, the physics body, then the three vectors' storage); the
+    // original spills this to [rsp+8] and reloads it around every block while GCC keeps it in r12,
+    // which also changes the block layout of the f_a8/f_160/f_168 guards (745 vs 827 bytes)
+    // WBRE_EQUIV _ZN9rglEntityD2Ev: identical body to D1 (rglEntity has no base subobject)
+    virtual ~rglEntity() __attribute__((noinline))
+    {
+        if (meshes.size())
+        {
+            for (size_t i = 0; i < meshes.size(); i++)
+                delete meshes[i];
+            meshes.clear();
+        }
+        if (meta_meshes.size())
+        {
+            for (size_t i = 0; i < meta_meshes.size(); i++)
+                if (meta_meshes[i])
+                    delete meta_meshes[i];
+            meta_meshes.clear();
+        }
+        delete f_a8;
+        f_a8 = 0;
+        rglDeleteOpaque(f_160);
+        f_160 = 0;
+        rglDeleteOpaque(f_168);
+        f_168 = 0;
+        if (physics_entity && rgl_physics_manager.f_30)
+        {
+            rgl_physics_manager.remove_entity((hkpEntity *)physics_entity);
+            physics_entity = 0;
+        }
+    }
     virtual int entity_type() const
     {
         return 0;
@@ -681,7 +769,47 @@ class rglEntity
             } while (meta != &*meta_meshes.end());
         }
     }
-    virtual void change_frame_and_scale(rglMatrix_frame const &frame, const rglVec3 &scale);
+    // The scale test is written as !(fabs < 0.01) so a NaN component counts as a change, which is what
+    // the binary's unordered comparison does.
+    // WBRE_EQUIV _ZN9rglEntity22change_frame_and_scaleERK15rglMatrix_frameRK7rglVec3: identical frame copy, scale test, per-body-part scale_body/set_frame, physics shape swap and row scaling; only codegen differs (this/scale live in rbx/r12 instead of rbx/rbp, the frame is 8 bytes smaller, the y test folds into the z test's block and the loop's index/limit registers are swapped)
+    virtual void change_frame_and_scale(rglMatrix_frame const &frame, const rglVec3 &scale)
+    {
+        initial_frame = frame;
+        if (!(fabsf(m_scale.x - scale.x) < 0.01f) || !(fabsf(m_scale.y - scale.y) < 0.01f) ||
+            !(fabsf(m_scale.z - scale.z) < 0.01f))
+        {
+            for (size_t i = 0; i < body_parts.size(); i++)
+            {
+                float rx = scale.x / m_scale.x;
+                float ry = scale.y / m_scale.y;
+                float rz = scale.z / m_scale.z;
+                rglVec3 ratio;
+                ratio.x = rx;
+                ratio.y = ry;
+                ratio.z = rz;
+                rglEntity_shape *part = (rglEntity_shape *)body_parts[i];
+                part->scale_body(ratio);
+                part->set_frame(frame);
+            }
+            if (physics_entity && rgl_physics_manager.f_30)
+            {
+                hkpShape *shape = rglPhysicsManager::get_body_shape((rglBody_part *)body_parts[0], frame);
+                rglPhysics_set_shape(physics_entity, shape);
+            }
+        }
+        m_scale = scale;
+        const float *sf = &scale.x;
+        initial_frame.rot_s.x *= sf[0];
+        initial_frame.rot_s.y *= sf[0];
+        initial_frame.rot_s.z *= sf[0];
+        initial_frame.rot_f.x *= sf[1];
+        initial_frame.rot_f.y *= sf[1];
+        initial_frame.rot_f.z *= sf[1];
+        initial_frame.rot_u.x *= sf[2];
+        initial_frame.rot_u.y *= sf[2];
+        initial_frame.rot_u.z *= sf[2];
+        f_171 = true;
+    }
 
     bool has_animated_texture() const;
     void remove_meta_mesh(rglMeta_mesh *mesh);
@@ -728,10 +856,10 @@ class rglEntity
     int f_1d8; // 0x1d8 cleared with the render-target material at the end of tick
     char pad_1dc[0x2f0 - 0x1dc];
     rglMaterial *f_2f0; // 0x2f0 render-target material returned to rgl_rm in tick
+    // The object ends at 0x318: the particle system list and the fields past it
+    // (f_330 and the type-9 body) belong to rglStrategic_entity, whose destructor
+    // is the one that releases them.
     char pad_2f8[0x318 - 0x2f8];
-    std::vector<rglParticle_system *> m_particle_systems; // 0x318
-    int f_330;                                            // 0x330 cleared at the end of tick
-    rglEntity_body *body;                                 // 0x338 (type 9 only)
 };
 
 rglEntity *rglScene::get_entity_with_index(int index) const

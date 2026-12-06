@@ -21,6 +21,11 @@ class rglStrategic_entity : public rglEntity
 {
   public:
     virtual ~rglStrategic_entity();
+
+    std::vector<rglParticle_system *> m_particle_systems; // 0x318 the entity's own particle systems
+    int f_330;                                            // 0x330 cleared at the end of tick
+    char pad_334[4];
+    rglEntity_body *body; // 0x338 the skeleton (type 9 only)
     virtual int entity_type() const
     {
         return 9;

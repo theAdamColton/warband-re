@@ -1,5 +1,5 @@
-// rglMesh_lod / rglMeta_mesh destructors (the classes live in rgl_entity.h).
-// Inline: rglWindow_manager::clear_all inlines both.
+// rglMesh_lod / rglMeta_mesh member functions (the classes live in rgl_entity.h).
+// Inline: rglWindow_manager::clear_all inlines them.
 
 #ifndef WBRE_RGL_MESH_LOD_H
 #define WBRE_RGL_MESH_LOD_H
@@ -11,32 +11,8 @@
 #include "rgl_mesh_ctor.h"
 #include "../../include/rgl_skeleton_frames.h"
 
-inline rglMesh_lod::~rglMesh_lod()
-{
-    rgl_delete_elements(meshes);
-}
-
-static inline void clear_meshes(rglMesh_lod &lod)
-{
-    size_t j = 0;
-    while (j < lod.meshes.size())
-    {
-        if (lod.meshes[j] && !lod.meshes[j]->is_shared)
-            delete lod.meshes[j];
-        lod.meshes[j] = 0;
-        j++;
-    }
-    lod.meshes.clear();
-}
-
-// WBRE_EQUIV _ZN12rglMeta_meshD2Ev: see D1
-// WBRE_EQUIV _ZN12rglMeta_meshD1Ev: same loops, but the standalone body keeps the lod cursor
-// off the end field and allocates registers differently (inlined in clear_all it is close)
-inline rglMeta_mesh::~rglMeta_mesh()
-{
-    for (int i = 0; i < num_lods; i++)
-        clear_meshes(lods[i]);
-}
+// rglMesh_lod's and rglMeta_mesh's destructors (and the clear_meshes helper they use) moved to
+// rgl_entity.h: rglEntity's destructor has to inline them.
 
 // WBRE_EQUIV _ZN11rglMesh_lod26transform_matrix_to_parentE15rglMatrix_frame: same per-mesh frame transform and stores, but GCC orders the inlined 3-row matrix products and register allocation differently (1087 vs 1180 bytes)
 inline void rglMesh_lod::transform_matrix_to_parent(rglMatrix_frame frame)

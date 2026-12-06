@@ -170,11 +170,20 @@ void rglEntity::calculate_current_lod_quality(const rglVec3 &camera)
     }
 }
 
+// rglEntity ends at 0x318; the type-9 skeleton pointer at 0x338 sits in
+// rglStrategic_entity's tail, but these two rglEntity methods read it through
+// the same offset (as the binary does).
+static inline rglEntity_body *entity_type_9_body(rglEntity const *entity)
+{
+    return *(rglEntity_body *const *)((char const *)entity + 0x338);
+}
+
 // WBRE_EQUIV _ZNK9rglEntity20has_animated_textureEv: loop compare operands are swapped in the first mesh loop and the type-9 body loops get aligned (original: unaligned)
 bool rglEntity::has_animated_texture() const
 {
     if (::has_animated_texture(meshes, meta_meshes))
         return true;
+    rglEntity_body *body = entity_type_9_body(this);
     if (entity_type() == 9 && body)
         return ::has_animated_texture(body->meshes, body->meta_meshes);
     return false;
@@ -264,6 +273,7 @@ int rglEntity::pre_process_entity_for_textures(const rglVec3 &pos) const
     for (size_t i = 0; i < meta_meshes.size(); i++)
         queue_meta(meta_meshes[i]);
 
+    rglEntity_body *body = entity_type_9_body(this);
     if (entity_type() == 9 && body)
     {
         for (size_t i = 0; i < body->meshes.size(); i++)

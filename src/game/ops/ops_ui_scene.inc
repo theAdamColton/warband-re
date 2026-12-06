@@ -122,6 +122,99 @@ case 990: // store average difficulty rating
     break;
 }
 
+case 901: // set current presentation
+if (context == 8)
+{
+    long long presentation_no = (unsigned int)vals[0];
+    bool valid =
+        (int)presentation_no >= 0 && (int)presentation_no < *(int *)0x40f3f48;
+    if (!valid)
+        valid = ((bool (*)(int *))0x9de3a3)((int *)&presentation_no);
+    if (valid)
+        *(int *)((char *)cur_game + 0x770) = (int)vals[0];
+}
+break;
+
+case 921: // set object color
+{
+    long long index = (unsigned int)vals[0];
+    bool valid = cur_presentation_container != 0 && (int)index >= 0 &&
+                 (unsigned long)(int)index <
+                     (((unsigned long)((void **)cur_presentation_container)[1] -
+                       (unsigned long)((void **)cur_presentation_container)[0]) /
+                      8);
+    if (!valid)
+        valid = ((bool (*)(int *))0x9de3a3)((int *)&index);
+    if (valid)
+        ((Presentation_container *)cur_presentation_container)
+            ->set_object_color((int)vals[0], (unsigned int)vals[1]);
+    break;
+}
+
+case 922: // set object alpha
+{
+    long long index = (unsigned int)vals[0];
+    bool valid = cur_presentation_container != 0 && (int)index >= 0 &&
+                 (unsigned long)(int)index <
+                     (((unsigned long)((void **)cur_presentation_container)[1] -
+                       (unsigned long)((void **)cur_presentation_container)[0]) /
+                      8);
+    if (!valid)
+        valid = ((bool (*)(int *))0x9de3a3)((int *)&index);
+    if (valid)
+        ((void (*)(Presentation_container *, int, unsigned int))0x1058a90)(
+            (Presentation_container *)cur_presentation_container, (int)vals[0], (unsigned int)vals[1]);
+    break;
+}
+
+case 923: // set object hilight color
+{
+    long long index = (unsigned int)vals[0];
+    bool valid = cur_presentation_container != 0 && (int)index >= 0 &&
+                 (unsigned long)(int)index <
+                     (((unsigned long)((void **)cur_presentation_container)[1] -
+                       (unsigned long)((void **)cur_presentation_container)[0]) /
+                      8);
+    if (!valid)
+        valid = ((bool (*)(int *))0x9de3a3)((int *)&index);
+    if (valid)
+        ((Presentation_container *)cur_presentation_container)
+            ->set_object_hilight_color((int)vals[0], (unsigned int)vals[1]);
+    break;
+}
+
+case 924: // set object hilight alpha
+{
+    long long index = (unsigned int)vals[0];
+    bool valid = cur_presentation_container != 0 && (int)index >= 0 &&
+                 (unsigned long)(int)index <
+                     (((unsigned long)((void **)cur_presentation_container)[1] -
+                       (unsigned long)((void **)cur_presentation_container)[0]) /
+                      8);
+    if (!valid)
+        valid = ((bool (*)(int *))0x9de3a3)((int *)&index);
+    if (valid)
+        ((Presentation_container *)cur_presentation_container)
+            ->set_object_hilight_alpha((int)vals[0], (unsigned int)vals[1]);
+    break;
+}
+
+case 1095: // set troop field 0x1004
+{
+    int troop_no = (int)vals[0];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+        *(char *)(*(long *)((char *)cur_game + 0x141a8) + vals[0] * 0x1070 + 0x1004) =
+            (vals[1] != 0);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
 case 1005: // number of active teams at most?
 {
     int count = 0;

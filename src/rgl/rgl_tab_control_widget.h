@@ -9,6 +9,7 @@ class rglTab_control_widget : public rglWidget_base
 {
   public:
     virtual ~rglTab_control_widget() {}
+    virtual bool handle_event(rglWindow_event e);
 
     char pad_314[0x318 - 0x314]; // 0x314
     int f_318;                   // 0x318

@@ -844,3 +844,55 @@ case 409: // set player spawn entry
     }
     break;
 }
+case 442: // set_param player's troop-table index base
+{
+    int player_no = (int)vals[1];
+    if (((bool (*)(const int *))0x9de378)(&player_no))
+        set_param(local_variables,
+                  (long long)*(unsigned int *)((char *)&multiplayer_data.players[0] +
+                                               (long long)vals[1] * 0x103c8 + 0xf2e8));
+    break;
+}
+
+case 402: // set_param player's team
+{
+    int player_no = (int)vals[1];
+    if (((bool (*)(const int *))0x9de378)(&player_no))
+        set_param(local_variables,
+                  (long long)*(int *)((char *)&multiplayer_data.players[0] +
+                                      (long long)vals[1] * 0x103c8 + 0xf38c));
+    break;
+}
+
+case 404: // set_param player's troop
+{
+    int player_no = (int)vals[1];
+    if (((bool (*)(const int *))0x9de378)(&player_no))
+        set_param(local_variables,
+                  (long long)*(int *)((char *)&multiplayer_data.players[0] +
+                                      (long long)vals[1] * 0x103c8 + 0xf390));
+    break;
+}
+
+case 457: // set map info faction (attacker or defender)
+    if (basic_game.mode != 0 && (unsigned long long)vals[0] <= 1 &&
+        ((bool (*)(int))0x9de076)((int)vals[1]))
+        ((int *)0x40f30e8)[vals[0]] = (int)vals[1];
+    break;
+
+case 75: // mouse_get_position
+    if (check_register_no((int)vals[0]))
+    {
+        rglVec3 &origin = basic_game.position_registers[vals[0]].o;
+        origin.x = rgl_window_manager.m_mouse_pos.x;
+        origin.y = rgl_window_manager.m_mouse_pos.y;
+        origin.z = 0;
+    }
+    break;
+
+case 107: // party_can_join_party
+    if (check_party_no((int)vals[0]) && check_party_no((int)vals[1]))
+        res = _ZNK4Game20party_can_join_partyEiib(cur_game, (int)vals[0], (int)vals[1], vals[2] != 0);
+    else
+        res = false;
+    break;

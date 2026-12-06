@@ -45,9 +45,9 @@ class rglOpenGL_effect
     void SetScriptShaderParam(char const *name, rglMatrix_frame *matrix);
     void SetScriptShaderParam(char const *name, rglVec3 const &vec);
 
-  private:
     void load_techniques_xml(rglOpenGL_effect_type type);
 
+  private:
     int m_type;                                       // 0x00
     std::map<std::string, unsigned int> m_vs_shaders; // 0x08
     std::map<std::string, unsigned int> m_fs_shaders; // 0x38

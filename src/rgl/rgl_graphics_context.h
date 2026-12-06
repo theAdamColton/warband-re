@@ -66,6 +66,7 @@ class rglGraphics_context
 
     void restore_device();
     void invalidate_resources();
+    bool restore_hlsl_handles();
 
     bool check_msaa_supported(_D3DMULTISAMPLE_TYPE, _D3DFORMAT, _D3DFORMAT, bool);
     int d3dx_create_texture_from_file(const char *, unsigned int, unsigned int, unsigned int, unsigned int,
@@ -140,19 +141,24 @@ class rglGraphics_context
     char pad_c_[0x08];                    // 0x298
     void *m_pure_msaa_src;                // 0x2a0
     void *m_pure_msaa;                    // 0x2a8
-    char pad_d_[0x510 - 0x2b0];           // 0x2b0
-    float m_alpha_ref;                    // 0x510
-    char pad_514[0x558 - 0x514];          // 0x514
-    void *m_at_0x558;                     // 0x558 lazily-allocated 0x40 colour buffer
-    char pad_560[0x590 - 0x560];          // 0x560
-    float m_at_0x590;                     // 0x590 saved value of m_at_0xf8
-    char pad_594[0xb50 - 0x594];          // 0x594
-    float m_shadow_inv_size;              // 0xb50
-    char pad_b54[0xb90 - 0xb54];          // 0xb54
-    float m_shadow_size;                  // 0xb90
-    char pad_b94[0xfb8 - 0xb94];          // 0xb94
-    bool m_at_0xfb8;                      // 0xfb8
-    char pad_fb9[0xfc0 - 0xfb9];          // 0xfb9
+    char pad_2b0[0x458 - 0x2b0];          // 0x2b0
+  public:
+    void *m_ptr_0x458;           // 0x458 lazily-allocated 0x40 gamma uniform buffer
+    char pad_460[0x498 - 0x460]; // 0x460
+    void *m_ptr_0x498;           // 0x498 lazily-allocated 0x40 inverse-gamma uniform buffer
+    char pad_4a0[0x510 - 0x4a0]; // 0x4a0
+    float m_alpha_ref;           // 0x510
+    char pad_514[0x558 - 0x514]; // 0x514
+    void *m_at_0x558;            // 0x558 lazily-allocated 0x40 colour buffer
+    char pad_560[0x590 - 0x560]; // 0x560
+    float m_at_0x590;            // 0x590 saved value of m_at_0xf8
+    char pad_594[0xb50 - 0x594]; // 0x594
+    float m_shadow_inv_size;     // 0xb50
+    char pad_b54[0xb90 - 0xb54]; // 0xb54
+    float m_shadow_size;         // 0xb90
+    char pad_b94[0xfb8 - 0xb94]; // 0xb94
+    bool m_at_0xfb8;             // 0xfb8
+    char pad_fb9[0xfc0 - 0xfb9]; // 0xfb9
 };
 
 inline void rglGraphics_context::initialize_Imp()

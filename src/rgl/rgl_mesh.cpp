@@ -181,3 +181,62 @@ int rglMesh::get_unique_allocated_size()
     }
     return size;
 }
+
+// WBRE_EQUIV _ZN7rglMesh25remove_unused_vertex_dataEv: same swap-last-into-unused-slot algorithm and the same two resize(size()-1) calls, but GCC 5.4 inlines vector::_M_default_append's grow/fill path here while the target keeps the out-of-line calls (0xde14b0/0xde17b0) - same memory effects.
+// Drops every vertex no face refers to, swapping the last vertex (and its
+// corner) into the freed slot and renumbering the faces that pointed at it;
+// returns how many were removed and flags the mesh for a rebuild.
+int rglMesh::remove_unused_vertex_data()
+{
+    int removed = 0;
+
+    for (int i = 0; i < mesh_vertices.size();)
+    {
+        bool used = false;
+        for (std::vector<rglMesh_face>::const_iterator it = deform_weights.begin();
+             it != deform_weights.end(); ++it)
+        {
+            if (it->a == i || it->b == i || it->c == i)
+            {
+                used = true;
+                break;
+            }
+        }
+
+        if (used)
+        {
+            ++i;
+            continue;
+        }
+
+        std::size_t n = mesh_vertices.size();
+        int last = (int)(n - 1);
+        mesh_vertices[i] = mesh_vertices[last];
+        face_corners[i] = face_corners[last];
+        face_corners[i].s = (short)i;
+        for (std::vector<rglMesh_face>::iterator it = deform_weights.begin(); it != deform_weights.end();
+             ++it)
+        {
+            if (it->a == last)
+                it->a = (unsigned short)i;
+            if (it->b == last)
+                it->b = (unsigned short)i;
+            if (it->c == last)
+                it->c = (unsigned short)i;
+        }
+
+        mesh_vertices.resize(n - 1);
+        face_corners.resize(face_corners.size() - 1);
+
+        ++removed;
+        --i;
+    }
+
+    if (removed)
+    {
+        f_2cc = true;
+        f_2ec = true;
+    }
+
+    return removed;
+}

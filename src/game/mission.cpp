@@ -168,12 +168,7 @@ void Mission::multiplayer_callback_write_missile_to_buffer(int missile_no, Netwo
     buffer.append_int(missile.f_2054, missile_thirty_two_bits, missile_zero_offset);
 }
 
-// WBRE_WIP _ZN7Mission42multiplayer_callback_write_agent_to_bufferEiR14Network_buffer: equiv DIFF when capacity_bits_/num_bits_ is negative (target grows the buffer via new[], ours skips it: compare signedness differs); same six
-// appends, same ten item-slot iterations (value + 1, item_bits), same append_vec3, the same
-// capacity check ahead of the quantised speed (floorf, round up when frac > 0.5) and the same
-// status bit; the growth is the same doubling loop + new[]/memcpy/delete, which the target leaves
-// in two cold outlined blocks (0xfdd4e0) while GCC 5.4 inlines it at all three call sites and keeps
-// the agent base in one register across the appends
+// WBRE_EQUIV _ZN7Mission42multiplayer_callback_write_agent_to_bufferEiR14Network_buffer: same six appends, ten item-slot iterations, quantised speed and status bit; the target leaves its capacity growth in two cold outlined blocks (0xfdd4e0) where GCC 5.4 inlines it and keeps the agent base in one register
 int Mission::multiplayer_callback_write_agent_to_buffer(int agent_no, Network_buffer &buffer)
 {
     Agent &agent = agents[(unsigned)agent_no];

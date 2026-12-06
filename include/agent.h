@@ -1264,49 +1264,31 @@ done:
     set_action_channel(hand, action);
 }
 
-// WBRE_WIP _ZN5Agent15add_agent_offerERKiRKf: same reads/writes/order, but the target's dedicated same-agent refresh block and single-exit layout order its blocks differently with different register allocation (block placement/codegen only) [demoted seed=0xb8bb4f93ba62d3ff: run #37 (small): stop mismatch: target=steps vs ours=ret]
-// Records an offer to agent_no (refresh or append) lasting duration seconds (0: practically
-// forever), refreshing an existing offer or reusing a lapsed slot. The target
-// walks the expiry vector while its pointer differs from the begin pointer
-// shifted by the agents vector's raw byte distance, entered only when that
-// distance holds at least one int element.
+// WBRE_WIP _ZN5Agent15add_agent_offerERKiRKf: the target bounds its scan by comparing the expiry pointer against expiry.begin() + the agents vector's raw byte distance (entered only when that distance holds at least one int), so on vectors whose begin/finish pair is inconsistent it can run past both ends; ours counts the agents vector's elements, which is the same for every real state. Identical reads, writes, order, duration folding and push_back tail; the remaining diff is block placement/codegen.
 inline void Agent::add_agent_offer(const int &agent_no, const float &duration)
 {
     float now = (float)(long long)rgl_cur_msec[2] / 100000.0f;
     int *a = offer_agents.data();
     float *e = offer_expiry.data();
-    std::ptrdiff_t dist =
-        offer_agents.end() - offer_agents.begin(); // raw byte distance between the two pointers
+    std::ptrdiff_t count = offer_agents.end() - offer_agents.begin();
     bool found = false;
-    if ((dist >> 2) != 0)
+    for (std::ptrdiff_t i = 0; i < count; ++i, ++a, ++e)
     {
-        float *e_end = e + dist;
-        while (e != e_end)
+        if (e[0] < now)
         {
-            if (e[0] < now)
+            if (a[0] != agent_no)
             {
-                if (a[0] != agent_no)
-                {
-                    a[0] = agent_no;
-                    e[0] = (duration == 0.0f ? 100000.0f : duration) + now;
-                    found = true;
-                    ++a;
-                    ++e;
-                    continue;
-                }
-            }
-            else if (a[0] != agent_no)
-            {
-                ++a;
-                ++e;
+                a[0] = agent_no;
+                e[0] = (duration == 0.0f ? 100000.0f : duration) + now;
+                found = true;
                 continue;
             }
-            float t = (duration == 0.0f ? 100000.0f : duration) + now;
-            found = true;
-            e[0] = t > e[0] ? t : e[0];
-            ++a;
-            ++e;
         }
+        else if (a[0] != agent_no)
+            continue;
+        float t = (duration == 0.0f ? 100000.0f : duration) + now;
+        found = true;
+        e[0] = t > e[0] ? t : e[0];
     }
     if (found)
         return;

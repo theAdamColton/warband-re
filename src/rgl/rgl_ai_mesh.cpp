@@ -27,7 +27,7 @@ struct rglScene_ai_face_grid
     rglScene_ai_face_cell **chunks; // 0x28
 };
 
-// WBRE_WIP _ZN10rglAI_mesh16safe_remove_faceEP15rglAI_mesh_face: same reference clearing, cell-vector erase and free-list unlink; GCC 5.4 chooses different loop induction (index vs pointer), stable-vector chunk addressing and register allocation [demoted seed=0xd0048b821cba3558: run #55 (m8:0x3f80a710=0): stop mismatch: target=fault:0x80 vs ours=pages]
+// WBRE_EQUIV _ZN10rglAI_mesh16safe_remove_faceEP15rglAI_mesh_face: identical agent reference clearing, team-group formation-face clearing (same modular-inverse trip count and post-clear pointer reloads as the target), cell-vector find/erase and free-list unlink; GCC 5.4 differs only in loop induction (index vs pointer), chunk addressing and register allocation
 void rglAI_mesh::safe_remove_face(rglAI_mesh_face *face)
 {
     // Agents hold references to a face as their current/target face, as the
@@ -51,16 +51,38 @@ void rglAI_mesh::safe_remove_face(rglAI_mesh_face *face)
         }
     }
 
-    // Team group orders store the formation face of each group.
+    // Team group orders store the formation face of each group. The target
+    // computes the group-loop trip count as ((end - begin) >> 6) * inverse(67
+    // mod 2**64) -- a Group_orders is 0x10c0 = 64 * 67 bytes -- and re-reads
+    // the team's pointers (re-deriving the count) after every clear, so a
+    // plain pointer loop would diverge on overlapping/garbage ranges.
+    const unsigned long long k_group_step_inv = 0xf0b7672a07a44c6bULL;
     int num_teams = basic_game.mode == 0 ? 264 : 251;
     for (int i = 0; i < num_teams; i++)
     {
-        Group_orders *groups = cur_mission->teams[i].groups;
-        Group_orders *groups_end = cur_mission->teams[i].groups_end;
-        for (Group_orders *group = groups; group != groups_end; group++)
+        Mission_team &team = cur_mission->teams[i];
+        unsigned long long n =
+            (unsigned long long)((ptrdiff_t)((char *)team.groups_end - (char *)team.groups) >> 6) *
+            k_group_step_inv;
+        if (n != 0)
         {
-            if (group->formation_face == face)
-                group->formation_face = 0;
+            char *group = (char *)team.groups;
+            unsigned long long k = 1;
+            do
+            {
+                rglAI_mesh_face **slot = (rglAI_mesh_face **)(group + 0x80);
+                if (*slot == face)
+                {
+                    *slot = 0;
+                    n = (unsigned long long)((ptrdiff_t)((char *)team.groups_end - (char *)team.groups) >>
+                                             6) *
+                        k_group_step_inv;
+                }
+                group += 0x10c0;
+                if (n <= k)
+                    break;
+                ++k;
+            } while (true);
         }
     }
 

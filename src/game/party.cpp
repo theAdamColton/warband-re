@@ -273,7 +273,9 @@ float Party::get_speed()
     return 15.0f * speed;
 }
 
-void Party::process_ai_path()
+// Kept out of line (and thus not inlined into do_ai_move) so that the target's
+// own AI-path walk is what both sides of an equivalence run execute.
+__attribute__((noinline)) void Party::process_ai_path()
 {
     if (__builtin_expect(move_point_reset != 0, 1))
         party_process_ai_path_helper(this);
@@ -857,7 +859,7 @@ template rglStable_vector<Map_event>::~rglStable_vector();
 // `param`; the five region filters depend on the module option and the
 // party's 0x200 flag, and the end point is the raw argument.
 // WBRE_EQUIV _ZN5Party12compute_pathEi7rglVec2: codegen only; identical calls/stores/branches, but GCC allocates the five filter registers differently (pushes rbp/r8/r11/r10/rax vs rax/rbp/r8/r11/r10) and lays the cold filter blocks out inline vs at the tail (298 vs 306 bytes)
-void Party::compute_path(int param, rglVec2 dest)
+bool Party::compute_path(int param, rglVec2 dest)
 {
     bool leader = cur_game->main_party == id;
     int a, b, c, d, e;
@@ -887,8 +889,152 @@ void Party::compute_path(int param, rglVec2 dest)
     }
     float dist = -1.0f;
     rglManifold *mesh = (rglManifold *)basic_game.map_scene->mesh;
-    mesh->get_path_bwn_faces(cur_quad->field_8, param, ai_path, &path_point, f535c, f5e08, dist, e, d, c, b,
-                             a, leader);
+    bool result = mesh->get_path_bwn_faces(cur_quad->field_8, param, ai_path, path_point, f535c, f5e08, dist,
+                                           e, d, c, b, a, leader);
     *(rglVec2 *)&f348 = dest;
     f5358 = 0;
+    return result;
+}
+
+// Picks the move destination (f350) and the quad to path toward from move_mode,
+// then walks the freshly computed AI path as far as the manifold's
+// line-of-sight check lets the party go.
+// WBRE_EQUIV _ZN5Party10do_ai_moveEv: identical move_target bound/validity probes, destination and quad selection, compute_path call and AI-path walk loop (same stores, same order); only codegen differs -- the target tail-merges its four validity probes into one block, keeps the mesh load inside the walk loop and calls its AI-path walk helper directly instead of through process_ai_path (1367 vs 1350 bytes).
+void Party::do_ai_move()
+{
+    rglQuad *quad;
+    if (move_point_reset)
+    {
+        if (move_mode == 2)
+        {
+            if ((unsigned)move_target < (unsigned)cur_game->parties.end_id &&
+                party_is_valid(cur_game->parties, move_target))
+            {
+                if (cur_game->parties[move_target].cur_quad != move_quad)
+                {
+                    move_point_reset = 0;
+                    move_point_valid = 1;
+                    goto choose_destination;
+                }
+                if (!move_point_reset)
+                    goto choose_destination;
+            }
+            else
+                move_mode = 0;
+        }
+    walk_path:
+        process_ai_path();
+        if (move_point_reset)
+            return;
+    }
+choose_destination:
+    if (move_mode == 0)
+    {
+        *(rglVec2 *)&f350 = *(const rglVec2 *)&map_pos_x;
+        quad = cur_quad;
+    }
+    else if (move_mode == 1)
+    {
+        *(rglVec2 *)&f350 = move_point;
+        quad = move_quad;
+    }
+    else if (move_mode == 2)
+    {
+        if ((unsigned)move_target < (unsigned)cur_game->parties.end_id &&
+            party_is_valid(cur_game->parties, move_target))
+        {
+            rglVec2 target_pos = *(const rglVec2 *)&cur_game->parties[move_target].map_pos_x;
+            *(rglVec2 *)&f350 = target_pos;
+            move_point = target_pos;
+        }
+        else
+        {
+            move_mode = 0;
+            quad = cur_quad;
+            goto have_quad;
+        }
+        goto choose_quad;
+    }
+    else if (move_mode == 3)
+    {
+        // Roll a uniform value; only when it is small enough does the party
+        // consider chasing the followed party's position.
+        float roll = (float)(vc_rand() % 15817) / 15817.0f;
+        if (!(roll < 0.35f))
+            goto choose_quad;
+        if ((unsigned)move_target >= (unsigned)cur_game->parties.end_id ||
+            !party_is_valid(cur_game->parties, move_target))
+        {
+            quad = cur_quad;
+            goto have_quad;
+        }
+        float dy = cur_game->parties[move_target].map_pos_y - map_pos_y;
+        float dx = cur_game->parties[move_target].map_pos_x - map_pos_x;
+        if (dx * dx + dy * dy > f314 * f314 + f318 * f318)
+        {
+            rglVec2 target_pos = *(const rglVec2 *)&cur_game->parties[move_target].map_pos_x;
+            *(rglVec2 *)&f350 = target_pos;
+            f350 += f314;
+            f354 += f318;
+            move_point = *(const rglVec2 *)&f350;
+        }
+        goto choose_quad;
+    }
+    else
+        quad = cur_quad;
+
+choose_quad:
+    if (move_mode == 1)
+        quad = move_quad;
+    else if (move_mode == 2 || move_mode == 3)
+    {
+        if ((unsigned)move_target < (unsigned)cur_game->parties.end_id &&
+            party_is_valid(cur_game->parties, move_target))
+        {
+            quad = cur_game->parties[move_target].cur_quad;
+            move_quad = quad;
+        }
+        else
+            quad = cur_quad;
+    }
+    else
+        quad = cur_quad;
+
+have_quad:
+    if (!move_point_valid)
+        return;
+    if (!quad)
+        return;
+    if (quad->field_8 == cur_quad->field_8)
+        return;
+    if (!compute_path(quad->field_8, *(const rglVec2 *)&f350))
+    {
+        f537c = 1;
+        move_point_valid = 0;
+        return;
+    }
+    bool leader = id == cur_game->main_party;
+    int max_steps = leader ? 150 : 10;
+    int step_limit = leader ? 100 : 10;
+    f537c = 0;
+    move_point_kind = quad->field_8;
+    int region = cur_quad->field_8;
+    int steps = 0;
+    while (region >= 0)
+    {
+        int next = f5358 + 1;
+        if (next >= f535c)
+            break;
+        rglVec2 point = *(const rglVec2 *)&path_point[next];
+        if (!((rglManifold *)basic_game.map_scene->mesh)
+                 ->line_to_point_is_clear(region, *(const rglVec2 *)&map_pos_x, ai_path[next], point, 0,
+                                          max_steps))
+            break;
+        steps++;
+        f5358 = next;
+        if (steps == step_limit)
+            break;
+    }
+    move_point_reset = 1;
+    process_ai_path();
 }

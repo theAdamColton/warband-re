@@ -72,7 +72,14 @@ class Party : public rglGame_object
     void set_move_mode_point(const rglVec2 &p, rglQuad *q);
     void set_move_mode_formation(const int &party_no);
     void set_move_mode_party(const int &party_no);
-    void compute_path(int param, rglVec2 dest);
+    // Walks the manifold's face graph from the party's quad toward `param`,
+    // storing the resulting path in ai_path/path_point and resetting the walk
+    // index. Returns whether a path was actually found.
+    bool compute_path(int param, rglVec2 dest);
+    // Advances the party along its AI move: picks the destination and target
+    // quad from move_mode, recomputes the path when the quad changes, then
+    // walks as far as the line-of-sight check allows.
+    void do_ai_move();
     void start_up();
     void raise_stack_to_non_prisoner(int stack);
     void update_behavior();
@@ -379,8 +386,7 @@ class Party : public rglGame_object
     float f350;                        // 0x0350
     float f354;                        // 0x0354
     int ai_path[0x400];                // 0x0358..0x1358 face-path buffer (int* for get_path_bwn_faces)
-    rglVec3 path_point;                // 0x1358 path end point (rglVec3* for get_path_bwn_faces)
-    char pad_1368[0x5358 - 0x1368];    // 0x1368..0x5358
+    rglVec3 path_point[0x400];         // 0x1358..0x5358 AI path points (rglVec3* for get_path_bwn_faces)
     int f5358;                         // 0x5358
     int f535c;                         // 0x535c
     rglQuad *cur_quad;                 // 0x5360 map quad the party is on

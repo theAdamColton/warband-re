@@ -220,8 +220,8 @@ class rglManifold
     // edges against the segment from `from` to `to`. Returns false when the
     // segment leaves the allowed `mask` region tags or the walk runs out of
     // steps.
-    bool line_to_point_is_clear(int region, rglVec2 from, int region_to, rglVec2 const &to, int mask,
-                                int max_steps)
+    __attribute__((noinline)) bool line_to_point_is_clear(int region, rglVec2 from, int region_to,
+                                                          rglVec2 const &to, int mask, int max_steps)
     {
         bool result = regions_are_same(region, region_to, true);
         if (!result)

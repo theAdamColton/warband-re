@@ -149,6 +149,162 @@ void Agent::set_hit_points_client(const int &hp)
     hit_points_f = f;
     hit_points_i = (int)ceilf(f);
 }
+// One 56-byte bone-animation record of the block an action describes; an
+// action carries one per skeleton bone.
+struct Bone_anim_rec
+{
+    char data[56];
+};
+// The animation block an action-table entry points at: the record range it
+// was built for (begin/end delimit it) sits at 0x20 of the entry's 0x98
+// pointer.
+struct Anim_rec_range
+{
+    char pad_0[0xb0];
+    char *begin; // 0xb0 first record
+    char *end;   // 0xb8 one past the last
+};
+// The client's animation clock the player-movement packets refresh, in
+// rgl_cur_msec[2] units: an unnamed .bss qword, addressed directly so the
+// access keeps the engine's own location.
+long long &anim_clock = *reinterpret_cast<long long *>(0x40f3420);
+// The clock value a player-animation ring entry was stamped with: Mission keeps
+// its own copy of rgl_cur_msec[2] (0x59d00) in every entry's first qword, which
+// mission.h spells `agent`.
+static long long anim_record_stamp(const Player_animation_record &record)
+{
+    return *(const long long *)&record.agent;
+}
+// WBRE_EQUIV _ZN5Agent22set_next_action_clientERKiS1_: same statements, calls and
+// memory writes; the target's compiler divides the record range by 56 with a
+// reciprocal multiply (ours: magic + shift), keeps the hand's state in a
+// register instead of reloading it, and lays the blocks out differently
+// (register allocation and block placement only)
+// Client side of an action change: unpacks the network's action word into the
+// hand's action channel, computes the animation rate the wielded weapon asks
+// for, and drops the change when the player's own agent in a server already has
+// a fresh animation record queued for this hand and action.
+void Agent::set_next_action_client(const int &slot, const int &action)
+{
+    if (input == 0)
+        return;
+    int flags;
+    int channel;
+    int id;
+    if (action < 0)
+    {
+        // Packed form: the low bit of -action raises the 0x20000000 flag bit,
+        // its upper bits are the flag word; the channel is cleared.
+        int packed = -action;
+        flags = (packed >> 1) | (-(packed & 1) & 0x20000000);
+        id = -flags;
+        channel = -1;
+    }
+    else
+    {
+        char *entry = (char *)(actions_table->base + action);
+        flags = *(const int *)(actions[action].data + 0x144);
+        Anim_rec_range *range = *(Anim_rec_range **)((*(char **)(entry + 0x98)) + 0x20);
+        if (input->skeleton->num_bones != (range->end - range->begin) / sizeof(Bone_anim_rec))
+            return;
+        id = action;
+        channel = action;
+    }
+    if (no == cur_mission->player_agent_no)
+    {
+        if (basic_game.mode == 1)
+        {
+            // The ring of animation states this client has sent: look for a
+            // record of the last half second for this hand and action.
+            int start = cur_mission->anim_record_start;
+            int last = (start + cur_mission->anim_record_count) % 0x400;
+            float cutoff = (float)anim_clock - 50000.0f;
+            int found = start;
+            for (int i = (last - 1) & 0x3ff; i != start; i = (i - 1) & 0x3ff)
+            {
+                if ((float)anim_record_stamp(cur_mission->player_animation_records[i]) < cutoff)
+                {
+                    found = i;
+                    break;
+                }
+            }
+            if (last != found)
+            {
+                for (;;)
+                {
+                    const Player_animation_record &record = cur_mission->player_animation_records[found];
+                    if (record.field_c == slot && record.field_8 == id && record.field_10 == 1)
+                        return;
+                    found = (found + 1) & 0x3ff;
+                    if (found == last)
+                        break;
+                }
+            }
+        }
+        if (action_slot[slot].state == channel)
+            return;
+        action_slot[slot].channel = channel;
+        action_slot[slot].action_id = flags;
+        if (channel == 0x80 && couched_lance_readiness > 0.0f)
+            couched_lance_readiness = 0.0f;
+    }
+    else
+    {
+        if (action_slot[slot].state == channel)
+            return;
+        action_slot[slot].channel = channel;
+        action_slot[slot].action_id = flags;
+    }
+    bool special;
+    if ((unsigned)(channel - 0xb8) <= 1 || channel == 0xc7 || (channel & 0xfffffffd) == 0x1d9)
+        special = true;
+    else
+        special = (channel == 0x1da) | (channel == 0xc4) | (channel == 0x1e3);
+    float rate;
+    if (flags & 0x200000)
+    {
+        rate = get_weapon_speed(slot, special);
+        if (0.1f > rate)
+            rate = 0.1f;
+        else
+            rate = 10.0f <= rate ? 10.0f : rate;
+        action_slot[slot].speed = rate;
+    }
+    else if (flags & 0x400000)
+    {
+        rate = get_weapon_speed(slot, false);
+        if (0.1f > rate)
+            rate = 0.1f;
+        else
+            rate = 10.0f <= rate ? 10.0f : rate;
+        action_slot[slot].speed = rate;
+        if (field_a10 == 0 && get_weapon_item(1).item_id >= 0)
+        {
+            rate = get_weapon_speed(1, false);
+            if (0.1f > rate)
+                rate = 0.1f;
+            else
+                rate = 10.0f <= rate ? 10.0f : rate;
+            action_slot[slot].speed = rate;
+        }
+    }
+    else
+        action_slot[slot].speed = 1.0f;
+    if (special)
+        action_slot[slot].speed *= field_91f8;
+    if (flags & 0x8000000)
+    {
+        char *anim_channel = (char *)input->skeleton->anim_channels + slot * 0xe0;
+        *(int *)(anim_channel + 0x20) = 0;
+        *(int *)(anim_channel + 0x24) = 0;
+    }
+    if (slot == 1 && get_weapon_item(0).item_id >= 0)
+    {
+        rglMeta_mesh *mesh = (rglMeta_mesh *)entity_ptrs[wielded[0] + 9];
+        if (mesh != 0)
+            mesh->visibility_mask = (flags & 0x10000000) ? 0 : 0xffff;
+    }
+}
 void Agent::set_next_action_0_client(const int &action)
 {
     int slot = 0;

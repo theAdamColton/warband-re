@@ -904,9 +904,9 @@ bool Network_manager::network_thread_active()
     return thread_ != 0;
 }
 
-// WBRE_WIP _ZN15Network_manager17update_statisticsEv: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #538): memory write differs at 0x3137884: target=000000409a9; was EQUIV: identical fields, loop bounds, arithmetic and
-// calls; register allocation, frame layout and the rotated per-player loop differ (target keeps the
-// player pointer in rbx/r13 and the total in r14; ours reorders the status check and the update blocks).
+// WBRE_EQUIV _ZN15Network_manager17update_statisticsEv: identical fields, loop bounds, arithmetic and
+// calls (incl. unsigned f560 conversion in the 0.8 clamp); register allocation, frame layout and the
+// rotated per-player loop differ (target keeps the player pointer in rbx/r13 and the total in r14).
 void Network_manager::update_statistics()
 {
     double now = DXUtil_Timer(TIMER_GETAPPTIME);
@@ -930,7 +930,7 @@ void Network_manager::update_statistics()
                     p->field_f560 = (int)((double)(float)(unsigned int)p->field_f55c / (now - field_2f0));
                     if (ratio <= 0.3f)
                     {
-                        if ((float)p->field_f544 * 0.8f < (float)p->field_f560)
+                        if ((float)p->field_f544 * 0.8f < (float)(unsigned int)p->field_f560)
                             p->field_f544 += 1000;
                     }
                     else

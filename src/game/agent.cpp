@@ -1133,94 +1133,96 @@ static int troop_group_class(const Agent *agent)
     return cur_game->troop_kinds[agent->troop_no].troop_class;
 }
 
-// WBRE_WIP _ZNK5Agent21weapon_mode_availableEi: fails gate --seed 0x5fe7cb511f374a30 (run #4): return (i32) differs: target=0xe29000 vs ours=0x0; was EQUIV: same group lookups, slot scan and returns; the target keeps the group pointer and the item-kind pointer in registers across the loop, splits the mode blocks per mode and computes the team clamp twice, ours is ~940 vs 1212 bytes (register allocation / block layout only)
-// Whether the agent's weapons offer the given mode: 1 the melee/ranged switch of
-// a two-handed or thrown weapon, 2 a ranged weapon that still has ammunition,
-// 3 a thrown weapon. A group ordered to use blunt weapons only rules the mode
-// out for weapons that do enough damage.
+// WBRE_EQUIV _ZNK5Agent21weapon_mode_availableEi: the target clamps the client team and recomputes the group-orders pointer twice (once for the order prelude, once for the loop) and lays out the three mode blocks as separate cold-ish regions, while GCC folds the clamp and pointer into one expression; 851 vs 1212 bytes, identical order checks, damage/thrust/swing tests, slot scan bounds and returns
+// Whether the agent's weapons offer the given mode: 1 the melee/ranged switch
+// of a weapon, 2 a weapon that still has ammunition, 3 a thrown weapon. A group
+// order rules the mode out before the weapons are even looked at, and an order
+// for blunt weapons only rules a weapon out when it does enough damage.
 bool Agent::weapon_mode_available(int mode) const
 {
     int group_class = special_class;
     if (group_class < 0)
         group_class = troop_group_class(this);
     long team = group_no_client;
-    if (!basic_game.mode)
+    if (basic_game.mode != 0)
     {
-        if ((unsigned)group_no_client > 7)
-            team = 7;
+        if ((unsigned long)team > 0xfa)
+            team = 0xfa;
     }
-    else if ((unsigned)group_no_client > 0xfa)
-        team = 0xfa;
+    else if ((unsigned long)team > 7)
+        team = 7;
     Group_orders *groups = cur_mission->teams[team].groups;
     if (module_ini_options.use_fire_orders)
     {
         int order = groups[group_class].field_c;
         if (mode == 2)
         {
-            if (order == 0)
+            if (order != 0)
                 return false;
         }
-        else if (order == 1 && mode == 1)
+        else if (mode == 1)
+        {
+            if (order == 1)
+                return false;
+        }
+    }
+    else if (mode == 2)
+    {
+        if (groups[group_class].hold_fire != 0)
             return false;
     }
-    else if (mode == 2 && groups[group_class].hold_fire != 0)
-        return false;
 
     int group_order = groups[group_class].field_c;
     const Item *slot = item_slot;
     int count = 1;
     for (;;)
     {
-        int ammo = 0;
-        int max_ammo = 0;
-        int ammo_slot = 0;
-        int type = 0;
-        int ranged = 0;
-        int thrown = 0;
-        const Item *item = slot;
-        const Item_kind *kind = 0;
-        unsigned long long flags = 0;
-        if (item->item_id < 0)
-            goto next_slot;
-        kind = &item_kinds[item->item_id];
-        flags = kind->properties;
-        if ((((kind->thrust_damage >> 8) & 3) != 2 && item->strike_damage(0) > 1) ||
-            (((kind->swing_damage >> 8) & 3) != 2 && item->strike_damage(1) > 1))
+        if (slot->item_id >= 0)
         {
-            if (group_order == 2)
+            const Item_kind &kind = item_kinds[slot->item_id];
+            unsigned long long flags = kind.properties;
+            int type = (unsigned char)flags;
+            bool damaging = false;
+            if (((kind.thrust_damage >> 8) & 3) != 2 && slot->strike_damage(0) > 1)
+                damaging = true;
+            else if (((kind.swing_damage >> 8) & 3) != 2 && slot->strike_damage(1) > 1)
+                damaging = true;
+            if (damaging && group_order == 2)
                 goto next_slot;
-        }
-        type = (int)(unsigned char)flags;
-        if (mode == 1)
-        {
-            if (type >= 2 && type <= 4 && (flags & 0x400000))
-                return true;
-            if ((flags & 0x20400000) != 0x20400000)
-                goto next_slot;
-            if (type != 10)
-                return true;
-            get_ammo_info(count - 1, ammo, max_ammo, ammo_slot);
-            if (count > 3 || ammo > 0)
-                return ammo > 0;
-        }
-        else if (mode == 2)
-        {
-            ranged = ((unsigned)(type - 16) <= 1u) || ((unsigned)(type - 8) <= 2u);
-            if (!ranged)
-                goto next_slot;
-            get_ammo_info(count - 1, ammo, max_ammo, ammo_slot);
-            if (ammo <= 0)
-                goto next_slot;
-            if (type != 9 || (flags & 0x100000) == 0 || horse_agent_no == -1)
+            if (mode == 1)
             {
-                return true;
+                if ((unsigned)(type - 2) <= 2u && (flags & 0x400000))
+                    return true;
+                if ((flags & 0x20400000) != 0x20400000)
+                    goto next_slot;
+                if (type != 10)
+                    return true;
+                int ammo = 0;
+                int max_ammo = 0;
+                int ammo_slot = 0;
+                get_ammo_info(count - 1, ammo, max_ammo, ammo_slot);
+                if (count > 3 || ammo > 0)
+                    return ammo > 0;
             }
-        }
-        else
-        {
-            thrown = type == 4 && mode == 3;
-            if (count > 3 || thrown)
-                return thrown;
+            else if (mode == 2)
+            {
+                if ((unsigned)(type - 16) > 1u && (unsigned)(type - 8) > 2u)
+                    goto next_slot;
+                int ammo = 0;
+                int max_ammo = 0;
+                int ammo_slot = 0;
+                get_ammo_info(count - 1, ammo, max_ammo, ammo_slot);
+                if (ammo <= 0)
+                    goto next_slot;
+                if (type != 9 || (flags & 0x100000) == 0 || horse_agent_no == -1)
+                    return true;
+            }
+            else
+            {
+                bool thrown = mode == 3 && type == 4;
+                if (count > 3 || thrown)
+                    return thrown;
+            }
         }
     next_slot:
         if (count > 3)

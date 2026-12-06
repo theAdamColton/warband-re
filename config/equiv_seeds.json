@@ -241,6 +241,9 @@
   "_ZN7rglMesh22recompute_bounding_boxEv": [
     "0x14c25f5a29d57fb@21"
   ],
+  "_ZN9rglString14next_token_strERS_": [
+    "0xa40244ea5aeaf901@63"
+  ],
   "_ZNK14Network_player27get_value_of_original_itemsEv": [
     "0xec308dc7623c934@13"
   ],

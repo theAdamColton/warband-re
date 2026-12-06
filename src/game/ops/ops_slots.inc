@@ -337,3 +337,135 @@ case 569: // team slot ge
     }
     break;
 }
+
+case 560: // troop slot ge
+{
+    int troop_no = (int)vals[0];
+    res = false;
+    if (((bool (*)(int))0x9de0ec)(troop_no))
+    {
+        unsigned long long slot = (unsigned long long)vals[1];
+        if (slot <= 0xfffff)
+        {
+            const char *kind = (const char *)cur_game->troop_kinds + vals[0] * 0x1070;
+            const long long *begin = *(const long long *const *)(kind + 0x1058);
+            const long long *end = *(const long long *const *)(kind + 0x1060);
+            int index = (int)vals[1];
+            long long value = 0;
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+            res = value >= vals[2];
+        }
+    }
+    break;
+}
+
+case 561: // party slot ge
+{
+    int party_no = (int)vals[0];
+    res = false;
+    if (check_party_no(party_no))
+    {
+        unsigned long long slot = (unsigned long long)vals[1];
+        if (slot <= 0xfffff)
+        {
+            Party &party = _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]);
+            const long long *begin = *(const long long *const *)((const char *)&party + 0x53d8);
+            const long long *end = *(const long long *const *)((const char *)&party + 0x53e0);
+            int index = (int)vals[1];
+            long long value = 0;
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+            res = value >= vals[2];
+        }
+    }
+    break;
+}
+
+case 562: // faction slot ge
+{
+    int faction_no = (int)vals[0];
+    res = false;
+    if (((bool (*)(int))0x9de076)(faction_no))
+    {
+        unsigned long long slot = (unsigned long long)vals[1];
+        if (slot <= 0xfffff)
+        {
+            const char *faction = (const char *)cur_game->field_141f8 + vals[0] * 0xd48;
+            const long long *begin = *(const long long *const *)(faction + 0x368);
+            const long long *end = *(const long long *const *)(faction + 0x370);
+            int index = (int)vals[1];
+            long long value = 0;
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+            res = value >= vals[2];
+        }
+    }
+    break;
+}
+
+case 563: // scene slot ge
+{
+    int scene_no = (int)vals[0];
+    res = false;
+    if (((bool (*)(int))0x9ddb9c)(scene_no))
+    {
+        unsigned long long slot = (unsigned long long)vals[1];
+        if (slot <= 0xfffff)
+        {
+            const char *site = (const char *)cur_game->sites + vals[0] * 0x8328;
+            const long long *begin = *(const long long *const *)(site + 0x8278);
+            const long long *end = *(const long long *const *)(site + 0x8280);
+            int index = (int)vals[1];
+            long long value = 0;
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+            res = value >= vals[2];
+        }
+    }
+    break;
+}
+
+case 566: // quest slot ge
+{
+    int quest_no = (int)vals[0];
+    res = false;
+    if (((bool (*)(int))0x9ddf1b)(quest_no))
+    {
+        unsigned long long slot = (unsigned long long)vals[1];
+        if (slot <= 0xfffff)
+        {
+            const char *quest = (const char *)cur_game->quests + vals[0] * 0xda0;
+            const long long *begin = *(const long long *const *)(quest + 0xd88);
+            const long long *end = *(const long long *const *)(quest + 0xd90);
+            int index = (int)vals[1];
+            long long value = 0;
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+            res = value >= vals[2];
+        }
+    }
+    break;
+}
+
+case 568: // player slot ge
+{
+    int player_no = (int)vals[0];
+    res = false;
+    if (((bool (*)(const int *))0x9de378)(&player_no))
+    {
+        unsigned long long slot = (unsigned long long)vals[1];
+        if (slot <= 0xfffff)
+        {
+            const char *player = (const char *)(vals[0] * 0x103c8 + 0x3127360);
+            const long long *begin = *(const long long *const *)(player + 0x8);
+            const long long *end = *(const long long *const *)(player + 0x10);
+            int index = (int)vals[1];
+            long long value = 0;
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+            res = value >= vals[2];
+        }
+    }
+    break;
+}

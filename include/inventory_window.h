@@ -202,7 +202,56 @@ class Inventory_window : public Game_window
   private:
     void refresh_slot(rglInventory_slot_widget *slot, Item &item, int index, int *states, int group,
                       bool equipment);
-    void update_armor_info(rglWidget_base **widgets, int troop_no);
+
+    // Refresh the four armour/encumbrance labels (widgets[0..3]) for the eight
+    // equipment slots of troop troop_no: head/body/leg armour sums plus the
+    // encumbrance total (ammo-consumed weight scaled by the remaining fraction).
+    // WBRE_EQUIV _ZN16Inventory_window17update_armor_infoEPP14rglWidget_basei: identical guards, head/leg armor-kind switches and clamps, body_armor/max_ammo calls, encumbrance scaling and the four label updates; only codegen differs: GCC if-converts the clamps (cmovns), rotates the loop, inlines max_ammo (target calls it out of line) and lays out the switch tables/landing pads differently (1490 vs 1508 bytes)
+    void update_armor_info(rglWidget_base **widgets, int troop_no)
+    {
+        int head = 0;
+        int body = 0;
+        int legs = 0;
+        float encumbrance = 0.0f;
+        Item *equip = cur_game->troop_kinds[troop_no].f_1008;
+        for (int i = 0; i < 8; i++)
+        {
+            Item &item = equip[i];
+            if (item.item_id >= 0)
+            {
+                if (i > 3)
+                {
+                    head += item.head_armor();
+                    body += item.body_armor();
+                    legs += item.leg_armor();
+                }
+                float weight = item_kinds[item.item_id].weight;
+                unsigned type = item_kinds[item.item_id].properties & 0xff;
+                if (((type - 10) & 0xfffffff7) == 0 || type - 5 < 2)
+                {
+                    int mx = item.max_ammo();
+                    weight *= (float)(mx - (unsigned char)item.b0) / (float)mx;
+                }
+                else if (type == 7 && (short)item.cur_ammo == 0)
+                {
+                    weight = 0.0f;
+                }
+                encumbrance += weight;
+            }
+        }
+        for (int i = 0; i < 4; i++)
+            widgets[i]->f_223 = true;
+        char buf[0x200];
+        rgl_snprintf(buf, sizeof buf, language_manager.get_text(rglString("ui_head_armor")).char_p(), head);
+        widgets[0]->set_text(rglString(buf));
+        rgl_snprintf(buf, sizeof buf, language_manager.get_text(rglString("ui_body_armor")).char_p(), body);
+        widgets[1]->set_text(rglString(buf));
+        rgl_snprintf(buf, sizeof buf, language_manager.get_text(rglString("ui_leg_armor")).char_p(), legs);
+        widgets[2]->set_text(rglString(buf));
+        rgl_snprintf(buf, sizeof buf, language_manager.get_text(rglString("ui_encumbrance")).char_p(),
+                     encumbrance);
+        widgets[3]->set_text(rglString(buf));
+    }
 
     char pad_150[0x180 - 0x150];
     rglWidget_base *m_180[2]; // 0x180 money labels

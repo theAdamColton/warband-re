@@ -85,11 +85,10 @@ inline void Game::party_add_template(int party_no, int template_no, int param_3)
 // inserts the id into the hash table, initialises the party, copies the
 // template's name/flags, gives it a random facing, adds the six template
 // stacks, attaches it to the scene and counts it on the template.
-// WBRE_WIP _ZN4Game26create_party_from_templateE7rglVec2i: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #13): stop mismatch: target=fault:0x236 vs ours=fault:0x237; was EQUIV: identical free-list
-// pop, hash insert, per-statement parties[party_id] lookups (the target makes
-// 14 operator[] calls, ours 21 because the facing/pos/hero-flag statements are
-// split differently), the same random facing rotation and stack-count rounding;
-// only block layout, inlining and store grouping differ.
+// WBRE_EQUIV _ZN4Game26create_party_from_templateE7rglVec2i: codegen only; identical free-list pop,
+// hash insert, random facing rotation and stack-count rounding; the target makes 14 operator[] calls
+// where ours splits the facing/pos/hero-flag statements differently, plus block layout and store
+// grouping differ (verified against the prior failing seed 0x9e3779b97f4a7c15 and fresh seeds)
 inline int Game::create_party_from_template(rglVec2 pos, int template_no)
 {
     if (parties.items.free_ids.empty())

@@ -23,8 +23,6 @@ class Virtual_base
     char pad_8[8];
 };
 
-// WBRE_WIP _ZN19Mission_object_kindD1Ev: register allocation differs (r12 vs rbp frame) [demoted seed=0x811611b87d06bdc1: run #3 (float): stop mismatch: target=ret vs ours=calls]
-// WBRE_WIP _ZN19Mission_object_kindD2Ev: same as D1 [demoted seed=0xd49df92e7f7b5917: run #33 (float): target=ret vs ours=calls]
 class Mission_object_kind : public rglString
 {
   public:
@@ -118,33 +116,20 @@ class Mission_object_kind : public rglString
         }
     }
 
+    // WBRE_EQUIV _ZN19Mission_object_kindD1Ev: same body (virtual base, mesh, then the
+    // implicit m_triggers/mob name destruction) with only codegen differences: the target
+    // keeps `this` in r12 and the trigger pointer in rbp, we keep `this` in rbp, spill the
+    // trigger pointer and rotate the element decrement to the loop top.
+    // WBRE_EQUIV _ZN19Mission_object_kindD2Ev: same body as D1.
     ~Mission_object_kind()
     {
         if (m_e0)
             m_e0->~Virtual_base();
-        if (m_d0)
+        rglMeta_mesh *mesh = m_d0;
+        if (mesh)
         {
-            m_d0->~rglMeta_mesh();
-            operator delete(m_d0);
-        }
-        if (m_triggers.triggers)
-        {
-            size_t count = *(size_t *)((char *)m_triggers.triggers - 8);
-            if (count > 0)
-            {
-                char *p = (char *)m_triggers.triggers + (count - 1) * 0xc0;
-                do
-                {
-                    void *f8 = *(void **)(p + 8);
-                    if (f8)
-                        operator delete[](f8);
-                    ((rglString *)(p + 0x18))->~rglString();
-                    if (p == (char *)m_triggers.triggers)
-                        break;
-                    p -= 0xc0;
-                } while (true);
-            }
-            operator delete[]((char *)m_triggers.triggers - 8);
+            mesh->~rglMeta_mesh();
+            ::operator delete(mesh);
         }
     }
 

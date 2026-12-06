@@ -531,11 +531,29 @@ struct Ride_rotation_limits
     float min;
     float max;
 };
-static const Ride_rotation_limits ride_rotation_limits[12] = {
-    {0.0f, 0.0f},  {-0.5f, 3.14159265f}, {-1.3f, 2.8f}, {-1.5f, 2.5f},   {-3.0f, 1.0f}, {-2.0f, 2.0f},
-    {-1.5f, 2.4f}, {-2.0f, 2.0f},        {-2.0f, 2.0f}, {-0.65f, 0.75f}, {-1.3f, 3.0f}, {-2.0f, 2.0f},
+// Stance ids 12-15 index past the twelve real entries; the binary picks up the denormals
+// (bit patterns 0x3c..0x154) of the rodata array that follows it, so spell them out.
+static const Ride_rotation_limits ride_rotation_limits[16] = {
+    {0.0f, 0.0f},
+    {-0.5f, 3.14159265f},
+    {-1.3f, 2.8f},
+    {-1.5f, 2.5f},
+    {-3.0f, 1.0f},
+    {-2.0f, 2.0f},
+    {-1.5f, 2.4f},
+    {-2.0f, 2.0f},
+    {-2.0f, 2.0f},
+    {-0.65f, 0.75f},
+    {-1.3f, 3.0f},
+    {-2.0f, 2.0f},
+    {8.407790785948902e-44f, 1.401298464324817e-43f},
+    {1.961817850054744e-43f, 2.5223372357846707e-43f},
+    {3.0828566215145976e-43f, 3.643376007244524e-43f},
+    {4.203895392974451e-43f, 4.764414778704378e-43f},
 };
-// WBRE_WIP _ZN5Agent30handle_body_rotation_horsebackERKf: the target folds only the min limit into the not-riding branch and loads the max after the min store (we load both up front); equiv also differs on stance ids 12-15, which read past the table into the next .rodata
+// WBRE_EQUIV _ZN5Agent30handle_body_rotation_horsebackERKf: identical arithmetic; only
+// scheduling differs (the target loads the max after the min store and constant-folds the
+// min in the not-riding branch, we load both limits up front).
 // Eases the rider's body rotation range towards the limits of the current
 // riding stance, then turns the body within it.
 void Agent::handle_body_rotation_horseback(const float &dt)

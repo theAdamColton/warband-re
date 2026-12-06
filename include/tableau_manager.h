@@ -139,6 +139,21 @@ class Tableau_manager
         entity->initial_frame = frame;
     }
 
+    // Flushes every material's render-target instances, then empties both
+    // vectors: clear() destroys the materials in place (returning each
+    // instance through rgl_rm) and resets the vector end pointers, and the
+    // implicit member teardown frees the (now empty) scene list storage and
+    // the material storage.
+    // WBRE_EQUIV _ZN15Tableau_managerD1Ev: identical reset pass, clear() _Destroy loops and finish=start resets, and the same delete sequence, but only codegen differs (register allocation, frame layout, the dead second _Destroy loop of the implicit ~vector is placed/scheduled differently).
+    // WBRE_EQUIV _ZN15Tableau_managerD2Ev: same body as D1 (the target aliases D2 to the same bytes at 0xed2550); identical behavior, codegen-only differences.
+    ~Tableau_manager()
+    {
+        for (size_t i = 0; i < materials.size(); i++)
+            materials[i].reset_material_instances();
+        materials.clear();
+        scenes.clear();
+    }
+
     rglMaterial *get_tableau_material(int const &, int const &);
 
     std::vector<Tableau_material> materials; // 0x00

@@ -37,10 +37,7 @@ class Meta_mission
         }
     }
 
-    // WBRE_WIP _ZN12Meta_mission21finalize_meta_missionEv: identical calls, field offsets, loop bounds and [demoted seed=0x1c5e594ae2cb1ca0: run #8 (rand): stop mismatch: target=steps vs ours=fault:0xffffee5162bf4]
-    // values (party validity/process_wounded_heroes/get_total_counts/terminate/upgradeable count and message);
-    // GCC lays the first process_wounded_heroes loop out inline, differing in register allocation and in the
-    // block ordering of the empty-party paths.
+    // WBRE_EQUIV _ZN12Meta_mission21finalize_meta_missionEv: identical calls, field offsets, guards and values; the target keeps rglHash_vector::is_valid (0xebaf00) and operator[] as calls and duplicates the two empty-party paths, standalone GCC inlines the lookups and shares the blocks, so only codegen differs
     void finalize_meta_mission()
     {
         if (!f40)
@@ -48,7 +45,8 @@ class Meta_mission
         f40 = false;
 
         int main_party = cur_game->main_party;
-        if (main_party < cur_game->parties.end_id && meta_mission_party_valid(cur_game->parties, main_party))
+        if ((unsigned int)main_party < (unsigned int)cur_game->parties.end_id &&
+            meta_mission_party_valid(cur_game->parties, main_party))
         {
             Party &party = cur_game->parties[main_party];
             for (int i = 0; i < party.num_stacks; i++)
@@ -60,7 +58,7 @@ class Meta_mission
         }
 
         int party_no = parties[field_138];
-        if (party_no >= 0 && party_no < cur_game->parties.end_id &&
+        if ((unsigned int)party_no < (unsigned int)cur_game->parties.end_id &&
             meta_mission_party_valid(cur_game->parties, party_no))
         {
             cur_game->process_wounded_heroes(party_no);
@@ -82,7 +80,7 @@ class Meta_mission
         if (f2c8)
         {
             int party_no2 = parties[1 - field_138];
-            if (party_no2 >= 0 && party_no2 < cur_game->parties.end_id &&
+            if ((unsigned int)party_no2 < (unsigned int)cur_game->parties.end_id &&
                 meta_mission_party_valid(cur_game->parties, party_no2))
             {
                 cur_game->process_wounded_heroes(party_no2);

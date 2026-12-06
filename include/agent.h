@@ -264,7 +264,9 @@ struct rglSkeleton
 
 struct Agent_input_subobj
 {
-    char pad_0[0x68];
+    char pad_0[0x10];
+    int field_10; // 0x10 index of the agent's scene entity
+    char pad_14[0x68 - 0x14];
     rglMatrix_frame frame; // 0x68 world frame
     char pad_a8[0x338 - 0xa8];
     union

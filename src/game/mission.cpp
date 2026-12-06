@@ -254,6 +254,104 @@ void Mission::multiplayer_callback_create_missile_from_buffer(int param_1, Netwo
     }
 }
 
+// WBRE_EQUIV _ZN7Mission45multiplayer_callback_create_agent_from_bufferEiR14Network_bufferRKbS3_: identical reads, spawn and cleanup; GCC 5.4 lays the locals out at different frame offsets, rotates the item-loop latch and shares the -1/10/7 rodata constants where the target keeps one copy per site (frame layout, scheduling and rodata mapping only)
+// Creates the agent a server told this client to spawn: reads the same
+// serialisation as multiplayer_callback_write_agent_to_buffer, then (when the
+// first flag is set) spawns it at an identity frame rotated by the received
+// facing, copies the position offsets and horse id, and for a non-alive
+// status removes the freshly created entity.
+void Mission::multiplayer_callback_create_agent_from_buffer(int agent_no, Network_buffer &buffer,
+                                                            bool const &create, bool const &param_4)
+{
+    rglMatrix_frame frame;
+    frame.rot_s.x = 1.0f;
+    frame.rot_s.y = 0.0f;
+    frame.rot_s.z = 0.0f;
+    frame.rot_f.x = 0.0f;
+    frame.rot_f.y = 1.0f;
+    frame.rot_f.z = 0.0f;
+    frame.rot_u.x = 0.0f;
+    frame.rot_u.y = 0.0f;
+    frame.rot_u.z = 1.0f;
+    frame.o.x = 0.0f;
+    frame.o.y = 0.0f;
+    frame.o.z = 100000.0f;
+    int player_no = buffer.read_int(network_manager.field_38, missile_minus_one);
+    int troop_no = buffer.read_int(network_manager.field_44, missile_minus_one);
+    int team_no = buffer.read_int(network_manager.field_3c, missile_minus_one);
+    int group_no = buffer.read_int(network_manager.field_38, missile_minus_one);
+    int thirty_two = 32;
+    int seed_offset = (int)0x80000000;
+    int seed = buffer.read_int(thirty_two, seed_offset);
+    int item_ids[10];
+    for (int i = 0; i < 10; i++)
+    {
+        int value = 0;
+        if (buffer.write_bit_ + network_manager.item_bits <= buffer.num_bits_)
+        {
+            int sign_bits = 0;
+            unsigned int v = 0;
+            read_bits_from_buffer_to_uint32((unsigned int const *)buffer.ptr_, buffer.write_bit_, v,
+                                            network_manager.item_bits, sign_bits);
+            value = (int)v - 1;
+        }
+        item_ids[i] = value;
+    }
+    Item item;
+    item.assign_item_kind(buffer.read_int(network_manager.item_bits, missile_minus_one));
+    int horse_agent_no = buffer.read_int(missile_ten_bits, missile_minus_one);
+    int rider_agent_no = buffer.read_int(missile_ten_bits, missile_minus_one);
+    rglVec3 position =
+        buffer.read_vec3(missile_position_bits, missile_position_scale, missile_position_offset);
+    float angle = 0.0f;
+    if (buffer.write_bit_ + missile_ten_bits <= buffer.num_bits_)
+    {
+        int sign_bits = 0;
+        unsigned int v = 0;
+        read_bits_from_buffer_to_uint32((unsigned int const *)buffer.ptr_, buffer.write_bit_, v,
+                                        missile_ten_bits, sign_bits);
+        angle = (float)v * 0.01f - 4.0f;
+    }
+    int pos_offset_0 = buffer.read_int(agent_position_bits, agent_position_offset);
+    int pos_offset_1 = buffer.read_int(agent_position_bits, agent_position_offset);
+    int pos_offset_2 = buffer.read_int(agent_position_bits, agent_position_offset);
+    int status_value = 0;
+    if (buffer.write_bit_ < buffer.num_bits_)
+    {
+        int one = 1;
+        int sign_bits = 0;
+        read_bits_from_buffer_to_uint32((unsigned int const *)buffer.ptr_, buffer.write_bit_,
+                                        *(unsigned int *)&status_value, one, sign_bits);
+    }
+    frame.o = position;
+    if (create)
+    {
+        frame.rotate_about_up(angle);
+        int troop_slot = troop_no;
+        if (player_no >= 0)
+            troop_slot = multiplayer_data.players[player_no].field_f2e8 + 1;
+        int face = (unsigned int)cur_game->troop_kinds[troop_slot].flags & 0xf;
+        Item no_item;
+        no_item.item_id = 0;
+        int id =
+            add_agent_aux(frame, -1, troop_no, -1, -1, team_no, group_no, seed, status_value, 0x1ff, 0,
+                          missile_ten_bits, item_ids, player_no, agent_no, no_item, item, rider_agent_no);
+        Agent &agent = agents[(unsigned)id];
+        agent.position_offset[0] = pos_offset_0;
+        agent.position_offset[1] = pos_offset_1;
+        agent.position_offset[2] = pos_offset_2;
+        if (status_value != 0)
+        {
+            agent.status = 5;
+            agent.field_9384 = 4;
+            agent.field_92f8 = rgl_cur_msec[agent.field_92f0];
+            scene->do_remove(agent.input->field_10);
+            agent.clear_entity_and_meta_mesh_refs_after_removal();
+        }
+        agent.horse_agent_no = horse_agent_no;
+    }
+}
+
 // An agent counts as an enemy of a missing one.
 bool Mission::is_enemy(const int &a, const int &b) const
 {

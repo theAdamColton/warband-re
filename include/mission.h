@@ -737,6 +737,7 @@ class Mission
     void multiplayer_callback_write_missile_to_buffer(int missile_no, Network_buffer &buffer);
     int multiplayer_callback_write_agent_to_buffer(int agent_no, Network_buffer &buffer);
     void multiplayer_callback_create_missile_from_buffer(int, Network_buffer &, bool const &, bool const &);
+    void multiplayer_callback_create_agent_from_buffer(int, Network_buffer &, bool const &, bool const &);
     unsigned int add_missile_aux(bool const &, rglVec3 const &, rglVec3 const &, rglVec3 const &,
                                  Item const &, Item const &, int, float, int);
     unsigned int add_missile(bool const &, rglVec3 const &, rglVec3 const &, Item const &, Item const &, int);
@@ -912,6 +913,11 @@ class Mission
     // Id of the agent playing the given troop (the last valid match, -1 none).
     int add_agent(rglMatrix_frame const &, int, int, int, int, int, int const &, int, int const &, int, int,
                   int, int *, int, int);
+
+    // The out-of-line worker behind add_agent: the same arguments plus the
+    // carried item, a spare (empty) item and the rider agent number.
+    int add_agent_aux(rglMatrix_frame const &, int, int, int, int, int, int const &, int, int const &, int,
+                      int, int, int *, int, int, Item &, Item const &, int);
 
     // WBRE_EQUIV _ZN7Mission11spawn_troopEi: GCC hoists the cur_game/troop_kinds loads above the -1 fill loop (the target keeps them after it and loop-aligns it with a nop, 206 vs 211 bytes); identical stores, seed update and call arguments
     // Adds one agent of `troop_no` at the mission's spawn frame: no group, no

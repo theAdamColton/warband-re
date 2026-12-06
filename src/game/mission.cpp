@@ -1557,7 +1557,7 @@ void Mission::assign_player_to_agent(int const &player_no, int const &agent_no)
     }
 }
 
-// WBRE_EQUIV _ZN7Mission31check_create_multiplayer_agentsEv: identical per-player spawn, item-slot sync and
+// WBRE_WIP _ZN7Mission31check_create_multiplayer_agentsEv: identical per-player spawn, item-slot sync and [demoted seed=0x5111fb5c6b770793: run #13 (small): call #1 differs: target=_ZN7Mission9add_agentERK15rglMatrix_frameiiiiiRKiiS4_iiiPiii((805306368, 184467]
 // calls; GCC 5.4 keeps the player offset in a register (815 vs 899 bytes), rotates the second
 // condition test and re-derives the entry offset where the target keeps a lea'd base and the offset in a
 // stack slot.

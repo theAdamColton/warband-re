@@ -239,6 +239,9 @@
   "_ZN7Mission23calculate_region_countsEPf": [
     "0x8b35bd3ec3649eb3@87"
   ],
+  "_ZN7Mission31check_create_multiplayer_agentsEv": [
+    "0x5111fb5c6b770793@13"
+  ],
   "_ZN7Mission42multiplayer_callback_write_agent_to_bufferEiR14Network_buffer": [
     "0x924c8ef00dc8369a@71"
   ],

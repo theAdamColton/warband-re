@@ -528,3 +528,52 @@ case 2053:
 done_2053:
     break;
 }
+
+case 2201:
+{
+    int partner = *(const int *)((const char *)&conversation_man + 0x14);
+    set_param(local_variables, (long long)cur_game->troop_kinds[partner].f_284);
+    break;
+}
+
+case 2258:
+    set_param(local_variables,
+              (long long)((int (*)(Game *, int, int, int, int))0x105a490)(cur_game, 2, 3, 4, -1));
+    break;
+
+case 2259:
+    set_param(local_variables,
+              (long long)((int (*)(Game *, int, int, int, int))0x105a490)(cur_game, 0xc, 0xd, 0xe, -1));
+    break;
+
+case 2046:
+{
+    *(int *)((char *)cur_game + 0x14468) = (int)vals[0];
+    Window_change_info info = {0xb, -1};
+    _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_(
+        (char *)cur_game + 0x818, &info);
+    break;
+}
+
+case 2112:
+{
+    int v = (int)vals[0];
+    int lo = (int)vals[1];
+    int hi = (int)vals[2];
+    int r;
+    if (v < lo)
+        r = lo;
+    else if (v >= hi)
+        r = hi - 1;
+    else
+        r = v;
+    set_param(local_variables, (long long)r);
+    break;
+}
+
+case 2273:
+{
+    float t = fmodf((float)(long)rgl_cur_msec[1] / 100000.0f, 24.0f);
+    res = !(4.0f <= t && t < 20.0f);
+    break;
+}

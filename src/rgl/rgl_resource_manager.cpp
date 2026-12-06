@@ -17,6 +17,7 @@
 #include "rgl_mesh_lod.h"
 #include "rgl_music_track.h"
 #include "rgl_shader_extra.h"
+#include "rgl_graphics_context.h"
 #include "rgl_texture.h"
 
 // Local definition matching the global module_ini_options; only the flag at
@@ -1709,4 +1710,122 @@ int rglResource_manager::texture_loader_step()
 
     m_at_0x778.resize(keep);
     return processed;
+}
+
+// The on-demand texture creator's step: turns the last num_files entries of the
+// in-flight list into textures, queues them for the full-loaded list and frees
+// the buffers and the queue entries.
+
+// WBRE_EQUIV _ZN19rglResource_manager20texture_creator_stepERKi: identical num clamp (negative/zero/>=count),
+// backwards per-file create-and-free loop and trailing resize; only register allocation (target keeps num in r14d
+// and branches to a shared cold block, ours uses cmovg) and cold-block placement differ
+int rglResource_manager::texture_creator_step(int const &num_files)
+{
+    if (rgl_config.m_at_0xb0 != 0)
+        texture_create_critical_section.enter(true);
+
+    int count = (int)(m_at_0x790.end() - m_at_0x790.begin());
+    int num = num_files;
+    if (num < 0)
+        num = count;
+    else
+    {
+        if (num == 0)
+            num = 8;
+        if (num >= count)
+            num = count;
+    }
+    int keep = count - num;
+
+    for (int i = count - 1; i >= keep; --i)
+    {
+        InMemoryFileData *file_data = m_at_0x790[i];
+        rglTexture *texture = file_data->owner;
+        int level = get_texture_degradation_level(texture->m_at_0xb0);
+        if ((texture->m_flags & 2) != 0)
+            level = 0;
+        if (file_data->data != 0)
+            rgl_gc.d3dx_create_texture_from_memory(file_data->data, file_data->size, 0xffffffff, 0xffffffff,
+                                                   0xfffffffd, 0, (_D3DFORMAT)0, (_D3DPOOL)1, 0x80004, level,
+                                                   0, 0, 0, (int *)&texture->m_cur_handle);
+        texture = file_data->owner;
+        texture->m_type = 2;
+        rgl_rm.m_full_loaded_textures.push_back(texture);
+        if (file_data->data != 0)
+            delete[] (char *)file_data->data;
+        file_data->data = 0;
+        delete file_data;
+    }
+
+    m_at_0x790.resize(keep);
+
+    if (rgl_config.m_at_0xb0 != 0)
+        texture_create_critical_section.leave(true);
+
+    return num;
+}
+
+// Files the mesh list's "<name>.lod1".."<name>.lod4" entries into lods[1..4]; the
+// plain "<name>" entries (and anything that only starts with the name) go to
+// lods[0]. Missing lower levels are then copied down from the level above.
+// WBRE_EQUIV _ZN19rglResource_manager18get_meta_mesh_lodsERK9rglStringP11rglMesh_lod: same prefix/lod-suffix scan,
+// per-level push_back, count update and copy-down loop; the target calls the out-of-line weak
+// vector<rglMesh*>::_M_default_append for the copy-down resize while GCC 5.4 inlines it here (1122 vs 871 bytes)
+unsigned int rglResource_manager::get_meta_mesh_lods(rglString const &name, rglMesh_lod *lods)
+{
+    unsigned int count = 0;
+    rglString unused;
+    int length = name.length;
+
+    for (std::vector<rglMesh *>::iterator it = m_at_0x40.begin(); it != m_at_0x40.end(); ++it)
+    {
+        if (!(*it)->m_name.begins_with(name))
+            continue;
+
+        int level = 0;
+        if (length != (*it)->m_name.length)
+        {
+            if ((*it)->m_name[length] != '.')
+            {
+                for (int i = length; i < (*it)->m_name.length; ++i)
+                    (*it)->m_name[i];
+                continue;
+            }
+            if ((*it)->m_name.length > length + 4)
+            {
+                if (((*it)->m_name[length + 1] == 'l' || (*it)->m_name[length + 1] == 'L') &&
+                    ((*it)->m_name[length + 2] == 'o' || (*it)->m_name[length + 2] == 'O') &&
+                    ((*it)->m_name[length + 3] == 'd' || (*it)->m_name[length + 3] == 'D'))
+                {
+                    if ((*it)->m_name[length + 4] == '4')
+                        level = 4;
+                    else if ((*it)->m_name[length + 4] == '3')
+                        level = 3;
+                    else if ((*it)->m_name[length + 4] == '2')
+                        level = 2;
+                    else if ((*it)->m_name[length + 4] == '1')
+                        level = 1;
+                }
+            }
+        }
+
+        lods[level].meshes.push_back(*it);
+        if (level + 1 > count)
+            count = level + 1;
+    }
+
+    if (count > 2)
+    {
+        for (int k = 1; k < count - 1; k++)
+        {
+            if (lods[k].meshes.size() == 0 && lods[k - 1].meshes.size() > 0)
+            {
+                lods[k].meshes.resize(lods[k - 1].meshes.size());
+                for (unsigned int j = 0; j < lods[k - 1].meshes.size(); j++)
+                    lods[k].meshes[j] = lods[k - 1].meshes[j];
+            }
+        }
+    }
+
+    return count;
 }

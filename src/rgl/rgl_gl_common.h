@@ -410,6 +410,9 @@ enum _D3DFORMAT
 {
     _D3DFMT_none = 0
 };
+// Opaque D3DX header struct; only its pointer type is needed (kept named so
+// the Itanium mangling of the D3DX entry points matches the target symbols).
+struct _D3DXIMAGE_INFO;
 enum _D3DPOOL
 {
     _D3DPOOL_default = 0,

@@ -84,6 +84,7 @@ class rglResource_manager
     int delete_resources();
     void load_module();
     int texture_loader_step();
+    int texture_creator_step(int const &num_files);
     rglMesh *new_mesh(rglString const &name);
     unsigned long long get_total_rt_memory_usage(rglIO_text_stream &stream);
     void update_shader_quality_Imp();
@@ -124,6 +125,7 @@ class rglResource_manager
     rglMesh *get_mesh(rglString const &name);
     std::vector<rglMesh *> get_mesh_and_lods_with_name(rglString const &name);
     std::vector<rglMesh *> get_meshes_with_base_name(rglString const &name);
+    unsigned int get_meta_mesh_lods(rglString const &name, rglMesh_lod *lods);
 
 #ifdef WBRE_NO_INLINE_GET_DEFAULT_MATERIAL
     __attribute__((noinline))

@@ -13,6 +13,95 @@ class Meta_mission
   public:
     ~Meta_mission() {}
 
+    // Picks the enemy side of a meta-mission: records the requested side, then
+    // ranks the enemy party by how many of its members are still fighting and
+    // stores that ranking in f28. The advantage of the two sides' forces is then
+    // computed from the main party, the selected side and the other side.
+    // WBRE_EQUIV _ZN12Meta_mission11select_sideEi: same side bookkeeping, enemy-strength class,
+    // advantage formula (counts, clamps, leader skills) and the [-20,6] clamp; the target tests
+    // f14 first and keeps the probe/end_id values in registers, while standalone GCC hoists
+    // 1-side, reloads the side party ids after the is_valid call and lays the duplicated
+    // skill/advantage blocks out differently, so only codegen differs
+    void select_side(int side)
+    {
+        int other = 1 - side;
+        if (f14 != 4)
+            f24 = side;
+        int party_no = parties[other];
+        if (party_no < 0)
+            return;
+        f10 &= 0xffffffef;
+        field_138 = other;
+        f144 = 1;
+        if (f14 == 4 && other == 1)
+            f10 |= 4;
+
+        Game *game = cur_game;
+        int enemies = get_party_ref(game->parties, party_no).count_members(0x10);
+        if (enemies > 3)
+            f28 = (enemies > 10) ? 2 + (enemies > 50) : 1;
+        else
+            f28 = 0;
+
+        int party_a = game->main_party;
+        int party_b = parties[field_138];
+        int party_c = parties[1 - field_138];
+
+        int num_members = 0;
+        int wounded = 0;
+        int prisoners = 0;
+        int heroes = 0;
+        float strength_b = 0.0f;
+        if ((unsigned)party_b < (unsigned)game->parties.end_id && game_party_is_valid(game->parties, party_b))
+        {
+            game->get_total_counts_in_party_aux(party_b, num_members, wounded, prisoners, heroes);
+            strength_b = (float)(num_members - wounded);
+        }
+        float strength_a = 0.0f;
+        if ((unsigned)party_a < (unsigned)game->parties.end_id && game_party_is_valid(game->parties, party_a))
+            strength_a = (float)game->parties[party_a].count_members(0x110);
+        float strength_c = 0.0f;
+        if (party_c >= 0 && (unsigned)party_c < (unsigned)game->parties.end_id &&
+            game_party_is_valid(game->parties, party_c))
+        {
+            game->get_total_counts_in_party_aux(party_c, num_members, wounded, prisoners, heroes);
+            strength_c = (float)(num_members - wounded);
+        }
+
+        float ratio = (strength_c + strength_a) / strength_b;
+        if (ratio >= 1.0f)
+            ratio = ratio - 1.0f;
+        else
+            ratio = 1.0f - 1.0f / ratio;
+
+        float size = (strength_c + strength_a + strength_b) / 50.0f;
+        float scale = size;
+        if (size < 0.5f)
+            scale = 0.5f;
+        else if (scale > 1.0f)
+            scale = 1.0f;
+
+        float value = ratio * scale;
+        float base = floorf(value);
+        int result = (int)base;
+        if (!(value - base <= 0.5f))
+            result++;
+
+        if ((unsigned)party_a < (unsigned)game->parties.end_id && game_party_is_valid(game->parties, party_a))
+            result += game->parties[party_a].get_skill_level(0xf) / 2;
+        if ((unsigned)party_b < (unsigned)game->parties.end_id && game_party_is_valid(game->parties, party_b))
+            result -= game->parties[party_b].get_skill_level(0xf) / 2;
+
+        if (result < -20)
+            f1c = -20;
+        else
+        {
+            if (result > 20)
+                result = 20;
+            f1c = (result > 6) ? 6 : result;
+        }
+    }
+
     // When a party's side mission ends, walk its stacks up to the first one
     // flagged with bit 0 (or the last stack when there is none) and clamp the
     // hit points of any hero troop whose health went negative back to zero.
@@ -132,13 +221,21 @@ class Meta_mission
   private:
     int parties[2]; // 0x000 party ids for the two sides
     int f8;         // 0x008 Map_event index
-    char pad_c[0x14 - 0xc];
-    int f14; // 0x014
-    char pad_18[0x40 - 0x18];
+    char pad_c[4];  // 0x00c
+    int f10;        // 0x010 flags (bit 2: side 1 is the enemy)
+    int f14;        // 0x014 mission mode
+    char pad_18[4]; // 0x018
+    int f1c;        // 0x01c computed side advantage, clamped to [-20, 6]
+    int f20;        // 0x020
+    int f24;        // 0x024 side last asked for by the script
+    int f28;        // 0x028 strength class of the enemy party (0..3)
+    char pad_2c[0x40 - 0x2c];
     bool f40; // 0x040 finalized flag
     char pad_41[0x138 - 0x41];
-    int field_138; // 0x138 current side (0/1)
-    char pad_13c[0x164 - 0x13c];
+    int field_138;   // 0x138 current side (0/1)
+    char pad_13c[8]; // 0x13c
+    int f144;        // 0x144 side selected
+    char pad_148[0x164 - 0x148];
     unsigned int f164; // 0x164 flags
     int f168;          // 0x168 last reported upgradeable count
     char pad_16c[0x2c8 - 0x16c];

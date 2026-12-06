@@ -136,7 +136,7 @@ class rglSound_manager
 extern rglSound_manager rgl_sound_manager;
 extern unsigned int vc_rand_seed;
 
-// WBRE_WIP _ZN11Game_sounds13play_sound_noEiP19rglSound_propertiesRKi: same logic; GCC merges/orders the count and random-selection loops differently, giving a different register allocation and loop rotation [demoted seed=0x980233ad746623e: run #120 (m1:0x480062bc=1): call #0 differs: target=get_sound(b'\x00\x00\x80\xbf') vs ours=get_sound(b'\n\xd7\xa3<')]
+// WBRE_EQUIV _ZN11Game_sounds13play_sound_noEiP19rglSound_propertiesRKi: identical guards, count loop, k-th-match random selection and id<=0 shortcut; GCC differs only in codegen: different loop rotation/registers, a duplicated random-pick block instead of a shared one, the k=0 zeroing hoisted before the num_matches branch, and cmp operand order
 void Game_sounds::play_sound_no(int sound_id, rglSound_properties *props, const int &id)
 {
     if (props->m_0)
@@ -158,38 +158,37 @@ void Game_sounds::play_sound_no(int sound_id, rglSound_properties *props, const 
                     if (code == 0 || code == id)
                         num_matches++;
                 }
-
-                if (num_matches <= 1)
-                {
-                    index = 0;
-                }
-                else
+                // index doubles as the pick counter: each matching sample
+                // decrements it and the counter landing on -1 selects that
+                // sample (a k of 0 when there are <= 1 matches, so the first
+                // match wins).
+                index = 0;
+                if (num_matches > 1)
                 {
                     vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
-                    int k = (int)((vc_rand_seed >> 16) & 0x7fff) % num_matches;
-                    for (int i = 0; i < count; i++)
+                    index = (int)((vc_rand_seed >> 16) & 0x7fff) % num_matches;
+                }
+                for (int i = 0; i < count; i++)
+                {
+                    unsigned char code = entry->m_codes[i].code;
+                    if (code == 0 || code == id)
                     {
-                        unsigned char code = entry->m_codes[i].code;
-                        if ((code == 0 || code == id) && k-- == 0)
+                        if (--index == -1)
                         {
-                            k = i;
+                            index = i;
                             break;
                         }
                     }
-                    index = k;
                 }
+            }
+            else if (count == 1)
+            {
+                index = 0;
             }
             else
             {
-                if (count <= 1)
-                {
-                    index = 0;
-                }
-                else
-                {
-                    vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
-                    index = (int)((vc_rand_seed >> 16) & 0x7fff) % count;
-                }
+                vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+                index = (int)((vc_rand_seed >> 16) & 0x7fff) % count;
             }
 
             int sound_no = entry->m_sounds[index];

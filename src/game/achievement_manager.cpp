@@ -72,44 +72,40 @@ void Achievement_manager::set_achievement_stat(int a, int b)
     set_achievement_stat(a, 0, b);
 }
 
-// WBRE_WIP _ZN19Achievement_manager20set_achievement_statEiii: bounds-check branch polarity/block layout differ; same flag, size, range, config and store path [demoted seed=0x40834def9a3ad168: run #40 (ptr): return (i32) differs: target=0x0 vs ours=0x80]
+// WBRE_EQUIV _ZN19Achievement_manager20set_achievement_statEiii: same CFG/bounds/config/store/tail-call semantics; GCC differs only in codegen: inverted branch polarity on the dispatch and num_stats*30 tests, r10 vs r11 for the (a==26|a==7) flag, helper-call and epilogue block placement (385B vs 383B)
 bool Achievement_manager::set_achievement_stat(int a, int b, int c)
 {
     if (!m_flag)
         return true;
     if (a == 26 || a == 7 || is_bool_stat(a))
     {
-        if (b >= 0 && b < m_achievements[a].stats.size() * 30)
-        {
-            if (rgl_config.m_0xd0)
-                return false;
-            if (a == 26 || a == 7 || is_bool_stat(a))
-            {
-                if ((unsigned)(a - 1) < 80 && b >= 0)
-                {
-                    if (b >= m_achievements[a].num_stats * 30)
-                        return false;
-                    return set_achievement_stat_of_bool_array(a, b, c);
-                }
-                return false;
-            }
-        }
-        else
-            return m_flag;
-    }
-    else
-    {
-        if (b < 0 || (unsigned)b >= m_achievements[a].stats.size())
+        if (m_achievements[a].stats.size() * 30 <= (uint64_t)b)
             return m_flag;
         if (rgl_config.m_0xd0)
             return false;
+        if (a == 26 || a == 7 || is_bool_stat(a))
+            goto bool_tail;
+        goto normal_range;
     }
+    if ((uint64_t)b >= m_achievements[a].stats.size())
+        return m_flag;
+    if (rgl_config.m_0xd0)
+        return false;
+normal_range:
     if ((unsigned)(a - 1) < 80 && b >= 0 && b < m_achievements[a].num_stats)
     {
         m_achievements[a].stats[b] = c;
         m_achievements[a].achieved_dirty = true;
         store_stats();
         return true;
+    }
+    return false;
+bool_tail:
+    if ((unsigned)(a - 1) < 80 && b >= 0)
+    {
+        if (b >= m_achievements[a].num_stats * 30)
+            return false;
+        return set_achievement_stat_of_bool_array(a, b, c);
     }
     return false;
 }

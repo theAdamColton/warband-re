@@ -32,6 +32,20 @@ struct Party_stack
     int f1c;             // 0x1c
 };
 
+// The heap block the party owns at 0x53d8 (and copies to 0x53e0). The target
+// frees it as part of the party's own destruction - the compiler emits an
+// operator delete on it right where the members are torn down - so it lives
+// here in an owning wrapper rather than as a bare void*.
+struct Party_owned_block
+{
+    void *p; // 0x00 the block itself
+    ~Party_owned_block()
+    {
+        if (p)
+            operator delete(p);
+    }
+};
+
 class Party : public rglGame_object
 {
   public:
@@ -123,12 +137,6 @@ class Party : public rglGame_object
     int get_skill_level(int skill) const;
     int count_members_in_stack(int stack, int kind) const;
 
-    // Complementary (D1) destructor: the target also calls operator delete on
-    // m5410, m53d8, and stacks; the compiler schedules those differently from
-    // the member destructors in a way we cannot reproduce.
-    // WBRE_WIP _ZN5PartyD1Ev: compiler scheduling of user-body vs implicit member destructors differs
-    // WBRE_WIP _ZN5PartyD0Ev: side effect of D1
-    // WBRE_WIP _ZN5PartyD2Ev: side effect of D1
     ~Party() {}
 
     // WBRE_EQUIV _ZN5Party18_rgl_construct_objEv: codegen only; target keeps the field stores in a different schedule and CSEs the float constants differently
@@ -165,7 +173,7 @@ class Party : public rglGame_object
         f228 = 0.0f;
         f224 = 0.7f;
         f22c = 0.0f;
-        f53e0 = m53d8;
+        f53e0 = m53d8.p;
         f158 = 1.0f;
         f160 = 0.1f;
         f15c = 0.0f;
@@ -248,7 +256,7 @@ class Party : public rglGame_object
         f228 = 0.0f;
         f224 = 0.7f;
         f22c = 0.0f;
-        f53e0 = m53d8;
+        f53e0 = m53d8.p;
         f158 = 1.0f;
         f160 = 0.1f;
         f15c = 0.0f;
@@ -393,7 +401,7 @@ class Party : public rglGame_object
     float f53c0;                       // 0x53c0
     rglVec3 f53c4;                     // 0x53c4 copy of the map position (x, y, z) set by start_up
     char pad_53d4[0x53d8 - 0x53d4];    // 0x53d4..0x53d8
-    void *m53d8;                       // 0x53d8
+    Party_owned_block m53d8;           // 0x53d8 owned block
     void *f53e0;                       // 0x53e0
     char pad_53e8[0x53f0 - 0x53e8];    // 0x53e8
     unsigned long long f53f0;          // 0x53f0

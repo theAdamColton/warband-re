@@ -746,6 +746,50 @@ void Party::set_move_mode_party(const int &party_no)
 // own unit; declared here so start_up emits its real call site.
 rglQuad *party_find_quad_at(const rglVec2 *pos);
 
+// Point the party at a campaign-map position: keep the quad it stands on when
+// that quad is flat enough (face-normal z >= 0.04) and the position lies inside
+// its world-space outline, otherwise re-search for a containing quad. The
+// move-point kind follows the chosen quad; a change invalidates the old point.
+// WBRE_WIP _ZN5Party19set_move_mode_pointERK7rglVec2: faithful body (same stores, outline test, single find call and move_point_kind compare) but it calls the target's local static map-quad search (0xe6b440, 648B), a separate reconstruction unit - our .o leaves that relocation unresolved, so the EQUIV fuzzer cannot run it (cov 0/0); codegen also differs (peeled, doubled outline loop, 341 vs 238 bytes)
+void Party::set_move_mode_point(const rglVec2 &p)
+{
+    move_mode = 1;
+    move_point = p;
+    rglQuad *quad = cur_quad;
+    bool outside = false;
+    if (quad)
+    {
+        if (0.04f <= quad->vertices[4].z)
+        {
+            // Point-in-convex-quad test over the world-space outline (x/y
+            // plane): the first edge that turns the point away rejects it.
+            int n = quad->vertex_count;
+            for (int i = 0; i < n; i++)
+            {
+                const rglVec3 &a = quad->world_vertices[i];
+                const rglVec3 &b = quad->world_vertices[(i + 1) % n];
+                if ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) < 0.0f)
+                {
+                    outside = true;
+                    break;
+                }
+            }
+        }
+        else
+            quad = party_find_quad_at(&p);
+    }
+    else
+        quad = party_find_quad_at(&p);
+    if (outside)
+        quad = party_find_quad_at(&p);
+    move_quad = quad;
+    if (move_point_kind != quad->field_8)
+    {
+        move_point_reset = 0;
+        move_point_valid = 1;
+    }
+}
+
 // Place the party on the campaign map: keep the current quad when its face
 // normal is steep enough (z >= 0.04) and the map position lies inside the
 // quad's world-space outline, otherwise re-search for a containing quad

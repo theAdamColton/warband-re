@@ -55,3 +55,87 @@ case 1510:
     }
     break;
 }
+
+case 1511: // sort troop inventory
+{
+    int troop_no = (int)vals[0];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+    {
+        void _ZN5Troop14sort_inventoryEv(Troop *);
+        _ZN5Troop14sort_inventoryEv((Troop *)&cur_game->troop_kinds[vals[0]]);
+    }
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1512: // add merchandise to troop
+{
+    int troop_no = (int)vals[0];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+    {
+        void _ZN4Game24add_merchandise_to_troopEiiii(Game *, int, int, int, int);
+        _ZN4Game24add_merchandise_to_troopEiiii(cur_game, (int)vals[1], (int)vals[2], troop_no, -1);
+    }
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1528: // add gold to troop
+{
+    int troop_no = (int)vals[0];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+    {
+        if (vals[1] != 0)
+        {
+            void _ZN4Game17add_gold_to_troopEii(Game *, int, int);
+            _ZN4Game17add_gold_to_troopEii(cur_game, (int)vals[1], troop_no);
+        }
+    }
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1604: // set party field 0x27c
+    if (check_party_no((int)vals[0]))
+        cur_game->parties[(int)vals[0]].f27c = vals[1];
+    break;
+
+case 1694: // get attached party parent
+{
+    long long value = -1;
+    if (check_party_no((int)vals[1]))
+        value = cur_game->parties[(int)vals[1]].f2a8;
+    set_param(local_variables, value);
+    break;
+}
+
+case 1696: // get attached party by index
+{
+    long long value = -1;
+    if (check_party_no((int)vals[1]))
+    {
+        std::vector<int> &attached = cur_game->parties[(int)vals[1]].attached_parties;
+        if ((unsigned long long)vals[2] < attached.size())
+            value = cur_game->parties[(int)vals[1]].attached_parties[vals[2]];
+    }
+    set_param(local_variables, value);
+    break;
+}

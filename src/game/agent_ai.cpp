@@ -256,7 +256,7 @@ int Agent::select_nearest_cached_enemy()
 // 0x200 only higher ids, 0x2000 must be visible, 0x1000 must be roughly in
 // front of us) and lies within max_dist (when max_dist >= 0). dist receives the
 // distance to it.
-// WBRE_WIP _ZN5Agent10test_agentEijfRf: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #508): return (i32) differs: target=0x1 vs ours=0x0; was EQUIV: target copies look_dir through a 16-byte stack temporary (adds a stack canary and spills); 642 vs 792 bytes
+// WBRE_EQUIV _ZN5Agent10test_agentEijfRf: same filter order, distance and facing test; codegen only -- the target spills the 16-byte look_dir copy and the max_dist/dist floats to its stack (adding the -fstack-protector-strong canary and the sqrtf NaN-path call), 792 vs 642 bytes --runs 1500 --seed 0x9e3779b97f4a7c15 (run #508): return (i32) differs: target=0x1 vs ours=0x0; was EQUIV: target copies look_dir through a 16-byte stack temporary (adds a stack canary and spills); 642 vs 792 bytes
 bool Agent::test_agent(int agent_no, unsigned int flags, float max_dist, float &dist)
 {
     Agent &other = cur_mission->agents[agent_no];
@@ -289,8 +289,9 @@ bool Agent::test_agent(int agent_no, unsigned int flags, float max_dist, float &
         return false;
     if (flags & 0x1000)
     {
-        rglVec3 look = look_dir;
-        return to.x * look.x + to.y * look.y + to.z * look.z >= -0.1f;
+        const rglVec3 &look = look_dir;
+        if (to.x * look.x + to.y * look.y + to.z * look.z < -0.1f)
+            return false;
     }
     return true;
 }
@@ -424,7 +425,7 @@ void Agent::sample_simulation_params(float const &dt)
 // Picks the agent passing test_agent with the best score: nearer is better,
 // agents already attacked by many are worse, and when mounted, agents within
 // 40 m ahead of us are preferred. -1 when there is none.
-// WBRE_WIP _ZN5Agent12select_agentEjf: loop layout of the inlined stable-vector walk and stack frame size differ, 797 vs 800 bytes [demoted seed=0x8f3c553f212855a: run #43 (m4:0x42200008=1): stop mismatch: target=fault:0x8 vs ours=pages]
+// WBRE_WIP _ZN5Agent12select_agentEjf: scan, score and facing math match the target instruction for instruction (the loop is the same peeled stable-vector walk with two copies of the invalid-slot skip); still fails its pinned seed 0x8f3c553f212855a: stop mismatch on a wild-chunk-pointer state (target faults reading the slot's valid flag at 0x8 while we keep mapping argument-heap pages), unresolved
 int Agent::select_agent(unsigned int flags, float max_dist)
 {
     int best = -1;

@@ -810,3 +810,61 @@ case 2171: // store_character_level
     }
     break;
 }
+
+case 2041:
+{
+    if (((bool (*)(int))0x9de0ec)((int)vals[0]))
+    {
+        *(int *)((char *)cur_game + 0x14468) = (int)vals[0];
+        Window_change_info info = {2, -1};
+        _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_(
+            (char *)cur_game + 0x818, &info);
+    }
+    break;
+}
+
+case 2042:
+{
+    if (((bool (*)(int))0x9de0ec)((int)vals[0]))
+    {
+        *(int *)((char *)cur_game + 0x14468) = (int)vals[0];
+        Window_change_info info = {4, -1};
+        _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_(
+            (char *)cur_game + 0x818, &info);
+    }
+    break;
+}
+
+case 2049:
+{
+    if (((bool (*)(int))0x9de0ec)((int)vals[0]))
+    {
+        *(int *)((char *)cur_game + 0x14468) = (int)vals[0];
+        Window_change_info info = {0xe, -1};
+        _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_(
+            (char *)cur_game + 0x818, &info);
+    }
+    break;
+}
+
+case 2050:
+{
+    if (check_party_no((int)vals[0]))
+    {
+        *(int *)((char *)cur_game + 0x14478) = (int)vals[0];
+        Window_change_info info = {8, -1};
+        _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_(
+            (char *)cur_game + 0x818, &info);
+    }
+    break;
+}
+
+case 2204:
+    if (check_party_no((int)vals[1]))
+        set_param(local_variables, (long long)cur_game->parties[(unsigned int)vals[1]].f214);
+    break;
+
+case 2290:
+    if (check_party_no((int)vals[1]))
+        set_param(local_variables, (long long)cur_game->parties[(unsigned int)vals[1]].f2c4);
+    break;

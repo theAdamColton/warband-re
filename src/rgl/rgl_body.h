@@ -24,7 +24,7 @@ class rglBody : public rglResource
     // comparison), same per-type copies (sphere/capsule/quad/composite), the same identity frame and
     // entity-id propagation, and the target's uninitialised fall-through result (unreachable: every
     // body part reports 0..4); only GCC's block ordering and register allocation differ
-    rglBody_part *create_entity_body_instance()
+    __attribute__((noinline)) rglBody_part *create_entity_body_instance()
     {
         rglBody_part *result;
         if (m_body->body_type() == 0)

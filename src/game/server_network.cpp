@@ -2,6 +2,7 @@
 
 #include "../../include/basic_game.h"
 #define WBRE_NO_MISSION_DELETE_OBJECT_DEF
+#include "../../include/language_manager.h"
 #include "../../include/mission.h"
 #include "../../include/mission_template.h"
 #include "../../include/rgl_math.h"
@@ -77,7 +78,9 @@ class Network_player
     int troop_no;                                       // 0x00014
     char pad_18[0x20 - 0x18];                           // 0x00018
     bool disconnecting;                                 // 0x00020
-    char pad_21[0xf318 - 0x21];                         // 0x00021
+    char pad_21[0xf1b8 - 0x21];                         // 0x00021
+    rglString name;                                     // 0xf1b8 the player's displayed name
+    char pad_f250[0xf318 - 0xf250];                     // 0xf250
     std::vector<Server_table_entry> server_table;       // 0x0f318
     std::vector<Packet_queue_entry> queue[2];           // 0x0f330
     char pad_f360[0xf384 - 0xf360];                     // 0x0f360
@@ -87,7 +90,9 @@ class Network_player
     int team_no;                                        // 0x0f38c
     char pad_f390[0xf398 - 0xf390];                     // 0x0f390
     int team_chat_state;                                // 0x0f398
-    char pad_f39c[0xf408 - 0xf39c];                     // 0x0f39c
+    char pad_f39c[0xf3a0 - 0xf39c];                     // 0x0f39c
+    char field_f3a0;                                    // 0x0f3a0
+    char pad_f3a1[0xf408 - 0xf3a1];                     // 0x0f3a1
     std::vector<MPL_event> events;                      // 0x0f408 queued for sending
     char pad_f420[0xf440 - 0xf420];                     // 0x0f420
     std::vector<Packet_contents_rec *> resent_packets;  // 0x0f440
@@ -111,6 +116,7 @@ class Network_manager
     void get_notify_change_team_event(MPL_event &e, int const &a, int const &b);
     void get_player_quit_event(MPL_event &e, int const &param);
     void get_item_use_approve_event(MPL_event &e, int const &param);
+    void get_send_message_team_server_event(MPL_event &e, int const &a, rglString const &s);
     void ensure_server_table_size(int const &a, int const &b);
 
     int f0;
@@ -198,6 +204,7 @@ class Server_network
     void process_viewing_presentation_event(const int &player_idx, const unsigned int &value);
     void item_use_approved(const int &param);
     bool can_view_team_message(const int &sender, const int &receiver);
+    void process_send_message_team_event(const int &sender_no, const rglString &message);
     bool can_view_message(const int &sender, const int &receiver);
     void process_server_settings_change_event(const int &a, const int &b, const int &c);
     void process_troop_change_event(const int &a, const int &b);
@@ -1058,6 +1065,104 @@ bool Server_network::can_view_team_message(const int &sender, const int &receive
         cur_mission->team_relations[r.team_no][r.team_no] == 1)
         return !(cur_mission->agents.is_valid(r.agent_no) && cur_mission->agents[r.agent_no].is_alive());
     return false;
+}
+
+// Builds "[*]<team label>* [<name>] <message>" for a team message, shows it
+// in the sender's own killfeed when they may view it, and queues the server
+// event for every other player who may view it (hosting servers only).
+// WBRE_EQUIV _ZN14Server_network31process_send_message_team_eventERKiRK9rglString: identical guards, inlined label lookups (hash/scan/STR NOT FOUND twice), appends, killfeed colour/flag and 1..249 receiver loop; only codegen differs (temporaries in different stack slots, receiver loop rotated around the can_view call, 1615 vs 1644 bytes)
+void Server_network::process_send_message_team_event(const int &sender_no, const rglString &message)
+{
+    rglString msg("");
+    Network_player &sender_player = multiplayer_data.players[sender_no];
+    if (sender_player.team_no == 2)
+    {
+        msg.append(rglString("*"));
+        {
+            rglString label("ui_capital_spec");
+            int h = 0;
+            for (int i = 0; i < label.get_length(); i++)
+                h = (label[i] + h * 59) % 3571;
+            std::vector<rglString> &bucket = language_manager.ids[h];
+            const rglString *found = 0;
+            for (int i = 0; i < (int)bucket.size(); i++)
+                if (bucket[i].same_as(label))
+                {
+                    found = &language_manager.texts[h][i];
+                    break;
+                }
+            if (found)
+                msg.append(*found);
+            else
+            {
+                language_manager.not_found = "STR NOT FOUND: ";
+                language_manager.not_found.append(label);
+                msg.append(language_manager.not_found);
+            }
+        }
+        msg.append(rglString("* "));
+    }
+    else
+    {
+        int agent_no = sender_player.agent_no;
+        bool has_living_agent = agent_no >= 0 && agent_no < cur_mission->agents.num_allocated;
+        if (has_living_agent)
+        {
+            Agent &agent = cur_mission->agents[agent_no];
+            has_living_agent = *(int *)((char *)&agent + 0x08) != 0 && *(int *)((char *)&agent + 0x34) == 1;
+        }
+        if (!has_living_agent)
+        {
+            msg.append(rglString("*"));
+            {
+                rglString label("ui_capital_dead");
+                int h = 0;
+                for (int i = 0; i < label.get_length(); i++)
+                    h = (label[i] + h * 59) % 3571;
+                std::vector<rglString> &bucket = language_manager.ids[h];
+                const rglString *found = 0;
+                for (int i = 0; i < (int)bucket.size(); i++)
+                    if (bucket[i].same_as(label))
+                    {
+                        found = &language_manager.texts[h][i];
+                        break;
+                    }
+                if (found)
+                    msg.append(*found);
+                else
+                {
+                    language_manager.not_found = "STR NOT FOUND: ";
+                    language_manager.not_found.append(label);
+                    msg.append(language_manager.not_found);
+                }
+            }
+            msg.append(rglString("* "));
+        }
+    }
+    msg.append(rglString("["));
+    msg.append(sender_player.name);
+    msg.append(rglString("] "));
+    msg.append(message);
+    if (can_view_team_message(sender_no, multiplayer_data.local_player_no) && sender_player.field_f3a0 == 0)
+    {
+        int color = (int)0xff8888cc;
+        bool flag = true;
+        rgl_window_manager.post_message_line(msg, color, flag);
+    }
+    if (basic_game.mode != 1)
+    {
+        MPL_event event;
+        network_manager.get_send_message_team_server_event(event, sender_no, message);
+        int receiver = 1;
+        Network_player *q = multiplayer_data.players + 1;
+        do
+        {
+            if (can_view_team_message(sender_no, receiver))
+                q->add_event_to_send(event);
+            receiver++;
+            q++;
+        } while (receiver != 250);
+    }
 }
 
 // WBRE_EQUIV _ZN14Server_network16can_view_messageERKiS1_: receiver base add hoisted (target addresses the alive-path fields directly), 218 vs 204 bytes

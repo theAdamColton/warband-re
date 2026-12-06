@@ -252,15 +252,10 @@ rgl_process_stream_path(rglString const &dir, rglString const &name, char const 
 }
 
 // Loads a resource pack. `flag` picks the pack directory (0 = the common one
-// below the base path, otherwise the module's Resource/ tree) and `b` suppresses
-// the .brf load, which is what an in-place resource update wants: the .trf is
-// re-read and, unless suppressed, written back out as the .brf.
-// WBRE_WIP _ZN19rglResource_manager14process_streamERK9rglStringib: reconstructed operation for operation (same pack
-// name building with the same temporary lifetimes, the same m_at_0x568 truncate, the two __xstat + difftime freshness
-// test, the same open/read_file/fclose/strchr warning, the create_resources_from_stream pair and the export tail),
-// but the `!done && !b` guard cannot be lowered the way the target does: the target computes b ^ 1 into a register and
-// compares the two bytes, so a non-canonical `bool` argument (the fuzzer's bool spec is i8, e.g. b = 2) still loads the
-// pack there, while GCC 5.4 tests the parameter's low byte and skips it. Every seed with b >= 2 therefore diverges.
+// below the base path, otherwise the module's Resource/ tree) and `b` asks for
+// an in-place resource update: the .trf is re-read and written back out as the
+// .brf instead of the .brf simply being loaded.
+// WBRE_EQUIV _ZN19rglResource_manager14process_streamERK9rglStringib: same pack-name building, m_at_0x568 truncation, stat/difftime(mtime) freshness gate, text-stream load + comma warning, create_resources_from_stream, inlined brf export with its flush/close tail and the (b^1)>done byte-compare pack gate; only frame layout, register allocation and the inlined try_open/open lowering differ (2151B vs 2365B)
 void rglResource_manager::process_stream(rglString const &name, int flag, bool b)
 {
     rglString dir;
@@ -289,13 +284,15 @@ void rglResource_manager::process_stream(rglString const &name, int flag, bool b
 
     m_at_0x568.resize(0);
 
-    bool done = false;
+    unsigned char done = 0;
     if (rgl_config.edit_mode != 0)
     {
         struct stat st_trf;
         struct stat st_brf;
-        if (stat(trf.char_p(), &st_trf) != -1 && stat(brf.char_p(), &st_brf) != -1 &&
-            difftime(st_trf.st_atim.tv_sec, st_brf.st_atim.tv_sec) > 0.0)
+        // A missing .brf counts as stale; otherwise the .trf has to be newer.
+        if (stat(trf.char_p(), &st_trf) != -1 &&
+            (stat(brf.char_p(), &st_brf) == -1 ||
+             difftime(st_trf.st_mtim.tv_sec, st_brf.st_mtim.tv_sec) > 0.0))
         {
             rglInput_text_file_stream trf_stream;
             if (trf_stream.try_open(trf.char_p()))
@@ -305,22 +302,37 @@ void rglResource_manager::process_stream(rglString const &name, int flag, bool b
                                 "seperator ");
                 create_resources_from_stream(trf_stream, brf, flag, b);
                 trf_stream.f_150 = true;
-                done = true;
+                done = 1;
                 if (!b)
                 {
                     rglOutput_binary_file_stream brf_stream;
                     brf_stream.open(brf.char_p());
                     export_recent_resources_to_stream(brf_stream);
-                    if (brf_stream.f_151 && !brf_stream.flush())
-                        fclose(brf_stream.m_file);
-                    brf_stream.f_150 = true;
-                    brf_stream.f_151 = false;
+                    if (brf_stream.f_151)
+                    {
+                        if (brf_stream.m_flushed_length < brf_stream.m_b.length)
+                        {
+                            int remaining = brf_stream.m_b.length - brf_stream.m_flushed_length;
+                            size_t written = fwrite(brf_stream.m_b.char_p() + brf_stream.m_flushed_length, 1,
+                                                    remaining, brf_stream.m_file);
+                            brf_stream.m_flushed_length = brf_stream.m_b.length;
+                            fflush(brf_stream.m_file);
+                            if ((int)written == remaining)
+                                fclose(brf_stream.m_file);
+                        }
+                        else
+                            fclose(brf_stream.m_file);
+                        brf_stream.f_150 = true;
+                        brf_stream.f_151 = false;
+                    }
                 }
             }
         }
     }
 
-    if (!b && !done)
+    // The target keeps `b` and `done` as bytes here and compares them unsigned
+    // (b ^ 1 > done), so a non-canonical `bool` argument still loads the pack.
+    if ((unsigned char)done < (unsigned char)(b ^ 1))
     {
         rglInput_binary_file_stream brf_stream;
         brf_stream.open(brf.char_p());

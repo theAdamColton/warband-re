@@ -32,7 +32,7 @@ class rglQuad : public rglBody_part
             stream << vertices[i];
         stream << flags;
     }
-    // WBRE_EQUIV _ZNK7rglQuad4copyEv: identical default-construct/field-copy, edge-normal loop and
+    // WBRE_WIP _ZNK7rglQuad4copyEv: identical default-construct/field-copy, edge-normal loop and [demoted seed=0xf47113b6f4637655: run #6 (eq1): stop mismatch: target=ret vs ours=noreturn:__assert_fail]
     // box reduction (the target devirtualises and inlines box_min_/box_max_ with their asserts; the
     // inline ternaries here reproduce the target's fused minss/maxss semantics exactly, NaN and
     // signed zeros included); differs only in register allocation and loop scheduling.

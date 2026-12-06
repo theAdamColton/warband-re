@@ -267,6 +267,9 @@
   "_ZNK7Mission15get_swing_powerERKiS1_b": [
     "0x66ff523d04dba5cf@12"
   ],
+  "_ZNK7rglQuad4copyEv": [
+    "0xf47113b6f4637655@6"
+  ],
   "_ZNK8rglScene20get_ground_height_atERK7rglVec3RfRP7rglQuad": [
     "0x212d34c6ef1cc6b9@15"
   ],

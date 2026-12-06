@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <math.h>
+#include <new>
 
 #include "../rgl/rgl_gl_common.h"
 #include "../rgl/rgl_keys.h"
@@ -362,4 +363,86 @@ void Agent::do_single_step_move(const float &dt, const bool &flag)
     vel.y = 0.0f;
     vel.z = 0.0f;
     readjust_position_delta(dt);
+}
+
+// Per-thread Havok memory router; the allocator servicing shape allocations
+// sits at 0x58 (mirrors the declaration in rgl_havok_stub.h; this TU keeps its
+// own 17-byte hkVector4f so get_hk_vec returns through memory).
+struct hkMemoryRouter
+{
+    char pad_00[0x58];
+    void *allocator; // 0x58
+    static __thread hkMemoryRouter *s_memoryRouter;
+};
+
+class hkpCapsuleShape
+{
+  public:
+    hkpCapsuleShape(hkVector4f const &a, hkVector4f const &b, float radius);
+    char pad_[0x40];
+};
+
+// Builds the agent's Havok collision capsule: a vertical segment scaled by the
+// agent's height (widened when riding), allocated from the per-thread router
+// and constructed in place; offset 0x10 of the shape points back at the agent.
+// WBRE_WIP _ZN5Agent23get_agent_current_shapeEb: faithful reconstruction (same capsule geometry, TLS-router
+// allocation, in-place capsule construction and owner back-pointer), but the target reaches its per-thread
+// Havok router through a TLS pointer (fs: read via a GOT slot) and the gate's comparator rejects the
+// TPOFF32 relocation (precedent: rglPhysicsManager::create_physics_world); no landing-pad cleanup for
+// exceptions out of allocate()/the shape constructor.
+hkpCapsuleShape *Agent::get_agent_current_shape(bool on_horse)
+{
+    rglCapsule cap;
+    float s = height_scale;
+    if (type == 0)
+    {
+        cap.world_a.x = 0.0f * s + 0.0f * s;
+        cap.world_a.y = 0.0f * s;
+        cap.world_a.z = s * -0.2f + s * 0.95f;
+        cap.world_b.x = 0.0f;
+        cap.world_b.y = 0.0f;
+        cap.world_b.z = s * 0.5f + s * 0.95f;
+        cap.world_a.w = 0.0f;
+        cap.world_b.w = 0.0f;
+        if (on_horse)
+        {
+            cap.world_a.z -= 0.25f;
+            cap.world_b.z += 0.25f;
+            cap.radius = 0.125f;
+        }
+        else
+            cap.radius = 0.25f;
+    }
+    else if (on_horse)
+    {
+        cap.world_a.x = 0.0f * s + 0.0f * s;
+        cap.world_a.y = -0.3f;
+        cap.world_a.z = (s * -0.2f + s * 0.95f) - 0.4f;
+        cap.world_b.x = -0.3f;
+        cap.world_b.y = 0.0f;
+        cap.world_b.z = (s * 0.5f + s * 0.95f) + 0.4f;
+        cap.world_a.w = 0.0f;
+        cap.world_b.w = 0.0f;
+        cap.radius = 0.34f;
+    }
+    else
+    {
+        cap.world_a.x = 0.0f * s + 0.0f * s;
+        cap.world_a.y = s * -0.3f;
+        cap.world_a.z = s * 1.05f;
+        cap.world_b.x = 0.0f;
+        cap.world_b.y = s * 0.67f;
+        cap.world_b.z = s * 1.15f;
+        cap.world_a.w = 0.0f;
+        cap.world_b.w = 0.0f;
+        cap.radius = 0.4f;
+    }
+    hkVector4f va = get_hk_vec(cap.world_a);
+    hkVector4f vb = get_hk_vec(cap.world_b);
+    void *allocator = hkMemoryRouter::s_memoryRouter->allocator;
+    void *(*allocate)(void *, size_t) = (void *(*)(void *, size_t))((*(void ***)allocator)[2]);
+    float r = type == 0 ? cap.radius : cap.radius * 0.75f;
+    hkpCapsuleShape *shape = new (allocate(allocator, 0x40)) hkpCapsuleShape(va, vb, r);
+    *(void **)((char *)shape + 0x10) = this;
+    return shape;
 }

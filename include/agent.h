@@ -335,6 +335,7 @@ struct Agent_cache_record
 
 class Agent;
 struct Agent_grid_node;
+class hkpCapsuleShape;
 // Inserts agent into the distance-sorted cache of count entries (at most 16) around pos.
 void put_into_cache(const rglVec3 &pos, Agent_cache_record *cache, int &count, const Agent &agent);
 
@@ -411,6 +412,8 @@ class Agent
     bool is_attack_ready_up_action(const int &action) const;
     int is_musket_ready_action(const int &action) const;
     void handle_pushes();
+    // Physics capsule for the agent's current shape (defined in agent_physics.cpp).
+    hkpCapsuleShape *get_agent_current_shape(bool on_horse);
     void set_hit_points_client(const int &hp);
     void check_musket_behaviour(int, Item &, float, float, float);
     bool is_neutral(const Agent &other) const;
@@ -705,6 +708,11 @@ class Agent
     void setup_action_channels();
     void refresh_label();
     void refresh_label_banner();
+    // Per-frame updates; out of line in the original (defined in other TUs).
+    void tick2();
+    void tick_action_channels(float dt);
+    void update_visibility();
+    void update_entity_parameters();
     void set_group_no_client(const int &group_no);
     int get_wielded_item(const int &hand) const;
     void drop_item(const int &slot, const int &count);
@@ -1096,7 +1104,9 @@ class Agent
     float hit_points_base;              // 0x92a4 hit points restored on knock-down
     float hit_points_f;                 // 0x92a8
     int hit_points_i;                   // 0x92ac
-    char pad_92b0[0x92e8 - 0x92b0];     // 0x92b0
+    char pad_92b0[0x92d4 - 0x92b0];     // 0x92b0
+    unsigned char field_92d4;           // 0x92d4 set by tick2 when a riderless corpse nears the map edge
+    char pad_92d5[0x92e8 - 0x92d5];     // 0x92d5
     bool field_92e8;                    // 0x92e8 nonzero: thinner quick body capsule
     char pad_92ea[0x92f0 - 0x92ea];     // 0x92ea
     int field_92f0;                     // 0x92f0 rgl_cur_msec index for the corpse fade timer
@@ -1113,7 +1123,8 @@ class Agent
     unsigned char field_9388;           // 0x9388 corpse fade state, raised by end_rag_doll
     char pad_9389[0x9390 - 0x9389];     // 0x9389
     long long field_9390;               // 0x9390 cleared by end_rag_doll
-    char pad_9398[0x93a0 - 0x9398];     // 0x9398
+    char pad_9398[0x939c - 0x9398];     // 0x9398
+    int field_939c;                     // 0x939c nonzero: tick2 checks the corpse-edge state
     int voice_channel_a;                // 0x93a0 FMOD channel index of voice sound A (-1 none)
     int voice_channel_b;                // 0x93a4 FMOD channel index of voice sound B (-1 none)
     int loop_sound_channel;             // 0x93a8 FMOD channel of the looping weapon sound (-1 none)
@@ -1124,7 +1135,13 @@ class Agent
     int field_93f8;                     // 0x93f8 physics world index handed back by end_rag_doll
     char pad_93fc[0x9434 - 0x93fc];     // 0x93fc
     float walk_anim_speed;              // 0x9434
-    char pad_9438[0x9450 - 0x9438];     // 0x9438
+    char pad_9438[0x9438 - 0x9438];     // 0x9438
+    int attached_object;                // 0x9438 mission object whose frame follows the agent (-1 none)
+    float attach_offset_x;              // 0x943c offset added to the attached object's frame (x column)
+    float attach_offset_y;              // 0x9440 (y column)
+    float attach_offset_z;              // 0x9444 (z column)
+    float field_9448;                   // 0x9448
+    char pad_944c[0x9450 - 0x944c];     // 0x944c
     float field_9450;                   // 0x9450
     float body_rotation_min;            // 0x9454
     float body_rotation_max;            // 0x9458

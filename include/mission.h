@@ -118,10 +118,10 @@ class Mission_object
         int m_00c; // 0x00c id sent with the make-sound network event
         int no;    // 0x00c id handed out by rglStable_vector
     };
-    char pad_10[0x14 - 0x10];    // 0x010
-    int m_14;                    // 0x014
-    int m_18;                    // 0x018
-    rglMatrix_frame m_1c;        // 0x01c current animation frame
+    char pad_10[0x14 - 0x10]; // 0x010
+    int m_14;                 // 0x014
+    int m_18;                 // 0x018
+    rglMatrix_frame m_1c; // 0x01c current animation frame (o replaced by the attached-agent offset in tick2)
     char pad_5c[0xdc - 0x5c];    // 0x05c
     rglMatrix_frame m_dc;        // 0x0dc source animation frame
     rglMatrix_frame m_11c;       // 0x11c animation start frame

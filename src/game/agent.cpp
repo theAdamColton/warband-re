@@ -1334,3 +1334,84 @@ void Agent::handle_combat_actions(const float &dt)
     }
     update_cur_weapon_offset_for_lancer();
 }
+
+extern float rgl_dt[]; // per-substep timestep
+
+// One full agent update: action channels, horse parameters, the riderless
+// corpse-edge check, visibility, entity parameters, the attached mission
+// object's frame and the two voice-channel positions.
+// WBRE_EQUIV _ZN5Agent5tick2Ev: same guards, corpse-edge timer math, attached-object frame transform
+// (bit-identical float association) and copies; only block layout, register allocation and store
+// widths differ (target re-checks input and keeps the canary check inline; ours tail-jumps the
+// second sound call)
+void Agent::tick2()
+{
+    if (input)
+    {
+        tick_action_channels(rgl_dt[2]);
+        if (horse_agent_no >= 0)
+            copy_params_from_horse();
+        if (basic_game.mode != 1 && field_939c != 0 && field_9384 == 2 && rider_agent_no == -1)
+        {
+            unsigned long now = rgl_cur_msec[field_92f0];
+            if ((float)(long long)(now - field_92f8) / 100000.0f > 10.0f)
+            {
+                if (position.x - cur_mission->bounds_min_x < 2.5f ||
+                    position.y - cur_mission->bounds_min_y < 2.5f ||
+                    cur_mission->bounds_max_x - position.x < 2.5f ||
+                    cur_mission->bounds_max_y - position.y < 2.5f)
+                {
+                    field_92d4 = 1;
+                    field_9384 = 3;
+                    field_92f8 = now;
+                    refresh_label_banner();
+                }
+            }
+        }
+        update_visibility();
+        update_entity_parameters();
+        if (attached_object >= 0 && status == 1)
+        {
+            rglStable_vector<Mission_object> &objs = cur_mission->mission_objects;
+            Mission_object *volatile chunk = objs.chunks[attached_object >> 4];
+            rglSkeleton *skel = input->skeleton;
+            if (!skel->frames_valid)
+            {
+                skel->setup_frames();
+                chunk = cur_mission->mission_objects.chunks[attached_object >> 4];
+            }
+            Mission_object &mo = chunk[attached_object & 15];
+            const float *root = (const float *)skel->bones;
+            rglMatrix_frame &f = input->frame;
+            rglVec3 off;
+            off.x = attach_offset_x / 100.0f + root[0x2e];
+            off.y = attach_offset_y / 100.0f + root[0x2f];
+            off.z = attach_offset_z / 100.0f + root[0x30];
+            mo.m_1c.rot_s = f.rot_s;
+            mo.m_1c.rot_f = f.rot_f;
+            mo.m_1c.rot_u = f.rot_u;
+            mo.m_1c.o.x = f.rot_u.x * off.z + (f.rot_f.x * off.y + f.rot_s.x * off.x) + f.o.x;
+            mo.m_1c.o.y = f.rot_f.y * off.y + f.rot_s.y * off.x + f.rot_u.y * off.z + f.o.y;
+            mo.m_1c.o.z = f.rot_s.z * off.x + f.rot_f.z * off.y + f.rot_u.z * off.z + f.o.z;
+            mo.m_1c.o.w = 0.0f;
+            if (mo.entity)
+            {
+                char *e = (char *)mo.entity;
+                rglMat3 *em = (rglMat3 *)(e + 0x68);
+                em->rot_s = f.rot_s;
+                em->rot_f = f.rot_f;
+                em->rot_u = f.rot_u;
+                float *eo = (float *)(e + 0x98);
+                eo[0] = mo.m_1c.o.x;
+                eo[1] = mo.m_1c.o.y;
+                eo[2] = mo.m_1c.o.z;
+                eo[3] = 0.0f;
+                *(unsigned char *)(e + 0x171) = 1;
+            }
+        }
+        if (voice_channel_a >= 0)
+            rgl_sound_manager.set_channel_position(voice_channel_a, input->frame.o);
+        if (voice_channel_b >= 0)
+            rgl_sound_manager.set_channel_position(voice_channel_b, input->frame.o);
+    }
+}

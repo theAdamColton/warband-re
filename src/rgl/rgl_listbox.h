@@ -14,6 +14,23 @@ class rglMesh;
 class rglListbox : public rglContainer_widget
 {
   public:
+    rglListbox(const rglString &name) : rglContainer_widget(name)
+    {
+        f_3cc = false;
+        f_300 = 0;
+        f_2fc = 0;
+        button_size_x = 0.2265f;
+        button_size_y = 0.029f;
+        button_pos_x = 0.0135f;
+        button_text_size_x = 0.018f;
+        button_text_size_y = 0.018f;
+        button_text_pos_x = 0.02f;
+        button_text_pos_y = 0.01f;
+        child_meshes_valid = false;
+        for (int i = 0; i < 10; i++)
+            child_meshes[i] = 0;
+    }
+
     virtual ~rglListbox() {}
     virtual int get_type()
     {
@@ -80,11 +97,19 @@ class rglListbox : public rglContainer_widget
     virtual void insert_item(const rglString &text, const int &index);
 
   private:
-    char pad_3cc[0x3d8 - 0x3cc];
+    bool f_3cc; // 0x3cc
+    char pad_3cd[0x3d8 - 0x3cd];
     std::vector<rglString> items; // 0x3d8
-    rglMesh *child_meshes[13];    // 0x3f0
-    char pad_458[0x45c - 0x458];
-    bool child_meshes_valid; // 0x45c
+    rglMesh *child_meshes[10];    // 0x3f0
+    float button_size_x;          // 0x440
+    float button_size_y;          // 0x444
+    float button_pos_x;           // 0x448
+    float button_text_size_x;     // 0x44c
+    float button_text_size_y;     // 0x450
+    float button_text_pos_x;      // 0x454
+    float button_text_pos_y;      // 0x458
+    bool child_meshes_valid;      // 0x45c
+    char pad_45d[0x468 - 0x45d];
 };
 
 // WBRE_EQUIV _ZN10rglListbox11remove_itemERKi: same logic; GCC does not inline set_value_i here

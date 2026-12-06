@@ -14,6 +14,8 @@
 #include "presentation_manager.h"
 #include "../src/rgl/rgl_image_button_widget.h"
 #include "../src/rgl/rgl_image_widget.h"
+#include "../src/rgl/rgl_ini_file.h"
+#include "../src/rgl/rgl_listbox.h"
 #include "../src/rgl/rgl_popup.h"
 #include "../src/rgl/rgl_resource_manager.h"
 #include "../src/rgl/rgl_scrollable_widget.h"
@@ -94,6 +96,7 @@ extern Tableau_manager tableau_manager;
 
 extern void *cur_presentation_container;
 extern unsigned long rgl_cur_msec[];
+extern rglIni_file game_variables_ini;
 
 class Presentation_container
 {
@@ -194,6 +197,67 @@ class Presentation_container
     int add_mesh_object(int mesh_id);
     int add_image_button_object(int mesh_id, int highlight_mesh_id);
     int add_in_game_button_object(rglString const &text);
+
+    // WBRE_EQUIV _ZN22Presentation_container18add_listbox_objectEv: identical construction and side effects (new
+    // 0x468 + rglString("aa") temp, listbox field init, the three get_mesh stores, the ini float reads in the
+    // same order, set_text_size/set_text_position/set_text("") virtual-slot calls, add_child, emplace_back and
+    // the size()-1 return); only codegen differs: our rglContainer_widget ctor is noinline so the target's
+    // inlined container body (vtable + m_318/f_3c8 init) is one out-of-line call here, our rglListbox vtable
+    // store goes through a GOT relocation where the target uses a direct mov, and the temp-string slots,
+    // register allocation and frame layout differ.
+    int add_listbox_object()
+    {
+        // Split allocation from construction to keep the original's evaluation order
+        // (operator new first, then the rglString("aa") argument temp); a single new-expression
+        // lets GCC 5.4 hoist the temp above operator new.
+        void *raw = ::operator new(sizeof(rglListbox));
+        rglListbox *widget = new (raw) rglListbox("aa");
+        char *w = (char *)widget;
+        *(rglMesh **)(w + 0x410) = rgl_rm.get_mesh(rglString("button_drop_child"));
+        *(rglMesh **)(w + 0x408) = rgl_rm.get_mesh(rglString("button_drop_child_clicked"));
+        *(rglMesh **)(w + 0x418) = rgl_rm.get_mesh(rglString("button_drop_child_hl"));
+
+        *(float *)(w + 0x440) = game_variables_ini.get_float_value_with_key("combobox_child_button_size_x");
+        *(float *)(w + 0x444) = game_variables_ini.get_float_value_with_key("combobox_child_button_size_y");
+        *(float *)(w + 0x448) =
+            game_variables_ini.get_float_value_with_key("combobox_child_button_position_x");
+        {
+            rglString ky("combobox_child_button_text_size_y");
+            float text_size_y = game_variables_ini.get_float_value_with_key(ky);
+            rglString kx("combobox_child_button_text_size_x");
+            *(float *)(w + 0x44c) = game_variables_ini.get_float_value_with_key(kx);
+            *(float *)(w + 0x450) = text_size_y;
+        }
+        {
+            rglString ky("combobox_child_button_text_position_y");
+            float text_pos_y = game_variables_ini.get_float_value_with_key(ky);
+            rglString kx("combobox_child_button_text_position_x");
+            *(float *)(w + 0x454) = game_variables_ini.get_float_value_with_key(kx);
+            *(float *)(w + 0x458) = text_pos_y;
+        }
+
+        float text_size = game_variables_ini.get_float_value_with_key("combobox_text_size");
+        widget->set_text_size(rglVec2{text_size, text_size});
+        {
+            rglString ky("combobox_text_position_y");
+            float pos_y = game_variables_ini.get_float_value_with_key(ky);
+            rglString kx("combobox_text_position_x");
+            float pos_x = game_variables_ini.get_float_value_with_key(kx);
+            widget->set_text_position(rglVec2{pos_x, pos_y});
+        }
+
+        widget->set_text(rglString(""));
+
+        rglContainer_widget *container = m_40 < 0 ? m_38 : ((rglScrollable_widget *)m_0[m_40])->f_830;
+        typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+        add_child_fn add_child = ((add_child_fn *)(*(void ***)container))[0x1e8 / sizeof(void *)];
+        add_child(container, widget);
+
+        std::vector<rglWidget_base *> &objects = *reinterpret_cast<std::vector<rglWidget_base *> *>(this);
+        rglWidget_base *object = widget;
+        objects.emplace_back(std::move(object));
+        return (int)objects.size() - 1;
+    }
 
     // WBRE_EQUIV _ZN22Presentation_container17add_slider_objectEii: identical calls, values and side
     // effects; the target calls the virtual set_value_f slot through the usual devirtualisation guard

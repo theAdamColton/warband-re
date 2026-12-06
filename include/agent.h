@@ -1264,7 +1264,7 @@ done:
     set_action_channel(hand, action);
 }
 
-// WBRE_EQUIV _ZN5Agent15add_agent_offerERKiRKf: same reads/writes/order, but the target's dedicated same-agent refresh block and single-exit layout order its blocks differently with different register allocation (block placement/codegen only)
+// WBRE_WIP _ZN5Agent15add_agent_offerERKiRKf: same reads/writes/order, but the target's dedicated same-agent refresh block and single-exit layout order its blocks differently with different register allocation (block placement/codegen only) [demoted seed=0xb8bb4f93ba62d3ff: run #37 (small): stop mismatch: target=steps vs ours=ret]
 // Records an offer to agent_no (refresh or append) lasting duration seconds (0: practically
 // forever), refreshing an existing offer or reusing a lapsed slot. The target
 // walks the expiry vector while its pointer differs from the begin pointer

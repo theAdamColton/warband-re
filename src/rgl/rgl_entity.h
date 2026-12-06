@@ -926,12 +926,12 @@ class rglEntity
     int owner_no;      // 0x014 e.g. the mission object
     int owner_type;    // 0x018 12: mission object
     char pad_1c[0x28 - 0x1c];
-    rglMatrix_frame current_frame; // 0x028
-    rglMatrix_frame initial_frame; // 0x068
-    rglEntity_shape *f_a8;         // 0x0a8 collision shape (virtual destructor in dtor)
-    rglVec3 m_box_min;             // 0x0b0
-    rglVec3 m_box_max;             // 0x0c0
-    char pad_d0[0xd4 - 0xd0];
+    rglMatrix_frame current_frame;           // 0x028
+    rglMatrix_frame initial_frame;           // 0x068
+    rglEntity_shape *f_a8;                   // 0x0a8 collision shape (virtual destructor in dtor)
+    rglVec3 m_box_min;                       // 0x0b0
+    rglVec3 m_box_max;                       // 0x0c0
+    float f_d0;                              // 0xd0 scales the sun frame's up axis into its origin
     rglVec3 f_d4;                            // 0x0d4
     rglVec3 f_e4;                            // 0x0e4
     rglVec3 f_f4;                            // 0x0f4

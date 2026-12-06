@@ -8,6 +8,7 @@
 #include "rgl_body_part.h"
 #include "rgl_composite_body.h"
 #include "rgl_entity.h"
+#include "rgl_light.h"
 #include "rgl_particle_system.h"
 #include "rgl_resource_manager.h"
 
@@ -247,7 +248,163 @@ class rglStrategic_entity : public rglEntity
                 result = (int)i;
         return result;
     }
-    // Out of line (global): applies the entity's accumulated movement to its
+
+    // The campaign-map sun frame: the scene's lights are gathered around the
+    // entity's bounding sphere (a directional light contributes its direction,
+    // a point light the normalised direction to the entity), each weighted by
+    // its colour, and the weighted sum is rebuilt into an orthonormal frame
+    // whose origin is pushed along its up axis by the entity's shadow scale.
+    // WBRE_EQUIV _ZN19rglStrategic_entity13get_sun_frameER15rglMatrix_frameR7rglVec3: identical light accumulation, colour clamps, up/side/forward rebuild (the three isnan-guarded normalisations in the same order) and origin push; only codegen differs -- the target stores the origin as two qwords, keeps its zero vector in xmm7 behind a 0x70 frame and reloads the lights cursor around each sqrtf call, while ours stores the four components individually behind a 0x50 frame
+    void get_sun_frame(rglMatrix_frame &frame, rglVec3 &sun)
+    {
+        rglMatrix_frame const &ini = initial_frame;
+        rglVec3 const &c = f_f4;
+        rglVec3 p;
+        p.x = c.z * ini.rot_u.x + (c.y * ini.rot_f.x + c.x * ini.rot_s.x) + ini.o.x;
+        p.y = c.z * ini.rot_u.y + (c.y * ini.rot_f.y + c.x * ini.rot_s.y) + ini.o.y;
+        p.z = c.z * ini.rot_u.z + (c.y * ini.rot_f.z + c.x * ini.rot_s.z) + ini.o.z;
+        p.w = 0.0f;
+        memcpy(&frame.o, &p, sizeof(rglVec3));
+        sun.x = 0.0f;
+        sun.y = 0.0f;
+        sun.z = 0.0f;
+
+        float wx = 0.0f, wy = 0.0f, wz = 0.0f;
+        std::vector<rglLight *> &lights = m_scene->lights();
+        for (size_t i = 0; i < lights.size(); i++)
+        {
+            rglLight *light = lights[i];
+            float dx, dy, dz, scale;
+            if (light->m_type == 2 && (light->m_flags & 1) == 0)
+            {
+                dx = light->m_direction.x * 0.33f;
+                dy = light->m_direction.y * 0.33f;
+                dz = light->m_direction.z * 0.33f;
+                scale = 1.0f;
+            }
+            else
+            {
+                float ex = ini.o.x - light->m_position.x;
+                float ey = ini.o.y - light->m_position.y;
+                float ez = ini.o.z - light->m_position.z;
+                float len2 = ex * ex + ey * ey + ez * ez;
+                float len = std::isnan(len2) ? sqrtf(len2) : sqrtf(len2);
+                if (len > 1e-10f)
+                {
+                    float inv = 1.0f / len;
+                    dx = ex * inv * 0.33f;
+                    dy = ey * inv * 0.33f;
+                    dz = ez * inv * 0.33f;
+                }
+                else
+                {
+                    dx = 0.0f;
+                    dy = 0.33f;
+                    dz = 0.0f;
+                }
+                scale = 1.0f / (len * len);
+            }
+            float cx = light->m_color.x, cy = light->m_color.y, cz = light->m_color.z;
+            sun.x = cx * scale + sun.x;
+            sun.y = cy * scale + sun.y;
+            sun.z = cz * scale + sun.z;
+            float w = cy + cx + cz;
+            wx = wx + dx * w;
+            wy = wy + dy * w;
+            wz = wz + dz * w;
+        }
+
+        if (sun.x > 0.95f)
+            sun.x = 0.95f;
+        if (sun.y > 0.95f)
+            sun.y = 0.95f;
+        if (sun.z > 0.95f)
+            sun.z = 0.95f;
+
+        float len2 = wx * wx + wy * wy + wz * wz;
+        float len = std::isnan(len2) ? sqrtf(len2) : sqrtf(len2);
+        float ux, uy, uz, side_z;
+        if (len > 1e-10f)
+        {
+            float inv = 1.0f / len;
+            ux = -(wx * inv);
+            uy = -(wy * inv);
+            uz = wz * inv;
+            side_z = uy * 0.0f - ux * 0.0f;
+        }
+        else
+        {
+            ux = -0.0f;
+            uy = -1.0f;
+            uz = 0.0f;
+            side_z = 0.0f;
+        }
+
+        // A light pointing steeply down is flipped so the frame keeps a usable
+        // side axis; anything else gets the minimum tilt.
+        float tilt;
+        if (!(uz > -0.1f))
+        {
+            uz = -uz;
+            tilt = uz * 0.0f;
+        }
+        else
+        {
+            tilt = 0.0f;
+            uz = 0.1f;
+        }
+
+        frame.rot_u.x = ux;
+        frame.rot_u.y = uy;
+        frame.rot_u.z = uz;
+        rglVec3 side;
+        side.x = tilt - uy;
+        side.y = ux - tilt;
+        side.z = side_z;
+        frame.rot_s = side;
+
+        len2 = side.y * side.y + side.x * side.x + side.z * side.z;
+        len = std::isnan(len2) ? sqrtf(len2) : sqrtf(len2);
+        if (len > 1e-10f)
+        {
+            float inv = 1.0f / len;
+            frame.rot_s.x = side.x * inv;
+            frame.rot_s.y = side.y * inv;
+            frame.rot_s.z = side.z * inv;
+        }
+        else
+        {
+            frame.rot_s.x = 0.0f;
+            frame.rot_s.y = 1.0f;
+            frame.rot_s.z = 0.0f;
+        }
+
+        rglVec3 fwd;
+        fwd.x = frame.rot_u.y * frame.rot_s.z - frame.rot_u.z * frame.rot_s.y;
+        fwd.y = frame.rot_u.z * frame.rot_s.x - frame.rot_u.x * frame.rot_s.z;
+        fwd.z = frame.rot_u.x * frame.rot_s.y - frame.rot_u.y * frame.rot_s.x;
+        len2 = fwd.x * fwd.x + fwd.y * fwd.y + fwd.z * fwd.z;
+        len = std::isnan(len2) ? sqrtf(len2) : sqrtf(len2);
+        if (len > 1e-10f)
+        {
+            float inv = 1.0f / len;
+            frame.rot_f.x = fwd.x * inv;
+            frame.rot_f.y = fwd.y * inv;
+            frame.rot_f.z = fwd.z * inv;
+        }
+        else
+        {
+            frame.rot_f.x = 0.0f;
+            frame.rot_f.y = 1.0f;
+            frame.rot_f.z = 0.0f;
+        }
+
+        float d = f_d0;
+        frame.o.x = frame.rot_u.x * d + frame.o.x;
+        frame.o.y = frame.rot_u.y * d + frame.o.y;
+        frame.o.z = frame.rot_u.z * d + frame.o.z;
+    }
+
     // physics body and particle systems.
     void apply_body_movement(float const &dt);
 

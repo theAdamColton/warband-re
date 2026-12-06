@@ -740,6 +740,7 @@ class Agent
     void update_visibility();
     void update_entity_parameters();
     void set_group_no_client(const int &group_no);
+    void set_horse_agent_id_client(const int &, const int &, const int &, const int &);
     int get_wielded_item(const int &hand) const;
     void drop_item(const int &slot, const int &count);
     // Puts the item in `slot` into the world as a scene prop at the agent's feet

@@ -877,6 +877,112 @@ static inline void run_mission_triggers(int event)
     }
 }
 
+// Runs the mission template's triggers listening for `event`: re-arms expired
+// ones, fires the delayed consequences, and arms the condition blocks whose
+// interval matches the event (without running their consequences here).
+static inline void run_mount_triggers(int event)
+{
+    Mission_template &mt = mission_templates[cur_mission->mission_template_no];
+    for (int i = 0; i < mt.num_triggers; i++)
+    {
+        Mission_trigger &t = mt.triggers[i];
+        if (t.status == 2)
+        {
+            if (trigger_elapsed(t.rearm_timer_type, t.rearm_msec) >= t.rearm_interval)
+            {
+                t.status = 0;
+                t.check_msec = rgl_cur_msec[t.check_timer_type];
+            }
+            else
+                continue;
+        }
+        if (t.status == 0)
+        {
+            float v = t.check_interval;
+            if (!(-0.1f >= v))
+                continue;
+            float f = floorf(v);
+            int i = (int)f;
+            int id = i + 1;
+            if (v - f <= 0.5f)
+                id = i;
+            if (id != event)
+                continue;
+            if (t.conditions.run(id))
+            {
+                t.status = 2;
+                t.rearm_msec = rgl_cur_msec[t.rearm_timer_type];
+                continue;
+            }
+        }
+        if (t.status == 1 && trigger_elapsed(t.delay_timer_type, t.delay_msec) >= t.delay)
+        {
+            t.consequences.run(event);
+            t.status = 2;
+            t.rearm_msec = rgl_cur_msec[t.rearm_timer_type];
+        }
+    }
+}
+
+// Client side of a mount change: points the agent at its new horse (or clears
+// the pointer on dismount), fires the mounted/dismounted triggers, and drops
+// the animation state so the riding pose starts fresh.
+// WBRE_EQUIV _ZN5Agent25set_horse_agent_id_clientERKiS1_S1_S1_: identical statements, calls and
+// memory writes; the target lays the mount-clear and tail blocks out differently (test/js + cmp/jge
+// inlined is_valid, shared tail duplicated, opposite branch polarities) and allocates registers
+// differently (codegen and block placement only)
+void Agent::set_horse_agent_id_client(const int &id, const int &x, const int &y, const int &z)
+{
+    if (horse_agent_no != id)
+    {
+        int old = horse_agent_no;
+        if (cur_mission->agents.is_valid(old))
+            cur_mission->agents[old].agent_flags_hi = 0;
+        if (type != 0)
+        {
+            horse_agent_no = id;
+        }
+        else
+        {
+            if (old == -1)
+            {
+                if (id != -1)
+                {
+                    basic_game.trigger_params[0] = no;
+                    basic_game.trigger_params[1] = id;
+                    run_mount_triggers(-55);
+                }
+            }
+            else if (id == -1)
+            {
+                basic_game.trigger_params[0] = no;
+                basic_game.trigger_params[1] = old;
+                run_mount_triggers(-56);
+            }
+            horse_agent_no = id;
+            if (no == cur_mission->player_agent_no || player_no == multiplayer_data.selected_player_no)
+            {
+                cur_mission->m_53bd0 = 0;
+                cur_mission->m_53bd4 = 0;
+                cur_mission->anim_record_start = 0;
+                cur_mission->anim_record_count = 0;
+            }
+            field_90a0 = 0;
+            agent_class = 0;
+            if (status == 1)
+            {
+                set_action_channel(1, -33);
+                set_action_channel(0, id == -1 ? 141 : 140);
+                body_rotation = 0.0f;
+                refresh_label_banner();
+            }
+        }
+    }
+    position_offset[0] = x;
+    position_offset[1] = y;
+    position_offset[2] = z;
+}
+
 // WBRE_EQUIV _ZN5Agent11issue_orderEi: trigger loop block layout and register allocation differ
 // Gives an order to the agent's selected groups and fires the mission
 // template's ti_on_order_issued triggers.

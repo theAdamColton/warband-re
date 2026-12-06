@@ -150,7 +150,7 @@ class rglScene_map
     // Walks the grid cells along the ray (from -> to) with a DDA-style scan,
     // then merges the body parts of every visited cell into out, sorted and
     // deduplicated. A part is kept when its flags do not intersect mask.
-    // WBRE_WIP _ZN12rglScene_map23get_body_parts_near_rayERK7rglVec2S2_iPP12rglBody_partRi: DIFF under the plain-pointee checker (seed=0x2f2c0fca2884f7dc run #12 eq1: target faults on a wild pointer where ours returns); was EQUIV: identical DDA ray-walk (same t_delta/t_exit/flag arithmetic, same sqrtf/floorf/fmodf calls, same 1e10 sentinel, same visited-cell recording) and identical per-cell sorted merge/dedup (same 8191-total bound, same tail copy, same count updates); only codegen differs (GCC 5.4 standalone-header layout: frame 0x200b8 vs 0x200a8, dir overlapped with the temp array, register allocation and axis-loop inlining)
+    // WBRE_EQUIV _ZN12rglScene_map23get_body_parts_near_rayERK7rglVec2S2_iPP12rglBody_partRi: identical DDA ray-walk (same t_delta/t_exit/flag arithmetic, same sqrtf/floorf/fmodf calls, same 1e10 sentinel, same visited-cell recording) and identical per-cell sorted merge/dedup (same 8191-total bound, same tail copy, same count updates); only codegen differs (GCC 5.4 standalone-header layout: register allocation and axis-loop inlining). The per-cell part count is unsigned here as in the target (its `j >= count` test is a jae), so a garbage negative count scans on instead of breaking out.
     void get_body_parts_near_ray(const rglVec2 &from, const rglVec2 &to, int mask, rglBody_part **out,
                                  int &count)
     {
@@ -228,7 +228,18 @@ class rglScene_map
             }
         }
 
-        cell_ref visited[8192];
+        // The target packs the visited-cell array (8192 entries) directly
+        // against the merge temp buffer (8191 entries) in one contiguous stack
+        // region, so when the DDA walk records more than 8192 cells the
+        // overflow writes land exactly where the merge loop reads them back.
+        // Keep the same layout so an over-long walk stays self-consistent.
+        struct scratch
+        {
+            cell_ref visited[8192];
+            rglBody_part *tmp[8191];
+        };
+        scratch buf;
+        cell_ref *visited = buf.visited;
         cell_ref start_ref;
         start_ref.x = idx[0];
         start_ref.y = idx[1];
@@ -261,12 +272,15 @@ class rglScene_map
 
         count = 0;
         int total = 0;
-        rglBody_part *tmp[8191];
+        rglBody_part **tmp = buf.tmp;
         for (int i = 0; i < cells; ++i)
         {
             const Cell &cell = m_rows[visited[i].x][visited[i].y];
             const std::vector<rglBody_part *> &parts = cell.m_body_parts;
-            long part_count = parts.end() - parts.begin();
+            // The target's `j >= part_count` test is an unsigned jae, so the
+            // count is an unsigned type: a garbage (negative) cell count makes
+            // it scan on instead of breaking out.
+            size_t part_count = parts.end() - parts.begin();
             int k = 0;
             int m = 0;
             int j = 0;

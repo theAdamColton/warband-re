@@ -987,3 +987,144 @@ check_timer:
         }
     }
 }
+
+// One cell of the scene's spatial grid, viewed as a body-part list (the cell
+// is 0x50 bytes and the body-part vector sits at its start).
+struct Ray_cell
+{
+    std::vector<rglBody_part *> m_body_parts; // 0x00
+    char pad_18[0x50 - 0x18];
+};
+
+// The spatial grid embedded at 0x00 of rglScene (see rgl_scene.h), viewed with
+// the body-part payload types check_ray_intersection needs.
+struct Ray_grid
+{
+    char pad_0[0x08];
+    int m_grid[2];       // 0x08 cells per row / per column
+    rglVec2 m_min;       // 0x10 grid lower bound (x/y)
+    rglVec2 m_max;       // 0x18 grid upper bound (x/y)
+    rglVec2 m_cell_size; // 0x20 cell size (x/y)
+    Ray_cell **m_rows;   // 0x28 row array, cell stride 0x50
+};
+
+// Collects the body parts of the grid cells covered by cap's bounding box into
+// a sorted, deduplicated list, then reports the first unmasked part whose exact
+// geometry the capsule intersects; its intersection point goes to hit_pos.
+// WBRE_EQUIV _ZNK5Agent22check_ray_intersectionER10rglCapsuleR7rglVec3i: identical grid-cell walk, sorted merge/dedup and intersection scan; the target's box_min()/box_max() and the per-part box_max()/box_min() calls use fat devirtualisation (vtable address compare) plus a packed movq box store, ours thin-devirtualises/inlines them (movss stores, 0xa0-byte intersection slot instead of reusing the merge scratch), and register allocation/frame layout differ
+int Agent::check_ray_intersection(rglCapsule &cap, rglVec3 &hit_pos, int mask) const
+{
+    rglVec3 *lo = cap.box_min();
+    rglVec3 *hi = cap.box_max();
+    Ray_grid &grid = *reinterpret_cast<Ray_grid *>(&cur_mission->scene->m_grid);
+
+    int min_idx[2];
+    int max_idx[2];
+    for (int j = 0; j < 2; ++j)
+    {
+        float f = (lo->v[j] - grid.m_min.v[j]) / grid.m_cell_size.v[j];
+        if (f <= 0.0f)
+        {
+            min_idx[j] = 0;
+        }
+        else
+        {
+            int last = grid.m_grid[j] - 1;
+            // The target tests with ucomiss + jae, so a NaN t falls into the
+            // (int)t + 1 side rather than keeping the grid bound.
+            if (f >= (float)last)
+                min_idx[j] = last;
+            else
+                min_idx[j] = (int)f + 1;
+        }
+    }
+    for (int j = 0; j < 2; ++j)
+    {
+        float f = (hi->v[j] - grid.m_min.v[j]) / grid.m_cell_size.v[j];
+        if (f <= 0.0f)
+        {
+            max_idx[j] = 0;
+        }
+        else
+        {
+            int last = grid.m_grid[j] - 1;
+            if (f >= (float)last)
+                max_idx[j] = last;
+            else
+                max_idx[j] = (int)f + 1;
+        }
+    }
+
+    if (min_idx[0] > max_idx[0])
+        return 0;
+
+    rglBody_part *out[8192];
+    rglBody_part *tmp[8192];
+    int total = 0;
+    for (int x = min_idx[0]; x <= max_idx[0]; ++x)
+    {
+        for (int y = min_idx[1]; y <= max_idx[1]; ++y)
+        {
+            Ray_cell &cell = grid.m_rows[x][y];
+            std::vector<rglBody_part *> &parts = cell.m_body_parts;
+            long part_count = parts.end() - parts.begin();
+            int k = 0;
+            int m = 0;
+            int j = 0;
+            while (j < part_count)
+            {
+                rglBody_part *part = parts[j];
+                if (part->flags & mask)
+                {
+                    ++j;
+                    continue;
+                }
+                rglVec3 *p_max = part->box_max();
+                rglVec3 *p_min = part->box_min();
+                if (!(lo->x <= p_max->x && p_min->x <= hi->x && lo->y <= p_max->y && p_min->y <= hi->y &&
+                      lo->z <= p_max->z && p_min->z <= hi->z))
+                {
+                    ++j;
+                    continue;
+                }
+                if (m < total && part > out[m])
+                {
+                    tmp[k++] = out[m++];
+                    continue;
+                }
+                tmp[k++] = part;
+                ++j;
+                if (m < total && part == out[m])
+                    ++m;
+            }
+            if (m < total)
+            {
+                int new_total = total + k - m;
+                for (int q = k; q != new_total; ++q)
+                    tmp[q] = out[m + (q - k)];
+                total = new_total;
+            }
+            else
+            {
+                total = k;
+            }
+            for (int q = 0; q < total; ++q)
+                out[q] = tmp[q];
+        }
+    }
+
+    for (int q = 0; q < total; ++q)
+    {
+        rglBody_part *part = out[q];
+        if (part->flags & 0x8002)
+            continue;
+        rglIntersection isect;
+        int hit = rgl_intersect_bodies(&cap, part, 1, &isect);
+        if (hit)
+        {
+            hit_pos = isect.normal;
+            return hit;
+        }
+    }
+    return 0;
+}

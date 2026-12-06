@@ -710,6 +710,7 @@ class Agent
     rglVec3 get_current_velocity_vec() const;
     bool check_collision_agent_limbs(const rglCapsule &cap, rglVec3 &hit_pos, rglVec3 &hit_normal,
                                      int &hit_bone) const;
+    int check_ray_intersection(rglCapsule &cap, rglVec3 &hit_pos, int mask) const;
     void setup_sound_sample(const int &kind, const bool &flag);
     void make_splash_sound(float depth);
     void make_sound(const bool &flag, const int &sound, const int &priority, const float &pitch_variation);

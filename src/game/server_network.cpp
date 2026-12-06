@@ -306,7 +306,7 @@ void Server_network::add_player_to_ban_list(const unsigned long long &player_id,
     network_manager.ban_times.push_back((float)(long long)rgl_cur_msec[0] / 100000.0f + 3600.0f);
 }
 
-// WBRE_EQUIV _ZN14Server_network23process_drop_item_eventERKi: same logic but codegen differs (frame 0x18 vs 0x28; param kept in ebx/agent ptr in ebp vs rbx/rbp; slot store sunk between the count store and the get_wielded_item call vs before it; update_weapon_meshes/head block tail-merged with shared epilogue) identical behavior
+// WBRE_WIP _ZN14Server_network23process_drop_item_eventERKi: same logic but codegen differs (frame 0x18 vs 0x28; param kept in ebx/agent ptr in ebp vs rbx/rbp; slot store sunk between the count store and the get_wielded_item call vs before it; update_weapon_meshes/head block tail-merged with shared epilogue) identical behavior [demoted seed=0xa9baaaa758a2f7b8: run #42 (m4:0x3400002c=0): call #1 differs: target=_ZNK5Agent16get_wielded_itemERKi((872415232, ('stack', b'\x00\x00\x00]
 void Server_network::process_drop_item_event(const int &param)
 {
     int event_param = param;

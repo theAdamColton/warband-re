@@ -60,6 +60,9 @@
   "_ZN14Network_player5resetEv": [
     "0xa10369de4f40b496@171"
   ],
+  "_ZN14Server_network23process_drop_item_eventERKi": [
+    "0xa9baaaa758a2f7b8@42"
+  ],
   "_ZN14Server_network33update_server_confirmed_sent_dataER14Network_playerPKjRKi": [
     "0x95c9d2446659ce51@80"
   ],

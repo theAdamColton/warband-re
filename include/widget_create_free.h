@@ -104,6 +104,49 @@ inline rglWidget_base *widget_create_number_box_button(rglContainer_widget *pare
     return button;
 }
 
+// A scrollable replacement for `parent` keyed by `name`: a fresh rglScrollable_widget (0x848
+// bytes) named parent->m_318 + "_s", with its own render context (0x3d0) and orthographic camera
+// (0x6f0, identity frame, left/right/top/bottom = -1/1/1/-1, near 1, far 1000); `scrollbar`
+// becomes the vertical scrollbar slot when non-null. The old `parent` becomes the board (f_830)
+// and a child of the new widget, and the widget takes `name` as its text settings.
+inline rglScrollable_widget *create_scrollable_widget(rglContainer_widget *parent, rglString const &name,
+                                                      rglScrollbar_widget *scrollbar)
+{
+    rglScrollable_widget *widget;
+    {
+        rglString suffix("_s");
+        rglString widget_name = parent->m_318 + suffix;
+        widget = new rglScrollable_widget(widget_name);
+        rglCamera *cam = reinterpret_cast<rglCamera *>(reinterpret_cast<char *>(widget) + 0x6f0);
+        cam->frame.identity();
+        cam->perspective = 1;
+        cam->left_handed = 0;
+        cam->left = -1.0f;
+        cam->right = 1.0f;
+        cam->bottom = -1.0f;
+        cam->top = 1.0f;
+        cam->nearz = 1.0f;
+        cam->farz = 1000.0f;
+        cam->compute_clip_planes();
+        widget->f_818[0] = nullptr;
+        widget->f_818[1] = nullptr;
+        widget->f_830 = nullptr;
+        widget->f_828[0] = 0;
+        widget->f_828[1] = 0;
+        widget->f_838 = rglVec2{0.0f, 0.0f};
+        widget->f_840 = rglVec2{0.0f, 0.0f};
+    }
+    if (scrollbar != nullptr)
+        widget->f_818[1] = scrollbar;
+    widget->f_830 = parent;
+    // Slot cast keeps the container call a plain indirect call (add_child is defined inline in
+    // the header, so a direct call would get devirtualised).
+    typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+    ((add_child_fn *)(*(void ***)widget))[0x1e8 / sizeof(void *)](widget, parent);
+    widget_apply_text_settings(widget, name);
+    return widget;
+}
+
 // A scrollable replacement for `parent`: a fresh rglScrollable_widget (0x848 bytes) named
 // parent->m_318 + "_s", with its own render context (0x3d0) and orthographic camera (0x6f0,
 // identity frame, left/right/top/bottom = -1/1/1/-1, near 1, far 1000), no scrollbars or board

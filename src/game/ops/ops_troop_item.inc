@@ -139,3 +139,66 @@ case 1696: // get attached party by index
     set_param(local_variables, value);
     break;
 }
+
+case 1666: // leave battle
+    if (check_party_no((int)vals[0]))
+        cur_game->parties[(int)vals[0]].leave_battle();
+    break;
+
+case 1517: // set troop class
+{
+    int troop_no = (int)vals[0];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+        cur_game->troop_kinds[vals[0]].troop_class = (int)vals[1];
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1507: // troop is hero
+{
+    int troop_no = (int)vals[0];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+        res = (cur_game->troop_kinds[vals[0]].flags >> 4) & 1;
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1533: // reset troop equipment
+{
+    int troop_no = (int)vals[0];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+    {
+        void _ZN5Troop11equip_slotsEiibb(Troop_kind *, int, int, bool, bool);
+        _ZN5Troop11equip_slotsEiibb(&cur_game->troop_kinds[vals[0]], -1, 0, false, false);
+    }
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1648: // set party field 0x21c
+    if (check_party_no((int)vals[0]))
+        cur_game->parties[(int)vals[0]].f21c = (int)vals[1];
+    break;
+
+case 1674: // add experience to party
+    if (check_party_no((int)vals[0]) && vals[1] > 0)
+        cur_game->add_experience_to_party((int)vals[0], (float)vals[1]);
+    break;

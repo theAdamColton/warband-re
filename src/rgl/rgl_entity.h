@@ -240,6 +240,7 @@ class rglMesh : public rglResource
     rglMesh *create_copy();
     rglMesh *create_reference_copy();
     int add_vertex(const rglTrueVec3 &v);
+    void add_face(int a, int b, int c);
     void scale_vertices(const rglVec3 &scale, bool axis, float factor);
     void scale_vertices(float factor);
     void translate_vertices(const rglTrueVec3 &v);
@@ -320,12 +321,6 @@ class rglMesh : public rglResource
         return false;
     }
 };
-
-// add_vertex(rglTrueVec3 const&) is declared but not yet reconstructed: its
-// body's first action on shared meshes is a call into the 945B static
-// deform-copy helper (ensure_local's real body), which is not part of this
-// batch; the equiv runner cannot resolve the unresolved call and a stub
-// would diverge on memory writes. Left declaration-only for now.
 
 static inline int rgl_face_data_id(unsigned int flags)
 {

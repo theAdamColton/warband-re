@@ -436,3 +436,51 @@ case 1735: // clear agent field_904c
         *(int *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x904c) = 0;
     break;
 }
+
+case 1737: // agent field_9054 = value
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        *(int *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x9054) = (int)vals[1];
+    break;
+}
+
+case 1741: // agent field_12c = value
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        *(int *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x12c) = (int)vals[1];
+    break;
+}
+
+case 1742: // agent field_130 = value
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        *(int *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x130) = (int)vals[1];
+    break;
+}
+
+case 1757: // agent field_9438 = value
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        *(int *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x9438) = (int)vals[1];
+    break;
+}
+
+case 1762: // agent field_929c = value != 0
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        *(bool *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x929c) = vals[1] != 0;
+    break;
+}
+
+case 1766: // agent field_984 = value
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        *(int *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x984) = (int)vals[1];
+    break;
+}

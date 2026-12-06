@@ -422,7 +422,7 @@ class Presentation_container
             ((rglScrollable_widget *)m_0[index])->f_830->m_children[0]->set_tooltip_text(text);
     }
 
-    // WBRE_EQUIV _ZN22Presentation_container15set_object_textEiR9rglString: same calls and values; our [demoted: flaky insufficient coverage 1/16]
+    // WBRE_WIP _ZN22Presentation_container15set_object_textEiR9rglString: same calls and values; our [demoted: flaky insufficient coverage 1/16] [demoted seed=0xa6e7485167347e30: insufficient coverage: only 1/16 target blocks executed]
     // GCC keeps the inner child pointer in rdi across the text_position store and reuses it for the
     // following update_text call, while the target writes through rax and reloads the child from
     // f_830->m_children for that call (register allocation / one extra reload only).

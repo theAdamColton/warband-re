@@ -142,6 +142,9 @@
   "_ZN22Presentation_container15add_mesh_objectEi": [
     "0xed59cc02b576f465"
   ],
+  "_ZN22Presentation_container15set_object_textEiR9rglString": [
+    "0xa6e7485167347e30"
+  ],
   "_ZN22Presentation_container17add_slider_objectEii": [
     "0x55f5a76f9e4b835b"
   ],

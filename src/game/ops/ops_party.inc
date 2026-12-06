@@ -179,3 +179,73 @@ case 1261: // modify visitors at site
     }
     break;
 }
+
+case 1251: // remove troop from site
+{
+    int troop_no = (int)vals[0];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+        *(int *)((char *)cur_game->troop_kinds + vals[0] * 0x1070 + 0x5f4) = 0;
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1285: // set quest progression
+{
+    int quest_no = (int)vals[0];
+    if (quest_no >= 0 && quest_no < *(int *)((char *)cur_game + 0x14220))
+        *(unsigned char *)((char *)cur_game->quests + vals[0] * 0xda0 + 0x398) = (unsigned char)vals[1];
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Quest ID: %d", current_opcode,
+                     quest_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1170: // reset price rates
+    for (int i = 0; i < num_item_kinds; i++)
+        item_kinds[i].field_d00 = 1.0f;
+    break;
+
+case 1266: // set mission time of day (scene-load trigger only)
+    if (context == -0x13 && vals[0] >= 0)
+        *(float *)((char *)cur_mission + 0xd8b0) = (float)(vals[0] % 24);
+    break;
+
+case 1276: // set faction color
+{
+    int faction_no = (int)vals[0];
+    if (faction_no >= 0 && faction_no < *(int *)((char *)cur_game + 0x14200))
+        *(int *)(cur_game->field_141f8 + vals[0] * 0xd48 + 0x13c) = (int)vals[1] | 0xff000000;
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Faction ID: %d", current_opcode,
+                     faction_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1171: // set price rate for item
+{
+    int item_no = (int)vals[0];
+    if (item_no >= 0 && item_no < num_item_kinds)
+        item_kinds[vals[0]].field_d00 = (float)vals[1] * 0.01f;
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d", current_opcode,
+                     item_no);
+        report_script_error(buf);
+    }
+    break;
+}

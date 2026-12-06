@@ -958,7 +958,9 @@ def main(argv: list[str] | None = None) -> int:
             time.sleep(30)
             continue
 
-        in_flight_syms, newly_merged = reconcile_in_flight(st, base_funcs | base_equiv | base_wip, worker)
+        in_flight_syms, newly_merged = reconcile_in_flight(
+            st, base_funcs | base_equiv | (set() if a.include_wip else base_wip), worker
+        )
         if newly_merged:
             added_this_run += newly_merged
             save_state(a.state, st)

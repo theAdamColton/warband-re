@@ -70,30 +70,35 @@ class rglScene_widget : public rglWidget_base
         rglWidget_base::render(ctx, time, a, b);
     }
 
-    // WBRE_WIP _ZN15rglScene_widget29get_screen_pos_from_world_posERK7rglVec3: fails gate --seed 0x397bd0acdc56c830 (run #7): return (f64) differs: target=0xffffffffffffffff vs ours=0xff800000bf800000; was EQUIV: same transform math; only register allocation / expression scheduling and branch layout differ (e.g. addss destination and ucomiss operand order)
+    // WBRE_EQUIV _ZN15rglScene_widget29get_screen_pos_from_world_posERK7rglVec3: same projection math; only xmm register allocation and instruction scheduling differ
     rglVec2 get_screen_pos_from_world_pos(const rglVec3 &world)
     {
         const rglRender_context &c = m_context;
-        rglVec3 p = world - c.m_camera_pos;
-        float x = c.m_proj.rot_s.x * p.x + c.m_proj.rot_s.y * p.y + c.m_proj.rot_s.z * p.z;
-        float y = c.m_proj.rot_f.x * p.x + c.m_proj.rot_f.y * p.y + c.m_proj.rot_f.z * p.z;
+        float py = world.y - c.m_camera_pos.y;
+        float px = world.x - c.m_camera_pos.x;
+        float pz = world.z - c.m_camera_pos.z;
+        float f = c.m_proj.rot_f.y * py + c.m_proj.rot_f.x * px;
+        f += c.m_proj.rot_f.z * pz;
+        float s = c.m_proj.rot_s.y * py + c.m_proj.rot_s.x * px;
+        s += c.m_proj.rot_s.z * pz;
         if (c.m_perspective)
         {
-            float w = c.m_proj.rot_u.x * p.x + c.m_proj.rot_u.y * p.y + c.m_proj.rot_u.z * p.z;
-            if (w <= 0.0f)
+            float w = c.m_proj.rot_u.y * py + c.m_proj.rot_u.x * px;
+            w += c.m_proj.rot_u.z * pz;
+            if (!(w > 0.0f))
             {
-                x = (x * -c.m_1d0) / w;
-                y = (y * -c.m_1d0) / w;
+                f = (f * -c.m_1d0) / w;
+                s = (s * -c.m_1d0) / w;
             }
             else
             {
-                x = -1.0f;
-                y = -1.0f;
+                f = -1.0f;
+                s = -1.0f;
             }
         }
         rglVec2 r;
-        r.x = ((x - c.m_viewport[0]) * layout_size.x) / (c.m_viewport[1] - c.m_viewport[0]) + position.x;
-        r.y = ((y - c.m_viewport[3]) * layout_size.y) / (c.m_viewport[2] - c.m_viewport[3]) + position.y;
+        r.x = ((s - c.m_viewport[0]) * layout_size.x) / (c.m_viewport[1] - c.m_viewport[0]) + position.x;
+        r.y = ((f - c.m_viewport[3]) * layout_size.y) / (c.m_viewport[2] - c.m_viewport[3]) + position.y;
         return r;
     }
 

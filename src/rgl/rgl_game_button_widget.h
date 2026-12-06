@@ -26,10 +26,10 @@ class rglGame_button_widget : public rglButton_base
     // (extern-only/undefined in rgl_widget.h), scales the text size to the layout
     // box, sets text_position (inline when the vtable still carries the base impl)
     // and tails into rglWidget_base::set_text. Left unreconstructed: the equiv
-    // fuzzer rejects the undefined rgl_measure_text_width call (unresolved reloc),
-    // and that function's real body needs an unnamed static UTF-8 tokenizer
-    // (0xeba860, 505B) that is not reconstructed yet. Reconstruct measure +
-    // tokenizer first, then re-add this override.
+    // fuzzer rejects the undefined rgl_measure_text_width call (unresolved reloc,
+    // gate: ERROR), and that function's real body needs an unnamed static UTF-8
+    // tokenizer (0xeba860, 505B) that is not reconstructed yet. Reconstruct
+    // measure + tokenizer first, then re-add this override.
 
     bool f_318; // 0x318
     int f_31c;  // 0x31c

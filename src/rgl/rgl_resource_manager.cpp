@@ -468,7 +468,7 @@ void rglResource_manager::remove_gamma_from_mesh_vertex_colors()
                 ((unsigned int)(b * 256.0f) > 254 ? 0xff0000 : (unsigned int)(b * 256.0f) << 16) |
                 (a > 254 ? 0xff000000 : a << 24) |
                 ((unsigned int)(g * 256.0f) > 254 ? 0xff00 : (unsigned int)(g * 256.0f) << 8) |
-                ((unsigned int)(r * 256.0f) > 254 ? 0xff : (unsigned int)(r * 256.0f));
+                ((int)(r * 256.0f) >= 255 ? 0xff : (int)(r * 256.0f));
         }
         mesh->f_158 |= 0x1000000;
     }

@@ -2,6 +2,27 @@
 // Add `case <opcode>:` blocks here; test with:
 //   uv run tools/gate.py --fix src/game/ops/ops_math_pos.inc
 
+case 700: // copy position register
+    if (check_register_no((int)vals[0]) && check_register_no((int)vals[1]))
+        basic_game.position_registers[vals[0]] = basic_game.position_registers[vals[1]];
+    break;
+
+case 718: // copy position register rotation
+    if (check_register_no((int)vals[0]) && check_register_no((int)vals[1]))
+    {
+        rglMatrix_frame &dst = basic_game.position_registers[vals[0]];
+        const rglMatrix_frame &src = basic_game.position_registers[vals[1]];
+        dst.rot_s = src.rot_s;
+        dst.rot_f = src.rot_f;
+        dst.rot_u = src.rot_u;
+    }
+    break;
+
+case 719: // copy position register origin
+    if (check_register_no((int)vals[0]) && check_register_no((int)vals[1]))
+        basic_game.position_registers[vals[0]].o = basic_game.position_registers[vals[1]].o;
+    break;
+
 case 702: // get trigger object position
     if (check_register_no((int)vals[0]))
         basic_game.position_registers[vals[0]] = cur_game->spawn_frame;
@@ -61,6 +82,38 @@ case 715: // get squared distance between positions along z
     }
     else
         set_param(local_variables, 0);
+    break;
+
+case 722: // move position register along up axis
+    if (check_register_no((int)vals[0]))
+    {
+        float amount = (float)vals[1] * 0.01f;
+        rglMatrix_frame &frame = basic_game.position_registers[vals[0]];
+        if (vals[2] != 0)
+            frame.o.z += amount;
+        else
+        {
+            frame.o.x += frame.rot_u.x * amount;
+            frame.o.y += frame.rot_u.y * amount;
+            frame.o.z += frame.rot_u.z * amount;
+        }
+    }
+    break;
+
+case 723: // rotate position register about side axis
+    if (check_register_no((int)vals[0]))
+    {
+        float angle = (float)vals[1] * 0.017453292f;
+        basic_game.position_registers[vals[0]].rotate_about_side(angle);
+    }
+    break;
+
+case 724: // rotate position register about forward axis
+    if (check_register_no((int)vals[0]))
+    {
+        float angle = (float)vals[1] * 0.017453292f;
+        basic_game.position_registers[vals[0]].rotate_about_forward(angle);
+    }
     break;
 
 case 729: // set position register x

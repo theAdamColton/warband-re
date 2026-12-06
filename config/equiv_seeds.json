@@ -93,6 +93,9 @@
   "_ZN17Terrain_generator16add_flora_bodiesER16Placed_flora_setRKb": [
     "0xd6ef43f488de379f@81"
   ],
+  "_ZN17Terrain_generator17step_enlarge_pathEiii": [
+    "0xab04bd88159b6551@1"
+  ],
   "_ZN17rglPhysicsManager13check_ragdollEi": [
     "0x39589d33bfa27b5@40"
   ],

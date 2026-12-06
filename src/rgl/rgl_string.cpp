@@ -960,3 +960,48 @@ rglString *rglString::subdivide(const char &c, int &count) const
     result[out] = piece;
     return result;
 }
+
+// Returns a copy with every "<...>" span removed; text after an unterminated
+// '<' is kept verbatim (the scan stops there).
+// WBRE_WIP _ZNK9rglString19remove_capped_partsEv: body complete and logic-verified against the disasm (same scan/append calls, same order), but it returns rglString by value (sret: rdi=result buffer, rsi=this), so the fuzz harness - which only drives rdi per the no-arg demangled name - leaves rsi poisoned and both sides fault in block 1: equiv reports insufficient coverage 1/35, byte-diff is register allocation only (512B vs 527B)
+rglString rglString::remove_capped_parts() const
+{
+    rglString result;
+    int n = length;
+    int i = 0;
+    while (n > i)
+    {
+        int k = i;
+        while (k != n && data[k] != '<')
+            k++;
+        int j = n;
+        if (k != n && k + 1 < n)
+        {
+            j = k + 1;
+            while (j != n && data[j] != '>')
+                j++;
+        }
+        rglString part;
+        if (j < n)
+        {
+            while (i != k)
+            {
+                part.append(data[i]);
+                i++;
+            }
+            result.append(part);
+            i = j + 1;
+        }
+        else
+        {
+            while (i != length)
+            {
+                part.append(data[i]);
+                i++;
+            }
+            result.append(part);
+            i = n;
+        }
+    }
+    return result;
+}

@@ -379,3 +379,46 @@ int rglTexture::_delete()
     }
     return 0;
 }
+
+extern rglString mod_dir;
+extern rglCritical_section texture_load_critical_section;
+
+// Queues the texture's file for the on-demand loader, unless a file with the
+// same name was already found in the module directory (in which case the
+// loader reads it from there). The HD path is used when the HD flag is set.
+// WBRE_EQUIV _ZN10rglTexture17add_to_load_queueEv: identical calls and control flow (same mod-dir probe, HD/plain path probes, InMemoryFileData construction with the same field order, critical-section-guarded push_back, m_type=1); compiler codegen only - GCC swaps which of this/path-buffer/file-data lives in rbp vs rbx (target keeps this in rbp and file_data in rbx, ours spills file_data to a stack slot) and schedules the exit-block nops differently
+void rglTexture::add_to_load_queue()
+{
+    char path[0x400];
+    if (f_a8 != 0 || m_at_0xec != 0)
+    {
+        rgl_snprintf(path, 0x400, "%sTextures/%s", mod_dir.char_p(), m_name.char_p());
+        _IO_FILE *file = fcaseopen(path, "r");
+        if (file != 0)
+        {
+            fclose(file);
+            goto queued;
+        }
+    }
+    if (m_at_0xf0 != 0)
+        rgl_snprintf(path, 0x400, "%sTexturesHD/%s", get_base_path(), m_name.char_p());
+    else
+        rgl_snprintf(path, 0x400, "%sTextures/%s", get_base_path(), m_name.char_p());
+queued:
+    InMemoryFileData *file_data;
+    {
+        rglString file_name(path);
+        file_data = new InMemoryFileData;
+        file_data->name = file_name;
+        file_data->data = 0;
+        file_data->size = 0;
+        file_data->is_loaded = 0;
+        file_data->owner = this;
+    }
+    if (rgl_config.m_at_0xb0 != 0)
+        texture_load_critical_section.enter(true);
+    rgl_rm.m_at_0x778.push_back(file_data);
+    if (rgl_config.m_at_0xb0 != 0)
+        texture_load_critical_section.leave(true);
+    m_type = 1;
+}

@@ -33,6 +33,7 @@ struct InMemoryFileData
     rglString name;    // 0x08
     void *data;        // 0xa0
     unsigned int size; // 0xa8 file length in bytes
+    rglTexture *owner; // 0xb0 texture that queued this file
 };
 
 enum rglResource_type
@@ -55,6 +56,7 @@ class rglResource_manager
     friend void directly_exiting();
     friend class rglPhysicsManager;
     friend class rglRenderer;
+    friend class rglTexture;
 
   public:
     rglResource_manager();

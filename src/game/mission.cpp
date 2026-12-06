@@ -1557,10 +1557,8 @@ void Mission::assign_player_to_agent(int const &player_no, int const &agent_no)
     }
 }
 
-// WBRE_WIP _ZN7Mission31check_create_multiplayer_agentsEv: identical per-player spawn, item-slot sync and [demoted seed=0x5111fb5c6b770793: run #13 (small): call #1 differs: target=_ZN7Mission9add_agentERK15rglMatrix_frameiiiiiRKiiS4_iiiPiii((805306368, 184467]
-// calls; GCC 5.4 keeps the player offset in a register (815 vs 899 bytes), rotates the second
-// condition test and re-derives the entry offset where the target keeps a lea'd base and the offset in a
-// stack slot.
+// WBRE_EQUIV _ZN7Mission31check_create_multiplayer_agentsEv: same per-player spawn, item-slot sync and reset
+// order; only codegen differs (GCC 5.4 keeps the player offset in a register, 815 vs 899 bytes).
 void Mission::check_create_multiplayer_agents()
 {
     // The mission template the server told this client to load: an unnamed
@@ -1605,11 +1603,11 @@ void Mission::check_create_multiplayer_agents()
             int face = (unsigned int)cur_game->troop_kinds[player.field_f2e8 + 1].flags & 0xf;
             int site_point =
                 ((Mission_entry *)mission_templates[cur_map_type_id].entries)[entry_no].site_point;
-            int agent_no =
-                add_agent(reinterpret_cast<rglMatrix_frame const &>(
-                              *(const Site_point_frame *)((const char *)this + 0xb10 + site_point * 0x138)),
-                          site_point, player.field_f390, -1, -1, player.team, player_no, seed, face, 0x1ff, 0,
-                          10, item_ids, player_no, -1);
+            int agent_no = add_agent(
+                reinterpret_cast<rglMatrix_frame const &>(
+                    *(const Site_point_frame *)((const char *)this + 0xb10 + (long long)site_point * 0x138)),
+                site_point, player.field_f390, -1, -1, player.team, player_no, seed, face, 0x1ff, 0, 10,
+                item_ids, player_no, -1);
             player.agent_no = agent_no;
             if (player.agent_no != -1)
                 refresh_site_point(site_point);

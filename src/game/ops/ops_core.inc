@@ -693,3 +693,79 @@ case 430: // active player's int field at 0xf1b0 > 2 (not in mode 3)
     }
     break;
 }
+
+case 77: // push a key code onto the queued-key vector
+    if ((unsigned long long)vals[0] <= 0xff)
+    {
+        int value = (int)vals[0];
+        int *end = *(int **)((char *)&rgl_keys + 0xc40);
+        if (end == *(int **)((char *)&rgl_keys + 0xc48))
+            _ZNSt6vectorIiSaIiEE19_M_emplace_back_auxIIiEEEvDpOT_((char *)&rgl_keys + 0xc38,
+                                                                  &value);
+        else
+        {
+            if (end)
+                *end = value;
+            *(int **)((char *)&rgl_keys + 0xc40) = end + 1;
+        }
+    }
+    break;
+
+case 71: // key pressed this frame
+    if ((unsigned long long)vals[0] <= 0xff)
+    {
+        int key = (int)vals[0];
+        res = (cur_game == 0 || cur_game->m_19630 == 0) && rgl_keys.down[key] != 0 &&
+              rgl_keys.was_down[key] == 0;
+    }
+    break;
+
+case 391: // send module client 3 int / run module game script
+    if (basic_game.mode != 1)
+        cur_game->run_game_script_6_vals(0x27, multiplayer_data.local_player_slot, (int)vals[0],
+                                         (int)vals[1], (int)vals[2], (int)vals[3], 0);
+    else
+    {
+        MPL_event event;
+        unsigned int module_no = (unsigned int)vals[0];
+        _ZN15Network_manager23get_module_client_3_intER9MPL_eventRKjRKiS5_S5_(
+            &network_manager, event, module_no, (int)vals[1], (int)vals[2], (int)vals[3]);
+        _ZN14Network_player17add_event_to_sendERK9MPL_event(multiplayer_data.players, event);
+    }
+    break;
+
+case 392: // send module client 4 int / run module game script
+    if (basic_game.mode != 1)
+        cur_game->run_game_script_6_vals(0x27, multiplayer_data.local_player_slot, (int)vals[0],
+                                         (int)vals[1], (int)vals[2], (int)vals[3], (int)vals[4]);
+    else
+    {
+        MPL_event event;
+        unsigned int module_no = (unsigned int)vals[0];
+        _ZN15Network_manager23get_module_client_4_intER9MPL_eventRKjRKiS5_S5_S5_(
+            &network_manager, event, module_no, (int)vals[1], (int)vals[2], (int)vals[3],
+            (int)vals[4]);
+        _ZN14Network_player17add_event_to_sendERK9MPL_event(multiplayer_data.players, event);
+    }
+    break;
+
+case 483: // set the server settings value in network_manager.f14
+    if (basic_game.mode != 0 && (unsigned long long)vals[0] <= 3)
+    {
+        int value = (int)vals[0];
+        _ZN14Server_network36process_server_settings_change_eventERKiS1_S1_(
+            (void *)((char *)&network_manager + 0xf0), value, *(int *)((char *)&network_manager + 0),
+            *(int *)((char *)&network_manager + 0x1c));
+    }
+    break;
+
+case 488: // set the server settings value in network_manager.f0
+    if (basic_game.mode != 0 && (unsigned long long)vals[0] <= 3)
+    {
+        int value = (int)vals[0];
+        _ZN14Server_network36process_server_settings_change_eventERKiS1_S1_(
+            (void *)((char *)&network_manager + 0xf0),
+            *(int *)((char *)&network_manager + 0x14), value,
+            *(int *)((char *)&network_manager + 0x1c));
+    }
+    break;

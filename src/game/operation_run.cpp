@@ -39,6 +39,13 @@ extern "C" void _ZN15Network_manager23get_module_client_2_intER9MPL_eventRKjRKiS
                                                                                    MPL_event &,
                                                                                    const unsigned int &,
                                                                                    const int &, const int &);
+extern "C" void _ZN15Network_manager23get_module_client_3_intER9MPL_eventRKjRKiS5_S5_(
+    Network_manager *, MPL_event &, const unsigned int &, const int &, const int &, const int &);
+extern "C" void _ZN15Network_manager23get_module_client_4_intER9MPL_eventRKjRKiS5_S5_S5_(
+    Network_manager *, MPL_event &, const unsigned int &, const int &, const int &, const int &, const int &);
+extern "C" void _ZN14Server_network36process_server_settings_change_eventERKiS1_S1_(void *, const int &,
+                                                                                    const int &, const int &);
+extern "C" void _ZNSt6vectorIiSaIiEE19_M_emplace_back_auxIIiEEEvDpOT_(void *, int *);
 extern "C" void _ZN14Network_player17add_event_to_sendERK9MPL_event(void *, const MPL_event &);
 extern "C" bool _ZNK4Game20party_can_join_partyEiib(Game *, int, int, bool);
 // One campaign-map window change queued in Game::conv_begin/conv_end (0x818).

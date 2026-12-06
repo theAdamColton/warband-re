@@ -13,7 +13,8 @@
 #include "../../include/rgl_random.h"
 #include "../rgl/rgl_capsule.h"
 #include "../rgl/rgl_entity.h"
-#include "../rgl/rgl_mesh_lod.h"
+// No rgl_mesh_lod.h here on purpose: it pulls in rgl_skeleton_frames.h, which would let
+// player_attack_dir inline rglSkeleton::setup_frames(); the target calls it out of line.
 #include "../rgl/rgl_physics_manager.h"
 #include "../rgl/rgl_scene.h"
 #include "../rgl/rgl_scene_ai_face.h"
@@ -364,6 +365,175 @@ int Agent::get_attack_dir(int hand) const
         if (check_attack_dir_validity(hand, dir))
             return dir;
     return primary;
+}
+// Attack direction (0 thrust, 1 right, 2 left, 3 overhead) for the player's
+// next swing, chosen by rgl_config.control_attack_direction: 1/2 read this
+// frame's mouse movement (mode 2 reverses both axes), 3 the last direction
+// key pressed, anything else projects the target onto the camera frame.
+// The target arrives packed as (page << 4 | slot) and is looked up in the
+// agent pool; a type-0 target is measured from its animated skeleton bone,
+// any other kind from its position raised 0.7. The camera frame Mission
+// stores at +0xd8ec is the frame Tactical_window passed to set_camera_frame
+// with its forward/up axes pre-rotated about the side axis by a quarter turn
+// (cos folded to -4.3711388e-08, sin to -1), and the dot products below take
+// the target-minus-camera vector's components z, y, x in that order. When the
+// player rides, the horse's speed and the look/move angle difference steer
+// the choice between the two side directions. The direction is finally
+// checked for the right hand (0); the fallback is returned when it is not
+// usable.
+// WBRE_EQUIV _ZNK5Agent17player_attack_dirEi: register allocation and block layout differ; the camera floats spill to different stack slots (0x48 vs 0x40 frame) and the mouse/key blocks lay out inline instead of at the tail (1457 vs 1418 bytes)
+int Agent::player_attack_dir(int enemy) const
+{
+    int dir;
+    int alt;
+    int mode = rgl_config.control_attack_direction;
+    if ((unsigned)(mode - 1) <= 1)
+    {
+        float dy = rgl_keys.mouse_dy * rgl_config.mouse_sensitivity;
+        if (rgl_config.invert_mouse_y)
+            dy = -dy;
+        float dx = rgl_keys.mouse_dx;
+        if (mode == 2)
+        {
+            dx = -dx;
+            dy = -dy;
+        }
+        if (!(dx > dy))
+        {
+            alt = 0;
+            dir = (!(-dy > dx)) * 2 + 1;
+        }
+        else
+        {
+            alt = (dx <= -dy) * 3;
+            dir = (-dy < dx) * 2;
+        }
+    }
+    else if (mode == 3)
+    {
+        int key = cur_mission->last_key_press;
+        if (key == 0)
+        {
+            dir = 3;
+            alt = 0;
+        }
+        else if (key == 1)
+        {
+            dir = 0;
+            alt = 3;
+        }
+        else if (key == 2)
+        {
+            dir = 2;
+            alt = 0;
+        }
+        else
+        {
+            dir = (key == 3) * 2 - 1;
+            alt = 0;
+        }
+    }
+    else
+    {
+        const Agent &target = cur_mission->agents[enemy];
+        if (target.input == nullptr)
+            return 0;
+        const float *cam = (const float *)((const char *)cur_mission + 0xd8ec);
+        float sx = cam[0], sy = cam[1], sz = cam[2];  // 0xd8ec side axis
+        float fx = cam[4], fy = cam[5], fz = cam[6];  // 0xd8fc forward axis
+        float ux = cam[8], uy = cam[9], uz = cam[10]; // 0xd90c up axis
+        const rglVec3 &cam_o = cur_mission->camera_position;
+        // The quarter-turn rotation of the forward/up axes about the side
+        // axis, with its sine and cosine folded to constants.
+        const float quarter_cos = -4.371138828673793e-08f;
+        float fa = fz * quarter_cos - uz;
+        float fb = fy * quarter_cos - uy;
+        float fc = fx * quarter_cos - ux;
+        float ga = uz * quarter_cos + fz;
+        float gb = uy * quarter_cos + fy;
+        float gc = ux * quarter_cos + fx;
+        float dx, dy, dz;
+        if (target.type != 0)
+        {
+            dz = 0.7f + target.position.z;
+            dy = target.position.y;
+            dx = target.position.x;
+        }
+        else
+        {
+            rglSkeleton *skel = target.input->skeleton;
+            if (!skel->frames_valid)
+                skel->setup_frames();
+            const float *bone = (const float *)((const char *)skel->bones + 0x1540);
+            float b0 = bone[0], b1 = bone[1], b2 = bone[2];
+            const rglMatrix_frame &frame = target.frame;
+            dz = (frame.rot_s.z * b0 + frame.rot_f.z * b1) + frame.rot_u.z * b2 + frame.o.z;
+            dy = (frame.rot_s.y * b0 + frame.rot_f.y * b1) + frame.rot_u.y * b2 + frame.o.y;
+            dx = (frame.rot_s.x * b0 + frame.rot_f.x * b1) + frame.rot_u.x * b2 + frame.o.x;
+        }
+        dz -= cam_o.z;
+        dy -= cam_o.y;
+        dx -= cam_o.x;
+        float denom = fa * dz + (fb * dy + fc * dx);
+        float num_z = ga * dz + (gc * dx + gb * dy);
+        float num_x = sz * dz + (sy * dy + sx * dx);
+        float inv = 1.0f / denom;
+        float locz = num_z * inv;
+        float locx = num_x * inv;
+        float a = 0.4f * locz;
+        if ((!(a - 0.02f > locx)) || (!(-0.02f - a > locx)))
+        {
+            if ((!(locx > a + 0.02f)) || (!(locx > 0.02f - a)))
+            {
+                if (!(-0.1f > locz))
+                {
+                    dir = 0;
+                    alt = (locx > 0.0f) + 1;
+                }
+                else
+                {
+                    dir = 3;
+                    alt = 0;
+                }
+            }
+            else
+            {
+                dir = 2;
+                alt = 0;
+            }
+        }
+        else
+        {
+            dir = 1;
+            alt = 0;
+        }
+        if (horse_agent_no >= 0)
+        {
+            rglVec2 look;
+            look.x = look_dir.x;
+            look.y = look_dir.y;
+            float v = get_move_look_angle_dif(*(const rglVec2 *)&facing, look);
+            const Agent &horse = cur_mission->agents[horse_agent_no];
+            if (horse.kick_vel_y > 1.0f)
+            {
+                dir = (!(v < 0.0f)) + 1;
+                alt = 0;
+            }
+            else if (dir == 2)
+            {
+                if (v < 0.0f)
+                    dir = 1;
+            }
+            else if (dir == 1)
+            {
+                if (v > 0.0f)
+                    dir = 2;
+            }
+        }
+    }
+    if (check_attack_dir_validity(0, dir))
+        return dir;
+    return alt;
 }
 // Hand mode for the walk/stand animations, from the item in hand 0: 0 if
 // none; 2 for item type 4 with hand 1 empty; for types 9 and 17, 1 if

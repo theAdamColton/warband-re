@@ -99,6 +99,9 @@
   "_ZN17Terrain_generator17step_enlarge_pathEiii": [
     "0xab04bd88159b6551@1"
   ],
+  "_ZN17Terrain_generator18shade_placed_floraER16Placed_flora_setib": [
+    "0x1736cd71caaeb1e0@7"
+  ],
   "_ZN17rglPhysicsManager13check_ragdollEi": [
     "0x39589d33bfa27b5@40"
   ],
@@ -107,6 +110,9 @@
   ],
   "_ZN17rglWindow_manager26post_message_line_killfeedERK9rglStringRKiRKb": [
     "0xeab75fcc92a7af69@60"
+  ],
+  "_ZN17rglWindow_manager4tickEf": [
+    "0x74fbeb533e335d0d@15"
   ],
   "_ZN19Achievement_manager20set_achievement_statEiii": [
     "0x40834def9a3ad168@40"

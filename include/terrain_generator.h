@@ -390,7 +390,7 @@ class Terrain_generator
     // with config 0x8c == 2 the whole entry is skipped. A light direction
     // whose averaged z is at least 1.5 skips the ray check as well.
     // noinline: the target's build_shadows calls the out-of-line weak copy.
-    // WBRE_EQUIV _ZN17Terrain_generator18shade_placed_floraER16Placed_flora_setib: identical statements, calls, offsets and float operation order; GCC 5.4 keeps `this` in r12 and spills the `update` flag as a byte (the target keeps `update` in r12d and `this` on the stack, frame 0x58 vs 0x68), hoists the corner-range pointers and precomputes the last end slot, and allocates the corner tints in registers instead of reloading the camera/shade locals (scheduling only).
+    // WBRE_WIP _ZN17Terrain_generator18shade_placed_floraER16Placed_flora_setib: identical statements, calls, offsets and float operation order; GCC 5.4 keeps `this` in r12 and spills the `update` flag as a byte (the target keeps `update` in r12d and `this` on the stack, frame 0x58 vs 0x68), hoists the corner-range pointers and precomputes the last end slot, and allocates the corner tints in registers instead of reloading the camera/shade locals (scheduling only). [demoted seed=0x1736cd71caaeb1e0: run #7 (small): call #0 differs: target=_ZN14rglTerrain_map25check_point_can_see_pointERK7rglVec3S2_((8589934596, ('stac]
     __attribute__((noinline)) inline void shade_placed_flora(Placed_flora_set &set, int index, bool update)
     {
         if (set.m_data == 0)

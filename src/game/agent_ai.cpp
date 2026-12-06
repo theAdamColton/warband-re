@@ -1128,3 +1128,22 @@ int Agent::check_ray_intersection(rglCapsule &cap, rglVec3 &hit_pos, int mask) c
     }
     return 0;
 }
+
+// WBRE_EQUIV _ZNK5Agent26get_agent_targeting_originEv: the first block is instruction-identical, but the
+// inlined setup_frames bone loop spills its products to the stack instead of copying qwords, so the frame
+// sizes and register allocation differ (1578 vs 1499 bytes)
+// Where the agent aims from: a point 0.15 * height_scale out from the head
+// bone's world origin along its forward and up axes, in world space.
+rglVec3 Agent::get_agent_targeting_origin() const
+{
+    rglSkeleton *sk = input->skeleton;
+    if (!sk->frames_valid)
+        sk->setup_frames();
+    const rglMatrix_frame &head = sk->bones[9].frame;
+    const float &s = height_scale;
+    rglVec3 p;
+    p.x = head.rot_f.x * 0.15f * s + head.o.x + head.rot_u.x * 0.15f * s;
+    p.y = head.rot_f.y * 0.15f * s + head.o.y + head.rot_u.y * 0.15f * s;
+    p.z = head.rot_f.z * 0.15f * s + head.o.z + head.rot_u.z * 0.15f * s;
+    return frame.transform_to_parent(p);
+}

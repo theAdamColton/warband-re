@@ -8,6 +8,9 @@
 #include <cstddef>
 #include <vector>
 
+#include <list>
+#include <vector>
+
 #include "../../include/rgl_math.h"
 #include "rgl_light.h"
 #include "rgl_vec.h"
@@ -25,13 +28,97 @@ class rglTerrain_map;
 
 class rglShadowmap;
 
+// The spatial grid embedded at 0x00 of the scene. rglScene_map
+// (rgl_scene_map.h) has the same layout with the real payload types, but it
+// pulls in rgl_entity.h, which needs a complete rglScene, so the scene keeps
+// its own pointer-typed copy: only the teardown cares and the generated code
+// is identical.
+class rglScene_grid
+{
+  public:
+    struct Cell
+    {
+        std::vector<void *> m_body_parts; // 0x00
+        std::list<void *> m_bodies;       // 0x18
+        std::vector<void *> m_at_0x30;    // 0x30
+        void *m_entities;                 // 0x48
+    };
+
+    // One page pool: the page arrays plus the free-list head.
+    struct Pool
+    {
+        std::list<void *> pages; // 0x00
+        int page_size;           // 0x18
+        void *free;              // 0x20
+
+        void clear()
+        {
+            for (std::list<void *>::iterator it = pages.begin(); it != pages.end(); ++it)
+            {
+                delete[] static_cast<char *>(*it);
+            }
+            pages.clear();
+            free = 0;
+        }
+
+        ~Pool()
+        {
+            for (std::list<void *>::iterator it = pages.begin(); it != pages.end(); ++it)
+            {
+                delete[] static_cast<char *>(*it);
+            }
+            pages.clear();
+        }
+    };
+
+    ~rglScene_grid()
+    {
+        for (int i = 0; i < m_grid_width; ++i)
+        {
+            delete[] m_rows[i];
+        }
+        delete[] m_rows;
+
+        m_pool30.clear();
+        m_pool58.clear();
+        if (m_at_0x80 != 0)
+        {
+            delete static_cast<char *>(m_at_0x80);
+        }
+    }
+
+    int m_width;         // 0x00
+    int m_height;        // 0x04
+    int m_grid_width;    // 0x08 spatial-grid rows
+    int m_grid_height;   // 0x0c spatial-grid columns
+    rglVec2 m_min;       // 0x10 grid lower bound (x/y)
+    rglVec2 m_max;       // 0x18 grid upper bound (x/y)
+    rglVec2 m_cell_size; // 0x20 grid cell size (x/y)
+    Cell **m_rows;       // 0x28 row array, cell stride 0x50
+    Pool m_pool30;       // 0x30
+    Pool m_pool58;       // 0x58
+    void *m_at_0x80;     // 0x80 head of the 0x80 row vector
+    char pad_88[0x10];   // 0x88 tail of that vector (end/end_of_storage)
+};
+
 class rglScene
 {
     friend class rglShadowmap;
     friend class Agent;
 
   public:
-    ~rglScene();
+    // The scene tears itself down: everything the clear_all() left behind (the
+    // entity/light/mesh/particle vectors) is freed first, then the embedded
+    // spatial grid, as the members are destroyed in reverse declaration order.
+    // noinline: the windows' deactivate() call it out of line in the target.
+    // WBRE_EQUIV _ZN8rglSceneD1Ev: identical teardown (clear_all, the six vector frees, the grid rows/cells and both page pools in reverse declaration order); only the second 0x58-pool walk's `it != head` test is emitted with swapped cmp operands (5 bytes)
+    // WBRE_EQUIV _ZN8rglSceneD2Ev: same body as D1, same swapped cmp operands in the second 0x58-pool walk (5 bytes)
+    __attribute__((noinline)) inline ~rglScene()
+    {
+        clear_all();
+    }
+
+    void clear_all();
     void add_existing_entity(rglEntity *entity);
     void add_new_tree_entity(int type);
     void remove_entity_without_delete(rglEntity *entity);
@@ -269,14 +356,8 @@ class rglScene
     rglEntity *create_entity(int type);
 
   private:
-    char pad_0[0x08];         // 0x00
-    int m_grid_width;         // 0x08 spatial-grid rows (rglScene_map layout)
-    int m_grid_height;        // 0x0c spatial-grid columns
-    rglVec2 m_min;            // 0x10 grid lower bound (x/y)
-    rglVec2 m_max;            // 0x18 grid upper bound (x/y)
-    rglVec2 m_cell_size;      // 0x20 grid cell size (x/y)
-    void *m_rows;             // 0x28 row array (rglScene_map::Cell*), cell stride 0x50
-    char pad_30[0x98 - 0x30]; // 0x30
+    rglScene_grid m_grid; // 0x00 embedded spatial grid (destroyed last)
+    static_assert(sizeof(rglScene_grid) == 0x98, "rglScene_grid layout");
 
   public:
     rglTerrain_map *m_terrain_map; // 0x98 terrain grid the AI mesh is built from

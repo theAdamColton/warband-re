@@ -17,13 +17,13 @@
 // WBRE_EQUIV _ZN8rglScene30get_first_quad_part_for_groundEv: identical grid/list walks, body_type dispatch, 0.35 threshold and best-normal tracking; GCC 5.4 uses a deeper frame (0x38 vs 0x28), spills the list object pointer and splits the shared early-return into two copies instead of the target's single tail (461 vs 429 bytes)
 inline rglBody_part *rglScene::get_first_quad_part_for_ground()
 {
-    if (m_grid_width <= 0)
+    if (m_grid.m_grid_width <= 0)
         return 0;
-    rglScene_map::Cell **rows = (rglScene_map::Cell **)m_rows;
+    rglScene_map::Cell **rows = (rglScene_map::Cell **)m_grid.m_rows;
     rglBody_part *best = 0;
-    for (int row = 0; row < m_grid_width; row++)
+    for (int row = 0; row < m_grid.m_grid_width; row++)
     {
-        for (int col = 0; col < m_grid_height; col++)
+        for (int col = 0; col < m_grid.m_grid_height; col++)
         {
             rglScene_map::Cell &cell = rows[row][col];
             for (std::list<rglBody_part *>::iterator it = cell.m_bodies.begin(); it != cell.m_bodies.end();
@@ -75,19 +75,19 @@ inline void rglScene::get_ground_height_at(const rglVec3 &pos, float &height, rg
     int idx[2];
     for (int j = 0; j < 2; j++)
     {
-        float f = (pos.v[j] - m_min.v[j]) / m_cell_size.v[j];
+        float f = (pos.v[j] - m_grid.m_min.v[j]) / m_grid.m_cell_size.v[j];
         if (f <= 0.0f)
             idx[j] = 0;
         else
         {
-            int last = (j == 0 ? m_grid_width : m_grid_height) - 1;
+            int last = (j == 0 ? m_grid.m_grid_width : m_grid.m_grid_height) - 1;
             if (f >= (float)last)
                 idx[j] = last;
             else
                 idx[j] = (int)f + 1;
         }
     }
-    rglScene_map::Cell *cell = ((rglScene_map::Cell **)m_rows)[idx[0]] + idx[1];
+    rglScene_map::Cell *cell = ((rglScene_map::Cell **)m_grid.m_rows)[idx[0]] + idx[1];
     rglBody_part *temp[8192];
     int count = 0;
     const std::vector<rglBody_part *> &parts = cell->m_body_parts;

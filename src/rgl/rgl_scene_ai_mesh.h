@@ -98,12 +98,12 @@ rglScene::get_nearest_ai_mesh_face_for_position_using_grid(const rglVec3 &pos) c
     int idx[2];
     for (int j = 0; j < 2; j++)
     {
-        float f = (pos.v[j] - m_min.v[j]) / m_cell_size.v[j];
+        float f = (pos.v[j] - m_grid.m_min.v[j]) / m_grid.m_cell_size.v[j];
         if (f <= 0.0f)
             idx[j] = 0;
         else
         {
-            int last = (j == 0 ? m_grid_width : m_grid_height) - 1;
+            int last = (j == 0 ? m_grid.m_grid_width : m_grid.m_grid_height) - 1;
             if (f >= (float)last)
                 idx[j] = last;
             else
@@ -111,7 +111,7 @@ rglScene::get_nearest_ai_mesh_face_for_position_using_grid(const rglVec3 &pos) c
         }
     }
 
-    rglScene_ai_grid_cell **rows = (rglScene_ai_grid_cell **)m_rows;
+    rglScene_ai_grid_cell **rows = (rglScene_ai_grid_cell **)m_grid.m_rows;
     rglScene_ai_grid_cell *cell = rows[idx[0]] + idx[1];
     if (cell->faces.begin() != cell->faces.end())
     {
@@ -152,8 +152,8 @@ rglScene::get_nearest_ai_mesh_face_for_position_using_grid(const rglVec3 &pos) c
     float best = 10000.0f;
     int x = idx[0];
     int y = idx[1];
-    int width = m_grid_width;
-    int height = m_grid_height;
+    int width = m_grid.m_grid_width;
+    int height = m_grid.m_grid_height;
     for (int k = 0; k < 9; k++)
     {
         // Centre cell first, then the eight neighbours in the target's order;

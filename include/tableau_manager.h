@@ -5,12 +5,17 @@
 #define WBRE_TABLEAU_MANAGER_H
 
 #include <cstddef>
+#include <cstring>
+#include <new>
+#include <stdexcept>
 #include <vector>
 
 #include "../src/rgl/rgl_entity.h"
+#include "../src/rgl/rgl_gl_common.h"
 #include "../src/rgl/rgl_io.h"
 #include "../src/rgl/rgl_resource_manager.h"
 #include "../src/rgl/rgl_scene.h"
+#include "../src/rgl/rgl_texture.h"
 #include "map_icon.h"
 #include "tableau_material.h"
 
@@ -154,7 +159,121 @@ class Tableau_manager
         scenes.clear();
     }
 
-    rglMaterial *get_tableau_material(int const &, int const &);
+    // Recycles every unused render-target instance (f_1a0 == 0) across all
+    // materials with swap-pop removals, then returns the instance of the
+    // material at `index` whose f_19c equals `key`, creating a render-target
+    // material clone of the template source when none exists yet.
+    // WBRE_EQUIV _ZN15Tableau_manager20get_tableau_materialERKiS1_: identical swap-pop recycle, f_19c lookup,
+    // detail-scaled render-target clone (rgl_config.m_at_0xa8 thresholds 0x3b/0x18) and instance append;
+    // only codegen differs: the target routes both vector-growth paths through the shared out-of-line
+    // _M_check_len-style helper (with a zero-fill realloc branch in the recycle loop) and peels the first
+    // lookup iteration, while ours inlines the growth and keeps different registers (974 vs 1523 bytes).
+    // noinline: the windows call it out of line in the target (and inlining
+    // it here would rewrite tableau_add_tableau_mesh, which matches the target's call).
+    __attribute__((noinline)) rglMaterial *get_tableau_material(int const &index, int const &key)
+    {
+        for (size_t i = 0; i < materials.size(); i++)
+        {
+            Tableau_material &tm = materials[i];
+            int last = (int)(tm.m_170 - tm.m_168) - 1;
+            size_t scan = 0;
+            while (last >= 0)
+            {
+                rglMaterial *inst = tm.m_168[scan];
+                if (inst->f_1a0 > 0)
+                {
+                    scan++;
+                    if (last < (int)scan)
+                        break;
+                    continue;
+                }
+                inst->f_198 = -1;
+                inst->f_19c = -1;
+                rgl_rm.return_render_target_material(inst);
+                rglMaterial *swapped = tm.m_168[last];
+                tm.m_168[scan] = swapped;
+                last--;
+                if (last < (int)scan)
+                    break;
+            }
+            tm.m_170 = tm.m_168 + (last + 1);
+        }
+        Tableau_material &tm = materials[index];
+        rglMaterial *found = 0;
+        for (size_t j = 0; j < (size_t)(tm.m_170 - tm.m_168); j++)
+        {
+            rglMaterial *inst = tm.m_168[j];
+            if (inst->f_19c == key)
+            {
+                found = inst;
+                break;
+            }
+        }
+        if (!found)
+        {
+            int w = tm.f_a0;
+            int h = tm.f_a4;
+            int detail = rgl_config.m_at_0xa8;
+            if (detail > 0x3b)
+            {
+                tm.f_a8 = w;
+                tm.f_ac = h;
+            }
+            else if (detail > 0x18)
+            {
+                tm.f_a8 = (w + (w >> 31)) >> 1;
+                tm.f_ac = (h + (h >> 31)) >> 1;
+            }
+            else
+            {
+                tm.f_a8 = (w < 0 ? w + 3 : w) >> 2;
+                tm.f_ac = (h < 0 ? h + 3 : h) >> 2;
+            }
+            found = rgl_rm.get_free_render_target_material(w, h, (_D3DFORMAT)0x15, 1);
+            found->f_1a0 = 0;
+            found->f_19c = key;
+            found->textures[0]->m_0x10c = 0;
+            rglMaterial *source = tm.source_material;
+            if (source)
+            {
+                found->shader = source->shader;
+                found->m_at_0xb8 = source->m_at_0xb8;
+                found->flags = source->flags | 0x20000000;
+                found->m_name = source->m_name;
+                found->f_150 = source->f_150;
+                found->f_158 = source->f_158;
+                found->f_160 = source->f_160;
+                found->textures[1] = source->textures[1];
+                found->textures[2] = source->textures[2];
+                found->textures[3] = source->textures[3];
+                found->textures[4] = source->textures[4];
+            }
+            rglMaterial **end = tm.m_170;
+            if (end != tm.m_178)
+            {
+                *end = found;
+                tm.m_170 = end + 1;
+            }
+            else
+            {
+                size_t size = tm.m_170 - tm.m_168;
+                if (1 > ((size_t)-1 / sizeof(rglMaterial *)) - size)
+                    throw std::length_error("vector::_M_emplace_back_aux");
+                size_t new_len = size + (size > 1 ? size : 1);
+                rglMaterial **buf = (rglMaterial **)operator new(new_len * sizeof(rglMaterial *));
+                if (size)
+                    memmove(buf, tm.m_168, size * sizeof(rglMaterial *));
+                buf[size] = found;
+                if (tm.m_168)
+                    operator delete(tm.m_168);
+                tm.m_168 = buf;
+                tm.m_170 = buf + size + 1;
+                tm.m_178 = buf + new_len;
+            }
+        }
+        found->f_198 = index;
+        return found;
+    }
 
     std::vector<Tableau_material> materials; // 0x00
     std::vector<rglScene *> scenes;          // 0x18

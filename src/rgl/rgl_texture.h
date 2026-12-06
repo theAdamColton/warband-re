@@ -12,6 +12,7 @@ class rglTexture : public rglResource
 {
     friend class rglShadowmap;
     friend class rglResource_manager;
+    friend class Tableau_manager;
     friend class rglRenderer;
     friend class rglEntity;
     friend class rglRender_context;

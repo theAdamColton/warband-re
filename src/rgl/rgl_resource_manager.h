@@ -58,6 +58,7 @@ class rglResource_manager
     friend class rglRenderer;
     friend class rglTexture;
     friend class rglMesh;
+    friend class Tableau_manager;
 
   public:
     rglResource_manager();

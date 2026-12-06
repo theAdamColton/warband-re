@@ -21,7 +21,7 @@ class Tableau_material : public rglString
             rgl_rm.return_render_target_material(m_168[i]);
         }
         m_170 = m_168;
-        m_180 = nullptr;
+        source_material = nullptr;
     }
 
     ~Tableau_material()
@@ -32,7 +32,7 @@ class Tableau_material : public rglString
             rgl_rm.return_render_target_material(m_168[i]);
         }
         m_170 = m_168;
-        m_180 = nullptr;
+        source_material = nullptr;
         if (m_168)
             operator delete(m_168);
         if (m_c0)
@@ -50,13 +50,12 @@ class Tableau_material : public rglString
     float f_bc;     // 0xbc rect height
     void *m_c0;     // 0xc0
 
-  private:
-    char pad_c8[8];      // 0xc8
-    rglString m_d0;      // 0xd0
-    rglMaterial **m_168; // 0x168 begin
-    rglMaterial **m_170; // 0x170 end
-    char pad_178[8];     // 0x178
-    rglMaterial **m_180; // 0x180 capacity
+    char pad_c8[8];               // 0xc8
+    rglString m_d0;               // 0xd0
+    rglMaterial **m_168;          // 0x168 instances begin
+    rglMaterial **m_170;          // 0x170 instances end
+    rglMaterial **m_178;          // 0x178 instances end of storage
+    rglMaterial *source_material; // 0x180 template material cloned into new instances
 };
 
 #endif

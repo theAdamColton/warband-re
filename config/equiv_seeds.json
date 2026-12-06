@@ -155,7 +155,8 @@
     "0x3b88e0b6316c9571@46"
   ],
   "_ZN20rglScrollable_widget4tickEf": [
-    "0xf279bc49016b9b5c@27"
+    "0xf279bc49016b9b5c@27",
+    "0xc516d34fdee00ff@3"
   ],
   "_ZN20rglScrollable_widget6renderEP17rglRender_contextRfRK7rglVec2S5_": [
     "0x8ffb08f8883fb63e@1"

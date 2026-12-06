@@ -611,7 +611,7 @@ inline void rglContainer_widget::update_child(rglWidget_base *child)
     }
 }
 
-// WBRE_EQUIV _ZN20rglScrollable_widget4tickEf: same slider/scroll-offset update, size/colour/alpha/
+// WBRE_WIP _ZN20rglScrollable_widget4tickEf: same slider/scroll-offset update, size/colour/alpha/ [demoted seed=0xc516d34fdee00ff: run #3 (float): call #4 differs: target=0x68000100(('__unk__', frozenset({0, 9, 6}), (4611686019501129728, ('stack', b'\]
 // position animation blending (each with its animating-flag finalise branch), shared alpha-tail
 // update, board/child relocation and final tooltip+child tick; only GCC codegen differs: register
 // allocation for the rounding results (target r13/r14/rbp, ours r13/r14/edx), inverted cmov

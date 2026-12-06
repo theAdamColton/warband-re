@@ -53,6 +53,52 @@ case 2008:
         cur_mission->cam_color_source = (int)vals[0];
     break;
 
+case 2001:
+    if (cur_mission)
+    {
+        char *mission = (char *)cur_mission;
+        int mode = (int)vals[0];
+        if (mode < 0)
+            mode = 0;
+        else if (mode > 1)
+        {
+            mode = 1;
+            *(float *)(mission + 0xdb74) = 0.0f;
+        }
+        *(int *)(mission + 0xdae4) = mode;
+        if (mode == 0)
+        {
+            if (vals[1] > 0)
+            {
+                *(rglMatrix_frame *)(mission + 0xdb28) =
+                    ((rglMatrix_frame (*)(Mission *))0x105c070)(cur_mission);
+                float from = *(float *)(mission + 0xdb6c);
+                float to = *(float *)(mission + 0xdb70);
+                float duration = *(float *)(mission + 0xdb74);
+                float blend = from;
+                if (duration > 0.0f)
+                {
+                    float t = (float)((long long)rgl_cur_msec[*(int *)(mission + 0xdb78)] -
+                                      (long long)*(unsigned long *)(mission + 0xdb80)) /
+                              100000.0f / duration;
+                    blend = to;
+                    if (t < 1.0f)
+                        blend = (1.0f - t) * from + t * to;
+                }
+                *(float *)(mission + 0xdb70) = blend;
+                *(int *)(mission + 0xdb90) = 0;
+                *(unsigned long *)(mission + 0xdb80) =
+                    (unsigned long)rgl_cur_msec[*(int *)(mission + 0xdb78)];
+                *(float *)(mission + 0xdb74) = (float)vals[1] * 0.001f;
+                if (vals[2] > 0)
+                    *(int *)(mission + 0xdb90) = (int)vals[2];
+            }
+            else
+                *(float *)(mission + 0xdb74) = 0.0f;
+        }
+    }
+    break;
+
 case 2154:
     set_param(local_variables, 0xa);
     break;
@@ -212,6 +258,12 @@ case 2318:
     break;
 }
 
+case 2220:
+    set_param(local_variables,
+              (long long)(int)((float)*(const int *)0x40f6368 *
+                               *(const float *)((char *)cur_mission + 0x428)));
+    break;
+
 case 2221:
     *(float *)((char *)cur_mission + 0x428) =
         (float)vals[0] / (float)*(const int *)0x40f6368;
@@ -356,6 +408,21 @@ case 2319:
         basic_game.m_2cc0[vals[0]].clear();
     break;
 
+case 2351:
+    if (check_register_no((int)vals[0]))
+        basic_game.m_2cc0[vals[0]] = *(const rglString *)0x40f3348;
+    break;
+
+case 2352:
+    if (check_register_no((int)vals[0]))
+        basic_game.m_2cc0[vals[0]] = *(const rglString *)0x40f3180;
+    break;
+
+case 2353:
+    if (check_register_no((int)vals[0]))
+        basic_game.m_2cc0[vals[0]] = *(const rglString *)0x3117e78;
+    break;
+
 case 2167:
     set_param(local_variables,
               (long long)_ZN4Game29count_item_instances_on_troopEiib(cur_game, -1, (int)vals[1], false));
@@ -388,6 +455,11 @@ case 2257:
 case 2261:
     set_param(local_variables,
               (long long)*(const int *)((const char *)cur_game->quests + vals[1] * 0xda0 + 0xd70));
+    break;
+
+case 2262:
+    set_param(local_variables,
+              (long long)*(const int *)((const char *)cur_game->quests + vals[1] * 0xda0 + 0xd6c));
     break;
 
 case 2053:

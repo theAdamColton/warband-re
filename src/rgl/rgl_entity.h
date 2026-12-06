@@ -562,7 +562,23 @@ class rglEntity
     {
         return &m_radius;
     }
-    virtual void set_radius(const float &r, bool);
+    // WBRE_EQUIV _ZN9rglEntity10set_radiusERKfb: same six stores in the same order; the
+    // original hoists the 0xfc load above the first pair of stores, which shifts the SSE
+    // register/schedule (2 bytes longer), semantics identical.
+    virtual void set_radius(const float &r, bool update_bounds)
+    {
+        float value = r;
+        m_radius = value;
+        if (update_bounds)
+        {
+            f_e4.x = f_f4.x + value;
+            f_d4.x = f_f4.x - value;
+            f_e4.y = f_f4.y + value;
+            f_d4.y = f_f4.y - value;
+            f_e4.z = f_f4.z + value;
+            f_d4.z = f_f4.z - value;
+        }
+    }
     virtual void tick(float)
     {
         current_frame = initial_frame;

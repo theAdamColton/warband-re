@@ -16,12 +16,29 @@
 
 extern unsigned long rgl_cur_msec[5]; // per timer type
 
-// clear_mesh_links_nomaterial() is declared but not yet reconstructed: the
-// body (clear each mesh's material, delete the unshared ones, empty the lists)
-// compiles 195B vs the target's 196B with only register-allocation/scheduling
-// differences, and the equiv runner crashes its page-cap snapshot on ~1 seed
-// in 6 for this page-hungry loop, so it cannot be verified here. Left
-// declaration-only for now.
+// Clears each lod mesh's material link (no refcount change), deletes the meshes
+// the meta mesh owns and empties the lists.
+// WBRE_EQUIV _ZN12rglMeta_mesh27clear_mesh_links_nomaterialEv: identical loops, guards, stores and
+// deletes; the original keeps the element count in rax and the list start in rdx across the inner
+// loop while GCC 5.4 swaps those registers and zeroes the index earlier (195 vs 196 bytes).
+void rglMeta_mesh::clear_mesh_links_nomaterial()
+{
+    for (int i = 0; i < num_lods; i++)
+    {
+        std::vector<rglMesh *> &meshes = lods[i].meshes;
+        for (size_t j = 0; j < meshes.size(); j++)
+        {
+            if (meshes[j])
+            {
+                meshes[j]->material = 0;
+                if (!meshes[j]->is_shared)
+                    delete meshes[j];
+            }
+            meshes[j] = 0;
+        }
+        meshes.clear();
+    }
+}
 
 float rglMeta_mesh::get_current_deform_animation_frame()
 {

@@ -546,8 +546,8 @@ class Game
     // inline in game_party_strength.h (it reads the campaign options).
     float get_total_party_strength(int party_no);
     // Adds a track at pos with the given radius for party_no; its frame (the
-    // animated sprite sheet cell) is derived by get_track_frame. Declared,
-    // defined out of line elsewhere.
+    // animated sprite sheet cell) is derived by get_track_frame. Defined
+    // inline below the class.
     void add_track(int party_no, const rglVec3 &pos, const float &radius);
     void get_track_frame(Track &track);
     // Moves every member of party_a into party_b and (when party_b is the
@@ -1913,5 +1913,34 @@ class Game
 };
 
 extern Game *cur_game;
+
+// Adds a campaign-map track for party_no at pos with the given radius: the
+// member/prisoner total and a random byte go into the track flags (the party's
+// f234 byte lands in bits 8-15), then get_track_frame derives the animation
+// cell and the track is appended to Game::tracks.
+// WBRE_EQUIV _ZN4Game9add_trackEiRK7rglVec3RKf: identical count clamp, LCG reseed, flag bits (total byte,
+// seed bits 16-19, party f234 byte in bits 8-15 -- the target's f234 < 0 branch only re-inserts 0xff, which
+// is the same byte), get_track_frame call and push_back; only register allocation/scheduling differ.
+inline void Game::add_track(int party_no, const rglVec3 &pos, const float &radius)
+{
+    Party &party = parties[party_no];
+    Track track;
+    track.pos = pos;
+    track.radius = radius;
+    track.f14 = 0;
+    track.flags = 0;
+    int num_members = 0;
+    int num_wounded = 0;
+    int num_prisoners = 0;
+    int num_heroes = 0;
+    get_total_counts_in_party_aux(party_no, num_members, num_wounded, num_prisoners, num_heroes);
+    int total = num_members + num_prisoners;
+    unsigned int count = total > 0xfe ? 0xffu : (unsigned int)(unsigned char)total;
+    vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+    track.flags = (track.flags & 0xfff0ff00u) | count | (vc_rand_seed & 0xf0000u) |
+                  ((unsigned int)(unsigned char)party.f234 << 8);
+    get_track_frame(track);
+    tracks.push_back(track);
+}
 
 #endif // WBRE_GAME_H

@@ -559,6 +559,7 @@ class Network_manager
     void get_add_kick_event(MPL_event &e, int const &param);
     void get_request_server_info_event(MPL_event &e, int const &param);
     void get_request_scene_event(MPL_event &e, int const &a, int const &b);
+    void get_send_scene_event(MPL_event &e, int const &a, unsigned char const *b, int const &c);
     void get_request_to_join_denied_event(MPL_event &e, int const &param);
     void get_add_jump_event(MPL_event &e, int const &param);
     void get_module_server_int(MPL_event &e, unsigned int const &a, int const &b);
@@ -2086,6 +2087,54 @@ void Network_manager::get_request_scene_event(MPL_event &e, int const &a, int co
     value = (unsigned int)(short)bv + 1;
     append_bits_from_uint32_to_buffer((unsigned int *)buffer.ptr_, buffer.bit_state_, value, 16);
     buffer.num_bits_ += 16;
+    e.append_buffer(buffer);
+}
+
+// Serialises a scene-change request: the requester's scene id (as a 16-bit
+// index + 1), then -- when a position payload is given -- a 10-bit count and
+// that many bytes of raw position data.
+// WBRE_EQUIV _ZN15Network_manager20get_send_scene_eventER9MPL_eventRKiPKhS3_: compiler codegen only (the
+// target hoists the two append_uint16 argument stores above the null test and lays the cold blocks and stack
+// slots differently); same fields, bit widths, capacity check and payload copy.
+void Network_manager::get_send_scene_event(MPL_event &e, int const &a, unsigned char const *b, int const &c)
+{
+    e.flag_21c_ = 4;
+    e.type = 0x3e;
+    Network_buffer buffer(0, 0);
+    buffer.f6_ = 0;
+    {
+        unsigned int value = (unsigned int)(short)a + 1;
+        unsigned int bits = 16;
+        append_bits_from_uint32_to_buffer((unsigned int *)buffer.inline_, buffer.bit_state_, value, bits);
+    }
+    buffer.num_bits_ += 16;
+    if (b != 0)
+    {
+        buffer.append_uint16((unsigned short)c, 10, 0);
+        int bits = c * 8;
+        int needed = buffer.num_bits_ + bits;
+        if (needed > buffer.f1_)
+        {
+            while (needed > buffer.f1_)
+                buffer.f1_ += buffer.f1_;
+            unsigned char *p = new unsigned char[buffer.f1_ >> 3];
+            int bytes = buffer.num_bits_ >> 3;
+            if (buffer.num_bits_ & 7)
+                bytes++;
+            memcpy(p, buffer.ptr_, bytes);
+            if (buffer.data_)
+                operator delete(buffer.data_);
+            buffer.data_ = p;
+            buffer.ptr_ = p;
+        }
+        append_bits_to_buffer(buffer.ptr_, buffer.bit_state_, b, bits);
+        buffer.num_bits_ += bits;
+    }
+    else
+    {
+        unsigned short value = 0;
+        buffer.append_uint16(value, 10, 0);
+    }
     e.append_buffer(buffer);
 }
 

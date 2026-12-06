@@ -769,3 +769,78 @@ case 488: // set the server settings value in network_manager.f0
             *(int *)((char *)&network_manager + 0x1c));
     }
     break;
+
+case 411: // set_param local player's team
+    if (basic_game.mode != 0 && multiplayer_data.local_player_slot >= 0)
+        set_param(local_variables,
+                  (long long)multiplayer_data.players[multiplayer_data.local_player_slot].team);
+    break;
+
+case 412: // set_param local player's troop
+    if (basic_game.mode != 0 && multiplayer_data.local_player_slot >= 0)
+        set_param(local_variables,
+                  (long long)multiplayer_data.players[multiplayer_data.local_player_slot].field_f390);
+    break;
+
+case 414: // set_param local player's field at 0xf394
+    if (basic_game.mode != 0 && multiplayer_data.local_player_slot >= 0)
+        set_param(local_variables,
+                  (long long)*(int *)((char *)&multiplayer_data.players[0] +
+                                      (long long)multiplayer_data.local_player_slot * 0x103c8 + 0xf394));
+    break;
+
+case 426: // set mission team's scene prop
+{
+    unsigned team_no = (unsigned)vals[0];
+    if (basic_game.mode == 0 || team_no > 1)
+    {
+        char buf[0x200];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT WARNING ON OPCODE %d: Invalid Team ID: %d", current_opcode,
+                     team_no);
+        report_script_error(buf);
+        break;
+    }
+    if (vals[1] != -1)
+    {
+        int scene_prop_no = (int)vals[1];
+        if (scene_prop_no < 0 || num_mob_kinds <= scene_prop_no)
+        {
+            char buf[0x200];
+            rgl_snprintf(buf, sizeof buf, "SCRIPT WARNING ON OPCODE %d: Invalid Scene_prop ID: %d",
+                         current_opcode, scene_prop_no);
+            report_script_error(buf);
+            break;
+        }
+    }
+    *(int *)((char *)cur_mission + vals[0] * 4 + 0x42c) = (int)vals[1];
+    break;
+}
+
+case 429: // set player field at 0xf1b0
+{
+    int player_no = (int)vals[0];
+    bool valid = !(basic_game.mode == 0 || (unsigned)player_no > 0xf9 ||
+                   multiplayer_data.players[player_no].status != 2);
+    if (!valid)
+        valid = ((bool (*)(const int *))0x9de319)(&player_no);
+    if (valid)
+        *(int *)((char *)&multiplayer_data.players[0] + vals[0] * 0x103c8 + 0xf1b0) =
+            (unsigned long long)vals[1] < 1 ? 1 : 3;
+    break;
+}
+
+case 409: // set player spawn entry
+{
+    int player_no = (int)vals[0];
+    bool valid = !(basic_game.mode == 0 || (unsigned)player_no > 0xf9 ||
+                   multiplayer_data.players[player_no].status != 2);
+    if (!valid)
+        valid = ((bool (*)(const int *))0x9de319)(&player_no);
+    if (valid && (unsigned long long)vals[1] <= 0x7f)
+    {
+        Network_player &player = multiplayer_data.players[vals[0]];
+        player.field_f381 = 1;
+        player.field_f39c = (int)vals[1];
+    }
+    break;
+}

@@ -99,7 +99,7 @@ class Presentation_window : public Game_window
         rgl_window_manager.clear_all();
     }
 
-    // WBRE_WIP _ZN19Presentation_window5checkEf: identical calls, field stores, branches, comparison chain and virtual reset dispatch; only basic-block order/scheduling and the hoisted conv_end-8 pointer differ (our GCC tail-merges the epilogues and reorders the type-comparison bodies) [demoted seed=0x9825d0e625b7e851: run #49 (m8:0x40f3fd8=ptr): memory write differs at 0x4801c008: target=0200000001000000 vs ours=0100000001000000]
+    // WBRE_EQUIV _ZN19Presentation_window5checkEf: identical calls, field stores, branches, type-comparison chain and virtual reset dispatch; only basic-block order/scheduling differs (our GCC tail-merges the epilogues and reorders the type-comparison bodies)
     void check(float dt)
     {
         m_presentation.tick(dt);
@@ -164,13 +164,13 @@ class Presentation_window : public Game_window
                 window->m_18 = *(int *)((char *)cur_game + 0x14468);
                 window->m_1c = ((Presentation_window *)game_screen.window(0x16))->m_1c;
                 cur_game->conv_end -= 8;
-                // An emptied queue leaves the default 2; otherwise 2 only when the next entry is
-                // another 0xb (a chain), 1 when it is a different kind.
-                if (((cur_game->conv_end - cur_game->conv_begin) >> 3) == 0 ||
+                // An emptied queue leaves the default 2; otherwise 1 only when the next entry is
+                // another 0xb (a chain), 2 when it is a different kind.
+                if (((cur_game->conv_end - cur_game->conv_begin) >> 3) != 0 &&
                     *(int *)(cur_game->conv_end - 8) == 0xb)
-                    window->m_8 = 2;
-                else
                     window->m_8 = 1;
+                else
+                    window->m_8 = 2;
                 window->reset();
                 game_screen.set_active_window(0xb);
             }

@@ -306,44 +306,46 @@ void Server_network::add_player_to_ban_list(const unsigned long long &player_id,
     network_manager.ban_times.push_back((float)(long long)rgl_cur_msec[0] / 100000.0f + 3600.0f);
 }
 
-// WBRE_WIP _ZN14Server_network23process_drop_item_eventERKi: same logic but codegen differs (frame 0x18 vs 0x28; param kept in ebx/agent ptr in ebp vs rbx/rbp; slot store sunk between the count store and the get_wielded_item call vs before it; update_weapon_meshes/head block tail-merged with shared epilogue) identical behavior [demoted seed=0xa9baaaa758a2f7b8: run #42 (m4:0x3400002c=0): call #1 differs: target=_ZNK5Agent16get_wielded_itemERKi((872415232, ('stack', b'\x00\x00\x00]
+// WBRE_EQUIV _ZN14Server_network23process_drop_item_eventERKi: same guards, double get_wielded_item
+// probe, drop_item(slot,-1), weapon refresh and player head block; only codegen differs (early-exit
+// epilogue block placement, cur_mission reload into rcx vs rbx reuse, show/hide branch polarity).
 void Server_network::process_drop_item_event(const int &param)
 {
-    int event_param = param;
-    if (event_param < 0 || event_param >= cur_mission->agents.num_allocated)
+    if (param < 0 || param >= cur_mission->agents.num_allocated)
         return;
-    Agent &agent = cur_mission->agents[event_param];
+    Agent &agent = cur_mission->agents[param];
     if (!*(int *)((char *)&agent + 0x08) || *(int *)((char *)&agent + 0x34) != 1 ||
         *(int *)((char *)&agent + 0x2c) != 0)
         return;
-    int count = 0;
-    int slot = 0;
-    int hand = agent.get_wielded_item(count);
-    if (hand >= 0)
+    if (agent.get_wielded_item(0) >= 0)
     {
-        count = -1;
-        slot = hand;
+        agent.drop_item(agent.get_wielded_item(0), -1);
+        agent.refresh_meshes_and_encumbrance();
+        agent.update_weapons();
+        int player_agent_no = cur_mission->player_agent_no;
+        if (param == player_agent_no && player_agent_no >= 0)
+        {
+            cur_mission->agents[cur_mission->player_agent_no].update_weapon_meshes();
+            if (cur_game->field_14174 != 0)
+                cur_mission->agents[cur_mission->player_agent_no].hide_head();
+            else
+                cur_mission->agents[cur_mission->player_agent_no].show_head();
+        }
     }
-    else
+    else if (agent.get_wielded_item(1) >= 0)
     {
-        count = 1;
-        int hand2 = agent.get_wielded_item(count);
-        if (hand2 < 0)
-            return;
-        count = -1;
-        slot = hand2;
-    }
-    agent.drop_item(slot, count);
-    agent.refresh_meshes_and_encumbrance();
-    agent.update_weapons();
-    int player_agent_no = cur_mission->player_agent_no;
-    if (event_param == player_agent_no && player_agent_no >= 0)
-    {
-        cur_mission->agents[player_agent_no].update_weapon_meshes();
-        if (cur_game->field_14174 != 0)
-            cur_mission->agents[player_agent_no].hide_head();
-        else
-            cur_mission->agents[player_agent_no].show_head();
+        agent.drop_item(agent.get_wielded_item(1), -1);
+        agent.refresh_meshes_and_encumbrance();
+        agent.update_weapons();
+        int player_agent_no = cur_mission->player_agent_no;
+        if (param == player_agent_no && player_agent_no >= 0)
+        {
+            cur_mission->agents[cur_mission->player_agent_no].update_weapon_meshes();
+            if (cur_game->field_14174 != 0)
+                cur_mission->agents[cur_mission->player_agent_no].hide_head();
+            else
+                cur_mission->agents[cur_mission->player_agent_no].show_head();
+        }
     }
 }
 

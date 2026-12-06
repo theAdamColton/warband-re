@@ -49,6 +49,11 @@ extern "C" void _ZN14Server_network36process_server_settings_change_eventERKiS1_
                                                                                     const int &, const int &);
 extern "C" void _ZNSt6vectorIiSaIiEE19_M_emplace_back_auxIIiEEEvDpOT_(void *, int *);
 extern "C" void _ZN14Network_player17add_event_to_sendERK9MPL_event(void *, const MPL_event &);
+extern "C" void _ZN7Mission11clear_sceneEv(Mission *);                                     // 0xe9df50
+extern "C" void _ZN15Network_manager21get_clear_scene_eventER9MPL_event(Network_manager *, // 0x101c420
+                                                                        MPL_event &);
+extern "C" void _ZN14Server_network33broadcast_event_to_players_on_mapERK9MPL_event( // 0xe9eb00
+    void *, const MPL_event &);
 extern "C" bool _ZNK4Game20party_can_join_partyEiib(Game *, int, int, bool);
 // One campaign-map window change queued in Game::conv_begin/conv_end (0x818).
 struct Window_change_info

@@ -896,3 +896,59 @@ case 107: // party_can_join_party
     else
         res = false;
     break;
+case 407: // set_param player field at 0xf394
+{
+    int player_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de378)(&player_no))
+        set_param(local_variables,
+                  (long long)*(int *)((char *)&multiplayer_data.players[0] + vals[1] * 0x103c8 + 0xf394));
+    break;
+}
+
+case 416: // clear the scene and tell the clients still on the map
+{
+    _ZN7Mission11clear_sceneEv(cur_mission);
+    if ((unsigned)(basic_game.mode - 2) > 1)
+        break;
+    MPL_event event;
+    _ZN15Network_manager21get_clear_scene_eventER9MPL_event(&network_manager, event);
+    _ZN14Server_network33broadcast_event_to_players_on_mapERK9MPL_event((char *)&network_manager + 0xf0,
+                                                                        event);
+    break;
+}
+
+case 423: // set_param player field at 0xf2ec
+{
+    int player_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de378)(&player_no))
+        set_param(local_variables,
+                  (long long)*(int *)((char *)&multiplayer_data.players[0] + vals[1] * 0x103c8 + 0xf2ec));
+    break;
+}
+
+case 431: // set_param player field at 0xf510
+{
+    int player_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de378)(&player_no))
+        set_param(local_variables,
+                  (long long)*(short *)((char *)&multiplayer_data.players[0] + vals[1] * 0x103c8 + 0xf510));
+    break;
+}
+
+case 433: // set_param player field at 0xf512
+{
+    int player_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de378)(&player_no))
+        set_param(local_variables,
+                  (long long)*(short *)((char *)&multiplayer_data.players[0] + vals[1] * 0x103c8 + 0xf512));
+    break;
+}
+
+case 435: // set_param player field at 0xf514
+{
+    int player_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de378)(&player_no))
+        set_param(local_variables,
+                  (long long)*(short *)((char *)&multiplayer_data.players[0] + vals[1] * 0x103c8 + 0xf514));
+    break;
+}

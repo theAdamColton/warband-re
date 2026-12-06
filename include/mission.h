@@ -1197,7 +1197,7 @@ inline void Mission::delete_mission_object(int instance_no, bool const &broadcas
 }
 // Removes an agent from the mission, its physics world and agent grid, tells
 // the network peers, and recycles its stable-vector id.
-// WBRE_WIP _ZN7Mission12delete_agentEiRKb: identical control flow, calls and state changes; GCC 5.4 keeps the agent pointer in a callee-saved register across the re-reads (1151B vs 1180B) and schedules the grid unlink, refcount CAS and stable-vector push differently [demoted seed=0x8cfb851caa980573: run #62 (m8:0x48050000=ptr): stop mismatch: target=ret vs ours=fault:0xfffff875272fc]
+// WBRE_EQUIV _ZN7Mission12delete_agentEiRKb: same guards, calls, offsets and writes; the agent slot is re-derived from agent_no after each call in both, but GCC 5.4 keeps it in a callee-saved register (1159B vs 1180B) and lays out the grid unlink, the proxy refcount CAS and the free_ids push_back as separate cold blocks
 inline void Mission::delete_agent(int agent_no, bool const &broadcast)
 {
     Agent *agent = &agents[agent_no];
@@ -1273,24 +1273,22 @@ inline void Mission::delete_agent(int agent_no, bool const &broadcast)
     }
     if ((unsigned)(basic_game.mode - 2) <= 1)
     {
-        int width = basic_game.server_table_widths[0];
-        for (int i = 0; i < width; i++)
+        for (int i = 0; i < basic_game.server_table_widths[0]; i++)
         {
             int table = 0;
-            int index = agent_no * width + i;
+            int index = agent_no * basic_game.server_table_widths[0] + i;
             ((Server_network *)((char *)&network_manager + 0xf0))->reset_table_data_to_default(table, index);
         }
     }
     else if (basic_game.mode == 1)
     {
-        int width = basic_game.server_table_widths[0];
         int table = 0;
-        int index = agents.num * width;
+        int index = agents.num * basic_game.server_table_widths[0];
         network_manager.ensure_client_table_size(table, index);
-        for (int i = 0; i < width; i++)
+        for (int i = 0; i < basic_game.server_table_widths[0]; i++)
         {
             table = 0;
-            index = agent_no * width + i;
+            index = agent_no * basic_game.server_table_widths[0] + i;
             ((Client_network *)((char *)&network_manager + 0x170))->reset_table_data_to_default(table, index);
         }
     }
@@ -1299,7 +1297,7 @@ inline void Mission::delete_agent(int agent_no, bool const &broadcast)
     int player_no = agent->player_no;
     if (player_no >= 0)
     {
-        char *player = (char *)&multiplayer_data + 0x158 + player_no * 0x103c8;
+        char *player = (char *)&multiplayer_data + 0x158 + (long long)player_no * 0x103c8;
         if (*(int *)(player + 0xf384) == agent_no)
         {
             *(int *)(player + 0xf384) = -1;

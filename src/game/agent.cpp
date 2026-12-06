@@ -765,6 +765,58 @@ void Agent::set_hit_points(const float &v)
     hit_points_i = (int)ceilf(f);
 }
 
+// WBRE_EQUIV _ZN5Agent25select_action_alternativeEi: same scoring, weight table and roulette draw; only register allocation / loop forms differ
+// Picks one of the action's alternative actions for `hand`: every alternative is scored
+// (weapon-specific / mounted bonuses), the best-scoring ones share the probability mass
+// and a random draw selects one of them.
+int Agent::select_action_alternative(int hand)
+{
+    float weights[66];
+
+    Action *action = &actions_table->base[action_slot[hand].channel];
+    int count = *(int *)(action->data + 0xa0);
+    if (count <= 0)
+    {
+        vc_rand();
+        return -1;
+    }
+
+    char *alternatives = *(char **)(action->data + 0x98);
+    int best = -100;
+    for (int i = 0; i < count; ++i)
+    {
+        int flags = *(int *)(alternatives + i * 0x148 + 0x04);
+        int score = 0;
+        if (flags & 0x1000000)
+            score = (action_flags & 0x4) ? 2 : -10;
+        if (flags & 0x2000000)
+            score += ((action_flags & 0x8) && horse_agent_no != -1) ? 2 : -10;
+        if (score > best)
+        {
+            for (int j = 0; j < i; ++j)
+                weights[j] = 0.0f;
+            weights[i] = 1.0f;
+            best = score;
+        }
+        else
+            weights[i] = (score == best) ? 1.0f : 0.0f;
+    }
+
+    float total = 0.0f;
+    for (int i = 0; i < count; ++i)
+        total += weights[i];
+    float limit = total * ((float)(vc_rand() % 15817) / 15817.0f);
+
+    float cumulative = 0.0f;
+    for (int i = 0; i < count; ++i)
+    {
+        cumulative += weights[i];
+        if (cumulative >= limit)
+            return i;
+    }
+    return -1;
+}
+
 bool Agent::is_neutral(const Agent &other) const
 {
     if (is_enemy(other))

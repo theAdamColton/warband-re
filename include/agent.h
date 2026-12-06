@@ -399,9 +399,7 @@ class Agent
     bool has_shield() const;
     float get_weapon_speed(int hand, bool mounted) const;
     int set_action_channel(const int &hand, const int &channel);
-    // Out of line in the original (0x1096a20). Reconstruction verified behaviourally
-    // identical, but the equiv fuzzer false-positives on fuzzed huge counts (both sides
-    // write out of bounds identically; harness page-mapping state differs). Declared only.
+    // Out of line in the original (0x1096a20); defined in src/game/agent.cpp.
     int select_action_alternative(int hand);
     void handle_couched_lance_readiness(const float &dt);
     void reduce_couched_lance_readiness(const float &max);

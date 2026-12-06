@@ -16,6 +16,7 @@
 #include "../src/rgl/rgl_mesh_lod.h"
 #include "../src/rgl/rgl_scene.h"
 #include "../src/rgl/rgl_shadowmap.h"
+#include "../src/rgl/rgl_terrain_map.h"
 #include "../src/rgl/rgl_string.h"
 
 class rglStrategic_entity;
@@ -79,14 +80,16 @@ class Terrain_flora_slot
 };
 
 // One slot of a Flora_kind's body array; 0xd0 bytes. Holds the spawned meta
-// mesh, the source body and (optionally) its collision shape.
+// mesh, the source body (optionally its collision shape) and the slot's two
+// light directions.
 struct Flora_kind_slot
 {
     rglString name;            // 0x000
     rglMeta_mesh *m_meta_mesh; // 0x098
     rglBody *m_body;           // 0x0a0
     rglBody_part *m_body_part; // 0x0a8
-    char pad_b0[0xd0 - 0xb0];  // 0x0b0
+    rglVec3 dir_a;             // 0x0b0 light direction a
+    rglVec3 dir_b;             // 0x0c0 light direction b (ends the 0xd0-byte slot)
 
     inline ~Flora_kind_slot()
     {
@@ -145,8 +148,14 @@ struct Placed_flora
     rglMatrix_frame m_frame;  // 0x14
     rglVec3 m_scale;          // 0x54
     int m_rand;               // 0x64
-    char pad_68[0xb0 - 0x68]; // 0x68
-    int m_pad_b0;             // 0xb0 zeroed on placement
+    char pad_68[0x70 - 0x68]; // 0x68
+    rglMesh *m_mesh;          // 0x70 flora mesh (pair entry 0; filled by the grass-entity setup)
+    char pad_78[0x90 - 0x78]; // 0x78
+    int m_corner_start;       // 0x90 first corner of the shaded range (pair entry 0)
+    char pad_94[0xa0 - 0x94]; // 0x94
+    int m_corner_end;         // 0xa0 one past the last corner of the shaded range (pair entry 0)
+    char pad_a8[0xb0 - 0xa4]; // 0xa4
+    int m_pad_b0;             // 0xb0 mesh/corner-range pair count (zeroed on placement, 1 once set up)
     unsigned char m_shade;    // 0xb4
     char pad_b5[0xb8 - 0xb5]; // 0xb5
 };
@@ -208,10 +217,6 @@ class Terrain_generator
     // mission_editor.h, which currently executes the target's body through the
     // undefined call.
     void transfer_to_havok();
-
-    // Shade the placed-flora sets for the shadow pass (see the inline
-    // definition below); one entry of that pass, defined elsewhere.
-    void shade_placed_flora(Placed_flora_set &set, int index, bool update);
 
     // One cell of the track grid at 0xb68: 0x94 bytes, indexed [x][y] with an
     // x-stride of 0x911c (251 cells) and a y-stride of 0x94.
@@ -373,6 +378,112 @@ class Terrain_generator
         flora->m_frame = frame;
         flora->m_scale = scale;
         set.m_count = set.m_count + 1;
+    }
+
+    // Shade one entry of a placed-flora set for the shadow pass: lazily
+    // allocate the set's array, then for every mesh/corner-range pair of the
+    // entry tint the corners of the mesh's face-corner range by the shade
+    // value. The shade is 1.0 for kinds flagged 0x08; otherwise it is the
+    // viewer-relative up-axis dot product (gated on the terrain cell word)
+    // possibly dimmed by 0.1 when the light-direction ray to the viewer is
+    // blocked. In HLSL mode with config 0x8c set the ray check is skipped;
+    // with config 0x8c == 2 the whole entry is skipped. A light direction
+    // whose averaged z is at least 1.5 skips the ray check as well.
+    // noinline: the target's build_shadows calls the out-of-line weak copy.
+    // WBRE_EQUIV _ZN17Terrain_generator18shade_placed_floraER16Placed_flora_setib: identical statements, calls, offsets and float operation order; GCC 5.4 keeps `this` in r12 and spills the `update` flag as a byte (the target keeps `update` in r12d and `this` on the stack, frame 0x58 vs 0x68), hoists the corner-range pointers and precomputes the last end slot, and allocates the corner tints in registers instead of reloading the camera/shade locals (scheduling only).
+    __attribute__((noinline)) inline void shade_placed_flora(Placed_flora_set &set, int index, bool update)
+    {
+        if (set.m_data == 0)
+            set.m_data = new Placed_flora[set.m_capacity];
+        Placed_flora *flora = &set.m_data[index];
+        if (rgl_HLSL_mode != 0 && rgl_config.m_at_0x8c == 2)
+            return;
+        int pairs = flora->m_pad_b0;
+        if (pairs <= 0)
+            return;
+        const Flora_kind &kind = flora_kinds[flora->m_kind];
+        // The pair fields are interleaved in the entry: mesh pointers at
+        // 0x70 (8-byte stride), corner-range starts at 0x90 and ends at
+        // 0xa0 (4-byte strides).
+        rglMesh **meshes = reinterpret_cast<rglMesh **>(reinterpret_cast<char *>(flora) + 0x70);
+        int *corner_starts = reinterpret_cast<int *>(reinterpret_cast<char *>(flora) + 0x90);
+        int *corner_ends = reinterpret_cast<int *>(reinterpret_cast<char *>(flora) + 0xa0);
+        for (int i = 0; i < pairs; ++i)
+        {
+            rglMesh *mesh = meshes[i];
+            if ((mesh->material->flags & 0x40) == 0)
+                continue;
+            float shade = 1.0f;
+            if (kind.flag_9a & 0x08)
+            {
+                rglTerrain_map *terrain = m_scene->m_terrain_map;
+                char *row = *(char **)(terrain->m_data + (long long)flora->m_grid_x * 8);
+                int cell_word = *(int *)(row + (long long)flora->m_grid_y * 0x10 + 8 + flora->m_at_0c * 4);
+                if (cell_word >= 0)
+                {
+                    const rglVec3 &up = flora->m_frame.rot_u;
+                    float v = -m_f9322c.y * up.y - m_f9322c.x * up.x - m_f9322c.z * up.z;
+                    shade = 0.0f > v ? 0.0f : v;
+                }
+            }
+            if (rgl_HLSL_mode == 0 || rgl_config.m_at_0x8c == 0)
+            {
+                const Flora_kind_slot &slot = kind.m_b0[flora->m_rand];
+                float lx = (slot.dir_a.x + slot.dir_b.x) * 0.5f;
+                float ly = (slot.dir_a.y + slot.dir_b.y) * 0.5f;
+                float lz = (slot.dir_a.z + slot.dir_b.z) * 0.5f;
+                if (lz < 1.5f)
+                {
+                    if (lz < 0.3f)
+                    {
+                        lx += flora->m_frame.o.x;
+                        ly += flora->m_frame.o.y;
+                        lz = 0.3f + flora->m_frame.o.z;
+                    }
+                    else
+                    {
+                        lx += flora->m_frame.o.x;
+                        ly += flora->m_frame.o.y;
+                        lz += flora->m_frame.o.z;
+                    }
+                    rglVec3 a;
+                    rglVec3 b;
+                    a.x = lx - m_f9322c.x * 1000.0f;
+                    a.y = ly - m_f9322c.y * 1000.0f;
+                    a.z = lz - m_f9322c.z * 1000.0f;
+                    b.x = lx - m_f9322c.x * 0.05f;
+                    b.y = ly - m_f9322c.y * 0.05f;
+                    b.z = lz - m_f9322c.z * 0.05f;
+                    bool visible;
+                    if (update)
+                        visible = m_scene->check_point_can_see_point(a, b, 50.0f, 0) != 0;
+                    else
+                        visible = m_scene->m_terrain_map->check_point_can_see_point(a, b);
+                    if (!visible)
+                        shade *= 0.1f;
+                }
+            }
+            rglCorner *corners = mesh->face_corners.data();
+            int start = corner_starts[i];
+            int end = corner_ends[i];
+            if (start < end)
+            {
+                float red = 1.5f * m_f93254 + shade * m_f93274;
+                float green = 1.5f * m_f93250 + shade * m_f93270;
+                float blue = 1.5f * m_f9324c + shade * m_f9326c;
+                for (rglCorner *c = corners + start; c != corners + end; ++c)
+                {
+                    unsigned int src = c->u2;
+                    int r = (int)((float)(src & 0xff) / 255.0f * red * 256.0f);
+                    int g = (int)((float)((src >> 8) & 0xff) / 255.0f * green * 256.0f);
+                    int b = (int)((float)((src >> 16) & 0xff) / 255.0f * blue * 256.0f);
+                    c->u0 = ((unsigned)r >= 0xffu ? 0xffu : (unsigned)r) |
+                            ((unsigned)g > 0xfeu ? 0xff00u : ((unsigned)g << 8)) |
+                            ((unsigned)b > 0xfeu ? 0xffff0000u : (((unsigned)b << 16) | 0xff000000u));
+                }
+            }
+            mesh->f_2cc = true;
+        }
     }
 
     // WBRE_EQUIV _ZN17Terrain_generator15get_fauna_matchERKiS1_S1_: GCC lays out the
@@ -591,7 +702,17 @@ class Terrain_generator
     Terrain_counted_ptr m_f929e8;         // 0xf929e8
     char pad_f929f8[0xf92e00 - 0xf929f8]; // 0xf929f8
     Terrain_counted_ptr m_f92e00;         // 0xf92e00
-    char pad_f92e10[0xfb72b4 - 0xf92e10]; // 0xf92e10
+    char pad_f92e10[0xf9322c - 0xf92e10]; // 0xf92e10
+    rglVec3 m_f9322c;                     // 0xf9322c viewer position the flora shading rays are built around
+    char pad_f9323c[0xf9324c - 0xf9323c]; // 0xf9323c
+    float m_f9324c;                       // 0xf9324c blue shade base
+    float m_f93250;                       // 0xf93250 green shade base
+    float m_f93254;                       // 0xf93254 red shade base
+    char pad_f93258[0xf9326c - 0xf93258]; // 0xf93258
+    float m_f9326c;                       // 0xf9326c blue shade shade-term
+    float m_f93270;                       // 0xf93270 green shade shade-term
+    float m_f93274;                       // 0xf93274 red shade shade-term
+    char pad_f93278[0xfb72b4 - 0xf93278]; // 0xf93278
     int m_fb72b4;                         // 0xfb72b4 shadow-grid row count
     int m_fb72b8;                         // 0xfb72b8 shadow-grid column count
     char pad_fb72bc[0xfb7390 - 0xfb72bc]; // 0xfb72bc

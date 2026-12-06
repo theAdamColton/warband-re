@@ -107,7 +107,7 @@ class rglTerrain_map
     }
 
     // WBRE_EQUIV _ZN14rglTerrain_map25check_point_can_see_pointERK7rglVec3S2_: same segment clipping, normalized-direction DDA, per-cell height interpolation and early-out; only register allocation, spill ordering and branch layout differ (2199 vs 2212 bytes)
-    bool check_point_can_see_point(const rglVec3 &from, const rglVec3 &to)
+    __attribute__((noinline)) bool check_point_can_see_point(const rglVec3 &from, const rglVec3 &to)
     {
         float dy = to.y - from.y;
         float dx = to.x - from.x;

@@ -43,11 +43,8 @@ void Site::unload_scene_objects()
 {
     if (!scene_objects_loaded)
         return;
-    Site_entry *entries = scene_entries;
-    Site_entry *end = scene_entries_end;
-    scene_entries = nullptr;
-    scene_entries_end = nullptr;
-    scene_entries_cap = nullptr;
+    std::vector<Site_entry> old_entries;
+    old_entries.swap(scene_entries);
     {
         Site_stream_tmp tmp;
         scene_stream1.m_a = tmp.m_a;
@@ -67,12 +64,4 @@ void Site::unload_scene_objects()
         scene_stream2.m_b = tmp.m_b;
     }
     scene_objects_loaded = false;
-    Site_entry *e = entries;
-    while (e != end)
-    {
-        static_cast<Site_entry_base *>(e)->~Site_entry_base();
-        e++;
-    }
-    if (entries)
-        ::operator delete(entries);
 }

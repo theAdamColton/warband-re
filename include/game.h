@@ -182,6 +182,19 @@ struct Site_stream
     int m_flushed_length; // 0xa8 bytes of m_b already written out
     bool f_ac;            // 0xac
     rglString m_b;        // 0xb0 byte buffer
+
+    ~Site_stream()
+    {
+        header = reinterpret_cast<void *>(k_site_stream_header);
+    }
+};
+
+struct Site_map_slot
+{
+    std::deque<int> f_00; // 0x00
+    std::deque<int> f_50; // 0x50
+    std::deque<int> f_a0; // 0xa0
+    char pad_f0[0x8];     // 0xf0
 };
 
 // A scene (site); 0x8328 bytes. The tail holds the scene streams (byte streams
@@ -209,14 +222,12 @@ struct Site : public rglSimple_game_object
     int f_388[16];             // 0x388
     int f_3c8;                 // 0x3c8 number of entries in f_388
     char pad_3cc[0x3d0 - 0x3cc];
-    Site_entry *scene_entries;     // 0x3d0 begin/end/capacity of the entry vector
-    Site_entry *scene_entries_end; // 0x3d8
-    Site_entry *scene_entries_cap; // 0x3e0
-    char pad_3e8[0x7fe8 - 0x3e8];  // 0x3e8 the scene map
-    Site_stream scene_stream2;     // 0x7fe8 scene byte stream (header/m_a/m_b)
-    Site_stream scene_stream1;     // 0x8130 scene byte stream (header/m_a/m_b)
-    char pad_8278[0x8290 - 0x8278];
-    rglString f_8290; // 0x8290
+    std::vector<Site_entry> scene_entries; // 0x3d0 entry vector
+    Site_map_slot scene_map[128];          // 0x3e8..0x7fe8 the scene map
+    Site_stream scene_stream2;             // 0x7fe8 scene byte stream (header/m_a/m_b)
+    Site_stream scene_stream1;             // 0x8130 scene byte stream (header/m_a/m_b)
+    std::vector<int> f_8278;               // 0x8278..0x8290
+    rglString f_8290;                      // 0x8290
 
     // Serialises the site into the text form the scene files use.
     rglString get_file_string()
@@ -261,52 +272,7 @@ struct Site : public rglSimple_game_object
     // Releases the loaded scene objects and resets the two scene streams.
     void unload_scene_objects();
 
-    // WBRE_EQUIV _ZN4SiteD1Ev: base-subobject destructor, same body as ~Site
-    // WBRE_EQUIV _ZN4SiteD2Ev: complete-object destructor, same body as ~Site
-    // WBRE_EQUIV _ZN4SiteD0Ev: deleting dtor; this TU has no rglString/deque dtor
-    //   definitions inlined, so the stream-buffer and rglString releases go out
-    //   of line and the frame differs; the released objects and order match
-    virtual ~Site()
-    {
-        char *b = reinterpret_cast<char *>(this);
-        rglString *s = reinterpret_cast<rglString *>(b + 0x8290);
-        s->~rglString();
-        unsigned long owned = *reinterpret_cast<unsigned long *>(b + 0x8278);
-        if (owned)
-            ::operator delete(reinterpret_cast<void *>(owned));
-        s = reinterpret_cast<rglString *>(b + 0x81e0);
-        s->~rglString();
-        *reinterpret_cast<unsigned long *>(b + 0x8130) = k_site_stream_header;
-        s = reinterpret_cast<rglString *>(b + 0x8138);
-        s->~rglString();
-        s = reinterpret_cast<rglString *>(b + 0x8098);
-        s->~rglString();
-        *reinterpret_cast<unsigned long *>(b + 0x7fe8) = k_site_stream_header;
-        s = reinterpret_cast<rglString *>(b + 0x7ff0);
-        s->~rglString();
-        char *end = b + 0x7fe8;
-        char *p = end;
-        while (p != b + 0x3e8)
-        {
-            p -= 0xf8;
-            reinterpret_cast<std::deque<int> *>(p + 0xa0)->~deque<int>();
-            reinterpret_cast<std::deque<int> *>(p + 0x50)->~deque<int>();
-            reinterpret_cast<std::deque<int> *>(p)->~deque<int>();
-        }
-        char *q = *reinterpret_cast<char **>(b + 0x3d8);
-        char *e = *reinterpret_cast<char **>(b + 0x3d0);
-        while (e != q)
-        {
-            e -= 0x2b8;
-            ::operator delete(*reinterpret_cast<void **>(e));
-        }
-        ::operator delete(reinterpret_cast<void *>(e));
-        f_2a8.~rglString();
-        f_1f8.~rglString();
-        f_160.~rglString();
-        f_c0.~rglString();
-        f_28.~rglString();
-    }
+    virtual ~Site() {}
 
   private:
 };

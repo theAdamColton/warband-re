@@ -170,6 +170,10 @@ def reconcile_in_flight(st: dict, base_done: set[str], worker: str) -> tuple[set
             st["stats"]["added_funcs"] += len(syms)
             newly_merged += len(syms)
             log(f"  mergeq confirmed PASS for {br} (+{len(syms)} funcs)")
+            # The published master snapshot can lag the PASS verdict; keep excluding these symbols
+            # until they show up in it, or the next batch re-picks the functions just merged.
+            if not all(s in base_done for s in syms):
+                st.setdefault("merged_lag", {})[br] = {"syms": syms, "ts": now}
         elif verdict.startswith("FAIL"):
             in_flight.pop(br, None)
             tier_skips = set(st["skipped"].get(tier, []))
@@ -181,6 +185,13 @@ def reconcile_in_flight(st: dict, base_done: set[str], worker: str) -> tuple[set
             in_flight.pop(br, None)
         else:
             still_syms.update(syms)
+    lag: dict[str, dict] = st.setdefault("merged_lag", {})
+    for br in list(lag):
+        ent = lag[br]
+        if all(s in base_done for s in ent["syms"]) or now - float(ent["ts"]) > 1800:
+            lag.pop(br)
+        else:
+            still_syms.update(ent["syms"])
     return still_syms, newly_merged
 
 

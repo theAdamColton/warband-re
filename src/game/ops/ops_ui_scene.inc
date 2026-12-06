@@ -224,3 +224,68 @@ case 1005: // number of active teams at most?
     res = ((long long)count <= vals[0]);
     break;
 }
+
+case 914: // add slider object
+if (cur_presentation_container != 0)
+    set_param(local_variables, ((Presentation_container *)cur_presentation_container)
+                                   ->add_slider_object((int)vals[1], (int)vals[2]));
+break;
+
+case 915: // add fill slider object
+if (cur_presentation_container != 0)
+    set_param(local_variables, ((Presentation_container *)cur_presentation_container)
+                                   ->add_fill_slider_object((int)vals[1], (int)vals[2]));
+break;
+
+case 942: // add number box object
+if (cur_presentation_container != 0)
+    set_param(local_variables, ((Presentation_container *)cur_presentation_container)
+                                   ->add_number_box_object((int)vals[1], (int)vals[2]));
+break;
+
+case 927: // set object value
+{
+    long long index = (unsigned int)vals[0];
+    bool valid = cur_presentation_container != 0 && (int)index >= 0 &&
+                 (unsigned long)(int)index <
+                     (((unsigned long)((void **)cur_presentation_container)[1] -
+                       (unsigned long)((void **)cur_presentation_container)[0]) /
+                      8);
+    if (!valid)
+        valid = ((bool (*)(int *))0x9de3a3)((int *)&index);
+    if (valid)
+        ((Presentation_container *)cur_presentation_container)
+            ->set_object_value((int)vals[0], (int)vals[1]);
+    break;
+}
+
+case 928: // set object boundaries
+{
+    long long index = (unsigned int)vals[0];
+    bool valid = cur_presentation_container != 0 && (int)index >= 0 &&
+                 (unsigned long)(int)index <
+                     (((unsigned long)((void **)cur_presentation_container)[1] -
+                       (unsigned long)((void **)cur_presentation_container)[0]) /
+                      8);
+    if (!valid)
+        valid = ((bool (*)(int *))0x9de3a3)((int *)&index);
+    if (valid)
+        ((Presentation_container *)cur_presentation_container)
+            ->set_object_boundaries((int)vals[0], (int)vals[1], (int)vals[2]);
+    break;
+}
+
+case 1096: // set faction field 0xd44
+{
+    int faction_no = (int)vals[0];
+    if (faction_no >= 0 && faction_no < *(int *)((char *)cur_game + 0x14200))
+        *(char *)(cur_game->field_141f8 + vals[0] * 0xd48 + 0xd44) = (vals[1] != 0);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Faction ID: %d", current_opcode,
+                     faction_no);
+        report_script_error(buf);
+    }
+    break;
+}

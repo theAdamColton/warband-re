@@ -77,6 +77,7 @@ class rglListbox : public rglContainer_widget
         child_meshes_valid = false;
     }
     virtual void remove_item(const int &index);
+    virtual void insert_item(const rglString &text, const int &index);
 
   private:
     char pad_3cc[0x3d8 - 0x3cc];
@@ -88,6 +89,28 @@ class rglListbox : public rglContainer_widget
 
 // WBRE_EQUIV _ZN10rglListbox11remove_itemERKi: same logic; GCC does not inline set_value_i here
 // (the target had its definition earlier in the TU), so this remains an out-of-line virtual call.
+// WBRE_WIP _ZN10rglListbox11insert_itemERK9rglStringRKi: body is complete (same text sizing, the same
+// rglString::insert at cbegin()+index, f_300++ and set_value_i(0) for a single item) but cannot be
+// compared: the target calls the symbol-less local helper at 0xebaa60 (rgl_get_num_chars) and our
+// out-of-line rgl_get_num_chars call has no name in the target, so the harness cannot relocate it;
+// additionally our GCC inlines vector<rglString>::insert here (called once in this TU) instead of the
+// target's out-of-line call.
+inline void rglListbox::insert_item(const rglString &text, const int &index)
+{
+    int count = rgl_get_num_chars(text);
+    float size = 0.02f;
+    float width = (float)count * 0.02f * 0.39f;
+    if (width > 0.21f)
+        size = (0.21f / width) * 0.02f;
+    if (text_size.x > size)
+        set_text_size(rglVec2{size, size});
+    items.insert(items.cbegin() + index, text);
+    f_300++;
+    if (items.size() == 1)
+        set_value_i(0);
+    child_meshes_valid = false;
+}
+
 inline void rglListbox::remove_item(const int &index)
 {
     items.erase(items.begin() + index);

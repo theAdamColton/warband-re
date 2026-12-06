@@ -16,6 +16,7 @@
 #include "../../include/rgl_sound_manager.h"
 #include "../../include/rgl_window_manager.h"
 #include "../../include/script.h"
+#include "../../include/string_manager.h"
 
 #include "../../include/conversation_manager.h"
 #include "../rgl/rgl_keys.h"

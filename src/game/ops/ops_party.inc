@@ -280,3 +280,60 @@ case 1250: // set troop packed field 0x5f4
         *(int *)((char *)cur_game->troop_kinds + vals[0] * 0x1070 + 0x5f4) =
             ((int)vals[2] << 16 & 0xff0000) | (int)vals[1];
     break;
+
+case 1280: // start quest from troop
+    if (((bool (*)(int))0x9ddf1b)((int)vals[0]) && vals[1] > 0 &&
+        ((bool (*)(int))0x9de0ec)((int)vals[1]))
+        cur_game->start_quest((int)vals[0], (int)vals[1]);
+    break;
+
+case 1172: // set price rate for item type
+    for (int i = 0; i < num_item_kinds; i++)
+    {
+        if ((long long)(item_kinds[i].properties & 0xff) == vals[0])
+            item_kinds[i].field_d00 = (float)vals[1] * 0.01f;
+    }
+    break;
+
+case 1130: // set processed string register
+    *(rglString *)0x40fda18 =
+        basic_game.process_text(string_manager.get_string((int)vals[0], param_types[0]), false);
+    break;
+
+case 1104: // no-op (jumps straight to the epilogue)
+    break;
+
+case 1263: // set site visitors
+    if ((unsigned long long)vals[0] <= 0x7f)
+    {
+        std::deque<int> *visitors = reinterpret_cast<std::deque<int> *>(
+            (char *)cur_game->sites + *(int *)0x44df0a0 * 0x8328 + vals[0] * 0xf8 + 0x3e8);
+        if (vals[1] == -1)
+        {
+            while (!visitors->empty())
+                visitors->pop_back();
+        }
+        else if (((bool (*)(int))0x9de0ec)((int)vals[1]))
+        {
+            visitors->emplace_back((int)vals[1]);
+            *(int *)((char *)cur_game->sites + *(int *)0x44df0a0 * 0x8328 + vals[0] * 0xf8 + 0x4d8) =
+                (int)vals[2];
+            if (cur_mission)
+            {
+                for (int i = 0; i < 0x80; i++)
+                    cur_mission->entry_spawned[i] = 0;
+            }
+        }
+    }
+    break;
+
+case 1100: // create party from template at a party's position
+    if (check_party_no((int)vals[0]) && ((bool (*)(int))0x9ddeac)((int)vals[1]))
+    {
+        rglVec2 pos;
+        Party &party = cur_game->parties[(unsigned int)vals[0]];
+        ((void (*)(Game *, rglVec2, float, rglVec2 &))0x105b130)(
+            cur_game, *(rglVec2 *)&party.map_pos_x, 3.0f, pos);
+        *(long long *)0x40f6420 = cur_game->create_party_from_template(pos, (int)vals[1]);
+    }
+    break;

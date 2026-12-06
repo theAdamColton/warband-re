@@ -19,6 +19,7 @@
 #include "../../include/conversation_manager.h"
 #include "../rgl/rgl_keys.h"
 #include "../rgl/rgl_gl_common.h"
+#include "../rgl/rgl_postfx_params.h"
 
 extern int script_error_flag;                                                       // 0x44df094
 extern int num_script_errors;                                                       // 0x44df098
@@ -69,6 +70,9 @@ bool check_party_no(int party_no);                                              
 extern "C" Party &_ZN14rglHash_vectorI5PartyEixEj(rglHash_vector<Party> *, unsigned int); // 0xe77c40
 bool check_register_no(int reg_no);                                                       // 0x1029b40
 extern int current_operation_no;                                                          // 0x44df09c
+extern int num_game_postfx_params;                                                        // 0x31144f0
+extern rglPostFX_params *game_postfx_params;                                              // 0x31144f8
+bool change_selected_postfx(const rglPostFX_params *params);                              // 0xe2cec0
 void post_message_to_screen(const rglString &text, const int &color);
 
 // Reports a script error the way the interpreter's (stripped) 0x1029770 helper

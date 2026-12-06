@@ -226,6 +226,28 @@ case 2107:
     set_param(local_variables, vals[0] * vals[1]);
     break;
 
+case 2108:
+    if (vals[1] != 0)
+        set_param(local_variables, vals[0] / vals[1]);
+    else
+    {
+        set_param(local_variables, 40000000);
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT WARNING : Division by zero");
+        report_script_error(buf);
+    }
+    break;
+
+case 2109:
+    if (vals[1] != 0)
+        set_param(local_variables, vals[0] % vals[1]);
+    break;
+
+case 2119:
+    if (vals[2] > 0)
+        set_param(local_variables, vals[1] % vals[2]);
+    break;
+
 case 2122:
     set_param(local_variables, vals[1] * vals[2]);
     break;
@@ -272,6 +294,42 @@ case 2221:
 case 2380:
     set_param(local_variables, (long long)cur_mission->compute_normalized_count(1));
     break;
+
+case 2385:
+    if (vals[1] < 0 || vals[1] > 7)
+        set_param(local_variables, 0);
+    else
+        set_param(local_variables, (long long)cur_mission->compute_normalized_count((int)vals[1]));
+    break;
+
+case 2360:
+{
+    int team = -1;
+    const int *count = (const int *)((const char *)cur_mission + 0xcc7c);
+    for (int i = 0; i < 8; ++i)
+    {
+        if (*count > 0)
+            team = i;
+        count = (const int *)((const char *)count + 0x18);
+    }
+    set_param(local_variables, (long long)team);
+    break;
+}
+
+case 2386:
+{
+    int id = (int)vals[0];
+    if (id < 0 || id >= num_game_postfx_params)
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT WARNING ON OPCODE %d: Invalid Postfx_param ID: %d",
+                     current_opcode, id);
+        report_script_error(buf);
+    }
+    else
+        change_selected_postfx(&game_postfx_params[id]);
+    break;
+}
 
 case 2110:
 {

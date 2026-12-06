@@ -952,3 +952,66 @@ case 435: // set_param player field at 0xf514
                   (long long)*(short *)((char *)&multiplayer_data.players[0] + vals[1] * 0x103c8 + 0xf514));
     break;
 }
+
+case 437: // set_param player's ping
+{
+    int player_no = (int)vals[1];
+    if (((bool (*)(const int *))0x9de378)(&player_no))
+        set_param(local_variables, (long long)multiplayer_data.players[vals[1]].ping);
+    break;
+}
+
+case 439: // set_param player's byte field at 0xf3a0
+{
+    int player_no = (int)vals[1];
+    if (((bool (*)(const int *))0x9de378)(&player_no))
+        set_param(local_variables,
+                  (long long)*(unsigned char *)((char *)&multiplayer_data.players[0] +
+                                                (long long)vals[1] * 0x103c8 + 0xf3a0));
+    break;
+}
+
+case 459: // save player's picked up items for next spawn
+{
+    int player_no = (int)vals[0];
+    if (((bool (*)(const int *))0x9de378)(&player_no) &&
+        (basic_game.mode == 2 || basic_game.mode == 3))
+        _ZN14Network_player35save_picked_up_items_for_next_spawnEv(multiplayer_data.players + vals[0]);
+    break;
+}
+
+case 351: // set selected profile's entry field at 0x9c
+{
+    int index = multiplayer_data.m_0;
+    if (index >= 0 &&
+        (unsigned long long)index <
+            (unsigned long long)(((char *)multiplayer_data.m_10 - (char *)multiplayer_data.m_8) /
+                                 0x118))
+        *(int *)((char *)multiplayer_data.m_8 + (long long)index * 0x118 + 0x9c) = (int)vals[0];
+    break;
+}
+
+case 441: // set_param player's low 24 bits of field at 0x38
+{
+    int player_no = (int)vals[1];
+    if (((bool (*)(const int *))0x9de378)(&player_no))
+        set_param(local_variables,
+                  (long long)(*(unsigned long long *)((char *)&multiplayer_data.players[0] +
+                                                      (long long)vals[1] * 0x103c8 + 0x38) &
+                              0xffffff));
+    break;
+}
+
+case 151: // troop has equipment item
+{
+    res = false;
+    int troop_no = (int)vals[0];
+    if (((bool (*)(int))0x9de0ec)(troop_no))
+    {
+        const Item *equip = cur_game->troop_kinds[vals[0]].f_1008;
+        for (int i = 0; i < 10; i++)
+            if (equip[i].item_id == vals[1])
+                res = true;
+    }
+    break;
+}

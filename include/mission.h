@@ -16,6 +16,7 @@
 #include "../src/rgl/rgl_ai_mesh.h"
 #include "../src/rgl/rgl_physics_manager.h"
 #include "../src/rgl/rgl_scene.h"
+#include "../src/game/fading_out_entity.h"
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_timer.h"
 #include "missile.h"
@@ -357,7 +358,11 @@ class Mission
     int skybox_no;                      // 0xd8d4
     char pad_d8d8[0xd91c - 0xd8d8];     // 0xd8d8
     rglVec3 camera_position;            // 0xd91c camera target
-    char pad_d92c[0xd990 - 0xd92c];     // 0xd92c
+    char pad_d92c[0xd938 - 0xd92c];     // 0xd92c
+    std::vector<rglStrategic_entity *> fade_corpses;         // 0xd938 corpses waiting to fade out
+    rglStable_vector<Fading_out_entity> fading_out_entities; // 0xd950 fade-out slots
+    char pad_d988[0xd98c - 0xd988];                          // 0xd988
+    int fading_out_counter;                                  // 0xd98c handed out by add_new
     rglStable_vector<Mission_object> mission_objects;        // 0xd990
     char pad_d9c8[0xd9d0 - 0xd9c8];                          // 0xd9c8
     rglAI_mesh ai_mesh;                                      // 0xd9d0 navigation mesh
@@ -711,6 +716,12 @@ class Mission
 
     void get_entry_troop(int entry_no, int &o1, int &o2, int &troop, int &o4, int &o5, int &o6);
     void refresh_site_point(int site_point);
+    // Spawns the agent of every active multiplayer player that has none yet, at
+    // the mission template spawn entry the server picked for them.
+    void check_create_multiplayer_agents();
+    // Fades out every corpse stacked on a moving entity (or every one of them
+    // once more than rgl_config.m_at_0x40 are waiting).
+    void check_corpse_movements();
 
     // Spawns the mission template's entry troops while their site points still
     // have spawns left (or, for flagged entries, while the site area holds

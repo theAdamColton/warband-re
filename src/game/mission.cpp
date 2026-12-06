@@ -10,6 +10,7 @@
 #include "../../include/game_keys.h"
 #include "../../include/multiplayer_data.h"
 #include "../rgl/rgl_entity.h"
+#include "../rgl/rgl_strategic_entity.h"
 #include "../rgl/rgl_particle_system_manager.h"
 #include "../rgl/rgl_scene.h"
 #include "../../include/terrain_gen_window.h"
@@ -1447,5 +1448,103 @@ void Mission::assign_player_to_agent(int const &player_no, int const &agent_no)
         MPL_event event;
         network_manager.get_assign_player_to_agent_event(event, player_no, agent_no);
         ((Server_network *)((char *)&network_manager + 0xf0))->broadcast_event_to_players_on_map(event);
+    }
+}
+
+// WBRE_EQUIV _ZN7Mission31check_create_multiplayer_agentsEv: identical per-player spawn, item-slot sync and
+// calls; GCC 5.4 keeps the player offset in a register (815 vs 899 bytes), rotates the second
+// condition test and re-derives the entry offset where the target keeps a lea'd base and the offset in a
+// stack slot.
+void Mission::check_create_multiplayer_agents()
+{
+    // The mission template the server told this client to load: an unnamed
+    // .bss word (the multiplayer client window clears it, the server-info
+    // packet sets it), so address the binary's own slot.
+    int &cur_map_type_id = *reinterpret_cast<int *>(0x40f30d8);
+    struct Lock
+    {
+        rglCritical_section &cs_;
+        Lock(rglCritical_section &c) : cs_(c)
+        {
+            c.enter(true);
+        }
+        ~Lock()
+        {
+            cs_.leave(true);
+        }
+    } lock(*reinterpret_cast<rglCritical_section *>((char *)&network_manager + 0x60));
+
+    for (int player_no = 0; player_no < 250; player_no++)
+    {
+        Network_player &player = multiplayer_data.players[player_no];
+        if (player.status != 2)
+            continue;
+        if (!player.field_f381)
+            continue;
+        if (player.field_f398 != 1)
+            continue;
+        if ((unsigned int)(player.team - 2) > 1u)
+        {
+            if (player.field_f390 < 0)
+                continue;
+            int entry_no = player.field_f39c > 0x7f ? 0x7f : player.field_f39c;
+            if (entry_no < 0)
+                entry_no = 0;
+            vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+            int seed = (vc_rand_seed >> 0x10) & 0x7fff;
+            int item_ids[10];
+            for (int i = 0; i < 9; i++)
+                item_ids[i] = player.item_ids[i];
+            item_ids[9] = -1;
+            int face = (unsigned int)cur_game->troop_kinds[player.field_f2e8 + 1].flags & 0xf;
+            int site_point =
+                ((Mission_entry *)mission_templates[cur_map_type_id].entries)[entry_no].site_point;
+            int agent_no =
+                add_agent(reinterpret_cast<rglMatrix_frame const &>(
+                              *(const Site_point_frame *)((const char *)this + 0xb10 + site_point * 0x138)),
+                          site_point, player.field_f390, -1, -1, player.team, player_no, seed, face, 0x1ff, 0,
+                          10, item_ids, player_no, -1);
+            player.agent_no = agent_no;
+            if (player.agent_no != -1)
+                refresh_site_point(site_point);
+            int slot = 8;
+            player.field_f381 = 0;
+            if (player.item_slot_is_picked_up(slot))
+            {
+                Agent &agent = cur_mission->agents[player.agent_no];
+                cur_mission->agents[agent.horse_agent_no].field_128 = -1;
+            }
+            Agent &agent = cur_mission->agents[player.agent_no];
+            for (int i = 0; i < 8; i++)
+                if (agent.item_slot[i].item_id >= 0)
+                    agent.item_slot_flag[i] = !player.item_slot_is_picked_up(i);
+            player.reset_bought_item_ids();
+        }
+    }
+}
+
+// WBRE_EQUIV _ZN7Mission22check_corpse_movementsEv: identical guards (stacked entity or more than
+// rgl_config.m_at_0x40 waiting), the same inlined add_new chunk/free-id bookkeeping, set_entity, erase and
+// move_on clear; only codegen differs -- GCC 5.4 inlines the weak vector<int>::emplace_back here (the target
+// calls it out of line, 837 vs 925 bytes) and fuses the chunk loop's stores.
+void Mission::check_corpse_movements()
+{
+    std::vector<rglStrategic_entity *> &corpses = fade_corpses;
+    std::vector<rglStrategic_entity *>::iterator it = corpses.begin();
+    while (it < corpses.end())
+    {
+        rglStrategic_entity *entity = *it;
+        rglEntity *move_on = entity->m_move_on;
+        bool stacked = move_on != 0 && move_on->f_171 && !move_on->f_172;
+        if (!stacked && (size_t)rgl_config.m_at_0x40 >= corpses.size())
+        {
+            it++;
+            continue;
+        }
+        int id = fading_out_entities.add_new();
+        fading_out_entities[id].set_entity(entity, true);
+        corpses.erase(it);
+        entity->m_move_on = 0;
+        it = corpses.begin();
     }
 }

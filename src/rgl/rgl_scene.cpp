@@ -21,7 +21,54 @@ struct rglScene_cell_entry
 {
     rglScene_cell_entry *next; // 0x00
     rglScene_cell_entry *prev; // 0x08
+    rglEntity *entity;         // 0x10
 };
+
+// One 0x18-byte slot of a chunk-pool page (the pools store both the cell
+// entries and the entity cell records, so the free list is walked generically).
+struct rglScene_chunk_node
+{
+    rglScene_chunk_node *next; // 0x00
+    char pad_08[0x10];         // 0x08
+};
+
+// One of the grid's chunk pools (at 0x30 and 0x58 of the embedded grid):
+// a list of pages of page_size entries plus the free-list head.
+struct rglScene_chunk_pool
+{
+    std::list<void *> pages; // 0x00
+    int page_size;           // 0x18
+    void *free;              // 0x20
+};
+
+// One 0x50-byte grid cell; only the entity bucket at 0x48 is reached here.
+struct rglScene_grid_cell
+{
+    char pad_00[0x48];
+    rglScene_cell_entry *m_entities; // 0x48
+};
+
+// Pops one entry off a grid chunk pool, carving (and self-linking) a fresh
+// page of page_size entries when the free list is empty.
+static void *rglScene_pop_chunk(rglScene_chunk_pool *pool)
+{
+    rglScene_chunk_node *v;
+    if (pool->free)
+    {
+        v = (rglScene_chunk_node *)pool->free;
+    }
+    else
+    {
+        rglScene_chunk_node *block = new rglScene_chunk_node[pool->page_size];
+        pool->pages.push_back(block);
+        for (int i = 0; i < pool->page_size - 1; i++)
+            block[i].next = &block[i + 1];
+        v = block;
+        block[pool->page_size - 1].next = 0;
+    }
+    pool->free = v->next;
+    return v;
+}
 
 struct rglScene_entity_cell
 {
@@ -34,14 +81,13 @@ struct rglScene_entity_cell
 struct rglScene_map_view
 {
     char pad_0[0x08];
-    int rows; // 0x08
-    int cols; // 0x0c
-    char pad_10[0x28 - 0x10];
-    rglScene_entity_cell ***grid; // 0x28
-    char pad_30[0x50 - 0x30];
-    void *free30; // 0x50
-    char pad_58[0x78 - 0x58];
-    void *free78; // 0x78
+    int grid_dim[2]; // 0x08 grid rows / columns
+    rglVec2 min;     // 0x10 grid lower bound
+    char pad_18[0x20 - 0x18];
+    rglVec2 cell_size;            // 0x20 grid cell size
+    rglScene_entity_cell ***grid; // 0x28 row array, cell stride 0x50
+    rglScene_chunk_pool pool30;   // 0x30 entry pool
+    rglScene_chunk_pool pool58;   // 0x58 cell-record pool
 };
 
 // Attach a freshly created tree entity of `type` to the scene.
@@ -193,6 +239,142 @@ int rglScene::pre_process_for_textures(const rglVec3 &pos)
     return result;
 }
 
+// Advances the scene one step: every entity handed in through m_entities is
+// started and moved into the static list, then every static entity gets its
+// pre_tick/tick pass, and the ones asking for a re-plot have their grid cells
+// recomputed from their (fresh) bounding box. Finally the particle systems tick.
+// WBRE_EQUIV _ZN8rglScene4tickEf: identical sequence -- start()+append per dynamic entity, the guarded end reset of the dynamic list (vector resize(0)), the pre_tick and tick passes, the per-entity re-plot (cell-entry unlink back to both chunk pools, box_min/box_max -> cell indices, the two-level cell insert), the particle-system tick and remove_finished_particle_systems; only codegen differs (GCC 5.4 rotates the loops, keeps the cell indices in different registers and lays the two chunk-pool page carves out as separate blocks, 1904 vs 2237 bytes)
+void rglScene::tick(float dt)
+{
+    for (rglEntity **it = &*m_entities.begin(); it < &*m_entities.end(); ++it)
+    {
+        (*it)->start();
+        m_static_entities.push_back(*it);
+    }
+    m_entities.resize(0);
+
+    for (rglEntity **it = &*m_static_entities.begin(); it < &*m_static_entities.end(); ++it)
+        (*it)->pre_tick(dt);
+
+    for (rglEntity **it = &*m_static_entities.begin(); it < &*m_static_entities.end(); ++it)
+        (*it)->tick(dt);
+
+    for (rglEntity **it = &*m_static_entities.begin(); it < &*m_static_entities.end(); ++it)
+    {
+        rglEntity *entity = *it;
+        if (!entity->re_plot_body())
+            continue;
+
+        rglScene_map_view *map = (rglScene_map_view *)this;
+
+        // Drop the cells the entity still occupies: every entry goes back to the
+        // 0x30 pool and the entity's own cell list to the 0x58 pool.
+        rglScene_entity_cell *cells = *(rglScene_entity_cell **)((char *)entity + 0x20);
+        if (cells)
+        {
+            rglScene_entity_cell *node = cells;
+            do
+            {
+                rglScene_cell_entry *entry = node->entry;
+                rglScene_cell_entry *prev = entry->prev;
+                rglScene_cell_entry *entry_next = entry->next;
+                if (prev)
+                {
+                    prev->next = entry_next;
+                }
+                else
+                {
+                    rglScene_grid_cell *cell =
+                        (rglScene_grid_cell *)((char *)map->grid[node->row] + node->col * 0x50);
+                    cell->m_entities = entry_next;
+                }
+                if (entry_next)
+                    entry_next->prev = prev;
+                entry->next = (rglScene_cell_entry *)map->pool30.free;
+                map->pool30.free = entry;
+                node = node->next;
+            } while (node);
+
+            *(void **)((char *)entity + 0x20) = 0;
+            node = cells;
+            while (node->next)
+                node = node->next;
+            node->next = (rglScene_entity_cell *)map->pool58.free;
+            map->pool58.free = cells;
+        }
+
+        int min_idx[2];
+        int max_idx[2];
+        rglVec3 *lo = entity->box_min();
+        for (int j = 0; j < 2; ++j)
+        {
+            float f = (lo->v[j] - map->min.v[j]) / map->cell_size.v[j];
+            if (f <= 0.0f)
+            {
+                min_idx[j] = 0;
+            }
+            else
+            {
+                int last = map->grid_dim[j] - 1;
+                if (f >= (float)last)
+                    min_idx[j] = last;
+                else
+                    min_idx[j] = (int)f + 1;
+            }
+        }
+        rglVec3 *hi = entity->box_max();
+        for (int j = 0; j < 2; ++j)
+        {
+            float f = (hi->v[j] - map->min.v[j]) / map->cell_size.v[j];
+            if (f <= 0.0f)
+            {
+                max_idx[j] = 0;
+            }
+            else
+            {
+                int last = map->grid_dim[j] - 1;
+                if (f >= (float)last)
+                    max_idx[j] = last;
+                else
+                    max_idx[j] = (int)f + 1;
+            }
+        }
+        if (max_idx[0] < min_idx[0])
+            continue;
+
+        for (int x = min_idx[0]; x <= max_idx[0]; ++x)
+        {
+            for (int y = min_idx[1]; y <= max_idx[1]; ++y)
+            {
+                rglScene_grid_cell *cell = (rglScene_grid_cell *)((char *)map->grid[x] + y * 0x50);
+                rglScene_cell_entry *entry = (rglScene_cell_entry *)rglScene_pop_chunk(&map->pool30);
+                entry->entity = entity;
+                entry->prev = 0;
+                rglScene_cell_entry *head = cell->m_entities;
+                entry->next = head;
+                if (head)
+                    head->prev = entry;
+                cell->m_entities = entry;
+
+                rglScene_entity_cell *node = (rglScene_entity_cell *)rglScene_pop_chunk(&map->pool58);
+                node->next = *(rglScene_entity_cell **)((char *)entity + 0x20);
+                node->entry = entry;
+                node->row = x;
+                node->col = y;
+                *(rglScene_entity_cell **)((char *)entity + 0x20) = node;
+            }
+        }
+    }
+
+    for (rglParticle_system **it = &*m_particle_systems.begin(); it < &*m_particle_systems.end(); ++it)
+    {
+        rglParticle_system *ps = *it;
+        ps->tick(dt, *(rglMatrix_frame const *)((char *)ps + 0x108));
+    }
+
+    remove_finished_particle_systems();
+}
+
 // WBRE_WIP _ZN8rglScene9do_removeEj: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #757): stop mismatch: target=fault:0xfffebd8000048 vs ours=; was EQUIV: same static/dynamic search, grid-cell unlink, physics removal and chained removal; GCC lays out the two search loops and iterator temporaries differently (785 vs 787 bytes)
 void rglScene::do_remove(unsigned int index)
 {
@@ -286,8 +468,8 @@ void rglScene::do_remove(unsigned int index)
                         if (entry_next)
                             entry_next->prev = 0;
                     }
-                    entry->next = (rglScene_cell_entry *)map->free30;
-                    map->free30 = entry;
+                    entry->next = (rglScene_cell_entry *)map->pool30.free;
+                    map->pool30.free = entry;
                     node = node->next;
                 } while (node);
 
@@ -295,8 +477,8 @@ void rglScene::do_remove(unsigned int index)
                 node = cell;
                 while (node->next)
                     node = node->next;
-                node->next = (rglScene_entity_cell *)map->free78;
-                map->free78 = cell;
+                node->next = (rglScene_entity_cell *)map->pool58.free;
+                map->pool58.free = cell;
             }
 
             delete entity;

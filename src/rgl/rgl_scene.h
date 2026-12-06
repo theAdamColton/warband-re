@@ -152,6 +152,7 @@ class rglScene
     rglParticle_system *get_empty_burst_particle_system();
     void *add_body(rglBody_part *body, const rglMatrix_frame &frame, bool flag);
     void render(rglRender_context *ctx, bool flag);
+    void tick(float dt);
     void render_in_passes(rglRender_context *ctx, int pass, int num_passes);
 
     // Accumulates the shadow direction and colour of every scene light at pos.

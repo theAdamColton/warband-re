@@ -38,6 +38,19 @@ case 78: // clear queued key codes
     *(void **)rgl_keys.pad_c40 = rgl_keys.m_at_0xc38;
     break;
 
+case 70: // key is down?
+{
+    if ((unsigned long long)vals[0] > 0xff)
+        break;
+    if (cur_game != 0 && cur_game->m_19630 != 0)
+    {
+        res = false;
+        break;
+    }
+    res = (rgl_keys.down[(int)vals[0]] != 0);
+    break;
+}
+
 case 37: // mission context is campaign?
     res = ((context & 0x30001) == 1);
     break;
@@ -390,6 +403,22 @@ case 389: // send module client int / run module game script with two params
                                          (int)vals[1], 0, 0, 0);
     break;
 
+case 390: // send module client two ints / run module game script with three params
+    if (basic_game.mode == 1)
+    {
+        MPL_event event;
+        unsigned int module_no = (unsigned int)vals[0];
+        int value1 = (int)vals[1];
+        int value2 = (int)vals[2];
+        _ZN15Network_manager23get_module_client_2_intER9MPL_eventRKjRKiS5_(
+            &network_manager, event, module_no, value1, value2);
+        _ZN14Network_player17add_event_to_sendERK9MPL_event(multiplayer_data.players, event);
+    }
+    else
+        cur_game->run_game_script_6_vals(0x27, multiplayer_data.local_player_slot, (int)vals[0],
+                                         (int)vals[1], (int)vals[2], 0, 0);
+    break;
+
 case 420: // initialize team relations
 {
     char *mission = (char *)cur_mission;
@@ -484,6 +513,41 @@ case 152: // troop is not wounded?
     }
     break;
 }
+
+case 153: // troop has flag bit 26
+{
+    int troop_no = (int)vals[0];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+        res = (*(unsigned long long *)((char *)cur_game->troop_kinds + vals[0] * 0x1070 + 0x268) >> 26) &
+              1;
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+        res = false;
+    }
+    break;
+}
+
+case 154: // troop has flag bit 24
+{
+    int troop_no = (int)vals[0];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+        res = (*(unsigned long long *)((char *)cur_game->troop_kinds + vals[0] * 0x1070 + 0x268) >> 24) &
+              1;
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+        res = false;
+    }
+    break;
+}
+
 case 200: // check_quest_active
 {
     int quest_no = (int)vals[0];
@@ -519,6 +583,36 @@ case 202: // check_quest_succeeded
     int quest_no = (int)vals[0];
     if (quest_no >= 0 && quest_no < *(int *)((char *)cur_game + 0x14220))
         res = (*(int *)((char *)cur_game->quests + vals[0] * 0xda0 + 0x398) >> 10) & 1;
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Quest ID: %d", current_opcode,
+                     quest_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 203: // check_quest_failed
+{
+    int quest_no = (int)vals[0];
+    if (quest_no >= 0 && quest_no < *(int *)((char *)cur_game + 0x14220))
+        res = (*(int *)((char *)cur_game->quests + vals[0] * 0xda0 + 0x398) >> 11) & 1;
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Quest ID: %d", current_opcode,
+                     quest_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 204: // check_quest_declined
+{
+    int quest_no = (int)vals[0];
+    if (quest_no >= 0 && quest_no < *(int *)((char *)cur_game + 0x14220))
+        res = (*(int *)((char *)cur_game->quests + vals[0] * 0xda0 + 0x398) >> 12) & 1;
     else
     {
         char buf[512];

@@ -965,3 +965,76 @@ case 2083:
         *(bool *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0xb40) = vals[1] != 0;
     break;
 }
+
+case 2383: // store_defender_count
+{
+    if (cur_mission->field_cc70 == 1)
+        set_param(local_variables, (long long)cur_mission->compute_normalized_count(1));
+    else if (cur_mission->field_cc70 == 0)
+        set_param(local_variables, (long long)cur_mission->compute_normalized_count(0));
+    else if (*(const int *)0x40f5998 == 0)
+        set_param(local_variables, (long long)cur_mission->compute_normalized_count(1));
+    else
+        set_param(local_variables, (long long)cur_mission->compute_normalized_count(0));
+    break;
+}
+
+case 2384: // store_attacker_count
+{
+    if (cur_mission->field_cc70 == 1)
+        set_param(local_variables, (long long)cur_mission->compute_normalized_count(0));
+    else if (cur_mission->field_cc70 == 0)
+        set_param(local_variables, (long long)cur_mission->compute_normalized_count(1));
+    else if (*(const int *)0x40f5998 == 0)
+        set_param(local_variables, (long long)cur_mission->compute_normalized_count(0));
+    else
+        set_param(local_variables, (long long)cur_mission->compute_normalized_count(1));
+    break;
+}
+
+case 2135: // store_random
+{
+    int n = (int)vals[1];
+    int r = 0;
+    if (n > 1)
+    {
+        vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+        r = (int)((vc_rand_seed >> 0x10) & 0x7fff) % n;
+    }
+    set_param(local_variables, (long long)r);
+    break;
+}
+
+case 2056: // change_screen_give_members
+{
+    if (check_party_no((int)vals[0]))
+    {
+        *(int *)((char *)cur_game + 0x14478) = *(int *)((char *)cur_game + 0x141b8);
+        if (vals[0] > 0)
+            *(int *)((char *)cur_game + 0x14478) = (int)vals[0];
+        Window_change_info info = {7, -1};
+        _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_((char *)cur_game + 0x818,
+                                                                              &info);
+    }
+    break;
+}
+
+case 2031: // set_background_mesh
+{
+    if (((bool (*)(int))0x9dddce)((int)vals[0]))
+    {
+        int menu_no = *(const int *)((char *)cur_game + 0x14464);
+        if (((bool (*)(int))0x9dde3d)(menu_no))
+            *(rglString *)((char *)cur_game + 0x197f8) = game_mesh_manager.mesh_entries[vals[0]].name;
+    }
+    break;
+}
+
+case 2172: // store_attribute_level
+{
+    if (((bool (*)(int))0x9de0ec)((int)vals[1]) && (unsigned long long)vals[2] <= 3)
+        set_param(local_variables,
+                  (long long)*(const int *)((const char *)&cur_game->troop_kinds[vals[1]].strength +
+                                            vals[2] * 4));
+    break;
+}

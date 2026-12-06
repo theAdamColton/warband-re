@@ -12,6 +12,7 @@
 #include "mob_kind.h"
 #include "rgl_containers.h"
 #include "rgl_random.h"
+#include "rgl_window_manager.h"
 #include "../src/rgl/rgl_gl_common.h"
 #include "../src/rgl/rgl_ai_mesh.h"
 #include "../src/rgl/rgl_physics_manager.h"
@@ -269,8 +270,8 @@ struct Player_animation_record
 struct Mission_entry
 {
     int site_point;           // 0x00 spawn frame index (Mission+0xb10, 0x138 stride)
-    unsigned char flags;      // 0x04 0x10: spawn only while the site area is populated
-    char pad_5[0x8 - 0x5];    // 0x05
+    int flags;                // 0x04 0x4: fixed amount, 0x8: one, 0x10: site area, 0x40/0x80: team,
+                              // 0x2000000/0x2000004: the amount is passed in
     int field_8;              // 0x08 add_agent argument
     char pad_c[0x18 - 0xc];   // 0x0c
     int remaining;            // 0x18 spawns left
@@ -307,59 +308,65 @@ struct Site_map_entry
 class Mission
 {
   public:
-    rglScene *scene;                    // 0x0000
-    rglStable_vector<Agent> agents;     // 0x0008
-    char pad_40[0x60 - 0x40];           // 0x0040
-    rglStable_vector<Missile> missiles; // 0x0060
-    char pad_98[0xd0 - 0x98];           // 0x0098
-    int player_agent_no;                // 0x00d0
-    char pad_d4[0xd8 - 0xd4];           // 0x00d4
-    Item item_slots[96];                // 0x00d8 backup copies of agent items
-    Item extra_item_slots[10];          // 0x03d8 backup copies of agent items
-    char pad_428[0x4c0 - 0x428];        // 0x0428
-    unsigned char field_4c0;            // 0x04c0 set when the local player is assigned to an agent
-    char pad_4c1[0xa6e0 - 0x4c1];       // 0x04c1
-    Mission_team teams[251];            // 0xa6e0, 0xc640
-    char pad_a7e0[0xc64c - 0xc640];     // 0xc640
-    int team_relations[8][16];          // 0xc64c -1 enemy, 0 neutral, 1 friend
-    char pad_c84c[0xc858 - 0xc84c];     // 0xc84c
-    int mission_template_no;            // 0xc858
-    int scene_no;                       // 0xc85c index into cur_game->sites
-    char pad_c860[0xc864 - 0xc860];     // 0xc860
-    bool battle_started;                // 0xc864 set by setup_battle_scene
-    char pad_c865[0xcc88 - 0xc865];     // 0xc865
-    Mission_team_count team_counts[8];  // 0xcc88
-    char pad_cd48[0xd774 - 0xcd48];     // 0xcd48
-    int field_d774;                     // 0xd774
-    char pad_d778[0xd77c - 0xd778];     // 0xd778
-    unsigned int field_d77c;            // 0xd77c bit 0: the player stands with a weapon
-    float field_d780;                   // 0xd780
-    float field_d784;                   // 0xd784
-    float field_d788;                   // 0xd788
-    float field_d78c;                   // 0xd78c
-    float bounds_min_x;                 // 0xd790 scene walkable area
-    float bounds_min_y;                 // 0xd794
-    float bounds_max_x;                 // 0xd798
-    float bounds_max_y;                 // 0xd79c
-    float water_level;                  // 0xd7a0
-    char pad_d7a4[0xd7a9 - 0xd7a4];     // 0xd7a4
-    bool no_agent_sounds;               // 0xd7a9 agents make no step sounds
-    char pad_d7aa[0xd7ec - 0xd7aa];     // 0xd7aa
-    char field_d7ec[0x10];              // 0xd7ec copy of the player agent's position (qwords at +0/+8)
-    char pad_d7fc[0xd848 - 0xd7fc];     // 0xd7fc
-    rglEntity *edit_cursor;             // 0xd848 map-editor selection cursor entity
-    char pad_d850[0xd860 - 0xd850];     // 0xd850
-    rglEntity *edit_sel_marker;         // 0xd860 map-editor selection marker entity
-    char pad_d868[0xd870 - 0xd868];     // 0xd868
-    rglEntity *edit_object;             // 0xd870 map-editor object entity
-    char pad_d878[0xd8cc - 0xd878];     // 0xd878
-    int weather_mode;                   // 0xd8cc 1: agents move 10% slower
-    char pad_d8d0[0xd8d4 - 0xd8d0];     // 0xd8d0
-    int skybox_no;                      // 0xd8d4
-    float skybox_fade;                  // 0xd8d8 sun-flare fade divisor (150 / this)
-    char pad_d8dc[0xd91c - 0xd8dc];     // 0xd8dc
-    rglVec3 camera_position;            // 0xd91c camera target
-    char pad_d92c[0xd938 - 0xd92c];     // 0xd92c
+    rglScene *scene;                       // 0x0000
+    rglStable_vector<Agent> agents;        // 0x0008
+    char pad_40[0x60 - 0x40];              // 0x0040
+    rglStable_vector<Missile> missiles;    // 0x0060
+    char pad_98[0xd0 - 0x98];              // 0x0098
+    int player_agent_no;                   // 0x00d0
+    char pad_d4[0xd8 - 0xd4];              // 0x00d4
+    Item item_slots[96];                   // 0x00d8 backup copies of agent items
+    Item extra_item_slots[10];             // 0x03d8 backup copies of agent items
+    char pad_428[0x4c0 - 0x428];           // 0x0428
+    unsigned char field_4c0;               // 0x04c0 set when the local player is assigned to an agent
+    char pad_4c1[0xa6e0 - 0x4c1];          // 0x04c1
+    Mission_team teams[251];               // 0xa6e0, 0xc640
+    char pad_a7e0[0xc64c - 0xc640];        // 0xc640
+    int team_relations[8][16];             // 0xc64c -1 enemy, 0 neutral, 1 friend
+    char pad_c84c[0xc858 - 0xc84c];        // 0xc84c
+    int mission_template_no;               // 0xc858
+    int scene_no;                          // 0xc85c index into cur_game->sites
+    char pad_c860[0xc864 - 0xc860];        // 0xc860
+    bool battle_started;                   // 0xc864 set by setup_battle_scene
+    char pad_c865[0xcc70 - 0xc865];        // 0xc865
+    int field_cc70;                        // 0xcc70 reinforcement team state read by add_reinforcements
+    int field_cc74;                        // 0xcc74 the second team state add_reinforcements reads
+    char pad_cc78[0xcc88 - 0xcc78];        // 0xcc78
+    Mission_team_count team_counts[8];     // 0xcc88
+    char pad_cd48[0xd774 - 0xcd48];        // 0xcd48
+    int field_d774;                        // 0xd774
+    char pad_d778[0xd77c - 0xd778];        // 0xd778
+    unsigned int field_d77c;               // 0xd77c bit 0: the player stands with a weapon
+    float field_d780;                      // 0xd780
+    float field_d784;                      // 0xd784
+    float field_d788;                      // 0xd788
+    float field_d78c;                      // 0xd78c
+    float bounds_min_x;                    // 0xd790 scene walkable area
+    float bounds_min_y;                    // 0xd794
+    float bounds_max_x;                    // 0xd798
+    float bounds_max_y;                    // 0xd79c
+    float water_level;                     // 0xd7a0
+    char pad_d7a4[0xd7a9 - 0xd7a4];        // 0xd7a4
+    bool no_agent_sounds;                  // 0xd7a9 agents make no step sounds
+    char pad_d7aa[0xd7ec - 0xd7aa];        // 0xd7aa
+    char field_d7ec[0x10];                 // 0xd7ec copy of the player agent's position (qwords at +0/+8)
+    char pad_d7fc[0xd848 - 0xd7fc];        // 0xd7fc
+    rglEntity *edit_cursor;                // 0xd848 map-editor selection cursor entity
+    char pad_d850[0xd860 - 0xd850];        // 0xd850
+    rglEntity *edit_sel_marker;            // 0xd860 map-editor selection marker entity
+    char pad_d868[0xd870 - 0xd868];        // 0xd868
+    rglEntity *edit_object;                // 0xd870 map-editor object entity
+    char pad_d878[0xd8cc - 0xd878];        // 0xd878
+    int weather_mode;                      // 0xd8cc 1: agents move 10% slower
+    char pad_d8d0[0xd8d4 - 0xd8d0];        // 0xd8d0
+    int skybox_no;                         // 0xd8d4
+    float skybox_fade;                     // 0xd8d8 sun-flare fade divisor (150 / this)
+    char pad_d8dc[0xd91c - 0xd8dc];        // 0xd8dc
+    rglVec3 camera_position;               // 0xd91c camera target
+    char pad_d92c[0xd930 - 0xd92c];        // 0xd92c
+    unsigned char announce_reinforcements; // 0xd930 set when the next wave is friendly
+    unsigned char announce_enemies;        // 0xd931 set when the next wave is hostile
+    char pad_d932[0xd938 - 0xd932];        // 0xd932
     std::vector<rglStrategic_entity *> fade_corpses;         // 0xd938 corpses waiting to fade out
     rglStable_vector<Fading_out_entity> fading_out_entities; // 0xd950 fade-out slots
     char pad_d988[0xd98c - 0xd988];                          // 0xd988
@@ -833,6 +840,102 @@ class Mission
             if (ticks > 99 || spawned_this_pass)
                 break;
         }
+    }
+
+    // WBRE_EQUIV _ZN7Mission18add_reinforcementsEii: the target (two merged TUs) keeps the entry
+    // pointer in rbp and re-reads its flags for the amount and the announcement, and lays the
+    // announcement chain out after the amount; ours reads the flags once and hoists the chain's
+    // tests above the amount block (1355 vs 1315 bytes); identical stores, arithmetic and branches
+    // Adds the amount packed into the low 28 bits of `bits` to the mission
+    // template entry `entry_no` (refreshing its site-point frame from the
+    // stored one), optionally scaling it by the battle advantage, and records
+    // whether the wave it announces is friendly or hostile.
+    void add_reinforcements(int entry_no, int bits)
+    {
+        Mission_template &mt = mission_templates[mission_template_no];
+        if (entry_no < 0 || entry_no >= mt.num_entries)
+        {
+            rgl_window_manager.post_message_line(rglString("Invalid entry no for add_reinforcements"), -1,
+                                                 false);
+            return;
+        }
+        Mission_entry &entry = ((Mission_entry *)mt.entries)[entry_no];
+        char *frame = (char *)this + 0xb10 + (long)entry.site_point * 0x138;
+        memcpy(frame, frame + 0x40, 0x40);
+        *(int *)(frame + 0xc0) = 0;
+        *(int *)(frame + 0xc4) = 0;
+        int amount = 0;
+        int flags = entry.flags;
+        int mask = bits & 0xfffffff;
+        if (mask != 0)
+        {
+            if ((flags & 0x2000004) != 0)
+                amount = mask;
+            else if (flags & 8)
+                amount = 1;
+            else if (flags & 0x10)
+            {
+                const Site_map_entry &area =
+                    *(const Site_map_entry *)((const char *)&cur_game->sites[scene_no] + 0x3e8 +
+                                              entry_no * 0xf8);
+                amount = (((area.f_48 - area.f_28) >> 3) - 1) * 0x80 + ((area.f_30 - area.f_38) >> 2) +
+                         ((area.f_20 - area.f_10) >> 2);
+            }
+            else
+            {
+                int a = flags & 0x40;
+                int b = flags & 0x80;
+                int v;
+                if ((flags & 1) != 0 || (a != 0 && field_cc70 == 1) || (b != 0 && field_cc70 == 0) ||
+                    (field_cc70 == 2 && a != 0 && field_cc74 == 0) ||
+                    (field_cc70 == 2 && b != 0 && field_cc74 == 1))
+                    v = -field_d774;
+                else
+                    v = field_d774;
+                float k = 1.25f + 4.0f * rgl_config.m_at_0x84;
+                float f = ((float)v + 15.0f) / 15.0f;
+                if (f >= 0.2f)
+                {
+                    if (f > 2.5f)
+                        f = 2.5f;
+                }
+                else
+                    f = 0.2f;
+                float x = (f * k) * (float)mask;
+                float fl = floorf(x);
+                int n = (int)fl;
+                amount = n;
+                if (!(x - fl <= 0.5f))
+                    amount++;
+                if (amount <= 0)
+                    amount = 1;
+            }
+            if ((bits & 0x20000000) != 0)
+            {
+                float f = ((float)(vc_rand() % 15817) / 15817.0f * 0.8f + 0.6f) * (float)amount;
+                float fl = floorf(f);
+                int n = (int)fl;
+                amount = n;
+                if (!(f - fl <= 0.5f))
+                    amount++;
+            }
+            entry.remaining += amount;
+            entry_spawned[entry_no] = 0;
+        }
+        int a = flags & 0x40;
+        int b = flags & 0x80;
+        if (flags & 1)
+            announce_enemies = 1;
+        else if (flags & 2)
+            announce_reinforcements = 1;
+        else if ((a == 0 && b == 0) || (a != 0 && field_cc70 == 0) || (b != 0 && field_cc70 == 1))
+            announce_reinforcements = 1;
+        else if ((a != 0 && field_cc70 == 1) || (b != 0 && field_cc70 == 0))
+            announce_enemies = 1;
+        else if ((a != 0 && field_cc74 == 1) || (b != 0 && field_cc74 == 0))
+            announce_reinforcements = 1;
+        else if ((a != 0 && field_cc74 == 0) || (b != 0 && field_cc74 == 1))
+            announce_enemies = 1;
     }
 
     // WBRE_WIP _ZN7Mission13get_equipmentEiiiiPibRb: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #82): stop mismatch: target=steps vs ours=pages; was EQUIV: target calls Troop::can_put_item_into_equipment_slot out of line, but in the standalone header TU GCC 5.4 inlines it (~400B larger); identical control flow and logic

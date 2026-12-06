@@ -1255,7 +1255,7 @@ done:
     set_action_channel(hand, action);
 }
 
-// WBRE_EQUIV _ZN5Agent15add_agent_offerERKiRKf: the original's single-exit pointer walk over the two vectors (one end pointer, a dedicated same-agent block) compiles to 495B; our straightforward loop is 716B with the same reads, writes and order
+// WBRE_WIP _ZN5Agent15add_agent_offerERKiRKf: the original's single-exit pointer walk over the two vectors (one end pointer, a dedicated same-agent block) compiles to 495B; our straightforward loop is 716B with the same reads, writes and order [demoted seed=0xb8bb4f93ba62d3ff: run #7 (small): stop mismatch: target=ret vs ours=fault:0xfffffffffffff]
 // Records an offer to agent_no lasting duration seconds (0: practically
 // forever), refreshing an existing offer or reusing a lapsed slot. The
 // element count is read once: the loop walks both vectors with pointers.

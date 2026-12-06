@@ -139,3 +139,43 @@ case 1320: // set current party
     if (check_party_no((int)vals[0]))
         *(int *)((char *)cur_game + 0x141dc) = (int)vals[0];
     break;
+
+case 1123: // set first damage-rate pair (per mille)
+    *(float *)0x20b5020 = (float)vals[0] / 1000.0f;
+    *(float *)0x20b5024 = (float)vals[1] / 1000.0f;
+    break;
+
+case 1124: // set second damage-rate pair (per mille)
+    *(float *)0x20b5028 = (float)vals[0] / 1000.0f;
+    *(float *)0x20b502c = (float)vals[1] / 1000.0f;
+    break;
+
+case 1230: // disable party
+    if (check_party_no((int)vals[0]))
+        cur_game->parties[(unsigned int)vals[0]].flags |= 0x100;
+    break;
+
+case 1231: // enable party
+    if (check_party_no((int)vals[0]))
+        cur_game->parties[(unsigned int)vals[0]].flags &= ~0x100ull;
+    break;
+
+case 1300: // start encounter
+    if (check_party_no((int)vals[0]))
+        _ZN4Game15start_encounterEii(cur_game, cur_game->main_party, (int)vals[0]);
+    break;
+
+case 1261: // modify visitors at site
+{
+    int scene_no = (int)vals[0];
+    if (scene_no >= 0 && scene_no < *(int *)((char *)cur_game + 0x14210))
+        *(int *)0x44df0a0 = (int)vals[0];
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Scene ID: %d", current_opcode,
+                     scene_no);
+        report_script_error(buf);
+    }
+    break;
+}

@@ -49,6 +49,7 @@ extern "C" rglIO_text_stream &_ZN17rglIO_text_streamlsEPKc(rglIO_text_stream *, 
 extern "C" void _ZN4Game12remove_partyEi(Game *, int);
 extern "C" void _ZN4Game10fail_questEi(Game *, int);
 extern "C" void _ZN4Game14conclude_questEi(Game *, int);
+extern "C" void _ZN4Game15start_encounterEii(Game *, int, int);        // 0xe7baf0
 extern "C" void _ZN4Game22ensure_inventory_spaceEii(Game *, int, int); // 0x105b810
 bool check_party_no(int party_no);                                     // 0x1029c20
 bool check_register_no(int reg_no);                                    // 0x1029b40

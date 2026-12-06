@@ -29,10 +29,11 @@ class rglShadowmap
         m_rc.m_flag = 1;
     }
 
-    // (Re)initialise the shadow map for scene: derive the shadow frame from the
-    // scene lights, reset the scene bounds, and drop the render-target resources
-    // when the configured shadow-map quality changed.
-    // WBRE_WIP _ZN12rglShadowmap4initEP8rglScene: fails gate --seed 0x3c6ef372fe94f82a (run #69): memory write differs at 0x30100323: target=7fffffff7fffffff vs ours=ffffffff7fffffff; was EQUIV: same bounds/light accumulation/frame build and quality-change cleanup; only SSE register allocation, loop block layout, sqrt fallback placement and w-component elision differ
+    // (Re)initialise the shadow map for scene: reset the scene bounds, derive
+    // the shadow frame from the scene lights (accumulating their colours at
+    // m_at_0x3a0), and drop the render-target resources when the configured
+    // shadow-map quality changed.
+    // WBRE_EQUIV _ZN12rglShadowmap4initEP8rglScene: same bounds reset, per-light direction/colour accumulation, 0.95 colour clamps, u_z flip vs -0.1 with 0.1 fallback, in-place rot_s normalisation ((0,1,0) degenerate fallback), cross-product rot_f build (degenerate (0,1,0) fallback), o reset and quality-change cleanup; only SSE register allocation, loop block layout and sqrt fallback placement differ
     inline void init(rglScene *scene)
     {
         m_scene = scene;
@@ -56,61 +57,80 @@ class rglShadowmap
         scene->m_at_0x3a0.y = 0.0f;
         scene->m_at_0x3a0.z = 0.0f;
 
-        rglVec3 dir;
-        dir.x = 0.0f;
-        dir.y = 0.0f;
-        dir.z = 0.0f;
+        float sx = 0.0f;
+        float sy = 0.0f;
+        float sz = 0.0f;
         std::vector<rglLight *> &lights = scene->lights();
         for (size_t i = 0; i < lights.size(); i++)
         {
             rglLight *light = lights[i];
-            float dx, dy, dz;
-            float cr, cg, cb;
+            float d1, d2, d3;
+            float cx, cy, cz;
             if (light->m_type == 2 && (light->m_flags & 1) == 0)
             {
-                dx = light->m_direction.x * 0.33f;
-                dy = light->m_direction.y * 0.33f;
-                dz = light->m_direction.z * 0.33f;
-                cr = light->m_color.x;
-                cg = light->m_color.y;
-                cb = light->m_color.z;
+                d1 = light->m_direction.z * 0.33f;
+                d2 = light->m_direction.y * 0.33f;
+                d3 = light->m_direction.x * 0.33f;
+                cx = light->m_color.x;
+                cy = light->m_color.y;
+                cz = light->m_color.z;
             }
             else
             {
-                dx = 0.0f - light->m_position.x;
-                dy = 0.0f - light->m_position.y;
-                dz = 0.0f - light->m_position.z;
-                float len_sq = dx * dx + dy * dy + dz * dz;
-                float len = sqrtf(len_sq);
+                float ex = 0.0f - light->m_position.x;
+                float ey = 0.0f - light->m_position.y;
+                float ez = 0.0f - light->m_position.z;
+                float len_sq = ex * ex + ey * ey + ez * ez;
+                float len = std::isnan(len_sq) ? sqrtf(len_sq) : sqrtf(len_sq);
                 if (len > 1.0e-10f)
                 {
                     float inv = 1.0f / len;
-                    dx = dx * inv * 0.33f;
-                    dy = dy * inv * 0.33f;
-                    dz = dz * inv * 0.33f;
+                    d1 = ez * inv * 0.33f;
+                    d2 = ey * inv * 0.33f;
+                    d3 = ex * inv * 0.33f;
                 }
                 else
                 {
-                    dx = 0.0f;
-                    dy = 0.33f;
-                    dz = 0.0f;
+                    d1 = 0.0f;
+                    d2 = 0.33f;
+                    d3 = 0.0f;
                 }
                 float inv_sq = 1.0f / (len * len);
-                cr = light->m_color.x * inv_sq;
-                cg = light->m_color.y * inv_sq;
-                cb = light->m_color.z * inv_sq;
+                cx = inv_sq * light->m_color.x;
+                cy = light->m_color.y * inv_sq;
+                cz = light->m_color.z * inv_sq;
             }
 
-            float sum = cg + cr + cb;
-            scene->m_at_0x3a0.x += cr;
-            scene->m_at_0x3a0.y += cg;
-            scene->m_at_0x3a0.z += cb;
-            dir.x += dx * sum;
-            dir.y += dy * sum;
-            dir.z += dz * sum;
+            scene->m_at_0x3a0.y += cy;
+            scene->m_at_0x3a0.x += cx;
+            float sum = cy + cx + cz;
+            scene->m_at_0x3a0.z += cz;
+            sx += d3 * sum;
+            sy += d2 * sum;
+            sz += d1 * sum;
         }
 
-        dir.normalize();
+        float len_sq = sx * sx + sy * sy + sz * sz;
+        float len = std::isnan(len_sq) ? sqrtf(len_sq) : sqrtf(len_sq);
+        float u_x, u_y, u_z, s_z, s_z_sq;
+        if (len > 1.0e-10f)
+        {
+            float inv = 1.0f / len;
+            u_z = sz * inv;
+            u_y = -(sy * inv);
+            u_x = -(sx * inv);
+            s_z = u_y * 0.0f - u_x * 0.0f;
+            s_z_sq = s_z * s_z;
+        }
+        else
+        {
+            u_x = -0.0f;
+            u_y = -1.0f;
+            u_z = 0.0f;
+            s_z = 0.0f;
+            s_z_sq = 0.0f;
+        }
+
         if (scene->m_at_0x3a0.x > 0.95f)
             scene->m_at_0x3a0.x = 0.95f;
         if (scene->m_at_0x3a0.y > 0.95f)
@@ -118,29 +138,72 @@ class rglShadowmap
         if (scene->m_at_0x3a0.z > 0.95f)
             scene->m_at_0x3a0.z = 0.95f;
 
-        rglVec3 up;
-        up.x = -dir.x;
-        up.y = -dir.y;
-        up.z = -dir.z;
-        if (up.z < 0.1f)
-            up.z = 0.1f;
+        float t9;
+        if (u_z > -0.1f)
+        {
+            u_z = 0.1f;
+            t9 = 0.0f;
+        }
+        else
+        {
+            u_z = -u_z;
+            t9 = u_z * 0.0f;
+        }
 
-        scene->shadow_frame.rot_f.x = 0.0f;
-        scene->shadow_frame.rot_f.y = 0.0f;
-        scene->shadow_frame.rot_f.z = 1.0f;
-        scene->shadow_frame.rot_u.x = up.x;
-        scene->shadow_frame.rot_u.y = up.y;
-        scene->shadow_frame.rot_u.z = up.z;
-        rglVec3 side = cross(scene->shadow_frame.rot_f, scene->shadow_frame.rot_u);
-        scene->shadow_frame.rot_s.x = side.x;
-        scene->shadow_frame.rot_s.y = side.y;
-        scene->shadow_frame.rot_s.z = side.z;
-        scene->shadow_frame.rot_s.normalize();
-        rglVec3 forward = cross(scene->shadow_frame.rot_u, scene->shadow_frame.rot_s);
-        scene->shadow_frame.rot_f.x = forward.x;
-        scene->shadow_frame.rot_f.y = forward.y;
-        scene->shadow_frame.rot_f.z = forward.z;
-        scene->shadow_frame.rot_f.normalize();
+        rglMatrix_frame &frame = scene->shadow_frame;
+        frame.rot_u.x = u_x;
+        float t = u_x - t9;
+        frame.rot_f.x = 0.0f;
+        float s_x = t9 - u_y;
+        frame.rot_u.y = u_y;
+        frame.rot_f.y = 0.0f;
+        frame.rot_u.z = u_z;
+        frame.rot_f.z = 1.0f;
+        frame.rot_s.z = s_z;
+        frame.rot_s.y = t;
+        frame.rot_s.x = s_x;
+
+        float s_len_sq = t * t + s_x * s_x + s_z_sq;
+        float s_len = std::isnan(s_len_sq) ? sqrtf(s_len_sq) : sqrtf(s_len_sq);
+        if (s_len > 1.0e-10f)
+        {
+            float inv = 1.0f / s_len;
+            frame.rot_s.x = s_x * inv;
+            frame.rot_s.y = t * inv;
+            frame.rot_s.z = inv * s_z;
+        }
+        else
+        {
+            frame.rot_s.x = 0.0f;
+            frame.rot_s.y = 1.0f;
+            frame.rot_s.z = 0.0f;
+        }
+
+        float nf_x = frame.rot_s.x;
+        float nf_y = frame.rot_s.y;
+        float nf_z = frame.rot_s.z;
+        float f_x = nf_z * u_y - nf_y * u_z;
+        float f_y = nf_x * u_z - u_x * nf_z;
+        float f_z = u_x * nf_y - u_y * nf_x;
+        frame.rot_f.x = f_x;
+        frame.rot_f.y = f_y;
+        frame.rot_f.z = f_z;
+
+        float f_len_sq = f_x * f_x + f_y * f_y + f_z * f_z;
+        float f_len = std::isnan(f_len_sq) ? sqrtf(f_len_sq) : sqrtf(f_len_sq);
+        if (f_len > 1.0e-10f)
+        {
+            float inv = 1.0f / f_len;
+            frame.rot_f.x = f_x * inv;
+            frame.rot_f.y = f_y * inv;
+            frame.rot_f.z = inv * f_z;
+        }
+        else
+        {
+            frame.rot_f.x = 0.0f;
+            frame.rot_f.y = 1.0f;
+            frame.rot_f.z = 0.0f;
+        }
         m_scene->shadow_frame.o.x = 0.0f;
         m_scene->shadow_frame.o.y = 0.0f;
         m_scene->shadow_frame.o.z = 0.0f;

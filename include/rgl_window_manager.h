@@ -46,6 +46,7 @@ struct rglWindow_manager
     void play_click_sound();
     void add_overlay_mesh_line(const rglString &text, float line_height, unsigned int color, bool flag);
     void set_overlay_mesh_position(const rglVec2 &pos, int flag);
+    // Body of dispatch_message() lives in rgl_window_manager_dispatch.h (needs the widget types).
     void dispatch_message(rglWindow_event event);
     // Body of tick() lives in rgl_window_manager_tick.h (needs the widget types).
     void tick(float);

@@ -284,6 +284,87 @@ case 1891: // replace scene items with scene props
 }
 
 
+case 1833: // id of the given instance of a scene spawned item kind
+{
+    int item_no = (int)vals[1];
+    if (item_no < 0 || item_no >= num_item_kinds)
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d", current_opcode,
+                     item_no);
+        report_script_error(buf);
+    }
+    else
+    {
+        int instance = cur_mission->get_instance_of_scene_spawned_item(item_no, (int)vals[2]);
+        if (instance >= 0)
+            set_param(local_variables, (long long)instance);
+        else
+            res = false;
+    }
+    break;
+}
+
+case 1811: // id of the given instance of a scene prop kind
+{
+    int prop_no = (int)vals[1];
+    if (prop_no < 0 || prop_no >= num_mob_kinds)
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT WARNING ON OPCODE %d: Invalid Scene_prop ID: %d", current_opcode,
+                     prop_no);
+        report_script_error(buf);
+    }
+    else
+    {
+        int instance = cur_mission->get_instance_of_scene_prop(prop_no, (int)vals[2]);
+        if (instance >= 0)
+            set_param(local_variables, (long long)instance);
+        else
+            res = false;
+    }
+    break;
+}
+
+case 1838: // mission object slot is in use?
+    res = cur_mission != 0 && cur_mission->mission_objects.is_valid((int)vals[0]);
+    break;
+
+case 1890: // replace scene props
+{
+    int prop_no = (int)vals[0];
+    int new_prop_no = (int)vals[1];
+    if (prop_no < 0 || prop_no >= num_mob_kinds)
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT WARNING ON OPCODE %d: Invalid Scene_prop ID: %d", current_opcode,
+                     prop_no);
+        report_script_error(buf);
+    }
+    else if (new_prop_no < 0 || new_prop_no >= num_mob_kinds)
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT WARNING ON OPCODE %d: Invalid Scene_prop ID: %d", current_opcode,
+                     new_prop_no);
+        report_script_error(buf);
+    }
+    else if ((unsigned int)(context + 0x14) <= 1)
+        cur_mission->replace_scene_props(prop_no, new_prop_no);
+    break;
+}
+
+case 1950: // set current color (0.01 scale)
+    *(float *)((char *)cur_game + 0x16448) = (float)vals[2] * 0.01f;
+    *(float *)((char *)cur_game + 0x16444) = (float)vals[1] * 0.01f;
+    *(float *)((char *)cur_game + 0x16440) = (float)vals[0] * 0.01f;
+    break;
+
+case 1955: // set position delta (0.01 scale)
+    *(float *)((char *)cur_game + 0x16458) = (float)vals[2] * 0.01f;
+    *(float *)((char *)cur_game + 0x16454) = (float)vals[1] * 0.01f;
+    *(float *)((char *)cur_game + 0x16450) = (float)vals[0] * 0.01f;
+    break;
+
 case 1805: // clear the path of every AI agent whose mesh face gets flagged
 {
     if (cur_mission != 0)

@@ -1,10 +1,15 @@
 // Combat_message: the payload of an order / combat event sent over the wire.
 
 #include "../../include/basic_game.h"
+#include "../../include/language_manager_text.h"
 #include "../../include/network_player.h"
 #include "../../include/rgl_window_manager.h"
+#include "../../src/rgl/rgl_snprintf.h"
 
 class MPL_event;
+class Game;
+
+extern Game *cur_game;
 
 class Network_manager
 {
@@ -24,6 +29,7 @@ class Combat_message
     void add_message_value(const int &v);
     rglString generate_message_string();
     void display_message();
+    void append_listening_classes_to_string(char *out, int const &index);
 
   private:
     int x;              // 0x0
@@ -44,6 +50,41 @@ void Combat_message::add_message_value(const int &v)
 {
     values[count] = v;
     count++;
+}
+
+// WBRE_EQUIV _ZN14Combat_message34append_listening_classes_to_stringEPcRKi: same instruction stream (same size, same blocks); only the block order (the target lays the cur_game label out as the dispatch fall-through, GCC here keeps the "around me" lookup inline) and the polarity of the two unsigned dispatch branches differ
+// Joins the names of the classes listening from `index` on into out: the
+// negative values mean "everyone", the ones past the table mean "everyone
+// around me", and the rest name a class from the table the game keeps at
+// cur_game + 0x1e0.
+void Combat_message::append_listening_classes_to_string(char *out, int const &index)
+{
+    char part[512];
+    char acc[512];
+
+    for (int i = index; i < count; i++)
+    {
+        int kind = values[i];
+        if (kind < 0)
+            strcpy(part, language_manager.get_text(rglString("ui_everyone")).char_p());
+        else if (kind > 8)
+            strcpy(part, language_manager.get_text(rglString("ui_everyone_around_me")).char_p());
+        else
+            strcpy(part, ((rglString *)((char *)cur_game + 0x1e0))[kind].char_p());
+
+        if (i == index)
+            strcpy(out, part);
+        else
+        {
+            strcpy(acc, out);
+            if (i == count - 1)
+                rgl_snprintf(out, 512, language_manager.get_text(rglString("ui_str_and_str")).char_p(), acc,
+                             part);
+            else
+                rgl_snprintf(out, 512, language_manager.get_text(rglString("ui_str_comma_str")).char_p(), acc,
+                             part);
+        }
+    }
 }
 
 void Combat_message::display_message()

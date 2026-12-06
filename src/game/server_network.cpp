@@ -56,10 +56,13 @@ struct Server_table_entry
     int data[5];
 };
 
-// One queued outgoing packet (0xc8 bytes); only its address is needed here.
+// One queued outgoing packet; +0x004 holds the highest sent-packet id that
+// the client has confirmed for it.
 struct Packet_queue_entry
 {
-    char pad[0xc8];
+    char pad_0[4];
+    unsigned int field_4; // 0x004 highest confirmed sent-packet id
+    char pad_8[0xc8 - 0xc];
 };
 
 class Network_player
@@ -611,6 +614,163 @@ void Server_network::update_server_game_state(const rglStable_vector<Agent> &age
         set_server_value(cells[0], p.field_f510, stamp);
         set_server_value_f08(cells[1], p.field_f516, stamp);
         cells += 2;
+    }
+}
+
+// The client confirmed the given sent-packet ids: merge the id list against
+// the player's unacked packets; for each confirmed packet apply its table
+// entries to the player queues, drop the events it acknowledged, then move
+// the packet onto the resent list.
+// WBRE_EQUIV _ZN14Server_network33update_server_confirmed_sent_dataER14Network_playerPKjRKi: identical merge scan, span guards, max-update, entry loop, event search/erase (inverse-product counts), path-dependent unacked reloads and memmove-erase/push_back; codegen differs (frame 0x38 vs 0x28, entry-loop bound rotation, 16-byte table copy as 2x8B vs movdqu/movups, register allocation and scheduling; 862 vs 797 bytes)
+void Server_network::update_server_confirmed_sent_data(Network_player &player, const unsigned int *ids,
+                                                       const int &count)
+{
+    int id_pos = 0;
+    int packet_pos = 0;
+    while (id_pos < count)
+    {
+        std::vector<Packet_contents_rec *> &unacked = player.unacked_packets;
+        Packet_contents_rec **ubegin = *(Packet_contents_rec ***)&unacked;
+        Packet_contents_rec **uend = *(Packet_contents_rec ***)((char *)&unacked + 8);
+        if ((unsigned)packet_pos >= (unsigned)(unsigned int)(((char *)uend - (char *)ubegin) >> 3))
+            break;
+        Packet_contents_rec **slot = ubegin + packet_pos;
+        Packet_contents_rec *rec = *slot;
+        if (ids[id_pos] < rec->id)
+        {
+            ++id_pos;
+            continue;
+        }
+        if (rec->id < ids[id_pos])
+        {
+            ++packet_pos;
+            continue;
+        }
+        // Apply the packet's server-table entries to the player's queues. The
+        // original guards on the raw byte spans of the queue and table (its
+        // zero tests are the >>3/>>2 spans, not element counts).
+        char *qbegin = *(char **)&player.queue[0];
+        char *qend = *(char **)((char *)&player.queue[0] + 8);
+        char *tbegin = *(char **)&player.server_table;
+        char *tend = *(char **)((char *)&player.server_table + 8);
+        if (((qend - qbegin) >> 3) != 0 && ((tend - tbegin) >> 2) != 0)
+        {
+            int num = rec->num_table_entries;
+            if (num > 0)
+            {
+                Packet_table_entry *entries = (Packet_table_entry *)((char *)rec + 0x400);
+                for (int k = 0; k < num - 1; ++k)
+                {
+                    Packet_table_entry &entry = entries[k];
+                    Packet_queue_entry &cell = player.queue[entry.index_a][entry.index_b];
+                    if (rec->id > cell.field_4)
+                        cell.field_4 = rec->id;
+                    if (entry.index_b % basic_game.server_table_widths[0] == 0)
+                    {
+                        int row = entry.index_b / basic_game.server_table_widths[0];
+                        memcpy(&player.server_table[row], entry.data, 16);
+                    }
+                }
+            }
+        }
+        // Drop the events this packet acknowledged. The event counts are the
+        // target's modular-inverse products of the byte spans, not divisions;
+        // the unacked slot/rec are reloaded on every ack-loop tail and the
+        // loop bound is re-read from the fresh rec (garbage writes can land
+        // anywhere under fuzzing).
+        Packet_contents_rec **erase_end;
+        if (rec->num_ack_ids > 0)
+        {
+            int j = 0;
+            while (true)
+            {
+                char *ebegin = *(char **)&player.events;
+                char *eend = *(char **)((char *)&player.events + 8);
+                long long n_events = (((long long)(eend - ebegin)) >> 3) * 0xf128cfc4a33f128dLL;
+                if (n_events != 0)
+                {
+                    unsigned long long ack_id = rec->ack_ids[j];
+                    MPL_event *p = (MPL_event *)ebegin;
+                    MPL_event *hit = 0;
+                    unsigned long long first_key = (unsigned long long)p->pad[0];
+                    if (ack_id <= first_key)
+                    {
+                        if (ack_id == first_key)
+                            hit = p;
+                        else
+                        {
+                            for (long long m = 0; m != n_events - 1; ++m)
+                            {
+                                ++p;
+                                unsigned long long key = (unsigned long long)p->pad[0];
+                                if (ack_id > key)
+                                    break;
+                                if (ack_id == key)
+                                {
+                                    hit = p;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if (hit)
+                    {
+                        // Shift the successors left over the hit, then pop the
+                        // last slot (raw form: the count product is the target's).
+                        char *efinish = *(char **)((char *)&player.events + 8);
+                        MPL_event *next = hit + 1;
+                        if (next != (MPL_event *)efinish)
+                        {
+                            long long n_after =
+                                (((long long)((char *)next - efinish)) >> 3) * 0xf128cfc4a33f128dLL;
+                            if (n_after > 0)
+                            {
+                                char *limit = (char *)hit + (n_after + 1) * 0x228;
+                                MPL_event *it = (MPL_event *)next;
+                                do
+                                {
+                                    *(it - 1) = *it;
+                                    ++it;
+                                } while ((char *)it != limit);
+                            }
+                        }
+                        efinish = *(char **)((char *)&player.events + 8);
+                        *(char **)((char *)&player.events + 8) = efinish - 0x228;
+                    }
+                }
+                ++j;
+                ubegin = *(Packet_contents_rec ***)&unacked;
+                slot = ubegin + packet_pos;
+                rec = *slot;
+                if (rec->num_ack_ids <= j)
+                    break;
+            }
+            erase_end = *(Packet_contents_rec ***)((char *)&unacked + 8);
+        }
+        else
+            erase_end = uend;
+        // Remove the packet from the unacked list and move it to the resent list.
+        {
+            Packet_contents_rec **next = slot + 1;
+            Packet_contents_rec **new_end;
+            if (next != erase_end)
+            {
+                ptrdiff_t nbytes = (char *)erase_end - (char *)next;
+                if ((unsigned long long)(nbytes >> 3) != 0)
+                {
+                    memmove(slot, next, nbytes);
+                    erase_end = *(Packet_contents_rec ***)((char *)&unacked + 8);
+                    new_end = (Packet_contents_rec **)((char *)slot + ((char *)erase_end - (char *)next));
+                }
+                else
+                    new_end = (Packet_contents_rec **)((char *)slot + nbytes);
+            }
+            else
+                new_end = slot;
+            *((Packet_contents_rec ***)&unacked + 1) = new_end;
+            player.resent_packets.push_back(rec);
+        }
+        ++id_pos;
     }
 }
 

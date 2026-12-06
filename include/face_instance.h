@@ -94,10 +94,15 @@ class Face_instance
     void build_meta_mesh(rglMeta_mesh *&m1, rglMeta_mesh *&m2, rglMeta_mesh *&m3, float *weights, int a,
                          int b, int c, int d, float e, float f, bool g);
 
-    // Not reconstructed (declaration only): for every matched vmap record it calls
-    // rglMesh::ensure_local(), which is an unnamed 945B static helper in the target and has no
-    // body here, so the call stays an unresolved relocation and neither a byte-MATCH nor an
-    // EQUIV verification of this function is possible.
+    // Not reconstructed (declaration only). The body is understood: per LOD mesh it finds the
+    // Vertex_map_rec whose name matches mesh->base_mesh's, then deforms the mesh's vertices by
+    // blending each weight's [blend_a, blend_b] range. It is not shippable: every matched record
+    // calls rglMesh::ensure_local() — the target's unnamed 945B static helper (0xff1820) has no
+    // body here, so the equiv runner's call traps and EQUIV is impossible (the same blocker as
+    // rglMesh::rescale_mesh_2d). The only shippable form is a byte-MATCH, which would additionally
+    // require re-laying-out Vertex_map_rec_group (a record-pointer array at 0x98) plus two new
+    // record types and reproducing this 812B float/loop body's exact GCC 5.4 codegen; not
+    // tractable here, so the declaration is left in place.
     void apply_deform_vmap_to_meta_mesh_new(rglMeta_mesh *meta, Vertex_map_rec_group const &vmap,
                                             float *weights);
 

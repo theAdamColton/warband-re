@@ -635,3 +635,97 @@ case 2273:
     res = !(4.0f <= t && t < 20.0f);
     break;
 }
+
+case 2014:
+    if (cur_mission)
+    {
+        int v = (int)vals[0];
+        if (v < 10)
+            v = 10;
+        else if (v > 0x95)
+            v = 0x95;
+        *(int *)((char *)cur_mission + 0xdb74) = 0;
+        *(float *)((char *)cur_mission + 0xdb6c) = (float)v;
+    }
+    break;
+
+case 2123:
+    if (vals[2] == 0)
+    {
+        set_param(local_variables, 0x2625a00);
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT WARNING : Division by zero");
+        report_script_error(buf);
+    }
+    else
+        set_param(local_variables, vals[1] / vals[2]);
+    break;
+
+case 2231:
+{
+    int troop_no = (int)vals[1];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+        set_param(local_variables, (long long)cur_game->get_troop_join_cost(troop_no));
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 2300:
+{
+    extern char *party_templates;
+    long long value = 0;
+    int template_no = (int)vals[1];
+    if (template_no >= 0 && template_no < *(const int *)0x2101680)
+        value = (long long)*(const int *)((const char *)party_templates + vals[1] * 0x1c8 + 0x144);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Party Template ID: %d",
+                     current_opcode, template_no);
+        report_script_error(buf);
+    }
+    set_param(local_variables, value);
+    break;
+}
+
+case 2301:
+{
+    extern char *party_templates;
+    long long value = 0;
+    int template_no = (int)vals[1];
+    if (template_no >= 0 && template_no < *(const int *)0x2101680)
+        value = (long long)*(const int *)((const char *)party_templates + vals[1] * 0x1c8 + 0x148);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Party Template ID: %d",
+                     current_opcode, template_no);
+        report_script_error(buf);
+    }
+    set_param(local_variables, value);
+    break;
+}
+
+case 2302:
+{
+    extern char *party_templates;
+    long long value = 0;
+    int template_no = (int)vals[1];
+    if (template_no >= 0 && template_no < *(const int *)0x2101680)
+        value = (long long)*(const int *)((const char *)party_templates + vals[1] * 0x1c8 + 0x14c);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Party Template ID: %d",
+                     current_opcode, template_no);
+        report_script_error(buf);
+    }
+    set_param(local_variables, value);
+    break;
+}

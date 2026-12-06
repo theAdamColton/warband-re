@@ -92,6 +92,56 @@ rglMesh::~rglMesh()
 // Static helpers (same TU, not matched individually).
 static void check_deform_impl(rglMesh *m);
 
+// WBRE_EQUIV _ZN7rglMesh21tick_particle_systemsEP9rglEntityRKfRK15rglMatrix_frame: same 4x4 frame
+// product (12 real lanes plus the origin row's translation), same tick call and same grow-the-entity-
+// radius test/`set_radius(r, true)`; only codegen differs -- the target spills the 32 inputs into a
+// 0x40-byte frame that it copies to the call argument and keeps the accumulator pairs packed in
+// rbp/rbx/r12/r13, and it speculatively devirtualises radius()/set_radius() (address test plus an
+// out-of-line indirect-call block, 1239 vs 971 bytes)
+// Ticks every particle system attached to the mesh: each system is advanced by
+// dt in the mesh's placement frame (f_278 composed with the given frame), and
+// the entity's bounding radius is grown to the system's own radius.
+void rglMesh::tick_particle_systems(rglEntity *entity, float const &dt, rglMatrix_frame const &frame)
+{
+    const rglMatrix_frame &local = f_278;
+    for (std::vector<rglParticle_system *>::iterator it = v_238.begin(); it != v_238.end(); ++it)
+    {
+        rglParticle_system *ps = *it;
+
+        rglMatrix_frame world;
+        world.rot_s.x =
+            local.rot_s.x * frame.rot_s.x + local.rot_s.y * frame.rot_f.x + local.rot_s.z * frame.rot_u.x;
+        world.rot_s.y =
+            local.rot_s.x * frame.rot_s.y + local.rot_s.y * frame.rot_f.y + local.rot_s.z * frame.rot_u.y;
+        world.rot_s.z =
+            local.rot_s.x * frame.rot_s.z + local.rot_s.y * frame.rot_f.z + local.rot_s.z * frame.rot_u.z;
+        world.rot_f.x =
+            local.rot_f.x * frame.rot_s.x + local.rot_f.y * frame.rot_f.x + local.rot_f.z * frame.rot_u.x;
+        world.rot_f.y =
+            local.rot_f.x * frame.rot_s.y + local.rot_f.y * frame.rot_f.y + local.rot_f.z * frame.rot_u.y;
+        world.rot_f.z =
+            local.rot_f.x * frame.rot_s.z + local.rot_f.y * frame.rot_f.z + local.rot_f.z * frame.rot_u.z;
+        world.rot_u.x =
+            local.rot_u.x * frame.rot_s.x + local.rot_u.y * frame.rot_f.x + local.rot_u.z * frame.rot_u.x;
+        world.rot_u.y =
+            local.rot_u.x * frame.rot_s.y + local.rot_u.y * frame.rot_f.y + local.rot_u.z * frame.rot_u.y;
+        world.rot_u.z =
+            local.rot_u.x * frame.rot_s.z + local.rot_u.y * frame.rot_f.z + local.rot_u.z * frame.rot_u.z;
+        world.o.x =
+            local.o.x * frame.rot_s.x + local.o.y * frame.rot_f.x + local.o.z * frame.rot_u.x + frame.o.x;
+        world.o.y =
+            local.o.x * frame.rot_s.y + local.o.y * frame.rot_f.y + local.o.z * frame.rot_u.y + frame.o.y;
+        world.o.z =
+            local.o.x * frame.rot_s.z + local.o.y * frame.rot_f.z + local.o.z * frame.rot_u.z + frame.o.z;
+
+        ps->tick(dt, world);
+
+        const float *radius = entity->radius();
+        if (*radius < ps->f_0x1c0)
+            entity->set_radius(ps->f_0x1c0, true);
+    }
+}
+
 // The heavy mesh-drawing body render() delegates to: a large static in the
 // original, reconstructed separately. Left undefined here so render() keeps its
 // real call site; the comparator treats the (unnamed-in-target) call target as

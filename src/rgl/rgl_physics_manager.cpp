@@ -439,13 +439,12 @@ void rglPhysicsManager::simulate_physics(float const &delta_time, bool const &b)
 // default-constructs a RagDollWorldData (only state/system are written, the
 // float at 0x00 and the int at 0x40 stay uninitialised, as in the target) and
 // push_back()s it onto m_ragdolls. Returns the index of the used slot.
-// WBRE_WIP _ZN17rglPhysicsManager16create_new_worldEv: fails gate --seed 0x3957c92fb9d301e0 (run #35): return (i32) differs: target=0x0 vs ours=0xffffffff; was EQUIV: identical slot-reuse/push_back logic (same state
-// sweep, same local RagDollWorldData with uninitialised 0x00/0x40 fields copied by push_back);
-// codegen differs -- GCC 5.4 walks with rcx/rdx and a 0x58 frame while the target uses r8/rbx with
-// a 0x50 frame, and rotates the loop differently.
+// WBRE_EQUIV _ZN17rglPhysicsManager16create_new_worldEv: identical slot-reuse/push_back logic (same state sweep returning the index, default-constructed local with zeroed vectors and uninitialised 0x00/0x40 fields copied by push_back, same f_18 increment); codegen differs -- the target peels iteration 0 of the scan and returns the index from ebx while ours tests the bound at the bottom and returns size()-1 after push_back, with different registers and a 0x58 vs 0x50 frame.
 int rglPhysicsManager::create_new_world()
 {
-    for (size_t i = 0; i < m_ragdolls.size(); i++)
+    size_t count = m_ragdolls.size();
+    size_t i = 0;
+    for (; i < count; i++)
     {
         if (m_ragdolls[i].state == 0)
         {
@@ -459,7 +458,7 @@ int rglPhysicsManager::create_new_world()
     data.system = 0;
     m_ragdolls.push_back(data);
     f_18 += 1;
-    return (int)m_ragdolls.size() - 1;
+    return (int)i;
 }
 
 // Builds the battle physics world: fills an hkpWorldCinfo (the two input

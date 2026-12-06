@@ -49,7 +49,7 @@ int rglResource_manager::texture_deleter_step(long long const &delta_msec)
     if ((count > 100 && accum > 10.0f) || delta_msec < 0)
     {
         rgl_rm.m_delete_accum = 0.0f;
-        if (count != 0)
+        if (last != first)
         {
             int deleted = 0;
             unsigned long now = rgl_cur_msec[0];

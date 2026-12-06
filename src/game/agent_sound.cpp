@@ -287,19 +287,26 @@ void Agent::play_sound(const bool &flag, int channel, const bool &positional, co
     {
         if (p->status != 2 || p->agent_created != 1)
             continue;
+        // The player's own agent, when it is alive; its position is where the
+        // player hears from, otherwise the last position the player reported.
+        int owner = -1;
         rglVec3 from;
         if (!cur_mission->agents.is_valid(p->agent_no) || cur_mission->agents[p->agent_no].status != 1)
             from = p->last_position;
         else
+        {
+            owner = p->agent_no;
             from = cur_mission->agents[p->agent_no].position;
+        }
         float dx = pos.x - from.x;
         float dy = pos.y - from.y;
         float dz = pos.z - from.z;
         float dist_sq = dz * dz + (dy * dy + dx * dx);
-        if (dist_sq != 0.0f || radius * radius >= dist_sq)
+        if (to_everyone || radius * radius >= dist_sq)
         {
+            // A player's own agent's sounds go out by priority.
             by_priority = false;
-            if (positional && no == cur_mission->player_agent_no)
+            if (positional && owner == no)
             {
                 by_priority = true;
                 id = priority;
@@ -317,12 +324,13 @@ void Agent::play_sound(const bool &flag, int channel, const bool &positional, co
                 level = 2;
             else
                 level = 4;
+            int priority_flag = by_priority;
             if (channel == 1)
-                network_manager.get_make_voice_event(event, no, level, sound, pos, pitch, priority);
+                network_manager.get_make_voice_event(event, no, id, priority_flag, pos, pitch, level);
             else if (channel == 2)
-                network_manager.get_make_module_sound_event(event, no, level, sound, pos, pitch, priority);
+                network_manager.get_make_module_sound_event(event, no, id, priority_flag, pos, pitch, level);
             else
-                network_manager.get_make_sound_event(event, sound, level, pos, pitch, priority);
+                network_manager.get_make_sound_event(event, id, priority_flag, pos, pitch, level);
             p->add_event_to_send(event);
         }
     }

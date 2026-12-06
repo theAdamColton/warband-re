@@ -50,8 +50,8 @@ struct rglVec3
     {
         float s, c;
         sincosf(a, &s, &c);
-        float tmp = x * c + y * s;
-        x = s * x - c * y;
+        float tmp = x * s + y * c;
+        x = c * x - s * y;
         y = tmp;
     }
 };

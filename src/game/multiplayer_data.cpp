@@ -144,52 +144,58 @@ struct Packet_queue_entry
     char pad_18[0xc8 - 0x10 - sizeof(rglString)];
 };
 
-// One group (troop class) of a team, 0x10c0 bytes. Only the fields the
-// multiplayer team reset writes are named.
-struct Group_orders
+// One group (troop class) of a team, 0x10c0 bytes (agent_group.cpp names the
+// leader fields). Only the fields the multiplayer team reset writes are named;
+// construction starts the four order timers.
+class Agent_group_class
 {
+  public:
+    Agent_group_class()
+    {
+        for (int t = 0; t < 4; t++)
+        {
+            *(int *)(data + 0x18 + t * 0x10) = 2;
+            *(unsigned long *)(data + 0x20 + t * 0x10) = rgl_cur_msec[2];
+        }
+    }
+
     char data[0x10c0];
 };
 
+// Resets a team (an Agent_group: the team number, then its classes) to nine
+// fresh classes.
 static void init_team_groups(char *team, const int &team_no)
 {
-    *(int *)(team + 8) = team_no;
-    std::vector<Group_orders> *groups = (std::vector<Group_orders> *)(team + 0x10);
+    *(int *)(team + 0) = team_no;
+    std::vector<Agent_group_class> *groups = (std::vector<Agent_group_class> *)(team + 8);
     groups->clear();
     for (int i = 0; i < 9; i++)
     {
-        Group_orders g;
-        *(int *)(g.data + 0x00) = -1;
-        *(int *)(g.data + 0x04) = 0;
-        *(int *)(g.data + 0x08) = 0;
-        *(int *)(g.data + 0x0c) = 3;
-        *(int *)(g.data + 0x10) = 1;
-        for (int t = 0; t < 4; t++)
-        {
-            *(int *)(g.data + 0x18 + t * 0x10) = 2;
-            *(unsigned long *)(g.data + 0x20 + t * 0x10) = rgl_cur_msec[2];
-        }
-        *(int *)(g.data + 0x58) = 0;
-        *(int *)(g.data + 0x5c) = -1;
-        *(float *)(g.data + 0x60) = 20.0f;
-        *(float *)(g.data + 0x64) = 20.0f;
-        *(float *)(g.data + 0x68) = 20.0f;
-        *(int *)(g.data + 0x70) = 0;
-        *(int *)(g.data + 0x74) = 0;
-        *(int *)(g.data + 0x78) = 0;
-        *(int *)(g.data + 0x80) = 0;
-        *(float *)(g.data + 0x88) = 0;
-        *(float *)(g.data + 0x8c) = 0.001f;
-        *(int *)(g.data + 0x90) = 0;
-        *(int *)(g.data + 0x98) = 0;
-        *(int *)(g.data + 0x9c) = 4;
-        *(int *)(g.data + 0xa0) = 2;
-        *(float *)(g.data + 0xa4) = 20.0f;
-        *(float *)(g.data + 0xa8) = 20.0f;
-        *(float *)(g.data + 0xac) = 20.0f;
-        *(int *)(g.data + 0xb4) = -1;
-        *(int *)(g.data + 0xb8) = 0;
-        groups->push_back(g);
+        groups->push_back(Agent_group_class());
+        char *g = groups->back().data;
+        *(float *)(g + 0x60) = 20.0f;
+        *(float *)(g + 0x64) = 20.0f;
+        *(float *)(g + 0x68) = 20.0f;
+        *(int *)(g + 0x04) = 0;
+        *(int *)(g + 0x08) = 0;
+        *(int *)(g + 0x0c) = 3;
+        *(int *)(g + 0x10) = 1;
+        *(int *)(g + 0x58) = 0;
+        *(int *)(g + 0x00) = -1;
+        *(int *)(g + 0x5c) = -1;
+        *(float *)(g + 0x88) = 0;
+        *(float *)(g + 0x8c) = 0.001f;
+        *(int *)(g + 0x90) = 0;
+        *(int *)(g + 0x9c) = 4;
+        *(int *)(g + 0xa0) = 2;
+        *(rglVec3 *)(g + 0xa4) = *(rglVec3 *)(g + 0x60);
+        *(long long *)(g + 0x80) = 0;
+        *(int *)(g + 0x70) = 0;
+        *(int *)(g + 0x74) = 0;
+        *(int *)(g + 0x78) = 0;
+        *(int *)(g + 0xb4) = -1;
+        *(int *)(g + 0x98) = 0;
+        *(int *)(g + 0xb8) = 0;
     }
 }
 
@@ -432,7 +438,7 @@ void Multiplayer_data::edit_server_value_without_update(const int &a, const int 
     network_manager.crit_.leave(true);
 }
 
-// WBRE_EQUIV _ZN16Multiplayer_data15activate_playerERKyPKhRKiS5_S5_RKxRK9rglStringRKjS5_Pyjj: same [demoted seed=0x7e7f5195ee8c9048: run #240 (m8:0x3000f488=ptr): memory write differs at 0x3000f550: target=0000000000000000 vs ours=2900000029000000]
+// WBRE_EQUIV _ZN16Multiplayer_data15activate_playerERKyPKhRKiS5_S5_RKxRK9rglStringRKjS5_Pyjj: same
 // mode gates, player-slot writes, string copies, RNG draws and two queue clears; GCC uses a different
 // callee-saved set/prologue and the local team-reset helper's stack layout differs.
 bool Multiplayer_data::activate_player(const unsigned long long &id, const unsigned char *name,
@@ -487,8 +493,8 @@ bool Multiplayer_data::activate_player(const unsigned long long &id, const unsig
     unsigned int r = vc_rand_seed * 0x343fd + 0x269ec3;
     vc_rand_seed = r;
     int value = (r >> 16) & 0x3ff;
-    *(int *)(base + 0xf554) = value;
-    *(int *)(base + 0xf550) = value;
+    *(int *)(base + 0x158 + 0xf554) = value;
+    *(int *)(base + 0x158 + 0xf550) = value;
 
     ((std::vector<Packet_queue_entry> *)(base + 0xf488))->clear();
     ((std::vector<Packet_queue_entry> *)(base + 0xf4a0))->clear();

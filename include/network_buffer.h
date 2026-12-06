@@ -564,8 +564,8 @@ class Network_buffer
     // raw (only its first 12 bytes matter); otherwise each component is
     // quantised to (value - min) / scale and appended as `bits` bits.
     // WBRE_EQUIV _ZN14Network_buffer11append_vec3ERK7rglVec3RKiRKfS6_: register allocation (r12/rbp swap,
-    // component registers) and scheduling of the quantisation differ; the 64-bit vs 32-bit cvttss2si form
-    // differs; identical logic
+    // component registers) and scheduling of the quantisation differ; identical logic (the quantised
+    // values convert to unsigned int, i.e. a 64-bit cvttss2si, as in the target)
     void append_vec3(rglVec3 const &v, int const &bits, float const &min, float const &scale)
     {
         ensure_capacity(num_bits_ + bits * 3);
@@ -575,9 +575,9 @@ class Network_buffer
         }
         else
         {
-            int x = (int)((v.x - min) / scale);
-            int y = (int)((v.y - min) / scale);
-            int z = (int)((v.z - min) / scale);
+            unsigned int x = (unsigned int)((v.x - min) / scale);
+            unsigned int y = (unsigned int)((v.y - min) / scale);
+            unsigned int z = (unsigned int)((v.z - min) / scale);
             append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, x, bits);
             append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, y, bits);
             append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, z, bits);

@@ -413,15 +413,16 @@ void Mission::multiplayer_callback_create_agent_from_buffer(int agent_no, Networ
     if (create)
     {
         frame.rotate_about_up(angle);
-        int troop_slot = troop_no;
+        // The player's slot is computed in 32 bits and used zero-extended, the
+        // troop number sign-extended (as in the target).
+        long troop_slot = troop_no;
         if (player_no >= 0)
-            troop_slot = multiplayer_data.players[player_no].field_f2e8 + 1;
+            troop_slot = (unsigned int)(multiplayer_data.players[player_no].field_f2e8 + 1);
         int face = (unsigned int)cur_game->troop_kinds[troop_slot].flags & 0xf;
-        Item no_item;
-        no_item.item_id = 0;
+        Item horse_item; // out: add_agent_aux writes it before any read
         int id =
-            add_agent_aux(frame, -1, troop_no, -1, -1, team_no, group_no, seed, status_value, 0x1ff, 0,
-                          missile_ten_bits, item_ids, player_no, agent_no, no_item, item, rider_agent_no);
+            add_agent_aux(frame, -1, troop_no, -1, -1, team_no, group_no, seed, face, 0x1ff, 0,
+                          missile_ten_bits, item_ids, player_no, agent_no, horse_item, item, rider_agent_no);
         Agent &agent = agents[(unsigned)id];
         agent.position_offset[0] = pos_offset_0;
         agent.position_offset[1] = pos_offset_1;

@@ -22,7 +22,7 @@ template <class T> class rglPriority_selector
     // Select candidates in [begin, end) whose total size fits under max_size,
     // appending them to m_selected (bounded by m_num_selected). Randomised
     // pivot selection splits the range when the budget is exceeded.
-    // WBRE_EQUIV _ZN20rglPriority_selectorI26Network_prioritized_objectE24select_top_with_size_auxERKiS3_S3_: same logic/branches/offsets; GCC 5.4 allocates 4 callee-saved regs (target uses 6, keeps pivot-prio ptr in r12) and schedules the scan-loop swap tail differently; identical semantics incl. NaN float ordering
+    // WBRE_WIP _ZN20rglPriority_selectorI26Network_prioritized_objectE24select_top_with_size_auxERKiS3_S3_: DIFF under the plain-pointee checker (seed=0x1e1beb84b9453c62 run #7: target writes the this page, ours does not); was EQUIV: same logic/branches/offsets; GCC 5.4 allocates 4 callee-saved regs (target uses 6, keeps pivot-prio ptr in r12) and schedules the scan-loop swap tail differently; identical semantics incl. NaN float ordering
     void select_top_with_size_aux(int const &max_size, int const &begin, int const &end)
     {
         if (end <= begin)

@@ -263,7 +263,7 @@ void Agent::set_next_action_client(const int &slot, const int &action)
     float rate;
     if (flags & 0x200000)
     {
-        rate = get_weapon_speed(slot, special);
+        rate = get_weapon_speed(0, special);
         if (0.1f > rate)
             rate = 0.1f;
         else
@@ -272,7 +272,7 @@ void Agent::set_next_action_client(const int &slot, const int &action)
     }
     else if (flags & 0x400000)
     {
-        rate = get_weapon_speed(slot, false);
+        rate = get_weapon_speed(0, false);
         if (0.1f > rate)
             rate = 0.1f;
         else

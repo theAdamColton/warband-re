@@ -129,6 +129,7 @@ rglVec3 Network_buffer::read_position(int const &unused, int const &bits, float 
 // component is quantised to (value - min) / scale.
 // WBRE_EQUIV _ZN14Network_buffer15append_positionERKiRK7rglVec3S1_RKfS6_: register allocation
 // (r13/rbp swap) and scheduling of the quantisation and the three bit writes differ; identical logic
+// (the quantised values convert to unsigned int, i.e. a 64-bit cvttss2si, as in the target)
 void Network_buffer::append_position(int const &unused, rglVec3 const &v, int const &bits, float const &min,
                                      float const &scale)
 {
@@ -139,9 +140,9 @@ void Network_buffer::append_position(int const &unused, rglVec3 const &v, int co
     }
     else
     {
-        int x = (int)((v.x - min) / scale);
-        int y = (int)((v.y - min) / scale);
-        int z = (int)((v.z - min) / scale);
+        unsigned int x = (unsigned int)((v.x - min) / scale);
+        unsigned int y = (unsigned int)((v.y - min) / scale);
+        unsigned int z = (unsigned int)((v.z - min) / scale);
         append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, x, bits);
         append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, y, bits);
         append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, z, bits);

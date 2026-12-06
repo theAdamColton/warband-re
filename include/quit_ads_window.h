@@ -74,10 +74,10 @@ class Quit_ads_window : public Game_window
         rglVec2 window_size{1.002f, 0.752f};
         root->set_size(window_size);
 
-        if (presentation_manager.field_14 >= 0)
+        if (presentation_manager.field_18 >= 0)
         {
             m_presentation.m_40 = -1;
-            m_presentation.m_18 = presentation_manager.field_14;
+            m_presentation.m_18 = presentation_manager.field_18;
 
             rglString container_name = root->m_318 + rglString("_presentation");
             rglContainer_widget *container = new rglContainer_widget(container_name);

@@ -150,7 +150,7 @@ class rglScene_map
     // Walks the grid cells along the ray (from -> to) with a DDA-style scan,
     // then merges the body parts of every visited cell into out, sorted and
     // deduplicated. A part is kept when its flags do not intersect mask.
-    // WBRE_EQUIV _ZN12rglScene_map23get_body_parts_near_rayERK7rglVec2S2_iPP12rglBody_partRi: identical DDA ray-walk (same t_delta/t_exit/flag arithmetic, same sqrtf/floorf/fmodf calls, same 1e10 sentinel, same visited-cell recording) and identical per-cell sorted merge/dedup (same 8191-total bound, same tail copy, same count updates); only codegen differs (GCC 5.4 standalone-header layout: frame 0x200b8 vs 0x200a8, dir overlapped with the temp array, register allocation and axis-loop inlining)
+    // WBRE_WIP _ZN12rglScene_map23get_body_parts_near_rayERK7rglVec2S2_iPP12rglBody_partRi: DIFF under the plain-pointee checker (seed=0x2f2c0fca2884f7dc run #12 eq1: target faults on a wild pointer where ours returns); was EQUIV: identical DDA ray-walk (same t_delta/t_exit/flag arithmetic, same sqrtf/floorf/fmodf calls, same 1e10 sentinel, same visited-cell recording) and identical per-cell sorted merge/dedup (same 8191-total bound, same tail copy, same count updates); only codegen differs (GCC 5.4 standalone-header layout: frame 0x200b8 vs 0x200a8, dir overlapped with the temp array, register allocation and axis-loop inlining)
     void get_body_parts_near_ray(const rglVec2 &from, const rglVec2 &to, int mask, rglBody_part **out,
                                  int &count)
     {

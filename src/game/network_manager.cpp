@@ -2251,20 +2251,21 @@ void Network_manager::get_agent_dead_event(MPL_event &e, int const &a, int const
         buffer.append_int(i, dead_extra_bits, dead_extra_num_bits);
     }
 
-    if (death_type == 1)
+    switch (death_type)
     {
+    case 1:
         bits = 11;
         buffer.append_vec3(v1, bits, dead_vec_scale, dead_vec_offset);
-    }
-    else if (death_type == 2)
-    {
-        buffer.append_int(d, dead_two_bits, dead_int_num_bits);
-    }
-    else if (death_type == 3)
-    {
+        break;
+    case 3:
+        // Type 3 also carries d: the target falls through into case 2.
         buffer.append_int(e2, dead_three_bits, dead_int_num_bits);
         bits = 11;
         buffer.append_vec3(v2, bits, dead_vec_scale, dead_vec_offset);
+        // fall through
+    case 2:
+        buffer.append_int(d, dead_two_bits, dead_int_num_bits);
+        break;
     }
     e.append_buffer(buffer);
 }

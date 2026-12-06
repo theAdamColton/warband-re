@@ -1571,7 +1571,7 @@ rglTexture *rglResource_manager::get_texture(rglString const &name, bool warn)
     return r;
 }
 
-// WBRE_WIP _ZN19rglResource_manager5resetEv: full teardown reconstructed; target expands ~rglMeta_mesh inline with a different register/loop layout and keeps `this` in rbx while GCC spills it, so the faulting edge case differs (logic otherwise identical). Needed so the constructor keeps its real reset call.
+// WBRE_EQUIV _ZN19rglResource_manager5resetEv: identical teardown -- guarded mesh deletes, the pre-delete lod-mesh clear pass plus the inlined ~rglMeta_mesh pass, material unlinking, list/vector clears, in-memory-file buffer frees, per-name ~rglString loop, member nulls and the three 1-init counters; only register allocation differs (the target keeps `this` in rbx while GCC 5.4 spills it to the stack frame and reuses r12/r13 for the lod cursors)
 void rglResource_manager::reset()
 {
     if (m_sphere_mesh)
@@ -1586,7 +1586,7 @@ void rglResource_manager::reset()
     }
 
     m_at_0x744 = 0;
-    for (std::vector<rglMeta_mesh *>::iterator it = m_meta_meshes.begin(); it != m_meta_meshes.end(); ++it)
+    for (std::vector<rglMeta_mesh *>::iterator it = m_meta_meshes.begin(); it < m_meta_meshes.end(); ++it)
     {
         rglMeta_mesh *meta = *it;
         if (meta->num_lods > 0)
@@ -1594,11 +1594,12 @@ void rglResource_manager::reset()
             for (int i = 0; i < meta->num_lods; i++)
                 clear_meshes(meta->lods[i]);
         }
-        delete meta;
+        if (*it)
+            delete *it;
     }
     m_meta_meshes.clear();
 
-    for (std::vector<rglMesh *>::iterator it = m_at_0x40.begin(); it != m_at_0x40.end(); ++it)
+    for (std::vector<rglMesh *>::iterator it = m_at_0x40.begin(); it < m_at_0x40.end(); ++it)
         (*it)->material = 0;
     m_at_0x40.clear();
     m_at_0x58.clear();
@@ -1619,9 +1620,9 @@ void rglResource_manager::reset()
     m_ondemand_textures.clear();
     m_at_0x568.clear();
 
-    for (std::vector<InMemoryFileData *>::iterator it = m_at_0x778.begin(); it != m_at_0x778.end(); ++it)
+    for (size_t i = 0; i < m_at_0x778.size(); i++)
     {
-        char *p = reinterpret_cast<char *>(*it);
+        char *p = reinterpret_cast<char *>(m_at_0x778[i]);
         void *q = *(void **)(p + 0xa0);
         if (q)
         {
@@ -1631,9 +1632,9 @@ void rglResource_manager::reset()
     }
     m_at_0x778.clear();
 
-    for (std::vector<InMemoryFileData *>::iterator it = m_at_0x790.begin(); it != m_at_0x790.end(); ++it)
+    for (size_t i = 0; i < m_at_0x790.size(); i++)
     {
-        char *p = reinterpret_cast<char *>(*it);
+        char *p = reinterpret_cast<char *>(m_at_0x790[i]);
         void *q = *(void **)(p + 0xa0);
         if (q)
         {
@@ -1653,7 +1654,9 @@ void rglResource_manager::reset()
     m_ui_font_background_material = 0;
     m_at_0x5b0 = 0;
     m_at_0x5b8 = 0;
+    m_at_0x5c0 = 0;
     m_at_0x5c8 = 0;
+    m_at_0x5d0 = 0;
     m_fallback_mesh = 0;
     m_sphere_mesh = 0;
     m_at_0x5e8 = 0;

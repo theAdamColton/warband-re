@@ -228,9 +228,9 @@ class rglResource_manager
     rglMaterial *m_ui_font_background_material;         // 0x5a8
     void *m_at_0x5b0;                                   // 0x5b0
     void *m_at_0x5b8;                                   // 0x5b8
-    char pad_5c0[0x5c8 - 0x5c0];                        // 0x5c0
+    void *m_at_0x5c0;                                   // 0x5c0
     void *m_at_0x5c8;                                   // 0x5c8
-    char pad_5d0[0x5d8 - 0x5d0];                        // 0x5d0
+    void *m_at_0x5d0;                                   // 0x5d0
     rglMesh *m_fallback_mesh;                           // 0x5d8 ("battle_track")
     rglMesh *m_sphere_mesh;                             // 0x5e0
     rglMesh *m_at_0x5e8;                                // 0x5e8

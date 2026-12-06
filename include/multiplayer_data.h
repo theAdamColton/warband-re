@@ -45,10 +45,11 @@ class Multiplayer_data
     void init_server_name();
     void init_for_new_map();
 
-    int m_0;                              // 0x000
+    int m_0;                              // 0x000 selected profile index
     char pad_4[4];                        // 0x004
-    void *m_8;                            // 0x008
-    char pad_10[0x54 - 0x10];             // 0x010
+    void *m_8;                            // 0x008 std::vector begin (0x118-byte entries)
+    void *m_10;                           // 0x010 std::vector end
+    char pad_18[0x54 - 0x18];             // 0x018
     char field_54;                        // 0x054
     char pad_55[0xf0 - 0x55];             // 0x055
     int local_player_slot;                // 0x0f0 index into players[]

@@ -600,7 +600,7 @@ rglAI_mesh_face *Agent::get_ai_face()
     }
     return found;
 }
-// WBRE_WIP _ZN5Agent18get_horse_to_mountEv: same search and scoring; register allocation and loop layout differ from the original [demoted seed=0xd5f87bea094295f3: run #78 (mvec:0x40f5b40): stop mismatch: target=fault:0x8 vs ours=pages]
+// WBRE_WIP _ZN5Agent18get_horse_to_mountEv: same search and scoring; register allocation and loop layout differ from the original
 // The free, living horse the agent is facing most and can ride (riding
 // skill at least the horse's difficulty), weighted by closeness; -1 if no
 // horse scores above 0.5.
@@ -625,7 +625,7 @@ int Agent::get_horse_to_mount()
                 float dx = horse.position.x - position.x;
                 float dy = horse.position.y - position.y;
                 float dz = horse.position.z - position.z;
-                float len = sqrtf(dx * dx + dy * dy + dz * dz);
+                float len = sqrtf(dz * dz + (dy * dy + dx * dx));
                 if (len > 1e-10f)
                 {
                     dx *= 1.0f / len;

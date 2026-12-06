@@ -377,19 +377,18 @@ void Agent::set_stand_action()
         alt_crossbow_stance || (action_slot[0].state == 0x7c && 0.99f > action_slot[0].progress) ? 1 : 0;
     set_action_channel(channel, action);
 }
-// WBRE_WIP _ZN5Agent24add_blood_to_body_meshesERK7rglVec3f: loop shapes and frame-copy placement differ from the original [demoted seed=0x2a4fdfc9eebb396c: run #47: spray_color_mesh size 1-ULP float diff (0.49f)]
+// WBRE_EQUIV _ZN5Agent24add_blood_to_body_meshesERK7rglVec3f: identical collection,
+// clamps and per-LOD frame choice; GCC 5.4 keeps the size clamp in registers and
+// lays the two collection loops out with a different frame layout
 // Paints blood onto the meshes of the agent's skeleton near `pos`.
 void Agent::add_blood_to_body_meshes(const rglVec3 &pos, float amount)
 {
+    // The size cap is the binary's constant 0x3efae147, one ulp under 0.49f.
     float size = amount * amount * 0.036f;
-    if (size < 0.0f)
-        size = 0.0f;
-    else if (size >= 0.49f)
-        size = 0.49f;
+    if (!(size < 0.0f) && 0.48999998f < size)
+        size = 0.48999998f;
     float strength = amount * 0.07f;
-    if (strength < 0.0f)
-        strength = 0.0f;
-    else if (strength >= 1.0f)
+    if (!(strength < 0.0f) && 1.0f < strength)
         strength = 1.0f;
     rglVec3 color = {0.4f, 0.01f, 0.01f, 1.0f};
     if (!input)

@@ -3,12 +3,91 @@
 #include "rgl_entity.h"
 
 #include "rgl_graphics_context.h"
+#include "rgl_particle_system.h"
 #include "rgl_render_context.h"
+#include "rgl_resource_manager.h"
 
 #include "../../include/rgl_window_manager.h"
 
-// WBRE_WIP _ZN7rglMeshD1Ev: 857B complex destructor (frees vectors, deletes lights/buffers, destroys rglString members)
-// WBRE_WIP _ZN7rglMeshD2Ev: same as D1
+extern rglResource_manager rgl_rm;
+
+// One deform record (0x30 bytes): the mesh owns the two buffers it points at.
+// The record array lives in a block whose first 8 bytes hold the record count.
+struct rglMesh_deform_record
+{
+    void *f_0; // 0x00
+    char pad_8[0x10];
+    void *f_18; // 0x18
+    char pad_20[0x10];
+}; // 0x30
+
+// Destroys the mesh. When the resource manager has already been reset (the
+// game's final cleanup) everything the manager owns is left alone.
+// WBRE_EQUIV _ZN7rglMeshD1Ev: identical control flow, field offsets, call sequence and free order (material refcount, particle systems, attached light, buffer ids, deform record block, then the members in reverse declaration order and the base); only codegen differs -- GCC 5.4 keeps the particle-system loop's size in a register instead of recomputing v_238.size() after each operator delete, keeps the deform-record end pointer in a register instead of re-reading deform.handle, and lays the reset path out as one shared block where the target duplicates the deform and vertex-group loops (635 vs 857 bytes)
+// WBRE_EQUIV _ZN7rglMeshD2Ev: same body as D1 (alias at the same address in the target), same codegen differences
+rglMesh::~rglMesh()
+{
+    if (!rgl_rm.m_at_0x608)
+    {
+        if (material)
+            material->f_1a0--;
+
+        for (size_t i = 0; i < v_238.size(); ++i)
+        {
+            rglParticle_system *ps = v_238[i];
+            if (ps)
+            {
+                if (ps->m_data)
+                    delete ps->m_data;
+                delete ps;
+            }
+        }
+
+        if (f_250)
+        {
+            delete f_250;
+            f_250 = 0;
+        }
+
+        if (f_388)
+        {
+            delete[] (char *)f_388;
+            f_388 = 0;
+        }
+
+        if (f_2d0)
+        {
+            rgl_gc.delete_buffers(f_2d0);
+            f_2d0 = 0;
+            f_2cc = true;
+        }
+        if (f_2f4)
+        {
+            rgl_gc.delete_buffers(f_2f4);
+            f_2f4 = 0;
+            f_2ec = true;
+        }
+    }
+
+    if (deform.handle)
+    {
+        char *block = (char *)deform.handle - 8;
+        size_t count = *(size_t *)block;
+        rglMesh_deform_record *records = (rglMesh_deform_record *)deform.handle;
+        rglMesh_deform_record *it = records + count;
+        while (it != records)
+        {
+            --it;
+            if (it->f_18)
+                delete (char *)it->f_18;
+            if (it->f_0)
+                delete (char *)it->f_0;
+        }
+        delete[] block;
+    }
+    if (deform.data)
+        delete[] (char *)deform.data;
+}
 
 // Static helpers (same TU, not matched individually).
 static void check_deform_impl(rglMesh *m);
@@ -83,8 +162,6 @@ void rglMesh::set_mesh_render_state() const
         mode = (rglAlpha_blend_mode)((material->flags & 0x700) >> 8);
     rgl_gc.set_alpha_blend_mode(mode);
 }
-
-rglMesh::~rglMesh() {}
 
 void rglMesh::check_deform_to_time()
 {

@@ -57,6 +57,7 @@ class rglResource_manager
     friend class rglPhysicsManager;
     friend class rglRenderer;
     friend class rglTexture;
+    friend class rglMesh;
 
   public:
     rglResource_manager();

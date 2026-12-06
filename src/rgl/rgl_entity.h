@@ -57,9 +57,11 @@ struct rglCorner
     unsigned int u1;   // 0x44
 }; // 0x48
 
+// One corner's skinning: the four bone weights and the bone each came from.
 struct rglCorner_skin_data
 {
-    char d[20]; // 20 bytes (Warband: per-corner skin weights)
+    float weight[4];       // 0x00
+    unsigned char bone[4]; // 0x10
 }; // 20
 
 struct rglMesh_vertex
@@ -75,9 +77,10 @@ struct rglVertex_group
         if (ptr)
             delete ptr;
     }
-    char pad_0[8];  // 0x00
-    char *ptr;      // 0x08
-    char *f_10;     // 0x10
+    int m_group;    // 0x00 the bone (vertex-group) index
+    char pad_4[4];  // 0x04
+    char *ptr;      // 0x08 first (vertex, weight) pair of the group
+    char *f_10;     // 0x10 one past the last pair
     char pad_18[8]; // 0x18
 }; // 32
 
@@ -274,6 +277,7 @@ class rglMesh : public rglResource
     void add_pixel_line(const int &orientation, const rglVec2 &pos, const float &offset, const float &start,
                         const float &end, const unsigned int &color);
 
+    void generate_skin_data();
     void clear();
     void clear_with_swap();
     int remove_unused_vertex_data();
@@ -384,6 +388,91 @@ __attribute__((noinline)) inline void rglMesh::set_material(rglMaterial *m)
     sorting_key_valid = false;
     if (m)
         m->f_1a0++;
+}
+
+// One (vertex, weight) pair of a vertex group: 8 bytes.
+struct rglVertex_skin_pair
+{
+    int vertex;   // 0x00 mesh vertex index
+    float weight; // 0x04
+}; // 8
+
+// Builds the mesh's per-corner skin data.
+// WBRE_EQUIV _ZN7rglMesh18generate_skin_dataEv: identical algorithm, field offsets, call sequence (five operator new[], five memset, search_string("_fem"), the vertex-group weight pass, corner_skin.resize, the per-corner normalise, five operator delete[]) and edge cases; only codegen differs -- the target narrows the mesh-vertex count to 32 bits before the /24 (ours keeps the 64-bit reciprocal and truncates), keeps the four bone arrays in r13/r14/rbp while we reload them from the stack, and lays the weight pass out as a rotated loop where the target's runs inline (1017 vs 1049 bytes) For every vertex the four strongest
+// bones of the "_fem" deformation set are remembered (at most four per corner),
+// then each corner is normalised so its four weights add up to one.
+inline void rglMesh::generate_skin_data()
+{
+    unsigned int vertex_count = (unsigned int)mesh_vertices.size();
+    float *weights = new float[(size_t)vertex_count * 4];
+    int *bone_0 = new int[vertex_count];
+    int *bone_1 = new int[vertex_count];
+    int *bone_2 = new int[vertex_count];
+    int *bone_3 = new int[vertex_count];
+    memset(weights, 0, (size_t)vertex_count * 4 * sizeof(float));
+    memset(bone_0, 0, vertex_count * sizeof(int));
+    memset(bone_1, 0, vertex_count * sizeof(int));
+    memset(bone_2, 0, vertex_count * sizeof(int));
+    memset(bone_3, 0, vertex_count * sizeof(int));
+    int *slot_bones[4] = {bone_0, bone_1, bone_2, bone_3};
+
+    bool fem = m_name.search_string(rglString("_fem"), 0) >= 0;
+    if (fem && f_390 > 20)
+        f_390 = 20;
+
+    for (size_t i = 0; i < vertex_groups.size(); i++)
+    {
+        rglVertex_group &group = vertex_groups[i];
+        if (fem && group.m_group > 19)
+            continue;
+
+        rglVertex_skin_pair *begin = (rglVertex_skin_pair *)group.ptr;
+        rglVertex_skin_pair *end = (rglVertex_skin_pair *)group.f_10;
+        for (rglVertex_skin_pair *it = begin; it != end; it++)
+        {
+            int vertex = it->vertex;
+            float *slot = &weights[vertex * 4];
+            for (int j = 0; j < 4; j++)
+            {
+                if (slot[j] <= 1e-05f)
+                {
+                    slot[j] = it->weight;
+                    slot_bones[j][vertex] = group.m_group;
+                    break;
+                }
+            }
+        }
+    }
+
+    corner_skin.resize(face_corners.size());
+    for (size_t i = 0; i < face_corners.size(); i++)
+    {
+        rglCorner &corner = face_corners[i];
+        rglCorner_skin_data &data = corner_skin[i];
+        int vertex = (unsigned short)corner.s;
+        float sum = 0.0f;
+        for (int j = 0; j < 4; j++)
+        {
+            int bone = slot_bones[j][vertex];
+            data.weight[j] = weights[vertex * 4 + j];
+            data.bone[j] = (unsigned char)bone;
+            sum += data.weight[j];
+        }
+        if (sum < 1.0f)
+            data.weight[0] += 1.0f - sum;
+        else if (sum > 1.0005f)
+        {
+            float scale = 1.0f / sum;
+            for (int j = 0; j < 4; j++)
+                data.weight[j] *= scale;
+        }
+    }
+
+    delete[] weights;
+    delete[] bone_0;
+    delete[] bone_1;
+    delete[] bone_2;
+    delete[] bone_3;
 }
 
 // A level-of-detail mesh group; owns its meshes.

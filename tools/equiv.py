@@ -1790,10 +1790,10 @@ class Sandbox:
                 b = b.split(b"\x00", 1)[0]
             return ("rodata", b)
         if spec.is_ref_scalar:
-            try:
-                return (ptr, bytes(self.mu.mem_read(ptr, spec.is_ref_scalar)))
-            except UcError:
-                return ptr
+            # _peek, not mem_read: whether the page is mapped yet depends on which side touched
+            # it first, which is not observable behaviour
+            b = self._peek(ptr, spec.is_ref_scalar)
+            return (ptr, b) if len(b) == spec.is_ref_scalar else ptr
         return ptr
 
     def _read_arg(self, reg: int, rsp: int) -> int:

@@ -168,7 +168,7 @@ void Mission::multiplayer_callback_write_missile_to_buffer(int missile_no, Netwo
     buffer.append_int(missile.f_2054, missile_thirty_two_bits, missile_zero_offset);
 }
 
-// WBRE_EQUIV _ZN7Mission42multiplayer_callback_write_agent_to_bufferEiR14Network_buffer: same six
+// WBRE_WIP _ZN7Mission42multiplayer_callback_write_agent_to_bufferEiR14Network_buffer: equiv DIFF when capacity_bits_/num_bits_ is negative (target grows the buffer via new[], ours skips it: compare signedness differs); same six
 // appends, same ten item-slot iterations (value + 1, item_bits), same append_vec3, the same
 // capacity check ahead of the quantised speed (floorf, round up when frac > 0.5) and the same
 // status bit; the growth is the same doubling loop + new[]/memcpy/delete, which the target leaves
@@ -238,7 +238,7 @@ int Mission::multiplayer_callback_write_agent_to_buffer(int agent_no, Network_bu
 // quantised from a quaternion-like encoding of the 3x3 rotation (when the
 // trace is positive the four components come straight off the matrix, else the
 // largest diagonal element selects which component is which).
-// WBRE_EQUIV _ZN7Mission51multiplayer_callback_write_mission_object_to_bufferEiR14Network_bufferRKb: same appends (type/kind/m_258 through Network_buffer::append_int, the flag as 32 bits, one capacity check for the 3x17 + 4x12 block, num_bits_ += 99) and the same quaternion-style encoding of the frame rotation, but GCC 5.4 keeps the matrix indices in more registers, spills the four components to its own frame slots and lays the quantisation out with a different frame (1639 vs 1446 bytes; frame layout, scheduling and rodata mapping only)
+// WBRE_WIP _ZN7Mission51multiplayer_callback_write_mission_object_to_bufferEiR14Network_bufferRKb: equiv DIFF when a rotation element is NaN (target quantises a component to 0, ours to 2019: comparison/branch order differs on unordered floats); same appends (type/kind/m_258 through Network_buffer::append_int, the flag as 32 bits, one capacity check for the 3x17 + 4x12 block, num_bits_ += 99) and the same quaternion-style encoding of the frame rotation, but GCC 5.4 keeps the matrix indices in more registers, spills the four components to its own frame slots and lays the quantisation out with a different frame (1639 vs 1446 bytes; frame layout, scheduling and rodata mapping only)
 void Mission::multiplayer_callback_write_mission_object_to_buffer(int object, Network_buffer &buffer,
                                                                   bool const &flag)
 {

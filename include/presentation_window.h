@@ -99,7 +99,7 @@ class Presentation_window : public Game_window
         rgl_window_manager.clear_all();
     }
 
-    // WBRE_EQUIV _ZN19Presentation_window5checkEf: identical calls, field stores, branches, comparison chain and virtual reset dispatch; only basic-block order/scheduling and the hoisted conv_end-8 pointer differ (our GCC tail-merges the epilogues and reorders the type-comparison bodies)
+    // WBRE_WIP _ZN19Presentation_window5checkEf: identical calls, field stores, branches, comparison chain and virtual reset dispatch; only basic-block order/scheduling and the hoisted conv_end-8 pointer differ (our GCC tail-merges the epilogues and reorders the type-comparison bodies) [demoted seed=0x9825d0e625b7e851: run #49 (m8:0x40f3fd8=ptr): memory write differs at 0x4801c008: target=0200000001000000 vs ours=0100000001000000]
     void check(float dt)
     {
         m_presentation.tick(dt);

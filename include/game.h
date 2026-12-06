@@ -6,6 +6,7 @@
 #define WBRE_GAME_H
 
 #include "../src/rgl/rgl_game_object.h"
+#include "../src/rgl/rgl_manifold.h"
 #include "../src/rgl/rgl_resource_manager.h"
 #include "../src/rgl/rgl_strategic_entity.h"
 #include "../src/rgl/rgl_string.h"
@@ -1203,7 +1204,8 @@ class Game
     // Steam Workshop path when the module came from Steam, otherwise
     // "Modules/<name>/") and copies mod_dir plus `file_name` into a static
     // buffer which it returns.
-    char *mod_direct(const char *file_name)
+    // Kept out of line: the callers (load_map_data and friends) call it.
+    __attribute__((noinline)) char *mod_direct(const char *file_name)
     {
         extern bool is_selected_module_from_steam;
         extern rglString mod_dir;
@@ -1225,6 +1227,52 @@ class Game
         __strcpy_chk(directed_file_name, mod_dir.char_p(), 0x100);
         strcat(directed_file_name, file_name);
         return directed_file_name;
+    }
+
+    // Loads the campaign-map mesh from the module's map.txt: the vertex and
+    // face tables are read in and the manifold's face graph rebuilt. The mesh
+    // is owned by basic_game.map_data and built only once.
+    // WBRE_EQUIV _ZN4Game13load_map_dataEv: same 0x90 allocation and zeroing, empty open-list make_heap, mod_direct("map.txt")/open, the f_150 guard, the vertex (x/y/z then f_20 = -1) and face (flags, f_68, vertex_count, indices) reads, recompute and the stream teardown; only register allocation, block layout and the devirtualisation of the stream reads differ (the target keeps every rglIO_text_stream::operator>> a direct call, some of ours dispatch through vtable slots 0xb0/0x88).
+    void load_map_data()
+    {
+        if (basic_game.field_78c0 != 0)
+            return;
+        rglManifold *map = new rglManifold;
+        std::make_heap(map->open.begin(), map->open.end(), std::less<que_element>());
+        map->f_68 = 0;
+        map->f_6c = 0;
+        map->f_70 = 0;
+        map->f_78 = 0;
+        map->f_7c = 0;
+        map->f_80 = 0;
+        map->stamp = 0;
+        basic_game.map_data = map;
+
+        rglInput_text_file_stream stream;
+        stream.open(mod_direct("map.txt"));
+        if (stream.f_150)
+            return;
+        int vertex_count;
+        stream >> vertex_count;
+        map->vertices.resize(vertex_count);
+        for (int i = 0; i < vertex_count; i++)
+        {
+            rglManifold_vertex &v = map->vertices[i];
+            stream >> v.pos.x >> v.pos.y >> v.pos.z;
+            v.f_20 = -1.0f;
+        }
+        int face_count;
+        stream >> face_count;
+        map->faces.resize(face_count);
+        for (int i = 0; i < face_count; i++)
+        {
+            rglManifold_face &f = map->faces[i];
+            stream >> f.flags >> f.f_68 >> f.vertex_count;
+            for (int j = 0; j < f.vertex_count; j++)
+                stream >> f.vertices[j];
+        }
+        map->recompute();
+        stream.f_150 = true;
     }
 
     // Blends the stance value (0 = neutral, positive = aggressive, negative =

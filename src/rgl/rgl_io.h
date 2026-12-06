@@ -1247,7 +1247,8 @@ class rglIO_Input_text_file_stream : public rglIO_text_stream
         return !f_150;
     }
 
-    int open(const char *filename)
+    // Kept out of line: the callers (e.g. Game::load_map_data) call it.
+    __attribute__((noinline)) int open(const char *filename)
     {
         m_a = filename;
         m_file = fcaseopen(filename, "r");

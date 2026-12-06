@@ -3,6 +3,8 @@
 #ifndef WBRE_RGL_MANIFOLD_H
 #define WBRE_RGL_MANIFOLD_H
 
+#include <algorithm>
+#include <functional>
 #include <vector>
 
 #include <math.h>
@@ -35,9 +37,34 @@ struct rglManifold_face
     char pad_0x84[0x90 - 0x84];
 };
 
+struct rglManifold_face;
+
+// Priority-queue entry of the manifold path finder; compared by estimated total cost.
+struct que_element
+{
+    rglManifold_face *face; // 0x00 face the entry stands for
+    float f_8;              // 0x08 cost from the start
+    float f_c;              // 0x0c estimated total cost
+    bool operator<(const que_element &other) const
+    {
+        return f_c < other.f_c;
+    }
+};
+
 class rglManifold
 {
   public:
+    rglManifold()
+    {
+        f_30 = 0;
+        f_38 = 0;
+        f_40 = 0;
+    }
+
+    // Rebuilds the face graph (edge list, neighbours and centroids); defined
+    // out of line elsewhere, declared so callers emit the real call site.
+    void recompute();
+
     // Whether regions i1 and i2 belong to the same region group: the two
     // face tags, or (with `b`) the joker tags of the two faces.
     // WBRE_EQUIV _ZN11rglManifold16regions_are_sameERKiS1_RKb: same tag/joker reads, same four equality tests and short-circuit order; only register allocation and block layout differ.
@@ -267,8 +294,22 @@ class rglManifold
         }
     }
 
-    std::vector<rglManifold_vertex> vertices;
-    std::vector<rglManifold_face> faces;
+    std::vector<rglManifold_vertex> vertices; // 0x00
+    std::vector<rglManifold_face> faces;      // 0x18
+    long long f_30;                           // 0x30 path-finder edge buffer
+    long long f_38;                           // 0x38
+    long long f_40;                           // 0x40
+    std::vector<que_element> open;            // 0x48 A* open list
+    char pad_60[0x68 - 0x60];                 // 0x60
+    int f_68;                                 // 0x68
+    int f_6c;                                 // 0x6c
+    int f_70;                                 // 0x70
+    char pad_74[0x78 - 0x74];                 // 0x74
+    int f_78;                                 // 0x78
+    int f_7c;                                 // 0x7c
+    int f_80;                                 // 0x80
+    char pad_84[0x88 - 0x84];                 // 0x84
+    int stamp;                                // 0x88 A* visit stamp
 };
 
 #endif

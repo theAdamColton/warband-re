@@ -1,5 +1,6 @@
 // Multiplayer_data out-of-line methods.
 
+#include <utility>
 #include <vector>
 
 struct rglVec2

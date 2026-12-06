@@ -20,19 +20,20 @@ class rglPhysics_object
 class rglBody : public rglResource
 {
   public:
-    // WBRE_WIP _ZN7rglBody27create_entity_body_instanceEv: fails gate --seed 0x1374d192a3ffc823 (run #3): return (i64) differs: target=0xcafe0000 vs ours=0x0; was EQUIV: identical dispatch, per-type copies,
-    // manifold->composite conversion (bm_face fields/indices), identity set_frame and entity-id
-    // propagation; only callee-saved register assignment (this/body/source) and cold-block
-    // ordering differ.
+    // WBRE_EQUIV _ZN7rglBody27create_entity_body_instanceEv: same dispatch (body_type() re-read per
+    // comparison), same per-type copies (sphere/capsule/quad/composite), the same identity frame and
+    // entity-id propagation, and the target's uninitialised fall-through result (unreachable: every
+    // body part reports 0..4); only GCC's block ordering and register allocation differ
     rglBody_part *create_entity_body_instance()
     {
+        rglBody_part *result;
         if (m_body->body_type() == 0)
         {
-            return new rglSphere(*static_cast<rglSphere *>(m_body));
+            result = new rglSphere(*static_cast<rglSphere *>(m_body));
         }
         else if (m_body->body_type() == 1)
         {
-            return new rglCapsule(*static_cast<rglCapsule *>(m_body));
+            result = new rglCapsule(*static_cast<rglCapsule *>(m_body));
         }
         else if (m_body->body_type() == 2)
         {
@@ -45,13 +46,13 @@ class rglBody : public rglResource
             body->field_124 = -1;
             body->refresh_edge_normals();
             body->refresh_min_max();
-            return body;
+            result = body;
         }
         else if (m_body->body_type() == 3)
         {
             rglComposite_body *body = new rglComposite_body;
             *body = *static_cast<rglComposite_body *>(m_body);
-            return body;
+            result = body;
         }
         else if (m_body->body_type() == 4)
         {
@@ -77,9 +78,9 @@ class rglBody : public rglResource
             body->set_frame(frame);
             body->set_entity_id(src->entity_id);
             body->flags = src->flags;
-            return body;
+            result = body;
         }
-        return 0;
+        return result;
     }
     virtual ~rglBody()
     {

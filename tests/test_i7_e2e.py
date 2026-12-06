@@ -52,3 +52,12 @@ def test_e1_broken_replacement_attributed():
     assert not r["ok"]
     assert r["crashed"]
     assert "[wbre] attribution: rgl_get_thread_id() @ 0xeb9bc0" in r["crash"]
+
+
+def test_e3_custom_battle_cycle():
+    lib = _build("src", str(ROOT / "src"))
+    r = e2e.run_e1(lib, name="t-e3", scenario="E3")
+    assert r["ok"], r
+    assert r["exit_status"] == 0, r
+    assert len(r["cycles"]) == 2, r
+    assert r["hits"].get(HOOK, 0) > 0, r["hits"]

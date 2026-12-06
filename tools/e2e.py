@@ -3,6 +3,7 @@
 Scenarios:
   e1  launch -> main menu ("Finished All" in rgl_log.txt)
   e2  launch -> main menu -> click "Custom Battle" -> click "Start" -> battle scene
+  e3  launch -> Custom Battle -> Start -> play ~1s -> Tab -> Exit -> Custom Battle -> Start -> play ~1s -> Tab -> Exit
 
 Each run gets a private directory under build/e2e/runs/:
   game/   symlinks to the pinned install + a hard link of the exe, so the
@@ -84,6 +85,10 @@ def make_run_dir(name: str, game_dir: Path, module: str) -> Path:
 # 640x480 click coordinates for Native 1.174 (configurable via CLI for discovery/tuning)
 DEFAULT_CUSTOM_BATTLE_XY = (92, 262)
 DEFAULT_START_BATTLE_XY = (265, 460)
+DEFAULT_RETREAT_YES_XY = (264, 308)
+DEFAULT_DEBRIEF_CONTINUE_XY = (207, 319)
+DEFAULT_MAIN_EXIT_XY = (91, 321)
+XK_TAB = 0xFF09
 
 
 def _read_ppm_rgb(ppm: Path) -> bytes:
@@ -118,6 +123,8 @@ class X11Driver:
         self._x11.XOpenDisplay.restype = ctypes.c_void_p
         self._x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
         self._x11.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        self._x11.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+        self._x11.XKeysymToKeycode.restype = ctypes.c_ubyte
         self._xtst.XTestFakeMotionEvent.argtypes = [
             ctypes.c_void_p,
             ctypes.c_int,
@@ -126,6 +133,12 @@ class X11Driver:
             ctypes.c_ulong,
         ]
         self._xtst.XTestFakeButtonEvent.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_uint,
+            ctypes.c_int,
+            ctypes.c_ulong,
+        ]
+        self._xtst.XTestFakeKeyEvent.argtypes = [
             ctypes.c_void_p,
             ctypes.c_uint,
             ctypes.c_int,
@@ -153,17 +166,32 @@ class X11Driver:
         self._xtst.XTestFakeButtonEvent(self._dpy, 1, 0, 0)
         self._x11.XSync(self._dpy, 0)
 
-    def screenshot(self, out_png: Path, shot_req: Path, timeout_s: float = 5.0) -> bytes | None:
-        out_png.parent.mkdir(parents=True, exist_ok=True)
-        ppm = out_png.with_suffix(".ppm")
+    def press_key(self, keysym: int, *, hold_s: float = 0.15) -> None:
+        keycode = int(self._x11.XKeysymToKeycode(self._dpy, keysym))
+        if not keycode:
+            raise RuntimeError(f"XKeysymToKeycode({keysym:#x}) returned 0")
+        self._xtst.XTestFakeKeyEvent(self._dpy, keycode, 1, 0)
+        self._x11.XSync(self._dpy, 0)
+        time.sleep(hold_s)
+        self._xtst.XTestFakeKeyEvent(self._dpy, keycode, 0, 0)
+        self._x11.XSync(self._dpy, 0)
+
+    def capture_rgb(self, ppm: Path, shot_req: Path, timeout_s: float = 5.0) -> bytes | None:
+        ppm.parent.mkdir(parents=True, exist_ok=True)
         ppm.unlink(missing_ok=True)
         shot_req.write_text(str(ppm))
         deadline = time.monotonic() + timeout_s
         while not ppm.exists() and time.monotonic() < deadline:
-            time.sleep(0.05)
+            time.sleep(0.03)
         if not ppm.exists():
             return None
-        rgb = _read_ppm_rgb(ppm)
+        return _read_ppm_rgb(ppm)
+
+    def screenshot(self, out_png: Path, shot_req: Path, timeout_s: float = 5.0) -> bytes | None:
+        ppm = out_png.with_suffix(".ppm")
+        rgb = self.capture_rgb(ppm, shot_req, timeout_s=timeout_s)
+        if rgb is None:
+            return None
         r = subprocess.run(
             ["ffmpeg", "-y", "-loglevel", "error", "-i", str(ppm), str(out_png)],
             capture_output=True,
@@ -171,6 +199,77 @@ class X11Driver:
         )
         ppm.unlink(missing_ok=True)
         return rgb if r.returncode == 0 and out_png.exists() else None
+
+    def wait_transition(
+        self,
+        prev_rgb: bytes | None,
+        out_png: Path,
+        shot_req: Path,
+        status_file: Path,
+        *,
+        threshold: float = 10.0,
+        timeout_s: float = 15.0,
+        poll_s: float = 0.15,
+    ) -> tuple[bytes | None, float]:
+        """Poll backbuffer until it differs from prev_rgb by >= threshold, then save PNG."""
+        ppm = out_png.with_suffix(".ppm")
+        deadline = time.monotonic() + timeout_s
+        last_rgb: bytes | None = None
+        last_diff = 0.0
+        while time.monotonic() < deadline and not status_file.exists():
+            rgb = self.capture_rgb(ppm, shot_req, timeout_s=min(2.0, max(0.2, deadline - time.monotonic())))
+            if rgb is not None:
+                last_rgb = rgb
+                if prev_rgb is None:
+                    break
+                last_diff = _frame_diff(prev_rgb, rgb)
+                if last_diff >= threshold:
+                    break
+            time.sleep(poll_s)
+        if last_rgb is not None and ppm.exists():
+            subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", str(ppm), str(out_png)],
+                capture_output=True,
+                check=False,
+            )
+            ppm.unlink(missing_ok=True)
+        return last_rgb, last_diff
+
+    def wait_match(
+        self,
+        target_rgb: bytes | None,
+        out_png: Path,
+        shot_req: Path,
+        status_file: Path,
+        *,
+        max_diff: float = 15.0,
+        timeout_s: float = 10.0,
+        poll_s: float = 0.12,
+    ) -> tuple[bytes | None, float]:
+        """Poll backbuffer until it matches target_rgb within max_diff, then save PNG."""
+        ppm = out_png.with_suffix(".ppm")
+        deadline = time.monotonic() + timeout_s
+        last_rgb: bytes | None = None
+        last_diff = 255.0
+        while time.monotonic() < deadline and not status_file.exists():
+            rgb = self.capture_rgb(ppm, shot_req, timeout_s=min(2.0, max(0.2, deadline - time.monotonic())))
+            if rgb is not None:
+                last_rgb = rgb
+                if target_rgb is None:
+                    last_diff = 0.0
+                    break
+                last_diff = _frame_diff(target_rgb, rgb)
+                if last_diff <= max_diff:
+                    break
+            time.sleep(poll_s)
+        if last_rgb is not None and ppm.exists():
+            subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", str(ppm), str(out_png)],
+                capture_output=True,
+                check=False,
+            )
+            ppm.unlink(missing_ok=True)
+        return last_rgb, last_diff
 
 
 def _parse_xy(spec: str) -> tuple[int, int]:
@@ -189,7 +288,10 @@ def run_e1(
     scenario: str = "E1",
     custom_battle_xy: tuple[int, int] = DEFAULT_CUSTOM_BATTLE_XY,
     start_battle_xy: tuple[int, int] = DEFAULT_START_BATTLE_XY,
-    battle_settle_s: float = 6.0,
+    retreat_yes_xy: tuple[int, int] = DEFAULT_RETREAT_YES_XY,
+    debrief_continue_xy: tuple[int, int] = DEFAULT_DEBRIEF_CONTINUE_XY,
+    main_exit_xy: tuple[int, int] = DEFAULT_MAIN_EXIT_XY,
+    battle_settle_s: float | None = None,
 ) -> dict:
     if not shutil.which("gamescope"):
         sys.exit("gamescope not found: E2E runs need it (headless backend). Arch: pacman -S gamescope")
@@ -226,6 +328,7 @@ def run_e1(
     battle_started_s = None
     menu_to_cb_diff = 0.0
     cb_to_battle_diff = 0.0
+    e3_cycles: list[dict] = []
     shots: list[str] = []
     pid = None
     try:
@@ -264,7 +367,8 @@ def run_e1(
                         menu_to_cb_diff = _frame_diff(rgb1, rgb2)
                     drv.click(*start_battle_xy)
                     # Wait for the battle scene to load & run a few seconds without crashing.
-                    deadline_b = min(t0 + timeout, time.monotonic() + battle_settle_s)
+                    settle_s = 6.0 if battle_settle_s is None else battle_settle_s
+                    deadline_b = min(t0 + timeout, time.monotonic() + settle_s)
                     while time.monotonic() < deadline_b and not (run / "status").exists():
                         time.sleep(0.2)
                     if not (run / "status").exists():
@@ -276,7 +380,97 @@ def run_e1(
                         if rgb2 is not None and rgb3 is not None:
                             cb_to_battle_diff = _frame_diff(rgb2, rgb3)
             finally:
-                if drv is not None:
+                if drv is not None and gs.poll() is None and not (run / "status").exists():
+                    drv.close()
+
+        if scenario == "E3" and menu_s is not None and not (run / "status").exists():
+            display = (run / "display").read_text().strip() if (run / "display").exists() else ""
+            drv = X11Driver(display) if display else None
+            status_file = run / "status"
+            try:
+                # Wait briefly for main menu to finish initial render.
+                time.sleep(0.8)
+                if drv is not None and not status_file.exists():
+                    p_menu = run / "shots" / "00_main_menu.png"
+                    menu_rgb = drv.screenshot(p_menu, shot_req)
+                    if menu_rgb is not None:
+                        shots.append(str(p_menu))
+                    play_s = 1.0 if battle_settle_s is None else battle_settle_s
+                    for cycle in (1, 2):
+                        if status_file.exists():
+                            break
+                        # 1. Click Custom Battle on Main Menu
+                        drv.click(*custom_battle_xy, hover_s=0.08, hold_s=0.08)
+                        p_cb = run / "shots" / f"c{cycle}_01_custom_battle.png"
+                        cb_rgb, d_cb = drv.wait_transition(
+                            menu_rgb, p_cb, shot_req, status_file, timeout_s=8.0
+                        )
+                        if cb_rgb is not None:
+                            shots.append(str(p_cb))
+                        # 2. Click Start in Custom Battle menu
+                        if status_file.exists():
+                            break
+                        drv.click(*start_battle_xy, hover_s=0.08, hold_s=0.08)
+                        p_b = run / "shots" / f"c{cycle}_02_battle.png"
+                        b_rgb, d_b = drv.wait_transition(cb_rgb, p_b, shot_req, status_file, timeout_s=15.0)
+                        if b_rgb is not None:
+                            shots.append(str(p_b))
+                        # 3. Play for ~1s
+                        deadline_p = min(t0 + timeout, time.monotonic() + play_s)
+                        while time.monotonic() < deadline_p and not status_file.exists():
+                            time.sleep(0.1)
+                        if status_file.exists():
+                            break
+                        # 4. Press Tab to bring up "Give up the fight?" dialog
+                        pre_tab_rgb = drv.capture_rgb(run / "shots" / f"c{cycle}_pre_tab.ppm", shot_req)
+                        (run / "shots" / f"c{cycle}_pre_tab.ppm").unlink(missing_ok=True)
+                        drv.press_key(XK_TAB, hold_s=0.08)
+                        p_tab = run / "shots" / f"c{cycle}_03_tab_dialog.png"
+                        tab_rgb, d_tab = drv.wait_transition(
+                            pre_tab_rgb, p_tab, shot_req, status_file, threshold=15.0, timeout_s=4.0
+                        )
+                        if tab_rgb is not None:
+                            shots.append(str(p_tab))
+                        # 5. Click "Yes." to exit the battle -> debrief screen
+                        if status_file.exists():
+                            break
+                        drv.click(*retreat_yes_xy, hover_s=0.08, hold_s=0.08)
+                        p_deb = run / "shots" / f"c{cycle}_04_debrief.png"
+                        deb_rgb, d_deb = drv.wait_transition(
+                            tab_rgb, p_deb, shot_req, status_file, threshold=15.0, timeout_s=8.0
+                        )
+                        if deb_rgb is not None:
+                            shots.append(str(p_deb))
+                        # 6. Click "Continue." on debrief -> back to Main Menu
+                        if status_file.exists():
+                            break
+                        drv.click(*debrief_continue_xy, hover_s=0.08, hold_s=0.08)
+                        p_ret = run / "shots" / f"c{cycle}_05_main_menu.png"
+                        ret_rgb, d_menu = drv.wait_match(
+                            menu_rgb, p_ret, shot_req, status_file, max_diff=15.0, timeout_s=8.0
+                        )
+                        if ret_rgb is not None:
+                            shots.append(str(p_ret))
+                        e3_cycles.append(
+                            {
+                                "cycle": cycle,
+                                "menu_to_cb_diff": round(d_cb, 1),
+                                "cb_to_battle_diff": round(d_b, 1),
+                                "battle_to_tab_diff": round(d_tab, 1),
+                                "tab_to_debrief_diff": round(d_deb, 1),
+                                "return_menu_diff": round(d_menu, 1),
+                                "t_s": round(time.monotonic() - t0, 2),
+                            }
+                        )
+                    # Cleanly exit via Main Menu "Exit" button to exercise full shutdown/deallocation.
+                    if not status_file.exists() and len(e3_cycles) == 2:
+                        drv.click(*main_exit_xy, hover_s=0.08, hold_s=0.08)
+                        drv.close()
+                        deadline_x = min(t0 + timeout, time.monotonic() + 5.0)
+                        while not status_file.exists() and time.monotonic() < deadline_x:
+                            time.sleep(0.05)
+            finally:
+                if drv is not None and gs.poll() is None and not status_file.exists():
                     drv.close()
 
         if pid is not None and not (run / "status").exists():
@@ -304,11 +498,19 @@ def run_e1(
             _addr, count, sym = line.split(" ", 2)
             hits[sym] = int(count)
     crashed = bool(crash) or (sig is not None and sig in CRASH_SIGNALS)
-    reached = (
-        battle_started_s is not None and menu_to_cb_diff >= 10.0 and cb_to_battle_diff >= 10.0
-        if scenario == "E2"
-        else menu_s is not None
-    )
+    if scenario == "E2":
+        reached = battle_started_s is not None and menu_to_cb_diff >= 10.0 and cb_to_battle_diff >= 10.0
+    elif scenario == "E3":
+        reached = len(e3_cycles) == 2 and all(
+            c["menu_to_cb_diff"] >= 10.0
+            and c["cb_to_battle_diff"] >= 10.0
+            and c["battle_to_tab_diff"] >= 15.0
+            and c["tab_to_debrief_diff"] >= 15.0
+            and c["return_menu_diff"] <= 15.0
+            for c in e3_cycles
+        )
+    else:
+        reached = menu_s is not None
     ok = reached and not crashed and status in (0, 128 + signal.SIGTERM)
     result = {
         "scenario": scenario,
@@ -318,6 +520,7 @@ def run_e1(
         "battle_started_s": round(battle_started_s, 2) if battle_started_s is not None else None,
         "menu_to_cb_diff": round(menu_to_cb_diff, 1) if scenario == "E2" else None,
         "cb_to_battle_diff": round(cb_to_battle_diff, 1) if scenario == "E2" else None,
+        "cycles": e3_cycles if scenario == "E3" else None,
         "wall_s": round(time.monotonic() - t0, 2),
         "exit_status": status,
         "crashed": crashed,
@@ -332,14 +535,21 @@ def run_e1(
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("scenario", choices=["e1", "e2"])
+    ap.add_argument("scenario", choices=["e1", "e2", "e3"])
     ap.add_argument("--wbre", default=str(ROOT / "build" / "wbre" / "libwbre.so"), help="path or 'none'")
     ap.add_argument("--env", action="append", default=[], metavar="K=V")
     ap.add_argument("--module", default="Native")
     ap.add_argument("--timeout", type=float, default=90.0)
-    ap.add_argument("--custom-battle-xy", default=f"{DEFAULT_CUSTOM_BATTLE_XY[0]},{DEFAULT_CUSTOM_BATTLE_XY[1]}")
+    ap.add_argument(
+        "--custom-battle-xy", default=f"{DEFAULT_CUSTOM_BATTLE_XY[0]},{DEFAULT_CUSTOM_BATTLE_XY[1]}"
+    )
     ap.add_argument("--start-battle-xy", default=f"{DEFAULT_START_BATTLE_XY[0]},{DEFAULT_START_BATTLE_XY[1]}")
-    ap.add_argument("--battle-settle", type=float, default=6.0)
+    ap.add_argument("--retreat-yes-xy", default=f"{DEFAULT_RETREAT_YES_XY[0]},{DEFAULT_RETREAT_YES_XY[1]}")
+    ap.add_argument(
+        "--debrief-continue-xy", default=f"{DEFAULT_DEBRIEF_CONTINUE_XY[0]},{DEFAULT_DEBRIEF_CONTINUE_XY[1]}"
+    )
+    ap.add_argument("--main-exit-xy", default=f"{DEFAULT_MAIN_EXIT_XY[0]},{DEFAULT_MAIN_EXIT_XY[1]}")
+    ap.add_argument("--battle-settle", type=float, default=None)
     ap.add_argument(
         "--keep", type=int, default=30, help="run dirs to keep under build/e2e/runs (incl. this one)"
     )
@@ -356,6 +566,9 @@ def main(argv: list[str] | None = None) -> int:
         scenario=a.scenario.upper(),
         custom_battle_xy=_parse_xy(a.custom_battle_xy),
         start_battle_xy=_parse_xy(a.start_battle_xy),
+        retreat_yes_xy=_parse_xy(a.retreat_yes_xy),
+        debrief_continue_xy=_parse_xy(a.debrief_continue_xy),
+        main_exit_xy=_parse_xy(a.main_exit_xy),
         battle_settle_s=a.battle_settle,
     )
     print(json.dumps(res, indent=1))

@@ -16,6 +16,13 @@ typedef int rgl_ivec4 __attribute__((vector_size(16)));
 
 // --- Havok allocator / reference-count helpers -----------------------------
 
+static inline void *hk_alloc(size_t size)
+{
+    void *allocator = hkMemoryRouter::s_memoryRouter->allocator;
+    void *(*allocate)(void *, size_t) = (void *(*)(void *, size_t))((*(void ***)allocator)[2]);
+    return allocate(allocator, size);
+}
+
 static inline void hk_remove_reference(void *object)
 {
     if (*(unsigned short *)((char *)object + 0xa))
@@ -40,7 +47,9 @@ hkpShape *loadMOPP(std::vector<rglVec3> const &vertices, std::vector<int> const 
 extern float hkConvexShapeDefaultRadius;
 extern char _ZTV23hkpConvexTranslateShape[];
 
-// WBRE_EQUIV _ZN17rglPhysicsManager14get_body_shapeEP12rglBody_partRK15rglMatrix_frame: identical shape gathering, capsule decomposition, MOPP fallback and list wrapping; Havok's TLS allocator is expressed through the external allocator entry points and GCC 5 lays the many vectors/locals out differently.
+// WBRE_WIP _ZN17rglPhysicsManager14get_body_shapeEP12rglBody_partRK15rglMatrix_frame: faithful reconstruction
+// using Havok's TLS allocator (hkMemoryRouter::s_memoryRouter), but equiv.py cannot resolve TLS (GOTTPOFF)
+// relocations, so the .o cannot be loaded by equiv.py (same as create_physics_world).
 hkpShape *rglPhysicsManager::get_body_shape(rglBody_part *body_part, rglMatrix_frame const &frame)
 {
     std::vector<hkpShape *> shapes;
@@ -114,8 +123,8 @@ hkpShape *rglPhysicsManager::get_body_shape(rglBody_part *body_part, rglMatrix_f
         else
         {
             hkpBoxShape *box =
-                new (malloc(0x30)) hkpBoxShape(*(hkVector4f *)&half, hkConvexShapeDefaultRadius);
-            void *translate = malloc(0x50);
+                new (hk_alloc(0x30)) hkpBoxShape(*(hkVector4f *)&half, hkConvexShapeDefaultRadius);
+            void *translate = hk_alloc(0x50);
             new (translate)
                 hkpConvexTransformShapeBase(hkcdShapeType::SHAPE_TYPE_BOX, *(float *)((char *)box + 0x18),
                                             box, hkpShapeContainer::REFERENCE_POLICY_INCREMENT);
@@ -132,8 +141,8 @@ hkpShape *rglPhysicsManager::get_body_shape(rglBody_part *body_part, rglMatrix_f
 
     if (!other_shapes.empty())
     {
-        hkpListShape *list = new (malloc(0x80)) hkpListShape(other_shapes.data(), (int)other_shapes.size(),
-                                                             hkpShapeContainer::REFERENCE_POLICY_INCREMENT);
+        hkpListShape *list = new (hk_alloc(0x80)) hkpListShape(other_shapes.data(), (int)other_shapes.size(),
+                                                               hkpShapeContainer::REFERENCE_POLICY_INCREMENT);
         if (result == 0)
         {
             result = list;
@@ -142,7 +151,7 @@ hkpShape *rglPhysicsManager::get_body_shape(rglBody_part *body_part, rglMatrix_f
         {
             hkpShape *pair[2] = {result, list};
             hkpShape *combined =
-                new (malloc(0x80)) hkpListShape(pair, 2, hkpShapeContainer::REFERENCE_POLICY_INCREMENT);
+                new (hk_alloc(0x80)) hkpListShape(pair, 2, hkpShapeContainer::REFERENCE_POLICY_INCREMENT);
             hk_remove_reference(list);
             hk_remove_reference(result);
             result = combined;
@@ -263,7 +272,7 @@ void rglPhysicsManager::end_world(int index)
         if (((cur - 1) & 0xffffu) == 0)
         {
             typedef void (*release_fn)(void *);
-            ((release_fn *)system)[4](system);
+            (*(release_fn **)system)[4](system);
         }
     }
     m_ragdolls[index].system = 0;
@@ -317,7 +326,7 @@ void rglPhysicsManager::end_havok()
         if (((cur - 1) & 0xffffu) == 0)
         {
             typedef void (*release_fn)(void *);
-            ((release_fn *)f_30)[4](f_30);
+            (*(release_fn **)f_30)[4](f_30);
         }
     }
     hkMemoryAllocator *alloc = (hkMemoryAllocator *)f_20;
@@ -364,7 +373,7 @@ void rglPhysicsManager::end_physics_world(bool b)
             if (((cur - 1) & 0xffffu) == 0)
             {
                 typedef void (*release_fn)(void *);
-                ((release_fn *)world)[4](world);
+                (*(release_fn **)world)[4](world);
             }
         }
         f_30 = 0;

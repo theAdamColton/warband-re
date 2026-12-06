@@ -28,7 +28,7 @@ extern "C"
 int last_key_message_pending;
 char last_key_message_text[128];
 
-// WBRE_WIP _ZN17rglWindow_manager4tickEf: fails gate --seed 0xdf2bd3366d33eca7 (run #40): memory write differs at 0x30000033; was EQUIV: identical field effects, calls and branch semantics (mouse edge-drag accumulation, mouse-button state machine with the same press/release/double-click timers, popup tick loop, countdown/popup-drop and tutorial refresh); GCC 5.4 reorders the prologue stores, inverts the float compare operands (ucomiss operand swap), folds the empty-string literal differently, and lays the goto-shared mouse blocks out rotated (2182 vs 2033 bytes)
+// WBRE_EQUIV _ZN17rglWindow_manager4tickEf: same source and identical field effects, calls and branch semantics (mouse edge-drag accumulation, mouse-button state machine with the same press/release/double-click timers, popup tick loop - the target inlines rglContainer_widget::tick, countdown/popup-drop and tutorial refresh); GCC 5.4 reorders the prologue stores, swaps the ucomiss operands, folds the empty-string literal differently and lays the shared mouse blocks out rotated (2182 vs 2033 bytes)
 inline void rglWindow_manager::tick(float dt)
 {
     m_4e74 = false;

@@ -1197,9 +1197,7 @@ inline void Mission::delete_mission_object(int instance_no, bool const &broadcas
 }
 // Removes an agent from the mission, its physics world and agent grid, tells
 // the network peers, and recycles its stable-vector id.
-// WBRE_WIP _ZN7Mission12delete_agentEiRKb: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #361): stop mismatch: target=ret vs ours=fault:0xfffffbb1272fc; was EQUIV: identical control flow/state changes;
-// GCC 5 schedules the grid unlink, refcount CAS and stable-vector push differently
-// (register allocation and block layout), which accounts for the whole diff.
+// WBRE_EQUIV _ZN7Mission12delete_agentEiRKb: identical control flow, calls and state changes; GCC 5.4 keeps the agent pointer in a callee-saved register across the re-reads (1151B vs 1180B) and schedules the grid unlink, refcount CAS and stable-vector push differently
 inline void Mission::delete_agent(int agent_no, bool const &broadcast)
 {
     Agent *agent = &agents[agent_no];
@@ -1225,8 +1223,11 @@ inline void Mission::delete_agent(int agent_no, bool const &broadcast)
             } while (__sync_val_compare_and_swap(count, cur, next) != cur);
             if (((cur - 1) & 0xffffu) == 0)
             {
+                // The refcount-zero release is a virtual call through the proxy's
+                // vtable (slot 4), not a call of the pointer stored at +0x20.
                 typedef void (*release_fn)(void *);
-                ((release_fn *)proxy)[4](proxy);
+                void **vtable = *(void ***)proxy;
+                ((release_fn)vtable[4])(proxy);
             }
         }
         agents[agent_no].physics_entity = 0;

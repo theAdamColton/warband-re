@@ -71,6 +71,7 @@ struct Network_manager
     int item_bits; // 0x48
 
     void get_create_new_missile_event(MPL_event &event, int const &missile_no);
+    void get_assign_player_to_agent_event(MPL_event &event, int const &a, int const &b);
 };
 extern Network_manager network_manager;
 
@@ -1369,4 +1370,80 @@ void Mission::agent_update_weapon_meshes(rglStrategic_entity *entity, Item const
         id_ptr -= 8;
         slot--;
     } while (slot != meshes + 16);
+}
+
+// The multiplayer Agent_group overlaying a mission team slot (see
+// agent_group.cpp for the layout and listen_all itself); only the entry point
+// and the slot stride are needed here.
+class Agent_group
+{
+  public:
+    void listen_all(int const &agent_no, bool const &flag);
+
+    int field_0;      // 0x00 group id
+    char pad_8[0x18]; // 0x08 vector of classes
+};
+
+// WBRE_EQUIV _ZN7Mission22assign_player_to_agentERKiS1_: GCC 5.4 keeps the agent
+// chunk pointer in a register while the target re-derives it from cur_mission at
+// every use (531 vs 638 bytes); identical stores, clamps, calls and branches
+void Mission::assign_player_to_agent(int const &player_no, int const &agent_no)
+{
+    Network_player &player = multiplayer_data.players[player_no];
+    player.agent_no = agent_no;
+    *(char *)&player.field_f388 = 1;
+    Agent &agent = cur_mission->agents[agent_no];
+    agent.player_no = player_no;
+    if (player_no == multiplayer_data.local_player_slot)
+    {
+        agent.controller = 2;
+        player_agent_no = agent_no;
+        char const *pos = (char const *)&agent.position;
+        unsigned long long *dst = (unsigned long long *)field_d7ec;
+        dst[1] = *(unsigned long long const *)(pos + 8);
+        dst[0] = *(unsigned long long const *)pos;
+        cur_game->player_troop = agent.troop_no;
+        m_53bd0 = 0;
+        m_53bd4 = 0;
+        anim_record_start = 0;
+        anim_record_count = 0;
+        field_4c0 = 1;
+        reset_first_third_person_view();
+    }
+    else
+        agent.controller = 0;
+
+    // Re-points the agent at its player's agent-group slot and lets the agent
+    // take over the classes it leads (host/server modes only).
+    if (basic_game.mode == 0)
+    {
+        int group_no;
+        if (agent.player_no < 0)
+            group_no = agent.group_no_client;
+        else
+        {
+            agent.group_no_client = agent.player_no;
+            group_no = agent.player_no;
+        }
+        if ((unsigned)group_no >= 8)
+            group_no = 7;
+        ((Agent_group *)((char *)this + 0xa6e8 + group_no * 0x20))->listen_all(agent_no, false);
+    }
+    else if (basic_game.mode != 1)
+    {
+        if (agent.player_no >= 0)
+        {
+            agent.group_no_client = agent.player_no;
+            int group_no = agent.group_no_client;
+            if ((unsigned)group_no >= 0xfb)
+                group_no = 0xfa;
+            ((Agent_group *)((char *)this + 0xa6e8 + group_no * 0x20))->listen_all(agent_no, false);
+        }
+    }
+    if ((unsigned)(basic_game.mode - 2) <= 1)
+    {
+        MPL_event event;
+        network_manager.get_assign_player_to_agent_event(event, player_no, agent_no);
+        ((Server_network *)((char *)&network_manager + 0xf0))->broadcast_event_to_players_on_map(event);
+    }
 }

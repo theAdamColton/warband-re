@@ -1090,7 +1090,9 @@ class Agent
     char pad_925c[0x9260 - 0x925c];     // 0x925c
     int sprint_energy;                  // 0x9260 forward movement input; sprinting needs > 0
     int move_side;                      // 0x9264 sideways movement input
-    char pad_9268[0x92a4 - 0x9268];     // 0x9268
+    char pad_9268[0x9298 - 0x9268];     // 0x9268
+    int mission_entry_no;               // 0x9298 mission entry that spawned this agent
+    char pad_929c[0x92a4 - 0x929c];     // 0x929c
     float hit_points_base;              // 0x92a4 hit points restored on knock-down
     float hit_points_f;                 // 0x92a8
     int hit_points_i;                   // 0x92ac

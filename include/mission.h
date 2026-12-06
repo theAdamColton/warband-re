@@ -19,6 +19,7 @@
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_timer.h"
 #include "missile.h"
+#include "mission_template.h"
 #include "troop.h"
 
 // Engine-wide bit table: entry n holds 1 << n (0x19dc740, 64 entries).
@@ -261,57 +262,100 @@ struct Player_animation_record
     int field_10; // 0x10
 };
 
+// One mission spawn entry (the Mission_template::entries array); 0x84 bytes.
+struct Mission_entry
+{
+    int site_point;           // 0x00 spawn frame index (Mission+0xb10, 0x138 stride)
+    unsigned char flags;      // 0x04 0x10: spawn only while the site area is populated
+    char pad_5[0x8 - 0x5];    // 0x05
+    int field_8;              // 0x08 add_agent argument
+    char pad_c[0x18 - 0xc];   // 0x0c
+    int remaining;            // 0x18 spawns left
+    int spawned;              // 0x1c spawns done
+    int field_20;             // 0x20 add_agent argument
+    int field_24;             // 0x24 add_agent argument
+    char pad_28[0x84 - 0x28]; // 0x28 add_agent int* argument
+};
+
+// One spawn-frame slot of the mission (Mission+0xb10, indexed by
+// Mission_entry::site_point); 0x138 bytes, passed to add_agent as the spawn
+// position (its first 0x40 bytes are an rglMatrix_frame).
+struct Site_point_frame
+{
+    char pad[0x138];
+};
+
+// One element of the Site's scene-map region (Site+0x3e8, 0xf8-byte stride)
+// tick_entries reads to test whether an area still holds agents.
+struct Site_map_entry
+{
+    char pad_0[0x10]; // 0x00
+    long f_10;        // 0x10
+    char pad_18[0x20 - 0x18];
+    long f_20; // 0x20
+    long f_28; // 0x28
+    long f_30; // 0x30
+    long f_38; // 0x38
+    char pad_40[0x48 - 0x40];
+    long f_48; // 0x48
+    char pad_50[0xf8 - 0x50];
+};
+
 class Mission
 {
   public:
-    rglScene *scene;                                         // 0x0000
-    rglStable_vector<Agent> agents;                          // 0x0008
-    char pad_40[0x60 - 0x40];                                // 0x0040
-    rglStable_vector<Missile> missiles;                      // 0x0060
-    char pad_98[0xd0 - 0x98];                                // 0x0098
-    int player_agent_no;                                     // 0x00d0
-    char pad_d4[0xd8 - 0xd4];                                // 0x00d4
-    Item item_slots[96];                                     // 0x00d8 backup copies of agent items
-    Item extra_item_slots[10];                               // 0x03d8 backup copies of agent items
-    char pad_428[0xa6e0 - 0x428];                            // 0x0428
-    Mission_team teams[251];                                 // 0xa6e0, 0xc640
-    char pad_a7e0[0xc64c - 0xc640];                          // 0xc640
-    int team_relations[8][16];                               // 0xc64c -1 enemy, 0 neutral, 1 friend
-    char pad_c84c[0xc858 - 0xc84c];                          // 0xc84c
-    int mission_template_no;                                 // 0xc858
-    int scene_no;                                            // 0xc85c index into cur_game->sites
-    char pad_c860[0xc864 - 0xc860];                          // 0xc860
-    bool battle_started;                                     // 0xc864 set by setup_battle_scene
-    char pad_c865[0xcc88 - 0xc865];                          // 0xc865
-    Mission_team_count team_counts[8];                       // 0xcc88
-    char pad_cd48[0xd774 - 0xcd48];                          // 0xcd48
-    int field_d774;                                          // 0xd774
-    char pad_d778[0xd77c - 0xd778];                          // 0xd778
-    unsigned int field_d77c;                                 // 0xd77c bit 0: the player stands with a weapon
-    float field_d780;                                        // 0xd780
-    float field_d784;                                        // 0xd784
-    float field_d788;                                        // 0xd788
-    float field_d78c;                                        // 0xd78c
-    float bounds_min_x;                                      // 0xd790 scene walkable area
-    float bounds_min_y;                                      // 0xd794
-    float bounds_max_x;                                      // 0xd798
-    float bounds_max_y;                                      // 0xd79c
-    float water_level;                                       // 0xd7a0
-    char pad_d7a4[0xd7a9 - 0xd7a4];                          // 0xd7a4
-    bool no_agent_sounds;                                    // 0xd7a9 agents make no step sounds
-    char pad_d7aa[0xd848 - 0xd7aa];                          // 0xd7aa
-    rglEntity *edit_cursor;                                  // 0xd848 map-editor selection cursor entity
-    char pad_d850[0xd860 - 0xd850];                          // 0xd850
-    rglEntity *edit_sel_marker;                              // 0xd860 map-editor selection marker entity
-    char pad_d868[0xd870 - 0xd868];                          // 0xd868
-    rglEntity *edit_object;                                  // 0xd870 map-editor object entity
-    char pad_d878[0xd8cc - 0xd878];                          // 0xd878
-    int weather_mode;                                        // 0xd8cc 1: agents move 10% slower
-    char pad_d8d0[0xd8d4 - 0xd8d0];                          // 0xd8d0
-    int skybox_no;                                           // 0xd8d4
-    char pad_d8d8[0xd91c - 0xd8d8];                          // 0xd8d8
-    rglVec3 camera_position;                                 // 0xd91c camera target
-    char pad_d92c[0xd990 - 0xd92c];                          // 0xd92c
+    rglScene *scene;                    // 0x0000
+    rglStable_vector<Agent> agents;     // 0x0008
+    char pad_40[0x60 - 0x40];           // 0x0040
+    rglStable_vector<Missile> missiles; // 0x0060
+    char pad_98[0xd0 - 0x98];           // 0x0098
+    int player_agent_no;                // 0x00d0
+    char pad_d4[0xd8 - 0xd4];           // 0x00d4
+    Item item_slots[96];                // 0x00d8 backup copies of agent items
+    Item extra_item_slots[10];          // 0x03d8 backup copies of agent items
+    char pad_428[0x4c0 - 0x428];        // 0x0428
+    unsigned char field_4c0;            // 0x04c0 set when the local player is assigned to an agent
+    char pad_4c1[0xa6e0 - 0x4c1];       // 0x04c1
+    Mission_team teams[251];            // 0xa6e0, 0xc640
+    char pad_a7e0[0xc64c - 0xc640];     // 0xc640
+    int team_relations[8][16];          // 0xc64c -1 enemy, 0 neutral, 1 friend
+    char pad_c84c[0xc858 - 0xc84c];     // 0xc84c
+    int mission_template_no;            // 0xc858
+    int scene_no;                       // 0xc85c index into cur_game->sites
+    char pad_c860[0xc864 - 0xc860];     // 0xc860
+    bool battle_started;                // 0xc864 set by setup_battle_scene
+    char pad_c865[0xcc88 - 0xc865];     // 0xc865
+    Mission_team_count team_counts[8];  // 0xcc88
+    char pad_cd48[0xd774 - 0xcd48];     // 0xcd48
+    int field_d774;                     // 0xd774
+    char pad_d778[0xd77c - 0xd778];     // 0xd778
+    unsigned int field_d77c;            // 0xd77c bit 0: the player stands with a weapon
+    float field_d780;                   // 0xd780
+    float field_d784;                   // 0xd784
+    float field_d788;                   // 0xd788
+    float field_d78c;                   // 0xd78c
+    float bounds_min_x;                 // 0xd790 scene walkable area
+    float bounds_min_y;                 // 0xd794
+    float bounds_max_x;                 // 0xd798
+    float bounds_max_y;                 // 0xd79c
+    float water_level;                  // 0xd7a0
+    char pad_d7a4[0xd7a9 - 0xd7a4];     // 0xd7a4
+    bool no_agent_sounds;               // 0xd7a9 agents make no step sounds
+    char pad_d7aa[0xd7ec - 0xd7aa];     // 0xd7aa
+    char field_d7ec[0x10];              // 0xd7ec copy of the player agent's position (qwords at +0/+8)
+    char pad_d7fc[0xd848 - 0xd7fc];     // 0xd7fc
+    rglEntity *edit_cursor;             // 0xd848 map-editor selection cursor entity
+    char pad_d850[0xd860 - 0xd850];     // 0xd850
+    rglEntity *edit_sel_marker;         // 0xd860 map-editor selection marker entity
+    char pad_d868[0xd870 - 0xd868];     // 0xd868
+    rglEntity *edit_object;             // 0xd870 map-editor object entity
+    char pad_d878[0xd8cc - 0xd878];     // 0xd878
+    int weather_mode;                   // 0xd8cc 1: agents move 10% slower
+    char pad_d8d0[0xd8d4 - 0xd8d0];     // 0xd8d0
+    int skybox_no;                      // 0xd8d4
+    char pad_d8d8[0xd91c - 0xd8d8];     // 0xd8d8
+    rglVec3 camera_position;            // 0xd91c camera target
+    char pad_d92c[0xd990 - 0xd92c];     // 0xd92c
     rglStable_vector<Mission_object> mission_objects;        // 0xd990
     char pad_d9c8[0xd9d0 - 0xd9c8];                          // 0xd9c8
     rglAI_mesh ai_mesh;                                      // 0xd9d0 navigation mesh
@@ -347,19 +391,20 @@ class Mission
     Player_animation_record player_animation_records[0x400]; // 0x53bd8
     int anim_record_start;                                   // 0x59bd8
     int anim_record_count;                                   // 0x59bdc
-    char pad_59be0[0x59cf8 - 0x59be0];                       // 0x59be0
-    bool m_59cf8;                                            // 0x59cf8
-    char pad_59cf9[0x59d00 - 0x59cf9];                       // 0x59cf9
-    Agent *anim_record_agent;                                // 0x59d00
-    char pad_59d08[0x59d18 - 0x59d08];                       // 0x59d08
-    float agent_grid_cell_size;                              // 0x59d18
-    char pad_59d1c[0x59d28 - 0x59d1c];                       // 0x59d1c
-    struct Agent_grid_node ***agent_grid;                    // 0x59d28 [x][y] lists of agents
-    unsigned int agent_grid_mask_x;                          // 0x59d30
-    unsigned int agent_grid_mask_y;                          // 0x59d34
-    char pad_59d38[0x59d58 - 0x59d38];                       // 0x59d38
-    Agent_grid_node *free_grid_nodes;                        // 0x59d58 recycled grid entries
-    int last_key_press; // 0x59d60 0..3: the last of the four direction keys clicked
+    char pad_59be0[0x59c78 - 0x59be0];                       // 0x59be0
+    char entry_spawned[0x80];             // 0x59c78 per-entry byte: 0 allows an entry spawn
+    bool m_59cf8;                         // 0x59cf8
+    char pad_59cf9[0x59d00 - 0x59cf9];    // 0x59cf9
+    Agent *anim_record_agent;             // 0x59d00
+    char pad_59d08[0x59d18 - 0x59d08];    // 0x59d08
+    float agent_grid_cell_size;           // 0x59d18
+    char pad_59d1c[0x59d28 - 0x59d1c];    // 0x59d1c
+    struct Agent_grid_node ***agent_grid; // 0x59d28 [x][y] lists of agents
+    unsigned int agent_grid_mask_x;       // 0x59d30
+    unsigned int agent_grid_mask_y;       // 0x59d34
+    char pad_59d38[0x59d58 - 0x59d38];    // 0x59d38
+    Agent_grid_node *free_grid_nodes;     // 0x59d58 recycled grid entries
+    int last_key_press;                   // 0x59d60 0..3: the last of the four direction keys clicked
 
     // WBRE_EQUIV _ZN7Mission14add_item_armorER4ItemPi: target branches to the out-of-line modifier switches while GCC keeps them inline, and uses branches instead of cmov for the negative clamp
     static void add_item_armor(Item &item, int *stats)
@@ -612,6 +657,7 @@ class Mission
     void issue_order_to_group_class(const int &team_no, const int &group_class, const int &order);
     void set_player_horse_position_client(int agent_no);
     void set_player_position_client(int agent_no);
+    void assign_player_to_agent(int const &player_no, int const &agent_no);
     void update_last_control_record_dt(const float &dt);
     void update_player_control_records();
     int get_gap_distance_from_group_class(const int &team_no, const int &group_class);
@@ -660,6 +706,65 @@ class Mission
 
     void add_new_player_animation_record(int, const int &, const int &);
     void calculate_region_counts(float *counts);
+
+    void get_entry_troop(int entry_no, int &o1, int &o2, int &troop, int &o4, int &o5, int &o6);
+    void refresh_site_point(int site_point);
+
+    // Spawns the mission template's entry troops while their site points still
+    // have spawns left (or, for flagged entries, while the site area holds
+    // agents), at most 100 passes and stopping after a pass that spawns nothing.
+    // WBRE_EQUIV _ZN7Mission12tick_entriesEv: GCC 5.4 keeps the entry pointer and the
+    // site-point frame base in registers across the loop and rotates the second-condition
+    // test to the bottom (589 vs 637 bytes); identical spawns, counters and call arguments
+    void tick_entries()
+    {
+        Mission_template &mt = mission_templates[mission_template_no];
+        int ticks = 0;
+        while (mt.num_entries > 0)
+        {
+            Mission_entry *entries = (Mission_entry *)mt.entries;
+            bool spawned_this_pass = true;
+            int i = 0;
+            while (i < mt.num_entries)
+            {
+                Mission_entry &entry = entries[i];
+                bool go = false;
+                if (entry.flags & 0x10)
+                {
+                    const Site_map_entry &area = *(
+                        const Site_map_entry *)((const char *)&cur_game->sites[scene_no] + 0x3e8 + i * 0xf8);
+                    go = ((((area.f_48 - area.f_28) >> 3) - 1) * 0x80 + ((area.f_30 - area.f_38) >> 2) +
+                          ((area.f_20 - area.f_10) >> 2)) != 0;
+                }
+                if (!go)
+                    go = entry.remaining > 0 && entry_spawned[i] == 0;
+                if (go)
+                {
+                    int o1, o2, troop, o4, o5, o6;
+                    get_entry_troop(i, o1, o2, troop, o4, o5, o6);
+                    if (troop >= 0)
+                    {
+                        int face = (int)cur_game->troop_kinds[troop].flags & 0xf;
+                        const Site_point_frame *frame =
+                            (const Site_point_frame *)((const char *)this + 0xb10) + entry.site_point;
+                        int id = add_agent(reinterpret_cast<rglMatrix_frame const &>(*frame),
+                                           entry.site_point, troop, o1, o2, o4, o5, o6, face, entry.field_8,
+                                           entry.field_20, entry.field_24, (int *)(entry.pad_28), -1, -1);
+                        if (id >= 0)
+                            agents[id].mission_entry_no = i;
+                        entry.remaining--;
+                        entry.spawned++;
+                        refresh_site_point(entry.site_point);
+                        spawned_this_pass = false;
+                    }
+                }
+                i++;
+            }
+            ticks++;
+            if (ticks > 99 || spawned_this_pass)
+                break;
+        }
+    }
 
     // WBRE_WIP _ZN7Mission13get_equipmentEiiiiPibRb: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #82): stop mismatch: target=steps vs ours=pages; was EQUIV: target calls Troop::can_put_item_into_equipment_slot out of line, but in the standalone header TU GCC 5.4 inlines it (~400B larger); identical control flow and logic
     // Returns the packed (item id | amount << 32) that the given troop would
@@ -737,8 +842,8 @@ class Mission
     }
 
     // Id of the agent playing the given troop (the last valid match, -1 none).
-    void add_agent(rglMatrix_frame const &, int, int, int, int, int, int const &, int, int const &, int, int,
-                   int, int *, int, int);
+    int add_agent(rglMatrix_frame const &, int, int, int, int, int, int const &, int, int const &, int, int,
+                  int, int *, int, int);
 
     // WBRE_EQUIV _ZN7Mission11spawn_troopEi: GCC hoists the cur_game/troop_kinds loads above the -1 fill loop (the target keeps them after it and loop-aligns it with a nop, 206 vs 211 bytes); identical stores, seed update and call arguments
     // Adds one agent of `troop_no` at the mission's spawn frame: no group, no
@@ -924,7 +1029,7 @@ class Mission
         replace_backup_equipment(item_slots, 96, old_item, new_item);
     }
 
-    void reset_first_third_person_view()
+    __attribute__((noinline)) void reset_first_third_person_view()
     {
         if (player_agent_no < 0)
             return;

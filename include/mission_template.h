@@ -30,8 +30,8 @@ struct Mission_template
 {
     ~Mission_template()
     {
-        if (field_1d0)
-            delete[] field_1d0;
+        if (entries)
+            delete[] entries;
         delete[] triggers;
     }
 
@@ -39,8 +39,9 @@ struct Mission_template
     rglString field_98;  // 0x098
     unsigned int flags;  // 0x130 bit 1: agents may cheer
     rglString field_138; // 0x138
-    char *field_1d0;     // 0x1d0
-    char pad_1d8[0x1f0 - 0x1d8];
+    char *entries;       // 0x1d0 Mission_entry array (tick_entries)
+    int num_entries;     // 0x1d8 count of Mission_entry elements
+    char pad_1dc[0x1f0 - 0x1dc];
     int num_triggers;          // 0x1f0
     Mission_trigger *triggers; // 0x1f8
     char pad_200[0x208 - 0x200];

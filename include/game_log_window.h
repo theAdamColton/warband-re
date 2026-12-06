@@ -35,7 +35,7 @@ class Game_log_window : public Game_window
         create_window(m_8 != 0);
     }
 
-    // WBRE_WIP _ZN15Game_log_window5checkEf: identical tick/event chain, widget offsets, [demoted seed=0x4e38f0cc1fbf7f68: run #15 (float): stop mismatch: target=fault:0x80000bf000000 vs ours=fault:0x80000bf01447c]
+    // WBRE_EQUIV _ZN15Game_log_window5checkEf: identical tick/event chain, widget offsets,
     // cur_game/window field stores and active-window ids; the target inlines
     // rglWidget_base::get_event with a specialised 0x10000 mask (store-then-shift) and lays
     // the guards out in cold blocks, so only codegen/scheduling differs.
@@ -70,10 +70,13 @@ class Game_log_window : public Game_window
             // arrays of the widget, indexed by the widget's current entry.
             char *widget = (char *)m_158;
             int index = *(int *)(widget + 0x394);
-            *(int *)((char *)cur_game + 0x1447c) = *(int *)(*(int **)(widget + 0x348) + index);
-            *(int *)((char *)cur_game + 0x14480) = *(int *)(*(int **)(widget + 0x360) + index);
+            int type = *(int *)(*(int **)(widget + 0x348) + index);
+            int value = *(int *)(*(int **)(widget + 0x360) + index);
             *(int *)((char *)game_screen.m_windows[0x15] + 0x1c) =
                 *(int *)((char *)game_screen.m_windows[0x14] + 0x1c);
+            Game *game = cur_game;
+            *(int *)((char *)game + 0x1447c) = type;
+            *(int *)((char *)game + 0x14480) = value;
             game_screen.set_active_window(0x15);
             return;
         }

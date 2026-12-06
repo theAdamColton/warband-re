@@ -1456,9 +1456,7 @@ rglMesh *rglResource_manager::get_detailed_sphere_mesh()
 // The two other physics primitives: same shape as the sphere pair (cached in
 // the 0x5e8 slot, bounding volume recomputed over the copied mesh, recentred on
 // the origin and normalised to a unit extent), only the resource name differs.
-// WBRE_WIP _ZN19rglResource_manager26get_detailed_cylinder_meshEv: identical cache check, physics_cylinder_detailed [demoted seed=0xf0ecb6d5611b12f1: run #186 (m1:0x4c008231=1): call #5 differs: target=_ZN7rglMesh14scale_verticesERK7rglVec3bf((1275101184, ('stack', b'w\]
-// copy, inlined bounding-volume recompute (same seeds, base-mesh walk, branchy min/max, centre/radius), recentring
-// translate and 2/(max-min) scale; only register allocation, loop-counter choice and block placement differ
+// WBRE_EQUIV _ZN19rglResource_manager26get_detailed_cylinder_meshEv: identical operations (cache check, physics_cylinder_detailed copy, inlined bounding-volume recompute with the same seeds/base-mesh walk/branchy min-max/centre-radius, centre translate, 2/2/1 extent scale); only codegen differs -- GCC emits mulss-then-negate for -(a+b)*0.5 (target: negate then mul), zero-initialises the scale temporary and keeps the loop counter/registers differently
 rglMesh *rglResource_manager::get_detailed_cylinder_mesh()
 {
     if (m_at_0x5e8)
@@ -1476,13 +1474,12 @@ rglMesh *rglResource_manager::get_detailed_cylinder_mesh()
     m_at_0x5e8->translate_vertices(center);
 
     rglVec3 scale = {2.0f / (bounds.b.x - bounds.a.x), 2.0f / (bounds.b.y - bounds.a.y),
-                     2.0f / (bounds.b.z - bounds.a.z)};
+                     1.0f / (bounds.b.z - bounds.a.z)};
     m_at_0x5e8->scale_vertices(scale, false, 1.0f);
     return m_at_0x5e8;
 }
 
-// WBRE_WIP _ZN19rglResource_manager16get_capsule_meshEv: same body as get_detailed_cylinder_mesh apart from the [demoted seed=0xd2c63a030dcb6305: run #186 (m1:0x4c008231=1): call #5 differs: target=_ZN7rglMesh14scale_verticesERK7rglVec3bf((1275101184, ('stack', b'w\]
-// resource name; identical operations, differing only in register allocation/loop codegen
+// WBRE_EQUIV _ZN19rglResource_manager16get_capsule_meshEv: byte-for-byte the same body as get_detailed_cylinder_mesh apart from the resource name (physics_capsule); identical operations, only register allocation, negate/multiply order and the scale temporary's zero-init differ
 rglMesh *rglResource_manager::get_capsule_mesh()
 {
     if (m_at_0x5e8)
@@ -1500,7 +1497,7 @@ rglMesh *rglResource_manager::get_capsule_mesh()
     m_at_0x5e8->translate_vertices(center);
 
     rglVec3 scale = {2.0f / (bounds.b.x - bounds.a.x), 2.0f / (bounds.b.y - bounds.a.y),
-                     2.0f / (bounds.b.z - bounds.a.z)};
+                     1.0f / (bounds.b.z - bounds.a.z)};
     m_at_0x5e8->scale_vertices(scale, false, 1.0f);
     return m_at_0x5e8;
 }

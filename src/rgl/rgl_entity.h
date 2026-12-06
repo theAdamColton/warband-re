@@ -276,6 +276,9 @@ class rglMesh : public rglResource
     void add_line(const rglVec3 &a, const rglVec3 &b, const unsigned int &color, const float &scale);
     void add_pixel_line(const int &orientation, const rglVec2 &pos, const float &offset, const float &start,
                         const float &end, const unsigned int &color);
+    int add_triangle_corner(int vertex, const rglVec2 &uv, const unsigned int &color);
+    void add_triangle(const rglTrueVec3 &a, const rglTrueVec3 &b, const rglTrueVec3 &c, const rglVec2 &uv0,
+                      const rglVec2 &uv1, const rglVec2 &uv2, const unsigned int &color);
 
     void generate_skin_data();
     void clear();

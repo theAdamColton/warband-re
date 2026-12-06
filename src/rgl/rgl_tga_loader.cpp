@@ -138,6 +138,33 @@ int rglTGA_loader::LoadTgaRLEData()
     return 1;
 }
 
+// WBRE_EQUIV _ZN13rglTGA_loader7FlipImgEv: identical row-swap logic; the target picks a cmov + 16-bit sar for the pixel-size rounding where we get a branch + 32-bit shr/cwtl (same low-16-bit result), and the swap loop's load/store order and register allocation differ
+void rglTGA_loader::FlipImg()
+{
+    short pixel_size = (bpp >= 0 ? bpp : bpp + 7) >> 3;
+    int line = width * pixel_size;
+    unsigned char *p = data;
+    unsigned char *q = data + (height - 1) * line;
+    while (p < q)
+    {
+        if (line != 0)
+        {
+            unsigned char *end = p + line;
+            unsigned char *r = q;
+            do
+            {
+                unsigned char tmp = *r;
+                *r = *p;
+                *p = tmp;
+                p++;
+                r++;
+            } while (p != end);
+            q += line;
+        }
+        q -= 2 * line;
+    }
+}
+
 void rglTGA_loader::BGRtoRGB()
 {
     unsigned char *p = data;

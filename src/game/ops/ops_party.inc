@@ -249,3 +249,34 @@ case 1171: // set price rate for item
     }
     break;
 }
+
+case 1277: // get faction color
+    if (((bool (*)(int))0x9de076)((int)vals[1]))
+        set_param(local_variables, (long long) * (unsigned int *)(cur_game->field_141f8 + vals[1] * 0xd48 + 0x13c));
+    break;
+
+case 1109: // set faction tableau
+    if (((bool (*)(int))0x9de076)((int)vals[0]) && ((bool (*)(int))0x9de4c2)((int)vals[1]))
+        *(int *)(cur_game->field_141f8 + vals[0] * 0xd48 + 0xd40) = (int)vals[1];
+    break;
+
+case 1111: // set quest tableau
+    if (((bool (*)(int))0x9ddf1b)((int)vals[0]) && ((bool (*)(int))0x9de4c2)((int)vals[1]))
+        *(int *)((char *)cur_game->quests + vals[0] * 0xda0 + 0xd60) = (int)vals[1];
+    break;
+
+case 1108: // set troop tableau
+    if (((bool (*)(int))0x9de0ec)((int)vals[0]) && ((bool (*)(int))0x9de4c2)((int)vals[1]))
+        *(int *)((char *)cur_game->troop_kinds + vals[0] * 0x1070 + 0x1000) = (int)vals[1];
+    break;
+
+case 1110: // set party tableau
+    if (check_party_no((int)vals[0]) && ((bool (*)(int))0x9de4c2)((int)vals[1]))
+        *(int *)((char *)&cur_game->parties[(unsigned int)vals[0]] + 0x5df0) = (int)vals[1];
+    break;
+
+case 1250: // set troop packed field 0x5f4
+    if (((bool (*)(int))0x9de0ec)((int)vals[0]))
+        *(int *)((char *)cur_game->troop_kinds + vals[0] * 0x1070 + 0x5f4) =
+            ((int)vals[2] << 16 & 0xff0000) | (int)vals[1];
+    break;

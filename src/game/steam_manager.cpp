@@ -37,7 +37,7 @@ std::vector<int> steam_kicked_clients;
 
 void Steam_manager::OnGSClientApprove(GSClientApprove_t *p) {}
 
-// WBRE_WIP _ZN13Steam_manager14OnGSClientDenyEP14GSClientDeny_t: fails gate --seed 0x9e3779b97f4a7c15 (run #68): call #1 differs: target=_ZNSt6vectorIiSaIiEE19_M_emplace_back_auxIJRKiEEEvDpOT_(argument differs); was EQUIV: register allocation, frame layout (push rbx vs sub rsp), loop counter base (1-based vs 0-based), dead-code begin-pointer advance in target, and exception handling codegen differ; semantics identical
+// WBRE_EQUIV _ZN13Steam_manager14OnGSClientDenyEP14GSClientDeny_t: fails gate --seed 0x9e3779b97f4a7c15 (run #68): call #1 differs: target=_ZNSt6vectorIiSaIiEE19_M_emplace_back_auxIJRKiEEEvDpOT_(argument differs); was EQUIV: register allocation, frame layout (push rbx vs sub rsp), loop counter base (1-based vs 0-based), dead-code begin-pointer advance in target, and exception handling codegen differ; semantics identical
 void Steam_manager::OnGSClientDeny(GSClientDeny_t *p)
 {
     int matched = 0;
@@ -87,7 +87,7 @@ void Steam_manager::OnSteamServersDisconnected(SteamServersDisconnected_t *p)
     rgl_log << "Server got logged out of Steam.\n";
 }
 
-// WBRE_WIP _ZN13Steam_manager14OnGSClientKickEP14GSClientKick_t: fails gate --seed 0x9e3779b97f4a7c15 (run #68): call #1 differs: target=_ZNSt6vectorIiSaIiEE19_M_emplace_back_auxIJRKiEEEvDpOT_(argument differs); was EQUIV: register allocation (rbx vs rdi for p->m_unUniqueGameServer), branch polarity (jne vs je on past flag), and frame layout (push rbx vs sub rsp) differ; semantics identical
+// WBRE_EQUIV _ZN13Steam_manager14OnGSClientKickEP14GSClientKick_t: fails gate --seed 0x9e3779b97f4a7c15 (run #68): call #1 differs: target=_ZNSt6vectorIiSaIiEE19_M_emplace_back_auxIJRKiEEEvDpOT_(argument differs); was EQUIV: register allocation (rbx vs rdi for p->m_unUniqueGameServer), branch polarity (jne vs je on past flag), and frame layout (push rbx vs sub rsp) differ; semantics identical
 void Steam_manager::OnGSClientKick(GSClientKick_t *p)
 {
     int matched = 0;

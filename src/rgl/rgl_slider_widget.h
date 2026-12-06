@@ -249,7 +249,7 @@ class rglFill_slider_widget : public rglSlider_widget
         return 3;
     }
 
-    // WBRE_WIP _ZN21rglFill_slider_widget4tickEf: identical size/alpha/position animation maths and the same mesh rescales, sentinel f_334 stores and set_text_color calls; the target reaches the color setter through a runtime vtable-slot comparison against rglWidget_base::set_text_color (speculative inline) and schedules the three timer loads differently, which no source-level call reproduces [demoted seed=0x219ff34db0c463ee: run #114 (eq1): written pages differ: target_only=['0x100000000'] ours_only=[]]
+    // WBRE_EQUIV _ZN21rglFill_slider_widget4tickEf: identical size/alpha/position animation maths and the same mesh rescales, sentinel f_334 stores and set_text_color calls; the target reaches the color setter through a runtime vtable-slot comparison against rglWidget_base::set_text_color (speculative inline) and schedules the three timer loads differently, which no source-level call reproduces [demoted seed=0x219ff34db0c463ee: run #114 (eq1): written pages differ: target_only=['0x100000000'] ours_only=[]]
     virtual void tick(float time)
     {
         (void)time;

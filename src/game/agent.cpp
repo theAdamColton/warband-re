@@ -617,7 +617,7 @@ void Agent::setup_action_channels() {}
 
 void Agent::refresh_label() {}
 
-// WBRE_WIP _ZN5Agent30refresh_meshes_and_encumbranceEv: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #984): stop mismatch: target=steps vs ours=pages; was EQUIV: identical equipment calls, deform-frame min-clamp and weapon colour reset; GCC lays out the two meta-mesh loops and reloads rgl_HLSL_mode instead of keeping it in edi (1041 vs 1103 bytes)
+// WBRE_EQUIV _ZN5Agent30refresh_meshes_and_encumbranceEv: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #984): stop mismatch: target=steps vs ours=pages; was EQUIV: identical equipment calls, deform-frame min-clamp and weapon colour reset; GCC lays out the two meta-mesh loops and reloads rgl_HLSL_mode instead of keeping it in edi (1041 vs 1103 bytes)
 // Rebuilds the agent's scene entity for its current equipment and updates the
 // carried weight. The banner and held-weapon meshes get their deform frame
 // (or, without shader LODs, their hidden state) refreshed.

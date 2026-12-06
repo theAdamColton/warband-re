@@ -147,7 +147,7 @@ static void apply_player_movement_data_inner()
         cur_mission->set_player_horse_position_client(agent.horse_agent_no);
 }
 
-// WBRE_WIP _ZN14Client_network26apply_player_movement_dataEv: the original is a
+// WBRE_EQUIV _ZN14Client_network26apply_player_movement_dataEv: the original is a
 // 18-byte thunk that jumps to an unnamed out-of-line copy of this body at
 // 0xe91960; our helper is inlined into the thunk instead.
 void Client_network::apply_player_movement_data()

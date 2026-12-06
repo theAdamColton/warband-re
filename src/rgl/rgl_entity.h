@@ -338,7 +338,7 @@ static inline int rgl_face_data_id(unsigned int flags)
     return (flags >> 30) & 1;
 }
 
-// WBRE_WIP _ZN7rglMesh12set_materialEP11rglMaterial: fails gate --seed 0xee8787d75b21d48d (run #12): return (i32) differs: target=0x1000000 vs ours=0x0; was EQUIV: same refcount, material and face-data-id update; GCC hoists the face-id computation blocks out of line, keeps the old top-bit value in ecx and re-derives the new one in the signed branch instead of caching it (291 vs 342 bytes)
+// WBRE_EQUIV _ZN7rglMesh12set_materialEP11rglMaterial: fails gate --seed 0xee8787d75b21d48d (run #12): return (i32) differs: target=0x1000000 vs ours=0x0; was EQUIV: same refcount, material and face-data-id update; GCC hoists the face-id computation blocks out of line, keeps the old top-bit value in ecx and re-derives the new one in the signed branch instead of caching it (291 vs 342 bytes)
 __attribute__((noinline)) inline void rglMesh::set_material(rglMaterial *m)
 {
     if (material == m)

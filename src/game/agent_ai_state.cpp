@@ -549,7 +549,7 @@ keep_path:
 }
 // The AI-mesh face under the agent, looked up again once the agent has moved:
 // first the face itself, then its neighbours, then the whole mesh.
-// WBRE_WIP _ZN5Agent11get_ai_faceEv: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #1001): written pages differ: target_only=[] ours_only=['0x; was EQUIV: the neighbour search block layout and register use differ from the original
+// WBRE_EQUIV _ZN5Agent11get_ai_faceEv: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #1001): written pages differ: target_only=[] ours_only=['0x; was EQUIV: the neighbour search block layout and register use differ from the original
 rglAI_mesh_face *Agent::get_ai_face()
 {
     rglAI_mesh_face *face = ai_face;

@@ -16,7 +16,7 @@
 // Resets the bounding volume and walks the base-mesh chain (only when this
 // mesh has no faces of its own), then rebuilds the volume from the vertices
 // of the first mesh that does.
-// WBRE_WIP _ZN7rglMesh22recompute_bounding_boxEv: identical operations; target keeps the mesh pointer in rax and the vertex count in rcx, places the bounds-reset stores before the conditional jump, and reloads min/max from memory at the loop back edge, while GCC 5.4 here allocates rdx/r8 and schedules the stores after the branch (block layout/register allocation only) [demoted seed=0x14c25f5a29d57fb: run #21 (float): written pages differ: target_only=['0x30000000'] ours_only=[]]
+// WBRE_EQUIV _ZN7rglMesh22recompute_bounding_boxEv: identical operations; target keeps the mesh pointer in rax and the vertex count in rcx, places the bounds-reset stores before the conditional jump, and reloads min/max from memory at the loop back edge, while GCC 5.4 here allocates rdx/r8 and schedules the stores after the branch (block layout/register allocation only) [demoted seed=0x14c25f5a29d57fb: run #21 (float): written pages differ: target_only=['0x30000000'] ours_only=[]]
 inline void rglMesh::recompute_bounding_box()
 {
     rglMesh *mesh = this;

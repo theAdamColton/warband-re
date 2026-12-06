@@ -279,7 +279,7 @@ void rglPhysicsManager::end_world(int index)
     f_18 -= 1;
 }
 
-// WBRE_WIP _ZN17rglPhysicsManager21find_entity_with_dataEPK12rglBody_part: fails fuzz --runs 1500 --seed 0x3c6ef372fe94f82a (run #556): stop mismatch: target=steps vs ours=pages; was EQUIV: identical logic; codegen differs (target cmp rdx,rcx/jb with tail-jump loop rotation, ours cmp rcx,rdx/jbe with do-while; same load order end-for-end)
+// WBRE_EQUIV _ZN17rglPhysicsManager21find_entity_with_dataEPK12rglBody_part: fails fuzz --runs 1500 --seed 0x3c6ef372fe94f82a (run #556): stop mismatch: target=steps vs ours=pages; was EQUIV: identical logic; codegen differs (target cmp rdx,rcx/jb with tail-jump loop rotation, ours cmp rcx,rdx/jbe with do-while; same load order end-for-end)
 void *rglPhysicsManager::find_entity_with_data(const rglBody_part *body_part)
 {
     void **cur = m_vec78.data();

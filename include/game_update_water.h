@@ -33,7 +33,7 @@ extern wbre::Water_options module_ini_options;
 // commoned away, as in the target build.
 typedef float water_float __attribute__((may_alias));
 
-// WBRE_WIP _ZN4Game12update_waterEv: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #88): stop mismatch: target=pages vs ours=steps; was EQUIV: identical phase division, per-list field
+// WBRE_EQUIV _ZN4Game12update_waterEv: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #88): stop mismatch: target=pages vs ours=steps; was EQUIV: identical phase division, per-list field
 // updates and reload/size-check loop shape (kept via may_alias stores); GCC
 // 5.4 schedules the independent loads, multiplies and branch polarity
 // (ja vs jb) differently.

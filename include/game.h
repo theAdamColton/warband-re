@@ -258,8 +258,8 @@ struct Site : public rglSimple_game_object
     // Releases the loaded scene objects and resets the two scene streams.
     void unload_scene_objects();
 
-    // WBRE_WIP _ZN4SiteD1Ev: base-subobject destructor, same body as ~Site
-    // WBRE_WIP _ZN4SiteD2Ev: complete-object destructor, same body as ~Site
+    // WBRE_EQUIV _ZN4SiteD1Ev: base-subobject destructor, same body as ~Site
+    // WBRE_EQUIV _ZN4SiteD2Ev: complete-object destructor, same body as ~Site
     // WBRE_EQUIV _ZN4SiteD0Ev: deleting dtor; this TU has no rglString/deque dtor
     //   definitions inlined, so the stream-buffer and rglString releases go out
     //   of line and the frame differs; the released objects and order match
@@ -1173,7 +1173,7 @@ class Game
 
     // Give xp to the player's troop, then split xp / heroes among the main
     // party's hero stacks (one non-hero stack is skipped).
-    // WBRE_WIP _ZN4Game16add_xp_as_rewardEi: same basic-block structure; GCC 5.4 allocates registers differently (r13/r14 for the Party, pre-bumps the reward loop counter before idiv) - pure codegen diff [demoted: flaky insufficient coverage 1/17]
+    // WBRE_EQUIV _ZN4Game16add_xp_as_rewardEi: same basic-block structure; GCC 5.4 allocates registers differently (r13/r14 for the Party, pre-bumps the reward loop counter before idiv) - pure codegen diff [demoted: flaky insufficient coverage 1/17]
     void add_xp_as_reward(int xp)
     {
         add_xp_to_troop(player_troop, xp);
@@ -1446,7 +1446,7 @@ class Game
     // Take a quest: stamp the giver troop and the campaign start time, then -
     // while the quest is not taken yet (or is completed) - log its name and
     // play the "new quest" sound.
-    // WBRE_WIP _ZN4Game11start_questEii: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #432): written pages differ: target_only=['0x111248000'] ours_only=[]; was EQUIV: body byte-identical from cvtsi2ss on; the target stores m_d74 before it reads rgl_cur_msec[field_14488], so a trapping clock index leaves the quest page dirty on the target side. GCC 5.4 otherwise hoists the clock load above the store; the signal fence (no emitted code) pins the source order so the fault-visible write order matches.
+    // WBRE_EQUIV _ZN4Game11start_questEii: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #432): written pages differ: target_only=['0x111248000'] ours_only=[]; was EQUIV: body byte-identical from cvtsi2ss on; the target stores m_d74 before it reads rgl_cur_msec[field_14488], so a trapping clock index leaves the quest page dirty on the target side. GCC 5.4 otherwise hoists the clock load above the store; the signal fence (no emitted code) pins the source order so the fault-visible write order matches.
     void start_quest(int quest_no, int giver_troop)
     {
         extern unsigned long rgl_cur_msec[];

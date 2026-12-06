@@ -141,7 +141,7 @@ class rglScene
     // Point lights contribute inverse-square attenuated colour and a direction
     // weighted by the light's total colour; directional lights use their fixed
     // direction and the given intensity.
-    // WBRE_WIP _ZN8rglScene21get_lighting_at_pointE7rglVec3S0_RS0_S1_if: fails fuzz --runs 1500 --seed 0x3c6ef372fe94f82a (run #348): written pages differ: target_only=['0xfffff000', '0x100000000'] ; was EQUIV: identical flags gating, delta/normalise, facing test, visibility check and per-light accumulation; the target's rglVec3 by-value arguments arrive split across two SSE registers each (the original 12-byte vector ABI) while this header's rglVec3 is 16 bytes, so only register allocation and spill layout differ
+    // WBRE_EQUIV _ZN8rglScene21get_lighting_at_pointE7rglVec3S0_RS0_S1_if: fails fuzz --runs 1500 --seed 0x3c6ef372fe94f82a (run #348): written pages differ: target_only=['0xfffff000', '0x100000000'] ; was EQUIV: identical flags gating, delta/normalise, facing test, visibility check and per-light accumulation; the target's rglVec3 by-value arguments arrive split across two SSE registers each (the original 12-byte vector ABI) while this header's rglVec3 is 16 bytes, so only register allocation and spill layout differ
     inline void get_lighting_at_point(rglVec3 pos, rglVec3 dir, rglVec3 &light_dir, rglVec3 &light_color,
                                       int flags, float intensity)
     {

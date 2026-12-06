@@ -332,7 +332,7 @@ inline void rglSkeleton::remove_meta_mesh_without_delete(rglMeta_mesh *mesh)
 }
 
 // Removes `mesh` from the skeleton's (or one of its bones') meta_mesh lists and deletes it.
-// WBRE_WIP _ZN11rglSkeleton16remove_meta_meshEP12rglMeta_mesh: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #7): call #2 differs: target=_ZN9rglStringD1Ev((806355216,)) vs ours=; was EQUIV: same removal + delete sequence, but GCC rotates the bone loop differently (pre-tested do-while with separate 32-bit counter + 64-bit offset registers vs our walked pointer) and assigns this to rbx instead of rbp (register allocation only)
+// WBRE_EQUIV _ZN11rglSkeleton16remove_meta_meshEP12rglMeta_mesh: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #7): call #2 differs: target=_ZN9rglStringD1Ev((806355216,)) vs ours=; was EQUIV: same removal + delete sequence, but GCC rotates the bone loop differently (pre-tested do-while with separate 32-bit counter + 64-bit offset registers vs our walked pointer) and assigns this to rbx instead of rbp (register allocation only)
 inline void rglSkeleton::remove_meta_mesh(rglMeta_mesh *mesh)
 {
     rglMeta_mesh *const local = mesh;

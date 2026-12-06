@@ -33,7 +33,7 @@ class Selection_window : public Game_window
     typedef void (*set_text_fn)(rglWidget_base *, const rglString &);
     typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
 
-    // WBRE_WIP _ZN16Selection_window8activateEv: same statements, calls, order and constants as the
+    // WBRE_EQUIV _ZN16Selection_window8activateEv: same statements, calls, order and constants as the
     // target; GCC 5.4 keeps the popup pointer reloaded from m_150 instead of cached in rbp, lays the
     // frame 0x10 bytes smaller (0x168 vs 0x178) so every rglString/rglVec2 temp shifts by 0x10, and
     // rotates the button loop's (6 - n + i) computation. Not equivalence-checkable: the runner only

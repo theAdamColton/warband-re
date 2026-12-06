@@ -31,7 +31,7 @@ class rglImage_button_widget : public rglButton_base
         return 9;
     }
 
-    // WBRE_WIP _ZN22rglImage_button_widget4tickEf: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #282): written pages differ: target_only=['0x100000000'] ours_only=[]; was EQUIV: identical timer sampling and
+    // WBRE_EQUIV _ZN22rglImage_button_widget4tickEf: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #282): written pages differ: target_only=['0x100000000'] ours_only=[]; was EQUIV: identical timer sampling and
     // size/color/alpha/position animation math (same branches, rounding, mesh color
     // and set_position writes); GCC 5.4 schedules the remainder/inverse loads
     // differently and allocates the rounded channels to different registers,

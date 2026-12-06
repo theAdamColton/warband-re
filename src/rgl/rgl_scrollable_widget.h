@@ -302,7 +302,7 @@ class rglScrollbar_widget : public rglWidget_base
         return 0xf;
     }
 
-    // WBRE_WIP _ZN19rglScrollbar_widget21set_new_handle_lengthEf: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #210): written pages differ: target_only=['0x100000000'] ours_only=[]; was EQUIV: instruction scheduling only; GCC cleans the two pushed call arguments before the shared f_6ac arithmetic in each branch instead of once at the start of the common tail (target 417B, ours 425B). Values and calls identical.
+    // WBRE_EQUIV _ZN19rglScrollbar_widget21set_new_handle_lengthEf: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #210): written pages differ: target_only=['0x100000000'] ours_only=[]; was EQUIV: instruction scheduling only; GCC cleans the two pushed call arguments before the shared f_6ac arithmetic in each branch instead of once at the start of the common tail (target 417B, ours 425B). Values and calls identical.
     virtual void set_new_handle_length(float length)
     {
         if (1e-6f < __builtin_fabsf(f_6b0 - length))

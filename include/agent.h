@@ -1192,7 +1192,7 @@ class Agent
 extern int rgl_HLSL_mode;
 extern unsigned long rgl_cur_msec[5]; // per timer type
 
-// WBRE_WIP _ZN5Agent23reset_sword_motion_blurEv: the slot + 9 add is sunk past the second get_wielded_item call (target computes it before, in ebx) and this/idx registers swap
+// WBRE_EQUIV _ZN5Agent23reset_sword_motion_blurEv: the slot + 9 add is sunk past the second get_wielded_item call (target computes it before, in ebx) and this/idx registers swap
 // Clears the motion-blur state of the right-hand weapon's meshes (first mesh
 // of each level of detail) so a fresh swing starts without a trail.
 inline void Agent::reset_sword_motion_blur()

@@ -6,11 +6,11 @@
 // run_game_script inlined into them; the original copies of those come from
 // a large translation unit where GCC had stopped inlining and call it out of
 // line (they MATCH through game.h itself).
-// WBRE_WIP _ZN4Game14get_troop_wageEi: run_game_script is inlined here; the original copy calls it
-// WBRE_WIP _ZN4Game17add_gold_to_troopEii: run_game_script is inlined here; the original copy calls it
-// WBRE_WIP _ZN4Game19get_troop_join_costEi: run_game_script is inlined here; the original copy calls it
-// WBRE_WIP _ZN4Game21troop_get_skill_levelERKiS1_b: run_game_script is inlined here; the original copy calls it
-// WBRE_WIP _ZN4Game16get_money_stringEi: run_game_script is inlined here; the original copy calls it
+// WBRE_EQUIV _ZN4Game14get_troop_wageEi: run_game_script is inlined here; the original copy calls it
+// WBRE_EQUIV _ZN4Game17add_gold_to_troopEii: run_game_script is inlined here; the original copy calls it
+// WBRE_EQUIV _ZN4Game19get_troop_join_costEi: run_game_script is inlined here; the original copy calls it
+// WBRE_EQUIV _ZN4Game21troop_get_skill_levelERKiS1_b: run_game_script is inlined here; the original copy calls it
+// WBRE_EQUIV _ZN4Game16get_money_stringEi: run_game_script is inlined here; the original copy calls it
 
 #ifndef WBRE_GAME_SCRIPT_H
 #define WBRE_GAME_SCRIPT_H

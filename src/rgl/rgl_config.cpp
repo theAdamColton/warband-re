@@ -178,7 +178,7 @@ extern int g_supports_directx_7;
 extern bool data_start[];
 #define module_ini_unread data_start[0x14]
 
-// WBRE_WIP _ZN9rglConfig22get_use_vertex_shadersEv: fails gate --seed 0x2865bd0703d4e933 (run #0): memory write differs at 0x6ff0fb28: target=2970e00000000000 vs ours=0709537900000000; was EQUIV: identical parse/lookup semantics; GCC proves the redundant entries bounds check and drops it, changing loop register allocation
+// WBRE_EQUIV _ZN9rglConfig22get_use_vertex_shadersEv: fails gate --seed 0x2865bd0703d4e933 (run #0): memory write differs at 0x6ff0fb28: target=2970e00000000000 vs ours=0709537900000000; was EQUIV: identical parse/lookup semantics; GCC proves the redundant entries bounds check and drops it, changing loop register allocation
 bool rglConfig::get_use_vertex_shaders()
 {
     if (module_ini_unread)

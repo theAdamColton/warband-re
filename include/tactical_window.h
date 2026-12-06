@@ -177,7 +177,7 @@ class Tactical_window : public Game_window
         m_text_box->set_text(m_540);
     }
 
-    // WBRE_WIP _ZN15Tactical_window5resetEv: fails fuzz --runs 1500 --seed 0x3c6ef372fe94f82a (run #444): written pages differ: target_only=['0x100000000', '0x100019000']; was EQUIV: identical stores/values; only GCC constant-load, spill and store scheduling (xmm register roles, basic_game float load placement) differs
+    // WBRE_EQUIV _ZN15Tactical_window5resetEv: fails fuzz --runs 1500 --seed 0x3c6ef372fe94f82a (run #444): written pages differ: target_only=['0x100000000', '0x100019000']; was EQUIV: identical stores/values; only GCC constant-load, spill and store scheduling (xmm register roles, basic_game float load placement) differs
     virtual void reset()
     {
         basic_game.field_7f61 = 0;

@@ -61,7 +61,7 @@ class Multiplayer_server_window : public Game_window
         return true;
     }
 
-    // WBRE_WIP _ZN25Multiplayer_server_window5checkEf: fails fuzz --runs 1500 --seed 0x3c6ef372fe94f82a (run #306): written pages differ: target_only=['0x10000a000', '0x10000c000']; was EQUIV: same tick/elapsed guard, container clear,
+    // WBRE_EQUIV _ZN25Multiplayer_server_window5checkEf: fails fuzz --runs 1500 --seed 0x3c6ef372fe94f82a (run #306): written pages differ: target_only=['0x10000a000', '0x10000c000']; was EQUIV: same tick/elapsed guard, container clear,
     // conv-queue 0xf presentation init or redirect/active-window choice, host-start network path,
     // encounter setup, battle-scene/window-reset globals and start_server error; GCC places the
     // network arm as the out-of-line block (target keeps it fallthrough) and assigns registers

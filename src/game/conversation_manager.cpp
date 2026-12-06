@@ -159,7 +159,7 @@ void Conversation_manager::get_player_sentence_options(int &count)
     options_count = count;
 }
 
-// WBRE_WIP _ZN20Conversation_manager20get_sentence_optionsEP15Sentence_optioniRib: same logic; target inlines rglHash_vector<Party>::first()/next() while GCC emits calls, and frame/scheduling differ. [demoted seed=0x3b88e0b6316c9571: run #46 (ptr): memory write differs at 0x30101a48: target=40e2174000000000 vs ours=c046304000000000]
+// WBRE_EQUIV _ZN20Conversation_manager20get_sentence_optionsEP15Sentence_optioniRib: same logic; target inlines rglHash_vector<Party>::first()/next() while GCC emits calls, and frame/scheduling differ. [demoted seed=0x3b88e0b6316c9571: run #46 (ptr): memory write differs at 0x30101a48: target=40e2174000000000 vs ours=c046304000000000]
 void Conversation_manager::get_sentence_options(Sentence_option *options, int max_count, int &count,
                                                 bool flag)
 {

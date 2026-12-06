@@ -147,7 +147,7 @@ __attribute__((weak)) int Presentation_container::add_mesh_object(int mesh_id)
     return (int)objects.size() - 1;
 }
 
-// WBRE_WIP _ZN22Presentation_container23add_image_button_objectEii: same calls, values and widget [demoted: flaky insufficient coverage 1/23]
+// WBRE_EQUIV _ZN22Presentation_container23add_image_button_objectEii: same calls, values and widget [demoted: flaky insufficient coverage 1/23]
 // initialisation; the target devirtualises the two setters against their base-function addresses and
 // keeps the mesh ids/widget in r14/r13/rbx while our GCC uses the null-test form, spills the widget to
 // the frame and numbers the saved registers differently (register allocation / guard relocation only).

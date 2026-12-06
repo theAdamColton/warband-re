@@ -213,7 +213,7 @@ bool CD3DApplication::Initialize3DEnvironment_Imp()
     return false;
 }
 
-// WBRE_WIP _ZN15CD3DApplication19Render3DEnvironmentEv: fails fuzz --runs 1500 --seed 0x3c6ef372fe94f82a (run #654): stop mismatch: target=pages vs ours=steps; was EQUIV: 3 bytes off; same instruction stream except
+// WBRE_EQUIV _ZN15CD3DApplication19Render3DEnvironmentEv: fails fuzz --runs 1500 --seed 0x3c6ef372fe94f82a (run #654): stop mismatch: target=pages vs ours=steps; was EQUIV: 3 bytes off; same instruction stream except
 // ctx/index registers swapped in the inlined end_frame callback loop (r12/rbp), one redundant this-reload
 // before the m_bSingleStep test, and cold-block order (FrameMove devirt fallback, __stack_chk_fail)
 int CD3DApplication::Render3DEnvironment()

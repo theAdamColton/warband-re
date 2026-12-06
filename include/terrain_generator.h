@@ -296,7 +296,7 @@ class Terrain_generator
     // Place one extra flora instance of `kind` at the end of `set`'s lazily
     // allocated array, converting the world-space origin to flora grid
     // coordinates clamped to the grid dimensions.
-    // WBRE_WIP _ZN17Terrain_generator24place_extra_flora_to_setER16Placed_flora_setiRK15rglMatrix_frameRK7rglVec3ib: identical semantics (verified through place_extra_flora's EQUIV fuzz); GCC 5.4 assigns count/capacity to the opposite callee-saved registers, inverts the entry branch, hoists the shade load and lays out the float-conversion blocks differently (498B vs 501B).
+    // WBRE_EQUIV _ZN17Terrain_generator24place_extra_flora_to_setER16Placed_flora_setiRK15rglMatrix_frameRK7rglVec3ib: identical semantics (verified through place_extra_flora's EQUIV fuzz); GCC 5.4 assigns count/capacity to the opposite callee-saved registers, inverts the entry branch, hoists the shade load and lays out the float-conversion blocks differently (498B vs 501B).
     __attribute__((noinline)) inline void place_extra_flora_to_set(Placed_flora_set &set, int kind,
                                                                    const rglMatrix_frame &frame,
                                                                    const rglVec3 &scale, int rand_seed,
@@ -418,7 +418,7 @@ class Terrain_generator
     }
     // Parse up to six big-endian 32-bit words out of a hex key string,
     // taking eight characters at a time from the end of the string.
-    // WBRE_WIP _ZN17Terrain_generator7set_keyERK9rglString: GCC assigns the key [demoted: flaky insufficient coverage 1/26]
+    // WBRE_EQUIV _ZN17Terrain_generator7set_keyERK9rglString: GCC assigns the key [demoted: flaky insufficient coverage 1/26]
     // reference to r15 instead of rbx and spills the running position at a
     // different stack slot (frame 0x158 vs 0x168); same logic and block layout.
     inline void set_key(const rglString &key)

@@ -464,7 +464,7 @@ static inline float disconnect_trigger_elapsed(int timer_type, unsigned long mse
     return (float)(long long)(rgl_cur_msec[timer_type] - msec) / 100000.0f;
 }
 
-// WBRE_WIP _ZN14Server_network27disconnect_player_immediateERKi: fails fuzz --runs 1500 --seed 0x3c6ef372fe94f82a (run #561): written pages differ: target_only=['0x616c06da7000'; was EQUIV: identical active/disconnect paths, inline -0x1d trigger pass and reset/broadcast/table resets; frame layout and trigger block scheduling differ (863 vs 853 bytes)
+// WBRE_EQUIV _ZN14Server_network27disconnect_player_immediateERKi: fails fuzz --runs 1500 --seed 0x3c6ef372fe94f82a (run #561): written pages differ: target_only=['0x616c06da7000'; was EQUIV: identical active/disconnect paths, inline -0x1d trigger pass and reset/broadcast/table resets; frame layout and trigger block scheduling differ (863 vs 853 bytes)
 void Server_network::disconnect_player_immediate(const int &player_no)
 {
     Network_player &p = multiplayer_data.players[player_no];

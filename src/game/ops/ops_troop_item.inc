@@ -202,3 +202,76 @@ case 1674: // add experience to party
     if (check_party_no((int)vals[0]) && vals[1] > 0)
         cur_game->add_experience_to_party((int)vals[0], (float)vals[1]);
     break;
+
+case 1490: // set party field 0x141e4 (scaled, clamped)
+{
+    float value = (float)vals[0] * 0.01f;
+    if (value < 0.0f)
+        value = 0.0f;
+    else if (value > 1000.0f)
+        value = 1000.0f;
+    *(float *)((char *)cur_game + 0x141e4) = value;
+    break;
+}
+
+case 1509: // clear troop flag 0x1000
+{
+    int troop_no = (int)vals[0];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+    {
+        if (vals[1] != 0)
+            cur_game->troop_kinds[troop_no].flags &= 0xffffffffffffefffULL;
+    }
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1570: // get item kind type
+{
+    int item_no = (int)vals[1];
+    if (item_no >= 0 && item_no < num_item_kinds)
+        set_param(local_variables, (long long)(item_kinds[item_no].properties & 0xff));
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d", current_opcode,
+                     item_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1643: // set party field 0x2d4
+    if (check_party_no((int)vals[0]))
+        cur_game->parties[(int)vals[0]].f2d4 = (float)vals[1];
+    break;
+
+case 1645: // set party field 0x220
+    if (check_party_no((int)vals[0]))
+        *(float *)((char *)&cur_game->parties[(int)vals[0]] + 0x220) = (float)vals[1] / 100.0f;
+    break;
+
+case 1675: // add party template to party
+{
+    int party_no = (int)vals[0];
+    int template_no = (int)vals[1];
+    if (check_party_no(party_no))
+    {
+        if (template_no >= 0 && template_no < *(const int *)0x2101680)
+            cur_game->party_add_template(party_no, template_no, (int)vals[2]);
+        else
+        {
+            char buf[512];
+            rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Party Template ID: %d",
+                         current_opcode, template_no);
+            report_script_error(buf);
+        }
+    }
+    break;
+}

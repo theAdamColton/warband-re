@@ -33,6 +33,7 @@ class rglScene
   public:
     ~rglScene();
     void add_existing_entity(rglEntity *entity);
+    void add_new_tree_entity(int type);
     void remove_entity_without_delete(rglEntity *entity);
     void do_remove(unsigned int index);
     void reset_move_on_entity_pointer(const rglEntity *entity);

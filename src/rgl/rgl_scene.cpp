@@ -40,6 +40,23 @@ struct rglScene_map_view
     void *free78; // 0x78
 };
 
+// Attach a freshly created tree entity of `type` to the scene.
+// WBRE_EQUIV _ZN8rglScene19add_new_tree_entityEi: identical logic (index assignment, both vector pushes, scene back-pointer, lod flag or); only register allocation differs -- the target keeps the vector _M_finish in rdx and the entity in rax across the second push_back tail while GCC 5.4 swaps them, plus the rgl_config load lands in eax instead of edx
+void rglScene::add_new_tree_entity(int type)
+{
+    rglEntity *entity = create_entity(type);
+    if (entity == 0)
+        rgl_error("Unable to create entity of type id %d.", type);
+    entity->m_index = m_entity_count;
+    m_entity_count++;
+    m_entities.push_back(entity);
+    m_visible_entities.push_back(entity);
+    entity->m_scene = this;
+    int lod = rgl_config.m_at_0x134;
+    if (lod != -1)
+        entity->flags |= (lod + 1) << 4;
+}
+
 void rglScene::add_existing_entity(rglEntity *entity)
 {
     if (entity != 0)

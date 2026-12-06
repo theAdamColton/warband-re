@@ -14,6 +14,7 @@ class rglTexture : public rglResource
     friend class rglResource_manager;
     friend class rglRenderer;
     friend class rglEntity;
+    friend class rglRender_context;
     friend struct rglRender_postFX_Node;
 
   public:

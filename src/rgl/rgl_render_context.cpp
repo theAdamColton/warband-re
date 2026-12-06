@@ -43,6 +43,49 @@ void store_frame_color(void **dst, const rglFrame_color &src)
 } // namespace
 
 // WBRE_WIP _ZN17rglRender_context21update_sun_visibilityEv: identical light/sun-dir, shadow-projection u/v/w, weight-tap and lerp/clamp logic; differs only in block layout (shadow block inline vs out-of-line), register allocation (acc in xmm1 vs xmm0) and compare polarity (skip-taken inverted) [demoted seed=0x20e6b81897fd426a: run #173 (m1:0x3e0a6286=0): memory write differs at 0x30000292: target=0000000000400000 vs ours=803f000000400000]
+// Queue the on-demand textures of every mesh drawn this frame, returning how
+// many were queued. With `b` set only a material's first texture slot is
+// considered (and only for materials whose flags carry 0x3000); with `b` clear
+// all five slots of every material are considered.
+// WBRE_EQUIV _ZN17rglRender_context24pre_process_for_texturesERKb: identical walks (same on-demand gate, same 0x3000 material test, same five-slot loop, same count); GCC 5.4 keeps the slot-array base and index in different registers, hoists the empty-count test and rotates the outer loop, so the code is 300 bytes against the original's 291
+int rglRender_context::pre_process_for_textures(bool const &b)
+{
+    int count = 0;
+    if (rgl_config.use_ondemand_textures())
+    {
+        for (size_t i = 0; (size_t)(m_at_0x260 - m_at_0x258) > i; i++)
+        {
+            rglMesh *mesh = ((rglMesh_render_slot *)m_at_0x258[i])->m_mesh;
+            rglMaterial *material = mesh->material;
+            if (b)
+            {
+                if (material->flags & 0x3000)
+                {
+                    rglTexture *t = material->textures[0];
+                    if (t && (t->m_flags & 0x10000000) && t->m_type == 0)
+                    {
+                        t->add_to_load_queue();
+                        count++;
+                    }
+                }
+            }
+            else
+            {
+                for (int j = 0; j < 5; j++)
+                {
+                    rglTexture *t = material->textures[j];
+                    if (t && (t->m_flags & 0x10000000) && t->m_type == 0)
+                    {
+                        count++;
+                        t->add_to_load_queue();
+                    }
+                }
+            }
+        }
+    }
+    return count;
+}
+
 void rglRender_context::update_sun_visibility()
 {
     rglVec3 pos = m_camera_pos;

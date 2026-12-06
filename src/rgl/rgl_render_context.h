@@ -90,7 +90,7 @@ class rglRender_context
     __attribute__((noinline)) rglRender_context() noexcept;
     ~rglRender_context();
     void cleanup();
-    void pre_process_for_textures(bool const &b);
+    int pre_process_for_textures(bool const &b);
     void update_sun_visibility();
     void set_as_active_render_context();
 

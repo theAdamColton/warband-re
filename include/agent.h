@@ -756,6 +756,7 @@ class Agent
     int get_weapon_wield_index(const int &slot, const bool &off_hand) const;
     void get_ground_height_at(const rglVec3 &pos, float &height, rglQuad *&quad);
     void stop_running_away();
+    void start_running_away(const rglVec3 &pos);
     void check_alarm();
     void decide_ai_simple_behavior();
     void set_next_action_0_client(const int &action);
@@ -1041,7 +1042,8 @@ class Agent
     float formation_rank;               // 0x8b78 forward offset in the formation
     float formation_jitter_x;           // 0x8b7c
     float formation_jitter_y;           // 0x8b80
-    char pad_8b84[0x8ba8 - 0x8b84];     // 0x8b84
+    rglVec3 flee_target;                // 0x8b84 point start_running_away sent the agent to
+    char pad_8b94[0x8ba8 - 0x8b94];     // 0x8b94
     int field_8ba8;                     // 0x8ba8 rgl_cur_msec index for field_8bb0
     char pad_8bac[0x8bb0 - 0x8bac];     // 0x8bac
     unsigned long field_8bb0;           // 0x8bb0 random AI recheck time

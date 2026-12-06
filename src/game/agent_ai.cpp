@@ -608,6 +608,115 @@ void Agent::select_and_set_destination(const rglVec3 &pos, const float &radius)
     }
 }
 
+// Inlined into the agent loops here as in mission.cpp; other files call the
+// out-of-line copy.
+template <class T> inline void rglStable_vector<T>::next(int &id)
+{
+    id++;
+    while (id < num && !(*this)[id].valid)
+        id++;
+}
+
+// Runs the agent away from pos: when pos is the zero vector the enemy agents
+// in sight are used instead and the agent heads for the map border they have
+// pushed it away from most. The distance to an enemy counts half when it rides
+// a horse and twice when we do; within 80 m it pushes the agent away from its
+// side, the push fading out between 40 m and 80 m.
+// WBRE_EQUIV _ZN5Agent18start_running_awayERK7rglVec3: same scan/score/select logic; GCC keeps this in rdi instead of rbp, inlines first()/next() without the target's peeled first slot and lays the border-selection chain out as a straight max walk instead of its nested branches (frame 0x68 vs 0x58)
+void Agent::start_running_away(const rglVec3 &pos)
+{
+    if (pos.x == 0.0f && pos.y == 0.0f && pos.z == 0.0f)
+    {
+        if (no == cur_mission->player_agent_no || ai_state == 15)
+            return;
+        ai_state = 15;
+        field_939c = 1;
+        int away_min_x = 0;
+        int away_max_x = 0;
+        int away_min_y = 0;
+        int away_max_y = 0;
+        rglStable_vector<Agent> &agents = cur_mission->agents;
+        for (int i = agents.first(); i < agents.num; agents.next(i))
+        {
+            Agent &agent = agents[i];
+            float dx = agent.position.x - position.x;
+            float dy = agent.position.y - position.y;
+            float dz = agent.position.z - position.z;
+            float dist = sqrtf(dz * dz + (dy * dy + dx * dx));
+            if (agent.horse_agent_no >= 0)
+                dist *= 0.5f;
+            if (horse_agent_no >= 0)
+                dist += dist;
+            if (agent.type != 0 || !is_enemy(agent) || agent.status != 1 || dist >= 80.0f)
+                continue;
+            float weight = 1.0f;
+            if (dist > 40.0f)
+                weight = 1.0f - (dist - 40.0f) / 40.0f;
+            if (fabsf(dy) < fabsf(dx))
+            {
+                if (position.x < agent.position.x)
+                    away_max_x -= weight;
+                else
+                    away_min_x -= weight;
+            }
+            else
+            {
+                if (position.y < agent.position.y)
+                    away_max_y -= weight;
+                else
+                    away_min_y -= weight;
+            }
+        }
+        float min_x = cur_mission->field_d780;
+        float min_y = cur_mission->field_d784;
+        float max_x = cur_mission->field_d788;
+        float max_y = cur_mission->field_d78c;
+        float span_y = max_y - min_y;
+        int best = (int)((float)away_min_y + (span_y - (position.y - min_y)) * 0.04f);
+        rglVec3 dest;
+        dest.x = position.x;
+        dest.y = min_y;
+        dest.z = position.z;
+        int score = (int)((float)away_max_y + (span_y - (max_y - position.y)) * 0.04f);
+        if (score > best)
+        {
+            best = score;
+            dest.y = max_y;
+        }
+        score = (int)((float)away_min_x + (span_y - (position.x - min_x)) * 0.04f);
+        if (score > best)
+        {
+            best = score;
+            dest.x = min_x;
+            dest.y = position.y;
+        }
+        score = (int)((float)away_max_x + (span_y - (max_x - position.x)) * 0.04f);
+        if (score > best)
+        {
+            best = score;
+            dest.x = max_x;
+            dest.y = position.y;
+        }
+        float height;
+        rglQuad *quad = 0;
+        cur_mission->scene->get_ground_height_at(dest, height, quad);
+        dest.z = height;
+        flee_target = dest;
+        select_and_set_destination(dest, 0.0f);
+    }
+    else
+    {
+        ai_state = 15;
+        field_939c = 1;
+        flee_target = pos;
+        select_and_set_destination(pos, 0.0f);
+    }
+    field_8b6c |= 0x20;
+    ai_substate = 1;
+    kick_vel_x *= 1.333f;
+    kick_vel_y *= 1.333f;
+}
+
 // Our horizontal velocity (the mount's when riding), rotated into the body
 // frame's parent space when we have an input controller.
 rglVec3 Agent::get_current_velocity_vec() const

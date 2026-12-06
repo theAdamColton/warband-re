@@ -420,7 +420,7 @@ int rglResource_manager::get_first_mesh_index_in_order(char const &c)
     return m_mesh_index_in_order[ch];
 }
 
-// WBRE_EQUIV _ZN19rglResource_manager29get_texture_degradation_levelEi: GCC hoists the shared value*0.0625 conversion above the on-demand branch; target recomputes it per leaf (branch layout/constant pool differ)
+// WBRE_EQUIV _ZN19rglResource_manager29get_texture_degradation_levelEi: identical branch tree, hash mask and threshold expressions; GCC 5.4 hoists the shared (float)value*0.0625 conversion into the module-test block instead of recomputing it in each on-demand leaf, so instruction layout and size differ (376 vs 394)
 int rglResource_manager::get_texture_degradation_level(int level)
 {
     unsigned char value = rgl_hash[(level + 0x4ae3) & 0xff] & 0xf;

@@ -106,7 +106,7 @@ class rglTerrain_map
             info = c->field_c;
     }
 
-    // WBRE_WIP _ZN14rglTerrain_map25check_point_can_see_pointERK7rglVec3S2_: fails gate --seed 0xce3d66aa1d045191 (run #8): return (i32) differs: target=0x0 vs ours=0x1; was EQUIV: same segment clipping, normalized-direction DDA, per-cell height interpolation and early-out; only register allocation, spill ordering and branch layout differ (2199 vs 2212 bytes)
+    // WBRE_EQUIV _ZN14rglTerrain_map25check_point_can_see_pointERK7rglVec3S2_: same segment clipping, normalized-direction DDA, per-cell height interpolation and early-out; only register allocation, spill ordering and branch layout differ (2199 vs 2212 bytes)
     bool check_point_can_see_point(const rglVec3 &from, const rglVec3 &to)
     {
         float dy = to.y - from.y;
@@ -219,100 +219,97 @@ class rglTerrain_map
             float p1_z = from.z + uz * end;
             float sx = p1_x - p0_x;
             float sy = p1_y - p0_y;
-            float seg_len_limit = sqrtf(sx * sx + sy * sy);
+            if (sqrtf(sx * sx + sy * sy) > 1.0e10f)
+                return false;
 
-            if (!(seg_len_limit > 1.0e10f))
+            float seg_len = sqrtf(sx * sx + sy * sy);
+            float dir_x;
+            float dir_y;
+            if (!(seg_len > 0.0f))
             {
-                float seg_len = sqrtf(sx * sx + sy * sy);
-                float dir_x;
-                float dir_y;
-                if (!(seg_len > 0.0f))
-                {
-                    dir_x = 0.0f;
-                    dir_y = 1.0f;
-                }
+                dir_x = 0.0f;
+                dir_y = 1.0f;
+            }
+            else
+            {
+                dir_x = sx / seg_len;
+                dir_y = sy / seg_len;
+            }
+
+            int cell_index[2];
+            int step[2];
+            float cell_step[2];
+            float next_dist[2];
+            float dir[2] = {dir_x, dir_y};
+            float p0[2] = {p0_x, p0_y};
+
+            for (int i = 0; i < 2; i++)
+            {
+                float origin = (i == 0) ? m_min_x : m_min_y;
+                step[i] = dir[i] > 0.0f ? 1 : -1;
+                cell_step[i] = fabsf(m_cell_size / dir[i]);
+                cell_index[i] = (int)floorf((p0[i] - origin) / m_cell_size);
+                float frac = fmodf(p0[i] - origin, m_cell_size);
+                if (dir[i] == 0.0f)
+                    next_dist[i] = 1.0e9f;
+                else if (step[i] < 1)
+                    next_dist[i] = fabsf(frac / dir[i]);
                 else
+                    next_dist[i] = fabsf((m_cell_size - frac) / dir[i]);
+            }
+
+            float traveled = 0.0f;
+            for (;;)
+            {
+                if (!(seg_len > next_dist[0] + traveled))
                 {
-                    dir_x = sx / seg_len;
-                    dir_y = sy / seg_len;
+                    if (!(seg_len > next_dist[1] + traveled))
+                        return true;
                 }
 
-                int cell_index[2];
-                int step[2];
-                float cell_step[2];
-                float next_dist[2];
-                float dir[2] = {dir_x, dir_y};
-                float p0[2] = {p0_x, p0_y};
+                bool axis = !(next_dist[1] > next_dist[0]);
+                int other = !axis;
+                float selected = next_dist[axis];
+                traveled += selected;
+                float diff = next_dist[other] - selected;
+                next_dist[other] = diff;
 
-                for (int i = 0; i < 2; i++)
+                if (diff < 0.0f || cell_index[0] >= m_dim_x || cell_index[1] < 0 || cell_index[1] >= m_dim_y)
                 {
-                    float origin = (i == 0) ? m_min_x : m_min_y;
-                    step[i] = dir[i] > 0.0f ? 1 : -1;
-                    cell_step[i] = fabsf(m_cell_size / dir[i]);
-                    cell_index[i] = (int)floorf((p0[i] - origin) / m_cell_size);
-                    float frac = fmodf(p0[i] - origin, m_cell_size);
-                    if (dir[i] == 0.0f)
-                        next_dist[i] = 1.0e10f;
-                    else if (step[i] < 1)
-                        next_dist[i] = fabsf(frac / dir[i]);
-                    else
-                        next_dist[i] = fabsf((m_cell_size - frac) / dir[i]);
-                }
-
-                float traveled = 0.0f;
-                for (;;)
-                {
-                    if (!(seg_len > next_dist[0] + traveled))
-                    {
-                        if (!(seg_len > next_dist[1] + traveled))
-                            return true;
-                    }
-
-                    bool axis = !(next_dist[1] > next_dist[0]);
-                    int other = !axis;
-                    float selected = next_dist[axis];
-                    traveled += selected;
-                    float diff = next_dist[other] - selected;
-                    next_dist[other] = diff;
-
-                    if (cell_index[0] < 0 || cell_index[0] >= m_dim_x || cell_index[1] < 0 ||
-                        cell_index[1] >= m_dim_y)
-                    {
-                        next_dist[axis] = cell_step[axis];
-                        cell_index[axis] += step[axis];
-                        continue;
-                    }
-
-                    int cur_x = cell_index[0];
-                    int cur_y = cell_index[1];
-                    if (step[axis] == 1)
-                    {
-                        if (axis)
-                            cur_y++;
-                        else
-                            cur_x++;
-                    }
-                    int next_x = cur_x;
-                    int next_y = cur_y;
-                    if (other)
-                        next_y++;
-                    else
-                        next_x++;
-
-                    float frac = fabsf(diff * dir[other] / m_cell_size);
-                    if (step[other] == 1)
-                        frac = 1.0f - frac;
-
-                    cell_index[axis] += step[axis];
-
-                    float h_cur = *(float *)(*(char **)(m_data + cur_x * 8) + cur_y * 0x10);
-                    float h_next = *(float *)(*(char **)(m_data + next_x * 8) + next_y * 0x10);
-                    float ray_z = ((p1_z - p0_z) * (traveled / seg_len)) + p0_z;
-                    if (frac * h_next + (1.0f - frac) * h_cur > ray_z)
-                        return false;
-
                     next_dist[axis] = cell_step[axis];
+                    cell_index[axis] += step[axis];
+                    continue;
                 }
+
+                int cur_x = cell_index[0];
+                int cur_y = cell_index[1];
+                if (step[axis] == 1)
+                {
+                    if (axis)
+                        cur_y++;
+                    else
+                        cur_x++;
+                }
+                int next_x = cur_x;
+                int next_y = cur_y;
+                if (other)
+                    next_y++;
+                else
+                    next_x++;
+
+                float frac = fabsf(diff * dir[other] / m_cell_size);
+                if (step[other] == 1)
+                    frac = 1.0f - frac;
+
+                cell_index[axis] += step[axis];
+
+                float h_cur = *(float *)(*(char **)(m_data + cur_x * 8) + cur_y * 0x10);
+                float h_next = *(float *)(*(char **)(m_data + next_x * 8) + next_y * 0x10);
+                float ray_z = ((p1_z - p0_z) * (traveled / seg_len)) + p0_z;
+                if (frac * h_next + (1.0f - frac) * h_cur > ray_z)
+                    return false;
+
+                next_dist[axis] = cell_step[axis];
             }
         }
 

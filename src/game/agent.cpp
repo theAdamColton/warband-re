@@ -1055,7 +1055,7 @@ void Agent::end_rag_doll(bool flag)
     }
 }
 
-// WBRE_EQUIV _ZN5Agent18create_blood_burstERKf: same guards, clamp, frame build and two particle bursts; only the xmm allocation, the min/max clamp form and the tag-selection order differ
+// WBRE_EQUIV _ZN5Agent18create_blood_burstERKf: same guards, same inlined frame orthogonalisation (normalise, cross, normalise, cross), same tag picks and same two bursts; only xmm allocation/scheduling and the clamp's min form differ (1261 vs 1245 bytes)
 // Blood spray on a hit: a burst of the skin's two blood particle effects (or the
 // particle manager's defaults) fired from the last recorded blow, oriented along
 // the blow's direction.
@@ -1070,7 +1070,7 @@ void Agent::create_blood_burst(float const &damage)
     float f = (damage + 5.0f) * 0.1f * module_ini_options.blood_burst_size + 1.0f;
     float amount = 1.0f;
     if (!(f < 1.0f))
-        amount = f > 50.0f ? 50.0f : f;
+        amount = (50.0f < f) ? 50.0f : f;
 
     rglMatrix_frame frame;
     frame.rot_f.x = -last_blow.burst_dir.x;
@@ -1080,24 +1080,58 @@ void Agent::create_blood_burst(float const &damage)
     frame.rot_u.y = 0.0f;
     frame.rot_u.z = 1.0f;
     frame.o = last_blow.burst_pos;
-    frame.ortogonalize();
 
-    int tag_1 = psys_manager.code_map[2]; // psys_game_blood
+    float len2 =
+        frame.rot_f.x * frame.rot_f.x + frame.rot_f.y * frame.rot_f.y + frame.rot_f.z * frame.rot_f.z;
+    float len = sqrtf(len2);
+    if (len > 0.0f)
+    {
+        float inv = 1.0f / len;
+        frame.rot_f.x *= inv;
+        frame.rot_f.y *= inv;
+        frame.rot_f.z *= inv;
+    }
+    else
+    {
+        frame.rot_f.x = 0.0f;
+        frame.rot_f.y = 1.0f;
+        frame.rot_f.z = 0.0f;
+    }
+    frame.rot_s = cross(frame.rot_f, frame.rot_u);
+
+    len2 = frame.rot_s.x * frame.rot_s.x + frame.rot_s.y * frame.rot_s.y + frame.rot_s.z * frame.rot_s.z;
+    len = sqrtf(len2);
+    if (len > 0.0f)
+    {
+        float inv = 1.0f / len;
+        frame.rot_s.x *= inv;
+        frame.rot_s.y *= inv;
+        frame.rot_s.z *= inv;
+    }
+    else
+    {
+        frame.rot_s.x = 0.0f;
+        frame.rot_s.y = 1.0f;
+        frame.rot_s.z = 0.0f;
+    }
+    frame.rot_u = cross(frame.rot_s, frame.rot_f);
+
+    int tag_1 = 0;
     int tag_2 = 0;
     if (face_gen.num_skins != 0)
     {
         Face_instance &skin = face_gen.skins[0];
-        int a = skin.voices[11]; // 0x46c blood-effect tag of the skin
+        tag_1 = skin.voices[11]; // 0x46c blood-effect tag of the skin
         tag_2 = skin.voices[12]; // 0x470 second blood-effect tag
-        if (a != 0)
-            tag_1 = a;
     }
+    if (tag_1 == 0)
+        tag_1 = psys_manager.code_map[2]; // psys_game_blood
     if (tag_2 == 0)
         tag_2 = psys_manager.code_map[3]; // psys_game_blood_2
 
     if (tag_1 >= 0)
     {
-        rglParticle_system *ps = cur_mission->add_particle_system_burst(tag_1, frame, (int)(amount * 2.0f));
+        rglParticle_system *ps = cur_mission->add_particle_system_burst(tag_1, frame, (int)(amount + amount));
         if (ps != 0)
         {
             Particle_system_entry &entry = psys_manager.systems[tag_1];

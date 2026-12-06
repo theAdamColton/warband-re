@@ -101,7 +101,9 @@ struct hkpRigidBodyCinfo
     float m_rotation[4];   // 0x20
     char pad_30[0x90 - 0x30];
     float m_mass; // 0x90
-    char pad_94[0xa8 - 0x94];
+    char pad_94[0xa0 - 0x94];
+    float m_at_0xa0; // 0xa0 (default 0.5f; the terrain generator sets 2.0f)
+    char pad_a4[0xa8 - 0xa4];
     float m_friction; // 0xa8
     char pad_ac[0xb4 - 0xac];
     unsigned char m_motion_type; // 0xb4

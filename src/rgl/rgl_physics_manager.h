@@ -168,6 +168,7 @@ class rglPhysicsManager
     void remove_entity(hkpEntity *entity);
     void remove_phantom(hkpPhantom *phantom);
     void set_entity_filter_with_body_flags(void *entity, int flags);
+    void set_collidable_filter(void *collidable, unsigned int collision_group);
     void set_character_position(hkpCharacterProxy *proxy, rglVec3 pos, bool b);
     void end_physics_world(bool b);
     void create_physics_world(rglVec3 const &v1, rglVec3 const &v2, float const &f);

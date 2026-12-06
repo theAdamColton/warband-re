@@ -6,6 +6,8 @@
 
 #include <cstddef>
 #include <cmath>
+#include <utility>
+#include <vector>
 
 #include "../src/rgl/rgl_body.h"
 #include "../src/rgl/rgl_body_part.h"
@@ -13,7 +15,31 @@
 #include "../src/rgl/rgl_gl_common.h"
 #include "../src/rgl/rgl_mesh_lod.h"
 #include "../src/rgl/rgl_scene.h"
+#include "../src/rgl/rgl_shadowmap.h"
 #include "../src/rgl/rgl_string.h"
+
+class rglStrategic_entity;
+
+// The target calls the out-of-line weak instantiation of emplace_back.
+extern template void
+std::vector<directx_thread_call>::emplace_back<directx_thread_call>(directx_thread_call &&);
+
+extern rglShadowmap rgl_shadow_map;
+
+// Queue deferred DirectX call #0x18 under the call-vector critical section and
+// drain the queue (the target's unnamed static helper in this TU).
+static void terrain_generator_wait_directx()
+{
+    using_call_vectors_cs.enter(true);
+    {
+        directx_thread_call call;
+        call.code = 0x18;
+        call.param = 0;
+        directx_calls.emplace_back(std::move(call));
+    }
+    using_call_vectors_cs.leave(true);
+    wait_directx_operations();
+}
 
 // A heap pointer freed (when non-null) by its owner's destruction.
 class Terrain_owned_ptr
@@ -170,7 +196,22 @@ class Terrain_generator
     // buffers, then the flora slots from 0xb58 down to 0x18.
     inline ~Terrain_generator() {}
 
-    void transfer_to_havok(); // defined elsewhere; declared for callers
+    // Move the terrain's collision body into the running Havok world: drop any
+    // entity already registered for it, build the MOPP shape from the collision
+    // tree, allocate and construct an hkpRigidBody from the per-thread Havok
+    // router, register it with the terrain collision filter, and drop the
+    // references the world and the local creation each held.
+    // Left declaration-only: the target reaches its per-thread Havok router
+    // through a TLS pointer (fs: read via a GOT slot) and the gate's comparator
+    // rejects the TPOFF relocation (precedent: rglPhysicsManager::create_physics_world);
+    // defining it here would also break leave_edit_mode's EQUIV fuzz in
+    // mission_editor.h, which currently executes the target's body through the
+    // undefined call.
+    void transfer_to_havok();
+
+    // Shade the placed-flora sets for the shadow pass (see the inline
+    // definition below); one entry of that pass, defined elsewhere.
+    void shade_placed_flora(Placed_flora_set &set, int index, bool update);
 
     // One cell of the track grid at 0xb68: 0x94 bytes, indexed [x][y] with an
     // x-stride of 0x911c (251 cells) and a y-stride of 0x94.
@@ -486,6 +527,57 @@ class Terrain_generator
         return shade;
     }
 
+    // Shade the placed-flora sets for the shadow pass (HLSL mode with realistic
+    // plant shadows): lazily allocate each set's array and shade every entry.
+    // In non-HLSL mode with environment shadows on, assign the shadow map's
+    // material to every entity of the shadow grid instead. `entities` is unused.
+    // WBRE_EQUIV _ZN17Terrain_generator13build_shadowsERSt6vectorIP19rglStrategic_entitySaIS2_EE: identical statements, calls, offsets and memory effects; GCC 5.4 keeps the shadow-grid row/column counts in registers instead of reloading them per iteration (the target reloads; the grid stores cannot alias the counts in the real game), rotates the HLSL flora-set loop blocks, and the local static helper orders its two argument moves differently (same call sequence, same 0x18-byte queue entry).
+    inline void build_shadows(std::vector<rglStrategic_entity *> &entities)
+    {
+        if (rgl_HLSL_mode == 0)
+        {
+            if (rgl_config.m_at_0x30 == 0)
+                return;
+            terrain_generator_wait_directx();
+            if (m_fb72b4 <= 0)
+                return;
+            // The shadow map's first member (its render-target material); read
+            // through a void* because the member is private to rglRender_context.
+            void *shadow_material = *reinterpret_cast<void **>(&rgl_shadow_map);
+            void **grid = reinterpret_cast<void **>(reinterpret_cast<char *>(this) + 0xfb7390);
+            for (int i = 0; i < m_fb72b4; ++i)
+            {
+                for (int j = 0; j < m_fb72b8; ++j)
+                {
+                    void *entity = grid[i * 5 + j];
+                    if (entity != 0)
+                        *reinterpret_cast<void **>(reinterpret_cast<char *>(entity) + 0x150) =
+                            shadow_material;
+                }
+            }
+        }
+        else
+        {
+            terrain_generator_wait_directx();
+            if (rgl_config.m_at_0x8c != 1 || rgl_HLSL_mode == 0)
+                return;
+            Placed_flora_set *set = reinterpret_cast<Placed_flora_set *>(&m_f921b8);
+            for (int i = 0; i < set->m_count; ++i)
+            {
+                if (set->m_data == 0)
+                    set->m_data = new Placed_flora[set->m_capacity];
+                shade_placed_flora(*set, i, false);
+            }
+            set = reinterpret_cast<Placed_flora_set *>(&m_f925d0);
+            for (int i = 0; i < set->m_count; ++i)
+            {
+                if (set->m_data == 0)
+                    set->m_data = new Placed_flora[set->m_capacity];
+                shade_placed_flora(*set, i, false);
+            }
+        }
+    }
+
     int m_keys[6];                        // 0x00000
     Terrain_flora_slot m_18[15];          // 0x00018 flora name slots, ends 0xb58
     char pad_b58[0xb60 - 0xb58];          // 0x00b58
@@ -503,14 +595,19 @@ class Terrain_generator
     Terrain_counted_ptr m_f929e8;         // 0xf929e8
     char pad_f929f8[0xf92e00 - 0xf929f8]; // 0xf929f8
     Terrain_counted_ptr m_f92e00;         // 0xf92e00
-    char pad_f92e10[0xfb8768 - 0xf92e10]; // 0xf92e10
+    char pad_f92e10[0xfb72b4 - 0xf92e10]; // 0xf92e10
+    int m_fb72b4;                         // 0xfb72b4 shadow-grid row count
+    int m_fb72b8;                         // 0xfb72b8 shadow-grid column count
+    char pad_fb72bc[0xfb7390 - 0xfb72bc]; // 0xfb72bc
+    void *m_fb7390;                       // 0xfb7390 shadow grid: entity pointers, 0x28-byte row stride
+    char pad_fb7398[0xfb8768 - 0xfb7398]; // 0xfb7398
     rglString m_fb8768;                   // 0xfb8768
     char pad_fb8800[0xfb8848 - 0xfb8800]; // 0xfb8800
     Terrain_owned_ptr m_fb8848;           // 0xfb8848
-    char pad_fb8850[0xfb8868 - 0xfb8850]; // 0xfb8850
-    Terrain_owned_ptr m_fb8868;           // 0xfb8868
-    char pad_fb8870[0xfb8880 - 0xfb8870]; // 0xfb8870
-    Terrain_owned_ptr m_fb8880;           // 0xfb8880
+    char pad_fb8850[0xfb8860 - 0xfb8850]; // 0xfb8850
+    rglBody_part *m_fb8860;               // 0xfb8860 terrain collision body (transferred to Havok)
+    std::vector<rglVec3> m_fb8868;        // 0xfb8868 MOPP collision-tree vertices
+    std::vector<int> m_fb8880;            // 0xfb8880 MOPP collision-tree indices
 };
 
 #endif

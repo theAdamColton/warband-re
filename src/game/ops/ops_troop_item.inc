@@ -435,3 +435,55 @@ case 1673: // upgrade party members with xp
     if (check_party_no((int)vals[0]) && vals[1] > 0 && (unsigned long long)vals[2] <= 2)
         _ZN4Game21party_upgrade_with_xpEifi(cur_game, (int)vals[0], (float)vals[1], (int)vals[2]);
     break;
+
+case 1681: // get party icon
+    if (check_party_no((int)vals[1]))
+        set_param(local_variables,
+                  (long long) * (unsigned char *)((char *)&cur_game->parties[(unsigned int)vals[1]] +
+                                                  0x258));
+    break;
+
+case 1699: // agent field_92d4
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        res = cur_mission->agents[(unsigned int)vals[0]].field_92d4 != 0;
+    break;
+}
+
+case 1693: // agent field_904c is set
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        res = *(int *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x904c) != 0;
+    break;
+}
+
+case 1520: // raise troop attribute
+{
+    int troop_no = (int)vals[0];
+    if (((bool (*)(int))0x9de0ec)(troop_no) && vals[2] != 0 && (unsigned long long)vals[1] <= 3)
+        ((void (*)(void *, int, int))0x1056ee0)(&cur_game->troop_kinds[troop_no], (int)vals[1],
+                                               (int)vals[2]);
+    break;
+}
+
+case 1525: // add troop proficiency points
+{
+    int troop_no = (int)vals[0];
+    if (((bool (*)(int))0x9de0ec)(troop_no) && vals[1] > 0)
+    {
+        int amount = (int)vals[1];
+        if (amount > 99)
+            amount = 99;
+        if (amount < 0)
+            amount = 0;
+        cur_game->troop_kinds[troop_no].f2e4 += amount;
+    }
+    break;
+}
+
+case 1641: // set party ai object
+    if (check_party_no((int)vals[0]) && (vals[1] == -1 || check_party_no((int)vals[1])))
+        *(int *)((char *)&cur_game->parties[(unsigned int)vals[0]] + 0x2c8) = (int)vals[1];
+    break;

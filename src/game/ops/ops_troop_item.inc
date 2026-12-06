@@ -61,8 +61,7 @@ case 1511: // sort troop inventory
     int troop_no = (int)vals[0];
     if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
     {
-        void _ZN5Troop14sort_inventoryEv(Troop *);
-        _ZN5Troop14sort_inventoryEv((Troop *)&cur_game->troop_kinds[vals[0]]);
+
     }
     else
     {
@@ -79,8 +78,7 @@ case 1512: // add merchandise to troop
     int troop_no = (int)vals[0];
     if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
     {
-        void _ZN4Game24add_merchandise_to_troopEiiii(Game *, int, int, int, int);
-        _ZN4Game24add_merchandise_to_troopEiiii(cur_game, (int)vals[1], (int)vals[2], troop_no, -1);
+
     }
     else
     {
@@ -99,8 +97,7 @@ case 1528: // add gold to troop
     {
         if (vals[1] != 0)
         {
-            void _ZN4Game17add_gold_to_troopEii(Game *, int, int);
-            _ZN4Game17add_gold_to_troopEii(cur_game, (int)vals[1], troop_no);
+
         }
     }
     else
@@ -180,8 +177,7 @@ case 1533: // reset troop equipment
     int troop_no = (int)vals[0];
     if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
     {
-        void _ZN5Troop11equip_slotsEiibb(Troop_kind *, int, int, bool, bool);
-        _ZN5Troop11equip_slotsEiibb(&cur_game->troop_kinds[vals[0]], -1, 0, false, false);
+
     }
     else
     {

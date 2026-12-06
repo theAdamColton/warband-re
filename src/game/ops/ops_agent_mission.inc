@@ -222,3 +222,88 @@ case 1834: // current scene flag 0x800 is clear
         res = (cur_game->sites[scene_no].flags & 0x800) == 0;
     break;
 }
+
+case 1999: // cur_tableau_add_override_item
+{
+    char *begin = *(char **)0x40f3ef8;
+    char *end = *(char **)0x40f3f00;
+    long long count = (end - begin) >> 3;
+    if (count != 0)
+    {
+        char *scene = *(char **)(begin + (count - 1) * 8);
+        int index = *(int *)(scene + 0x3fc);
+        *(int *)(scene + index * 4 + 0x400) = (int)vals[0];
+        *(int *)(scene + 0x3fc) = index + 1;
+    }
+    break;
+}
+
+case 1831: // id of the given instance of a scene item kind
+{
+    int item_no = (int)vals[1];
+    if (item_no < 0 || item_no >= num_item_kinds)
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d", current_opcode,
+                     item_no);
+        report_script_error(buf);
+    }
+    else
+    {
+        int instance = cur_mission->get_instance_of_scene_item(item_no, (int)vals[2]);
+        if (instance >= 0)
+            set_param(local_variables, (long long)instance);
+        else
+            res = false;
+    }
+    break;
+}
+
+
+case 1891: // replace scene items with scene props
+{
+    int item_no = (int)vals[0];
+    int prop_no = (int)vals[1];
+    if (item_no < 0 || item_no >= num_item_kinds)
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d", current_opcode,
+                     item_no);
+        report_script_error(buf);
+    }
+    else if (prop_no < 0 || prop_no >= num_mob_kinds)
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT WARNING ON OPCODE %d: Invalid Scene_prop ID: %d", current_opcode,
+                     prop_no);
+        report_script_error(buf);
+    }
+    else if ((unsigned int)(context + 0x14) <= 1)
+        cur_mission->replace_scene_items_with_scene_props((int)vals[0], (int)vals[1]);
+    break;
+}
+
+
+case 1805: // clear the path of every AI agent whose mesh face gets flagged
+{
+    if (cur_mission != 0)
+    {
+        bool flag = vals[1] != 0;
+        for (rglAI_mesh_face *face = cur_mission->ai_mesh.face_head(); face != 0; face = face->next)
+        {
+            if (face->f_a0 == vals[0])
+                face->f_a4 = flag;
+        }
+        rglStable_vector<Agent> &agents = cur_mission->agents;
+        for (int id = agents.first(); id < agents.num; agents.next(id))
+        {
+            Agent &agent = agents[id];
+            if (*(int *)((char *)&agent + 0x2a8) == 1)
+            {
+                *(int *)((char *)&agent + 0x8b58) = 0;
+                *(int *)((char *)&agent + 0xa78) = 1;
+            }
+        }
+    }
+    break;
+}

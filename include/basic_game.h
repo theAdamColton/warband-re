@@ -18,6 +18,7 @@
 class Custom_data
 {
   public:
+#ifndef WBRE_NO_CUSTOM_DATA_ENSURE_SIZE_DEF
     // WBRE_EQUIV _ZN11Custom_data11ensure_sizeERKi: identical pow2-rounding resize+zero logic; -fkeep-inline-functions forces vector::_M_default_append out of line in ours while the target inlined it
     // Grow data to at least size entries.
     void ensure_size(const int &size)
@@ -56,6 +57,12 @@ class Custom_data
         for (int i = old_size; i < new_size; ++i)
             data[i] = 0;
     }
+
+#else
+    // Grow data to at least size entries. TUs that must keep the out-of-line
+    // call define WBRE_NO_CUSTOM_DATA_ENSURE_SIZE_DEF before including this.
+    void ensure_size(const int &size);
+#endif // WBRE_NO_CUSTOM_DATA_ENSURE_SIZE_DEF
 
     long long get(int index) const
     {

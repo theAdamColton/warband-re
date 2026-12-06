@@ -327,6 +327,40 @@ inline rglMeta_mesh *Item::get_extra_meta_mesh(unsigned long long const &tag) co
     return (rglMeta_mesh *)mesh;
 }
 
+// WBRE_WIP _ZNK4Item15get_mesh_name__Ev: body is the target's instruction-for-instruction (guard, tag/modifier cmov scan, both rglString returns) except the loop-exit cmp operand order and the placement/padding of the two cold blocks (218 vs 220 bytes); EQUIV cannot verify it because the harness seeds only rdi (the hidden sret pointer) for a no-parameter member return, so both sides stay at 1/13 blocks
+// The mesh name of the item's first meta mesh entry that carries no tag (or,
+// failing that, one carrying the current modifier); the kind's own name when
+// it has no usable entry.
+inline rglString Item::get_mesh_name__() const
+{
+    if (item_id < 0 || item_id >= num_item_kinds)
+        return rglString("Error: Invalid item");
+    const Item_kind &k = item_kinds[item_id];
+    unsigned long long mask = 1ULL << kind;
+    int count = k.modifier_count;
+    if (count > 0)
+    {
+        int best = -1;
+        int i = 0;
+        do
+        {
+            unsigned long long flags = k.meta_mesh_entries[i].flags;
+            if ((flags & 0xf000000000000000ULL) == 0)
+            {
+                if (best == -1)
+                    best = i;
+                if (mask & flags)
+                    best = i;
+            }
+            i++;
+        } while (i != count);
+        if (best < 0)
+            return k.name;
+        return k.meta_mesh_entries[best].mesh_name;
+    }
+    return k.name;
+}
+
 // Tail-calls Item_kind::get_meta_mesh_for_modifier with the modifier (kind).
 inline void *Item::get_meta_mesh() const
 {

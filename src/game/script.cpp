@@ -4,6 +4,7 @@
 // Keep rglHash_vector::next out of line here so do_end_try emits the shared
 // template instance instead of inlining the header definition.
 #define WBRE_NO_HASH_VECTOR_NEXT_DEF
+#define WBRE_NO_CUSTOM_DATA_ENSURE_SIZE_DEF
 
 #include "../../include/basic_game.h"
 #include "../../include/game.h"
@@ -47,25 +48,32 @@ static inline float distance_squared(const rglVec3 &a, const rglVec3 &b)
     return d.x * d.x + d.y * d.y + d.z * d.z;
 }
 
-// WBRE_WIP _ZN9Operation9set_paramEPxRKx: block layout matches; VRP drops the `& 0x7f` on the type (the original keeps it), which shifts the prologue's register allocation
+// WBRE_EQUIV _ZN9Operation9set_paramEPxRKx: same switch, index width and illegal-lvalue paths; GCC 5.4 differs only in frame layout (ours 0x20 vs target 0x18, rbp kept for the spilled value) and cold-block placement
 void Operation::set_param(long long *local_variables, const long long &value)
 {
     unsigned long long param = params[0];
-    unsigned long long type = (long long)param < 0 ? param_constant : (param >> 56) & 0x7f;
-    long long index = param & 0xffffffffffffffLL;
+    if ((long long)param < 0)
+    {
+        report_illegal_lvalue();
+        return;
+    }
+    int type = (int)(param >> 56) & 0x7f;
+    int index = (int)(param & 0xffffffffffffffLL);
     switch (type)
     {
     case param_register:
-        basic_game.registers[(int)index] = value;
+        basic_game.registers[index] = value;
         break;
     case param_global_variable:
-        basic_game.global_variables.set((int)index, value);
+        basic_game.global_variables.ensure_size(index + 1);
+        basic_game.global_variables.data[index] = value;
         break;
     case param_local_variable:
-        local_variables[(int)index] = value;
+        local_variables[index] = value;
         break;
     default:
         report_illegal_lvalue();
+        break;
     }
 }
 

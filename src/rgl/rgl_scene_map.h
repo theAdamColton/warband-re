@@ -147,6 +147,166 @@ class rglScene_map
         out.erase(std::unique(out.begin(), out.end()), out.end());
     }
 
+    // Walks the grid cells along the ray (from -> to) with a DDA-style scan,
+    // then merges the body parts of every visited cell into out, sorted and
+    // deduplicated. A part is kept when its flags do not intersect mask.
+    // WBRE_EQUIV _ZN12rglScene_map23get_body_parts_near_rayERK7rglVec2S2_iPP12rglBody_partRi: identical DDA ray-walk (same t_delta/t_exit/flag arithmetic, same sqrtf/floorf/fmodf calls, same 1e10 sentinel, same visited-cell recording) and identical per-cell sorted merge/dedup (same 8191-total bound, same tail copy, same count updates); only codegen differs (GCC 5.4 standalone-header layout: frame 0x200b8 vs 0x200a8, dir overlapped with the temp array, register allocation and axis-loop inlining)
+    void get_body_parts_near_ray(const rglVec2 &from, const rglVec2 &to, int mask, rglBody_part **out,
+                                 int &count)
+    {
+        struct cell_ref
+        {
+            int x;
+            int y;
+        };
+
+        // The target loads to.y before to.x (it faults on to+4 first when
+        // to is null), so compute dy before dx.
+        float dy = to.y - from.y;
+        float dx = to.x - from.x;
+        float len2 = dy * dy + dx * dx;
+        float len = sqrtf(len2);
+        float dir[2];
+        if (len > 0.0f)
+        {
+            dir[0] = dx / len;
+            dir[1] = dy / len;
+        }
+        else
+        {
+            dir[0] = 0.0f;
+            dir[1] = 1.0f;
+        }
+
+        int flag[2];
+        int idx[2];
+        float t_delta[2];
+        float t_exit[2];
+
+        for (int j = 0; j < 2; ++j)
+        {
+            float cell = m_cell_size.v[j];
+            float start = from.v[j];
+            float lo = m_min.v[j];
+            float hi = m_max.v[j];
+            int side;
+            if (dir[j] > 0.0f)
+            {
+                flag[j] = 1;
+                side = 1;
+            }
+            else
+            {
+                flag[j] = -1;
+                side = -1;
+            }
+            t_delta[j] = fabsf(cell / dir[j]);
+            int n = (int)floorf((start - lo) / cell) + 1;
+            if (n < 0)
+                n = 0;
+            else if (n >= m_grid[j])
+                n = m_grid[j] - 1;
+            idx[j] = n;
+            // The target tests these with ucomiss + jbe, which takes the
+            // branch on unordered (NaN) operands too, so write them as
+            // !(b < a) instead of a <= b.
+            if (!(start < lo))
+            {
+                if (!(hi < start))
+                {
+                    float r = fmodf(start - lo, cell);
+                    t_exit[j] = side == 1 ? fabsf((cell - r) / dir[j]) : fabsf(r / dir[j]);
+                }
+                else
+                {
+                    t_exit[j] = side == 1 ? 1e10f : fabsf((start - hi) / dir[j]);
+                }
+            }
+            else
+            {
+                t_exit[j] = side == -1 ? 1e10f : fabsf((lo - start) / dir[j]);
+            }
+        }
+
+        cell_ref visited[8192];
+        cell_ref start_ref;
+        start_ref.x = idx[0];
+        start_ref.y = idx[1];
+        visited[0] = start_ref;
+        cell_ref *p = visited;
+        int cells = 1;
+        float t = 0.0f;
+        // The target re-expands sqrtf(len2) right before the traversal loop
+        // (a second NaN fixup call), so recompute it here instead of reusing len.
+        float ray_len = sqrtf(len2);
+        while (t_exit[0] + t < ray_len || t + t_exit[1] < ray_len)
+        {
+            int sel = !(t_exit[0] < t_exit[1]);
+            ++cells;
+            int other = 1 - sel;
+            int n = idx[sel] + flag[sel];
+            idx[sel] = n;
+            cell_ref next_ref;
+            next_ref.x = idx[0];
+            next_ref.y = idx[1];
+            p[1] = next_ref;
+            t_exit[other] -= t_exit[sel];
+            t += t_exit[sel];
+            if (n == 0 || n == m_grid[sel] - 1)
+                t_exit[sel] = 1e10f;
+            else
+                t_exit[sel] = t_delta[sel];
+            ++p;
+        }
+
+        count = 0;
+        int total = 0;
+        rglBody_part *tmp[8191];
+        for (int i = 0; i < cells; ++i)
+        {
+            const Cell &cell = m_rows[visited[i].x][visited[i].y];
+            const std::vector<rglBody_part *> &parts = cell.m_body_parts;
+            long part_count = parts.end() - parts.begin();
+            int k = 0;
+            int m = 0;
+            int j = 0;
+            while (k < 8191 - total)
+            {
+                if (j >= part_count)
+                    break;
+                rglBody_part *part = parts[j];
+                if (part->flags & mask)
+                {
+                    ++j;
+                    continue;
+                }
+                if (m < total && part > out[m])
+                {
+                    tmp[k++] = out[m++];
+                    continue;
+                }
+                tmp[k++] = part;
+                ++j;
+                if (m < total && part == out[m])
+                    ++m;
+            }
+            if (m < total)
+            {
+                int new_total = total + k - m;
+                for (int q = k; q != new_total; ++q)
+                    tmp[q] = out[m + (q - k)];
+                total = new_total;
+            }
+            else
+            {
+                total = k;
+            }
+            count = total;
+            for (int q = 0; q < total; ++q)
+                out[q] = tmp[q];
+        }
+    }
+
     // WBRE_EQUIV _ZN12rglScene_map15insert_body_auxEP12rglBody_part: identical grid-insert logic; GCC needs noinline to keep the recursive call out of line, and uses a scaled loop index / different register allocation
     __attribute__((noinline)) void insert_body_aux(rglBody_part *part)
     {

@@ -547,3 +547,199 @@ rglMesh *rglScene::get_particle_mesh_with_material(rglMaterial *material)
     m_meshes.push_back(mesh);
     return mesh;
 }
+
+// The entity types this scene creates. Their constructors are not visible in
+// this translation unit and the base class here is larger than the binary's, so
+// the freshly allocated storage is written out field by field through a raw
+// view of it.
+
+// Base rglEntity storage (0x198 bytes).
+struct rglEntity_new
+{
+    void *vtable;                  // 0x000
+    void *m_scene;                 // 0x008 scene back-pointer
+    int m_index;                   // 0x010 within the scene
+    int owner_no;                  // 0x014
+    int owner_type;                // 0x018
+    char pad_01c[4];               // 0x01c
+    unsigned long long f_020;      // 0x020
+    rglMatrix_frame current_frame; // 0x028
+    rglMatrix_frame initial_frame; // 0x068
+    void *f_a8;                    // 0x0a8 collision shape
+    rglVec3 m_box_min;             // 0x0b0
+    rglVec3 m_box_max;             // 0x0c0
+    float f_d0;                    // 0x0d0 scales the sun frame's up axis
+    rglVec3 f_d4;                  // 0x0d4
+    rglVec3 f_e4;                  // 0x0e4
+    rglVec3 f_f4;                  // 0x0f4
+    float m_radius;                // 0x104
+    void *meta_meshes[3];          // 0x108 std::vector<rglMeta_mesh *>
+    void *meshes[3];               // 0x120 std::vector<rglMesh *>
+    void *body_parts[3];           // 0x138 std::vector<rglBody_part *>
+    void *physics_entity;          // 0x150
+    unsigned char f_158;           // 0x158
+    unsigned char f_159;           // 0x159
+    char pad_15a[6];               // 0x15a
+    void *f_160;                   // 0x160
+    void *f_168;                   // 0x168
+    unsigned char f_170;           // 0x170
+    unsigned char f_171;           // 0x171
+    unsigned char f_172;           // 0x172
+    char pad_173;                  // 0x173
+    float lod_quality;             // 0x174
+    int flags;                     // 0x178
+    float m_scale[3];              // 0x17c
+    char pad_188[8];               // 0x188
+    void *m_at_0x190;              // 0x190
+}; // 0x198
+static_assert(sizeof(rglEntity_new) == 0x198, "rglEntity_new layout");
+
+// rglStrategic_entity storage (0x340 bytes): the base storage plus the type-9
+// fields.
+struct rglStrategic_entity_new : rglEntity_new
+{
+    int f_198;                   // 0x198
+    int f_19c;                   // 0x19c
+    int f_1a0;                   // 0x1a0
+    int f_1a4;                   // 0x1a4
+    void *m_move_on;             // 0x1a8
+    int f_1b0;                   // 0x1b0
+    int f_1b4;                   // 0x1b4
+    int f_1b8;                   // 0x1b8
+    char pad_1bc[4];             // 0x1bc
+    unsigned long long f_1c0;    // 0x1c0 creation time
+    int f_1c8;                   // 0x1c8
+    char pad_1cc[4];             // 0x1cc
+    unsigned long long f_1d0;    // 0x1d0 last update time
+    int f_1d8;                   // 0x1d8
+    char pad_1dc[0x2dc - 0x1dc]; // 0x1dc
+    int f_2dc;                   // 0x2dc
+    float f_2e0;                 // 0x2e0
+    char pad_2e4[12];            // 0x2e4
+    void *f_2f0;                 // 0x2f0 render-target material
+    void *f_2f8;                 // 0x2f8
+    void *f_300;                 // 0x300
+    float f_308;                 // 0x308
+    int f_30c;                   // 0x30c
+    unsigned long long f_310;    // 0x310
+    void *m_particle_systems[3]; // 0x318 std::vector<rglParticle_system *>
+    int f_330;                   // 0x330
+    char pad_334[4];             // 0x334
+    void *body;                  // 0x338 the skeleton
+}; // 0x340
+static_assert(sizeof(rglStrategic_entity_new) == 0x340, "rglStrategic_entity_new layout");
+// vtables of the four entity classes, tagged into the fresh storage
+static const unsigned long k_rglEntity_vtable = 0x141a778UL;
+static const unsigned long k_rglMesh_entity_vtable = 0x1419b88UL;
+static const unsigned long k_rglStatic_entity_vtable = 0x141a050UL;
+static const unsigned long k_rglStrategic_entity_vtable = 0x1419c98UL;
+
+extern unsigned long rgl_cur_msec[5]; // per timer type
+
+// The base part of the construction: the same stores in every branch.
+static inline void rglEntity_new_init(rglEntity_new *e)
+{
+    e->m_radius = 0;
+    e->f_d4.x = 0;
+    e->f_d4.y = 0;
+    e->f_d4.z = 0;
+    e->f_e4.x = 0;
+    e->f_e4.y = 0;
+    e->f_e4.z = 0;
+    e->f_f4.x = 0;
+    e->f_f4.y = 0;
+    e->f_f4.z = 0;
+    e->meta_meshes[0] = 0;
+    e->meta_meshes[1] = 0;
+    e->meta_meshes[2] = 0;
+    e->meshes[0] = 0;
+    e->meshes[1] = 0;
+    e->meshes[2] = 0;
+    e->body_parts[0] = 0;
+    e->body_parts[1] = 0;
+    e->body_parts[2] = 0;
+    e->f_020 = 0;
+    e->f_a8 = 0;
+    e->flags = 0;
+    e->f_170 = 1;
+    e->m_scene = 0;
+    e->f_d0 = 0.01f;
+    e->owner_no = -1;
+    e->owner_type = 0;
+    e->f_160 = 0;
+    e->f_168 = 0;
+    e->f_171 = 0;
+    e->f_172 = 0;
+    e->lod_quality = 1.0f;
+    e->m_scale[0] = 1.0f;
+    e->m_scale[1] = 1.0f;
+    e->m_scale[2] = 1.0f;
+    e->physics_entity = 0;
+    e->f_158 = 0;
+    e->f_159 = 0;
+    e->m_at_0x190 = 0;
+}
+
+// Creates a scene entity of `type`: 0 plain, 1 mesh, 5 static, 9 strategic
+// (skeleton, particle systems and body); any other type yields a null entity.
+rglEntity *rglScene::create_entity(int type)
+{
+    if (type == 0)
+    {
+        rglEntity_new *e = (rglEntity_new *)::operator new(0x198);
+        e->vtable = (void *)k_rglEntity_vtable;
+        rglEntity_new_init(e);
+        return (rglEntity *)e;
+    }
+    else if (type == 1)
+    {
+        rglEntity_new *e = (rglEntity_new *)::operator new(0x198);
+        rglEntity_new_init(e);
+        e->vtable = (void *)k_rglMesh_entity_vtable;
+        return (rglEntity *)e;
+    }
+    else if (type == 5)
+    {
+        rglEntity_new *e = (rglEntity_new *)::operator new(0x198);
+        rglEntity_new_init(e);
+        e->vtable = (void *)k_rglStatic_entity_vtable;
+        return (rglEntity *)e;
+    }
+    else
+    {
+        rglEntity_new *e = 0;
+        if (type == 9)
+        {
+            rglStrategic_entity_new *s = (rglStrategic_entity_new *)::operator new(0x340);
+            rglEntity_new_init(s);
+            s->vtable = (void *)k_rglStrategic_entity_vtable;
+            s->f_1b8 = 0;
+            s->f_1c0 = rgl_cur_msec[0];
+            s->f_1c8 = 0;
+            s->f_1d0 = rgl_cur_msec[0];
+            s->m_particle_systems[0] = 0;
+            s->m_particle_systems[1] = 0;
+            s->m_particle_systems[2] = 0;
+            s->f_1b0 = 0;
+            s->initial_frame.identity();
+            s->f_1b4 = 0;
+            s->body = 0;
+            s->f_2dc = 0;
+            s->f_2e0 = -100000000.0f;
+            s->f_2f0 = 0;
+            s->f_2f8 = 0;
+            s->f_300 = 0;
+            s->f_198 = 0;
+            s->f_30c = -1;
+            s->f_308 = 1.0f;
+            s->f_310 = 0;
+            s->f_1d8 = 0;
+            s->f_330 = 0;
+            s->f_19c = 0;
+            s->f_1a0 = 0;
+            s->m_move_on = 0;
+            e = s;
+        }
+        return (rglEntity *)e;
+    }
+}

@@ -20,6 +20,11 @@ struct rglAIque_element
     rglAI_mesh_face *face; // 0x00
     float f_8;             // 0x08 cost from the start
     float f_c;             // 0x0c estimated total cost
+    // A user-provided default constructor makes the type non-trivial, so the
+    // heap vector's growth path moves old entries element-by-element (inline
+    // movq loop) instead of the trivial-path std::copy -> memmove the binary
+    // never calls.
+    rglAIque_element() {}
     bool operator<(const rglAIque_element &other) const
     {
         return f_c < other.f_c;
@@ -396,7 +401,7 @@ class rglAI_mesh
             ::operator delete(m_at_8);
     }
 
-    // WBRE_WIP _ZN10rglAI_mesh18get_path_bwn_facesEP15rglAI_mesh_faceS1_PS1_P12rglPath_edgeRiS5_RKiRKf: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #500): stop mismatch: target=fault:0x800003f8000a4 vs ours=; was EQUIV: same heap setup, A* expansion and path collapse; GCC 5.4 schedules the priority-queue and edge-interpolation float temporaries in different SSE registers
+    // WBRE_EQUIV _ZN10rglAI_mesh18get_path_bwn_facesEP15rglAI_mesh_faceS1_PS1_P12rglPath_edgeRiS5_RKiRKf: same heap setup, A* expansion and path collapse; a user-provided default constructor on the priority-queue entry keeps the heap vector's growth on the binary's inline movq move (the trivial-path std::copy -> memmove the binary never calls); GCC 5.4 schedules the priority-queue and edge-interpolation float temporaries in different SSE registers
     bool get_path_bwn_faces(rglAI_mesh_face *start, rglAI_mesh_face *goal, rglAI_mesh_face **path_faces,
                             rglPath_edge *path_edges, int &path_length, int &iterations, int const &side,
                             float const &t)
@@ -424,12 +429,9 @@ class rglAI_mesh
 
         while (goal->f_28 <= m_0)
         {
-            if (open->begin() == open->end())
-            {
-                path_length = 0;
-                return false;
-            }
-            if (open->front().f_c >= 1000000.0f)
+            // The guard reads the local element (the start element on the first
+            // pass, the previously popped element afterwards) and bails on NaN.
+            if (open->begin() == open->end() || !(element.f_8 < 1000000.0f))
             {
                 path_length = 0;
                 return false;
@@ -455,10 +457,14 @@ class rglAI_mesh
                 neighbour->f_28 = stamp + 1;
 
                 rglAI_mesh_edge *edge = face->edges[i];
+                // The target reads edge->f_18 before forming the sqrt argument
+                // (the compare sits ahead of the sqrt in the disassembly), so a
+                // null edge faults before any sqrtf call.
+                bool on_first = (neighbour == edge->f_18);
                 float ndx = face->f_38 - neighbour->f_38;
                 float ndy = face->f_3c - neighbour->f_3c;
                 float g = cost + sqrtf(ndx * ndx + ndy * ndy);
-                if (neighbour == edge->f_18)
+                if (on_first)
                     g += edge->f_38[side];
                 else
                     g += edge->f_38[side + 2];
@@ -475,8 +481,6 @@ class rglAI_mesh
             }
 
             face->f_28 = stamp + 2;
-            if (goal->f_28 > stamp)
-                break;
         }
 
         rglAI_mesh_face *chain[0x2005];
@@ -555,8 +559,14 @@ class rglAI_mesh
 
         if (path_count != 1)
         {
+            // The target copies edge, x, y, z but leaves the 4-byte pad alone.
             for (int i = 0; i < path_count - 2; i++)
-                path_edges[i] = path_edges[i + 1];
+            {
+                path_edges[i].edge = path_edges[i + 1].edge;
+                path_edges[i].x = path_edges[i + 1].x;
+                path_edges[i].y = path_edges[i + 1].y;
+                path_edges[i].z = path_edges[i + 1].z;
+            }
         }
 
         rglAI_mesh_face *goal_face = path_faces[face_last];

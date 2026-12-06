@@ -630,7 +630,7 @@ void Server_network::update_server_game_state(const rglStable_vector<Agent> &age
 // the player's unacked packets; for each confirmed packet apply its table
 // entries to the player queues, drop the events it acknowledged, then move
 // the packet onto the resent list.
-// WBRE_WIP _ZN14Server_network33update_server_confirmed_sent_dataER14Network_playerPKjRKi: identical merge scan, span guards, max-update, entry loop, event search/erase (inverse-product counts), path-dependent unacked reloads and memmove-erase/push_back; codegen differs (frame layout, entry-loop bound rotation, 16-byte table copy as movdqu/movups vs 2x8B, register allocation and scheduling; 854 vs 797 bytes) [demoted seed=0xb4e684dcce5fb7ab: run #76 (m4:0x48006414=1): written pages differ: target_only=['0x3f800000'] ours_only=[]]
+// WBRE_EQUIV _ZN14Server_network33update_server_confirmed_sent_dataER14Network_playerPKjRKi: identical merge scan, span guards, unconditional queue-cell max store (cmov form), entry loop, event search/erase (inverse-product counts), path-dependent unacked reloads and memmove-erase/push_back; codegen differs (frame layout, entry-loop bound rotation, 16-byte table copy as movdqu/movups vs 2x8B, register allocation and scheduling; 854 vs 797 bytes)
 void Server_network::update_server_confirmed_sent_data(Network_player &player, const unsigned int *ids,
                                                        const int &count)
 {
@@ -672,8 +672,10 @@ void Server_network::update_server_confirmed_sent_data(Network_player &player, c
                 {
                     Packet_table_entry &entry = entries[k];
                     Packet_queue_entry &cell = player.queue[entry.index_a][entry.index_b];
-                    if ((unsigned)cell.field_4 < rec->id)
-                        cell.field_4 = rec->id;
+                    unsigned int m = cell.field_4;
+                    if (m < rec->id)
+                        m = rec->id;
+                    cell.field_4 = m;
                     if (entry.index_b % basic_game.server_table_widths[0] == 0)
                     {
                         int row = entry.index_b / basic_game.server_table_widths[0];

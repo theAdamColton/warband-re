@@ -621,7 +621,7 @@ void Server_network::update_server_game_state(const rglStable_vector<Agent> &age
 // the player's unacked packets; for each confirmed packet apply its table
 // entries to the player queues, drop the events it acknowledged, then move
 // the packet onto the resent list.
-// WBRE_WIP _ZN14Server_network33update_server_confirmed_sent_dataER14Network_playerPKjRKi: identical merge scan, span guards, max-update, entry loop, event search/erase (inverse-product counts), path-dependent unacked reloads and memmove-erase/push_back; codegen differs (frame 0x38 vs 0x28, entry-loop bound rotation, 16-byte table copy as 2x8B vs movdqu/movups, register allocation and scheduling; 862 vs 797 bytes) [demoted seed=0x95c9d2446659ce51: run #80 (m4:0x41200014=1): stop mismatch: target=fault:0xfffcd77000004 vs ours=steps]
+// WBRE_EQUIV _ZN14Server_network33update_server_confirmed_sent_dataER14Network_playerPKjRKi: identical merge scan, span guards, max-update, entry loop, event search/erase (inverse-product counts), path-dependent unacked reloads and memmove-erase/push_back; codegen differs (frame layout, entry-loop bound rotation, 16-byte table copy as movdqu/movups vs 2x8B, register allocation and scheduling; 854 vs 797 bytes)
 void Server_network::update_server_confirmed_sent_data(Network_player &player, const unsigned int *ids,
                                                        const int &count)
 {
@@ -636,12 +636,12 @@ void Server_network::update_server_confirmed_sent_data(Network_player &player, c
             break;
         Packet_contents_rec **slot = ubegin + packet_pos;
         Packet_contents_rec *rec = *slot;
-        if (ids[id_pos] < rec->id)
+        if ((unsigned)ids[id_pos] < rec->id)
         {
             ++id_pos;
             continue;
         }
-        if (rec->id < ids[id_pos])
+        if (rec->id < (unsigned)ids[id_pos])
         {
             ++packet_pos;
             continue;
@@ -659,11 +659,11 @@ void Server_network::update_server_confirmed_sent_data(Network_player &player, c
             if (num > 0)
             {
                 Packet_table_entry *entries = (Packet_table_entry *)((char *)rec + 0x400);
-                for (int k = 0; k < num - 1; ++k)
+                for (int k = 0; k < num; ++k)
                 {
                     Packet_table_entry &entry = entries[k];
                     Packet_queue_entry &cell = player.queue[entry.index_a][entry.index_b];
-                    if (rec->id > cell.field_4)
+                    if ((unsigned)cell.field_4 < rec->id)
                         cell.field_4 = rec->id;
                     if (entry.index_b % basic_game.server_table_widths[0] == 0)
                     {
@@ -722,7 +722,7 @@ void Server_network::update_server_confirmed_sent_data(Network_player &player, c
                         if (next != (MPL_event *)efinish)
                         {
                             long long n_after =
-                                (((long long)((char *)next - efinish)) >> 3) * 0xf128cfc4a33f128dLL;
+                                (((long long)((char *)efinish - (char *)next)) >> 3) * 0xf128cfc4a33f128dLL;
                             if (n_after > 0)
                             {
                                 char *limit = (char *)hit + (n_after + 1) * 0x228;

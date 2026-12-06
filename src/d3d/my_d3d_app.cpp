@@ -240,7 +240,7 @@ bool CMyD3DApplication::InvalidateDeviceObjects_Imp()
     return false;
 }
 
-bool CMyD3DApplication::RestoreDeviceObjects_Imp()
+int CMyD3DApplication::RestoreDeviceObjects_Imp()
 {
     m_100->RestoreDeviceObjects();
     update_screen_info();
@@ -249,7 +249,7 @@ bool CMyD3DApplication::RestoreDeviceObjects_Imp()
     rgl_renderer.restore_resources();
     rgl_rm.restore_resources(g_pEffect);
     rgl_window_manager.restore_mouse_visible();
-    return false;
+    return 0;
 }
 
 bool CMyD3DApplication::DeleteDeviceObjects()

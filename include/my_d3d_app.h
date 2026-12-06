@@ -59,7 +59,7 @@ class CMyD3DApplication : public CD3DApplication
     bool InvalidateDeviceObjects();
     bool RestoreDeviceObjects();
     bool InvalidateDeviceObjects_Imp();
-    bool RestoreDeviceObjects_Imp();
+    int RestoreDeviceObjects_Imp();
     bool DeleteDeviceObjects();
     void launch_game();
     void update_graphic_settings();

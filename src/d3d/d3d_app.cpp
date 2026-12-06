@@ -420,7 +420,6 @@ void CD3DApplication::Pause(bool bPause)
         DXUtil_Timer(TIMER_START);
 }
 
-// WBRE_WIP _ZN15CD3DApplication18Reset3DEnvironmentEv: fails gate --seed 0x85f0288d81a2bac8 (run #3): return (i32) differs: target=0x537b9f9e vs ours=0x9e; was EQUIV: GCC speculatively devirtualizes Game_window::mouse_visible (target calls through vtable); otherwise identical
 int CD3DApplication::Reset3DEnvironment()
 {
     directx_cs.enter(true);
@@ -436,8 +435,14 @@ int CD3DApplication::Reset3DEnvironment()
     ts.tv_nsec = 500000000;
     nanosleep(&ts, 0);
     if (game_screen.active_windows().size() != 0)
+    {
+        Game_window *window = game_screen.window(game_screen.active_windows().back());
+        // Slot cast keeps the mouse_visible call a plain indirect call (the target loads the
+        // vtable slot and calls through it rather than devirtualising it).
+        typedef bool (*mouse_visible_fn)(Game_window *);
         rgl_window_manager.set_mouse_visible(
-            game_screen.window(game_screen.active_windows().back())->mouse_visible());
+            ((mouse_visible_fn *)(*(void ***)window))[0x58 / sizeof(void *)](window));
+    }
     int hr = RestoreDeviceObjects_Imp();
     finish_directx_calls();
     b_22 = true;

@@ -27,9 +27,11 @@ class CD3DApplication
     {
         return false;
     }
-    virtual bool RestoreDeviceObjects_Imp()
+    // int, not bool: the target moves the whole eax of this virtual call into the
+    // return register (a bool return would be truncated to al).
+    virtual int RestoreDeviceObjects_Imp()
     {
-        return false;
+        return 0;
     }
     virtual bool FrameMove()
     {

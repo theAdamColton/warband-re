@@ -304,6 +304,21 @@ case 388: // send module client message / run module game script
     }
     break;
 
+case 389: // send module client int / run module game script with two params
+    if (basic_game.mode == 1)
+    {
+        MPL_event event;
+        unsigned int module_no = (unsigned int)vals[0];
+        int value = (int)vals[1];
+        _ZN15Network_manager21get_module_client_intER9MPL_eventRKjRKi(&network_manager, event, module_no,
+                                                                      value);
+        _ZN14Network_player17add_event_to_sendERK9MPL_event(multiplayer_data.players, event);
+    }
+    else
+        cur_game->run_game_script_6_vals(0x27, multiplayer_data.local_player_slot, (int)vals[0],
+                                         (int)vals[1], 0, 0, 0);
+    break;
+
 case 420: // initialize team relations
 {
     char *mission = (char *)cur_mission;
@@ -398,3 +413,59 @@ case 152: // troop is not wounded?
     }
     break;
 }
+case 200: // check_quest_active
+{
+    int quest_no = (int)vals[0];
+    if (quest_no >= 0 && quest_no < *(int *)((char *)cur_game + 0x14220))
+        res = (*(int *)((char *)cur_game->quests + vals[0] * 0xda0 + 0x398) >> 8) & 1;
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Quest ID: %d", current_opcode,
+                     quest_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 201: // check_quest_finished
+{
+    int quest_no = (int)vals[0];
+    if (quest_no >= 0 && quest_no < *(int *)((char *)cur_game + 0x14220))
+        res = (*(int *)((char *)cur_game->quests + vals[0] * 0xda0 + 0x398) >> 9) & 1;
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Quest ID: %d", current_opcode,
+                     quest_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 202: // check_quest_succeeded
+{
+    int quest_no = (int)vals[0];
+    if (quest_no >= 0 && quest_no < *(int *)((char *)cur_game + 0x14220))
+        res = (*(int *)((char *)cur_game->quests + vals[0] * 0xda0 + 0x398) >> 10) & 1;
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Quest ID: %d", current_opcode,
+                     quest_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 401: // active player without an agent yet
+    res = (unsigned long long)vals[0] <= 0xf9 && multiplayer_data.players[vals[0]].status == 2 &&
+          multiplayer_data.players[vals[0]].field_f398 == 1;
+    break;
+
+case 415: // set_param local player slot (-1 outside multiplayer)
+    if (basic_game.mode != 0 && multiplayer_data.local_player_slot >= 0)
+        set_param(local_variables, (long long)multiplayer_data.local_player_slot);
+    else
+        set_param(local_variables, -1LL);
+    break;

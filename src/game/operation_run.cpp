@@ -32,6 +32,9 @@ extern "C" void _ZN7Mission18add_reinforcementsEii(Mission *, int, int);        
 extern Conversation_manager conversation_man;                                       // 0x2106560
 extern "C" void _ZN15Network_manager25get_module_client_messageER9MPL_eventRKj(Network_manager *, MPL_event &,
                                                                                const unsigned int &);
+extern "C" void _ZN15Network_manager21get_module_client_intER9MPL_eventRKjRKi(Network_manager *, MPL_event &,
+                                                                              const unsigned int &,
+                                                                              const int &);
 extern "C" void _ZN14Network_player17add_event_to_sendERK9MPL_event(void *, const MPL_event &);
 extern "C" bool _ZNK4Game20party_can_join_partyEiib(Game *, int, int, bool);
 // One campaign-map window change queued in Game::conv_begin/conv_end (0x818).

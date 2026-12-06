@@ -18,10 +18,6 @@ void process_all_directx_calls(bool &);
 extern neosmart::neosmart_event_t_ *hEvent_directxcopy_end;
 extern rglOpenGL_effect *g_pEffect;
 
-// WBRE_WIP _ZN17CMyD3DApplicationD0Ev: destructor requires member layout
-// WBRE_WIP _ZN17CMyD3DApplicationD1Ev: destructor requires member layout
-// WBRE_WIP _ZN17CMyD3DApplicationD2Ev: destructor requires member layout
-
 extern int rgl_HLSL_mode;
 extern bool rgl_HDR_mode_selected;
 extern bool rgl_DOF_mode_selected;

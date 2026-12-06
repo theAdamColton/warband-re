@@ -7,6 +7,8 @@ using int64_t = long;
 
 class CD3DFont
 {
+    friend class CMyD3DApplication;
+
     unsigned int _count; // 0x00
     struct Entry
     {

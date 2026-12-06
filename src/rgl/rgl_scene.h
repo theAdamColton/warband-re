@@ -154,6 +154,8 @@ class rglScene
     void render(rglRender_context *ctx, bool flag);
     void tick(float dt);
     void render_in_passes(rglRender_context *ctx, int pass, int num_passes);
+    // Adds mesh to the scene's shade list, transformed by frame (flag: 1).
+    void shade_mesh(rglMesh *mesh, const rglMatrix_frame &frame, int flag);
 
     // Accumulates the shadow direction and colour of every scene light at pos.
     // WBRE_EQUIV _ZN8rglScene14get_shadow_dirERK7rglVec3RS0_S3_: identical light accumulation; GCC 5.4 assigns the direction/colour temporaries to different SSE registers and schedules the per-component adds differently

@@ -736,6 +736,58 @@ class Mission
         }
     }
 
+    // Adds every scene prop's meshes to the scene's shade list. Props of type 4
+    // are skipped. For each prop with a scene entity, its own meshes are shaded
+    // with the entity's initial frame, and each attached meta mesh's LOD meshes
+    // with the meta mesh frame composed onto the entity's initial frame. A mesh
+    // is shaded only when its material's shader has flag 0x80 and the material's
+    // blend mode is not 0x300.
+    // WBRE_EQUIV _ZN7Mission19shade_object_meshesEv: identical logic and shade_mesh calls;
+    // the target inlines the whole body with a 0xc8 frame and spills the chunk/element
+    // offsets to the stack, recomputing chunks[i>>4] in the inner mesh loops, while GCC
+    // keeps the obj pointer and uses operator[] (inlining/codegen only).
+    void shade_object_meshes()
+    {
+        int i = mission_objects.first();
+        while (i < mission_objects.num)
+        {
+            Mission_object &obj = mission_objects[i];
+            if (obj.meta_type != 4 && obj.entity)
+            {
+                rglEntity *entity = obj.entity;
+                std::vector<rglMesh *> &meshes = entity->meshes;
+                for (size_t k = 0; k < meshes.size(); k++)
+                {
+                    rglMesh *mesh = meshes[k];
+                    rglMaterial *material = mesh->material;
+                    if ((material->shader->f_ac & 0x80) && ((material->flags & 0x700) != 0x300))
+                        scene->shade_mesh(mesh, entity->initial_frame, 1);
+                }
+
+                std::vector<rglMeta_mesh *> &meta_meshes = entity->meta_meshes;
+                for (size_t m = 0; m < meta_meshes.size(); m++)
+                {
+                    rglMeta_mesh *meta = meta_meshes[m];
+                    rglMatrix_frame frame = entity->initial_frame.transform_to_parent(meta->frame);
+                    for (int lod = 0; lod < meta->num_lods; lod++)
+                    {
+                        std::vector<rglMesh *> &lod_meshes = meta->lods[lod].meshes;
+                        for (size_t k = 0; k < lod_meshes.size(); k++)
+                        {
+                            rglMesh *mesh = lod_meshes[k];
+                            rglMaterial *material = mesh->material;
+                            if ((material->shader->f_ac & 0x80) && ((material->flags & 0x700) != 0x300))
+                                scene->shade_mesh(mesh, frame, 1);
+                        }
+                    }
+                }
+            }
+            i++;
+            while (i < mission_objects.num && !mission_objects[i].valid)
+                i++;
+        }
+    }
+
     static bool use_true_random_faces;
 
     void add_corpse_to_fade(Agent *agent, bool a, bool b);

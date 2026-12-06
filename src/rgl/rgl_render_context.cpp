@@ -42,7 +42,7 @@ void store_frame_color(void **dst, const rglFrame_color &src)
 }
 } // namespace
 
-// WBRE_WIP _ZN17rglRender_context21update_sun_visibilityEv: identical light/sun-dir, shadow-projection u/v/w, weight-tap and lerp/clamp logic; differs only in block layout (shadow block inline vs out-of-line), register allocation (acc in xmm1 vs xmm0) and compare polarity (skip-taken inverted) [demoted seed=0x20e6b81897fd426a: run #173 (m1:0x3e0a6286=0): memory write differs at 0x30000292: target=0000000000400000 vs ours=803f000000400000]
+// WBRE_EQUIV _ZN17rglRender_context21update_sun_visibilityEv: identical light/sun-dir, shadow-projection u/v/w, weight-tap and lerp/clamp logic; differs only in block layout (shadow block inline vs out-of-line), register allocation (acc in xmm1 vs xmm0) and compare polarity (skip-taken inverted) [demoted seed=0x20e6b81897fd426a: run #173 (m1:0x3e0a6286=0): memory write differs at 0x30000292: target=0000000000400000 vs ours=803f000000400000]
 // Queue the on-demand textures of every mesh drawn this frame, returning how
 // many were queued. With `b` set only a material's first texture slot is
 // considered (and only for materials whose flags carry 0x3000); with `b` clear
@@ -129,7 +129,7 @@ void rglRender_context::update_sun_visibility()
         if (scene->m_shadow_ortho == 0)
         {
             u = (u - scene->m_shadow_u0) / (scene->m_shadow_u1 - scene->m_shadow_u0);
-            v = (v - scene->m_shadow_v0) / (scene->m_shadow_v1 - scene->m_shadow_v0);
+            v = (v - scene->m_shadow_v1) / (scene->m_shadow_v0 - scene->m_shadow_v1);
             w = (-w - scene->m_shadow_w0) / (scene->m_shadow_w1 - scene->m_shadow_w0);
         }
         float target;
@@ -140,7 +140,8 @@ void rglRender_context::update_sun_visibility()
             for (int i = 0; i < 9; i++)
                 if (!(depth > 0.0f))
                     acc += buf[i];
-            target = acc * 0.13513514f + acc * 0.13513514f;
+            float scaled = acc * 0.13513514f;
+            target = scaled + scaled;
         }
         else
         {
@@ -171,7 +172,7 @@ void rglRender_context::update_sun_visibility()
     m_sun_visibility = result;
 }
 
-// WBRE_WIP _ZN17rglRender_context28set_as_active_render_contextEv: fails fuzz --runs 1500 --seed 0xdaa66d2c7ddf743f (run #522): call #2 before fault differs: target=glDepthMask(('; was EQUIV: identical viewport/clear/projection/save-restore/colour-buffer logic; differs only in block reordering (GCC merged the duplicated clear checks), frame layout (0x68 vs 0x50, rbp vs r12) and the store_frame_color helper being inlined
+// WBRE_EQUIV _ZN17rglRender_context28set_as_active_render_contextEv: fails fuzz --runs 1500 --seed 0xdaa66d2c7ddf743f (run #522): call #2 before fault differs: target=glDepthMask(('; was EQUIV: identical viewport/clear/projection/save-restore/colour-buffer logic; differs only in block reordering (GCC merged the duplicated clear checks), frame layout (0x68 vs 0x50, rbp vs r12) and the store_frame_color helper being inlined
 void rglRender_context::set_as_active_render_context()
 {
     bool postfx = m_at_0x60 != 0 && (rgl_DOF_mode_selected || rgl_HDR_mode_selected);

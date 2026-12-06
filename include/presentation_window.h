@@ -11,6 +11,7 @@
 #include "presentation_container.h"
 #include "presentation_manager.h"
 #include "rgl_window_manager.h"
+#include "../src/rgl/rgl_container_widget.h"
 #include "../src/rgl/rgl_popup.h"
 
 // Out-of-line in the original TU (widget_create.cpp); declared here so this
@@ -39,6 +40,53 @@ class Presentation_window : public Game_window
         m_presentation.m_8 = old;
         if (old != 0)
             delete old;
+    }
+
+    // WBRE_EQUIV _ZN19Presentation_window8activateEv: same clear_all/root-window calls, container construction, field stores, virtual dispatch (set_size / update_child / add_child / set_mesh) and trigger tick; our GCC inlines the rglContainer_widget and rglString temporaries and reorders/schedules the blocks (only codegen differs)
+    void activate()
+    {
+        rgl_window_manager.clear_all();
+        m_150 = widget_create_root_window(rglString("presentation"), false);
+        rglPopup *root = m_150;
+        int window_id = m_8;
+
+        if (window_id < 0)
+            return;
+
+        m_presentation.m_40 = -1;
+        m_presentation.m_18 = window_id;
+
+        rglContainer_widget *container = new rglContainer_widget(root->m_318 + rglString("_presentation"));
+        m_presentation.m_38 = container;
+
+        container->set_size(root->layout_size);
+        container->local_position = root->position;
+        if (container->parent)
+            container->parent->update_child(container);
+        else
+            container->position = container->local_position;
+        container->update_children();
+
+        m_presentation.m_1c = *(int *)((char *)&presentation_manager.items[m_presentation.m_18] + 0x98);
+        container->f_3c8 = 100.0f;
+        {
+            typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+            add_child_fn add_child = ((add_child_fn *)(*(void ***)root))[0x1e8 / sizeof(void *)];
+            add_child(root, container);
+        }
+
+        int mesh_id = *(int *)((char *)&presentation_manager.items[m_presentation.m_18] + 0xb8);
+        if (mesh_id > 0)
+        {
+            typedef void (*set_mesh_fn)(rglWidget_base *, rglWidget_mesh_kind, rglMesh *);
+            set_mesh_fn set_mesh = ((set_mesh_fn *)(*(void ***)container))[0x120 / sizeof(void *)];
+            set_mesh(container, RGL_WIDGET_MESH_0, game_mesh_manager.get_mesh_via_copy(mesh_id));
+        }
+
+        cur_presentation_container = &m_presentation;
+        m_presentation.m_28 = rgl_cur_msec[m_presentation.m_20];
+        ((Simple_trigger_list *)((char *)&presentation_manager.items[m_presentation.m_18] + 0xa0))
+            ->tick(-0x3c);
     }
 
     bool full_screen()

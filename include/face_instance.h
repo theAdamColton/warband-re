@@ -5,6 +5,7 @@
 #define WBRE_FACE_INSTANCE_H
 
 #include "../src/rgl/rgl_entity.h"
+#include "vertex_map_rec_group.h"
 
 // A texture vertex buffer entry; 0x150 bytes.
 struct tex_buf_entry
@@ -92,6 +93,13 @@ class Face_instance
 
     void build_meta_mesh(rglMeta_mesh *&m1, rglMeta_mesh *&m2, rglMeta_mesh *&m3, float *weights, int a,
                          int b, int c, int d, float e, float f, bool g);
+
+    // Not reconstructed (declaration only): for every matched vmap record it calls
+    // rglMesh::ensure_local(), which is an unnamed 945B static helper in the target and has no
+    // body here, so the call stays an unresolved relocation and neither a byte-MATCH nor an
+    // EQUIV verification of this function is possible.
+    void apply_deform_vmap_to_meta_mesh_new(rglMeta_mesh *meta, Vertex_map_rec_group const &vmap,
+                                            float *weights);
 
     char pad_0[0x168];
     int num_faces; // 0x168

@@ -55,6 +55,7 @@ from unicorn import (
     UC_MEM_WRITE_UNMAPPED,
     UC_MODE_64,
     UC_PROT_ALL,
+    UC_PROT_EXEC,
     UC_PROT_READ,
     UC_PROT_WRITE,
 )
@@ -176,6 +177,18 @@ MAX_PAGES_PER_RUN = 64
 DEFAULT_RUNS = 96
 DEFAULT_BUDGET_MS = 280.0  # hard wall-clock budget per function (keeps every check well under 500ms)
 
+# Target callees' pointer args that are write-only, proven from the target's own code: the
+# callee stores the whole pointee before any read, so what the caller left there (often a stale
+# value GCC put in a slot it reused) is not an input. Tuple indices count `this` as 0. Curated
+# here, never from src/, and each entry cites the evidence.
+WRITE_ONLY_ARGS: dict[str, frozenset[int]] = {
+    # Item& horse item (param_16): first touches at +984/+1030 of the pseudo-C store item_id and
+    # modifier; no load of it precedes them on any path
+    "_ZN7Mission13add_agent_auxERK15rglMatrix_frameiiiiiRKiiS4_iiiPiiiR4ItemRKS6_i": frozenset({16}),
+}
+
+NULL_FREE_FUNCS = frozenset({"_ZdlPv", "_ZdaPv", "_ZdlPvm", "_ZdaPvm", "free"})
+
 NORETURN_FUNCS = frozenset(
     {
         "__assert_fail",
@@ -206,6 +219,39 @@ class ArgSpec:
         tuple[int, int], ...
     ] = ()  # (offset, len) ranges of a known `const T&` object compared by content
     plain: bool = False  # points at a scalar / math type / string: no vtable pointer at offset 0
+    # Non-const T& / T* of a scalar or math type: (offset, struct format) fields a callee stub stores
+    # through, so a caller reading results back sees distinct values instead of its own stack fill
+    out: tuple[tuple[int, str], ...] = ()
+    # Non-const pointee (T& / T*, not char*): the callee may write it, so stale stack bytes a stub
+    # stored there earlier are not part of the call's input (see _read_norm_ptr)
+    mut: bool = False
+
+
+class StaleBytes(bytes):
+    """Stack bytes of a non-const pointee where `wild` marks positions still holding what a callee
+    stub stored there: what the caller left in a slot it reuses for an output differs between
+    compilers' slot layouts, so those positions match anything."""
+
+    wild: frozenset[int]
+
+    def __new__(cls, data: bytes, wild: frozenset[int]) -> "StaleBytes":
+        obj = super().__new__(cls, data)
+        obj.wild = wild
+        return obj
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, bytes) or len(other) != len(self):
+            return False
+        ow = other.wild if isinstance(other, StaleBytes) else frozenset()
+        return all(a == b for i, (a, b) in enumerate(zip(self, other)) if i not in self.wild and i not in ow)
+
+    def __ne__(self, other: object) -> bool:
+        return not self.__eq__(other)
+
+    __hash__ = bytes.__hash__
+
+    def __repr__(self) -> str:
+        return "".join("??" if i in self.wild else f"{b:02x}" for i, b in enumerate(self))
 
 
 def stack_slot(k: int) -> int:
@@ -400,6 +446,29 @@ PLAIN_POINTEES = frozenset(
     }
 )
 
+# struct format a callee stub stores through a non-const T& / T* of each scalar type
+OUT_FORMATS: dict[str, str] = {
+    "bool": "?",
+    "char": "b",
+    "signed char": "b",
+    "unsigned char": "B",
+    "short": "h",
+    "unsigned short": "H",
+    "int": "i",
+    "unsigned int": "I",
+    "unsigned": "I",
+    "long": "q",
+    "unsigned long": "Q",
+    "long long": "q",
+    "unsigned long long": "Q",
+    "float": "f",
+    "double": "d",
+}
+_OUT_FLOATS = (0.0, 1.0, -1.0, 0.5, 2.0, -3.0, 10.0, 0.25)
+# Small and non-negative: int outputs are mostly indices, and an out-of-range one indexes a caller's
+# local array past its end, reading stack whose contents depend on each compiler's frame layout
+_OUT_INTS = (0, 1, 2, 3, 4, 5, 6, 7)
+
 # libm functions that return results through pointer args (sin, cos): emulated for real in call traps
 LIBM_OUT_PARAMS = frozenset({"sincosf", "sincos"})
 
@@ -458,7 +527,9 @@ def parse_arg_specs(demangled: str | None, symbol: str = "") -> list[ArgSpec] | 
         return stack_slot(si - 1)
 
     if is_member:
-        specs.append(ArgSpec("ptr", gpr()))
+        # A non-const method may write *this: stale stub bytes in it are not an input (see mut)
+        const_method = re.search(r"\)\s*const\s*$", demangled.strip()) is not None
+        specs.append(ArgSpec("ptr", gpr(), mut=not const_method))
 
     if params_str and params_str != "void":
         for p in _split_top_level(params_str):
@@ -485,8 +556,26 @@ def parse_arg_specs(demangled: str | None, symbol: str = "") -> list[ArgSpec] | 
                 if is_const and base in OBJ_RANGES:
                     obj = OBJ_RANGES[base]
                 plain = is_cstr or base in PLAIN_POINTEES or base in OBJ_RANGES
+                out: tuple[tuple[int, str], ...] = ()
+                if not is_const and not (norm.endswith("*") and base in ("char", "unsigned char", "signed char")):
+                    if base in OUT_FORMATS:
+                        out = ((0, OUT_FORMATS[base]),)
+                    elif base in OBJ_RANGES:
+                        out = tuple((o + k, "f") for o, n in OBJ_RANGES[base] for k in range(0, n, 4))
+                    elif base.endswith("*"):
+                        out = ((0, "P"),)  # T** / T*&: the callee hands back a pointer
+                mut = not is_const and not is_cstr
                 specs.append(
-                    ArgSpec("ptr", gpr(), is_cstr=is_cstr, is_ref_scalar=ref_sz, obj=obj, plain=plain)
+                    ArgSpec(
+                        "ptr",
+                        gpr(),
+                        is_cstr=is_cstr,
+                        is_ref_scalar=ref_sz,
+                        obj=obj,
+                        plain=plain,
+                        out=out,
+                        mut=mut,
+                    )
                 )
             elif norm == "float":
                 specs.append(ArgSpec("f32", xmm()))
@@ -1550,6 +1639,7 @@ class Sandbox:
         inline_helpers: set[int],
         rodata_ranges: list[tuple[int, int]],
         is_ours: bool,
+        guard: tuple[int, int] | None = None,
         loaded_obj: LoadedObj | None = None,
     ):
         self.entry = entry
@@ -1585,16 +1675,26 @@ class Sandbox:
                 mu.mem_write(base, data)
                 for p in range(base, base + len(data), PAGE):
                     self.fixed_pages.add(p)
-        else:
-            p_lo = code_lo & PAGE_MASK
-            p_hi = (code_hi + PAGE - 1) & PAGE_MASK
-            raw = _trap_pages(tgt, p_lo, p_hi)
-            fn_bytes = tgt.img.read(code_lo, code_hi - code_lo)
-            raw[code_lo - p_lo : code_hi - p_lo] = fn_bytes
-            mu.mem_map(p_lo, p_hi - p_lo, UC_PROT_ALL)
-            mu.mem_write(p_lo, bytes(raw))
-            for p in range(p_lo, p_hi, PAGE):
-                self.fixed_pages.add(p)
+        # The target function's pages (int3 traps around its real bytes), mapped read/exec only so a
+        # wild store cannot rewrite the code (and persist into later runs); the guard hook below
+        # reports such a store as a fault. Ours maps the same bytes at the same address, so a wild
+        # pointer that lands there (Unicorn truncates non-canonical addresses to 52 bits, e.g.
+        # 0x0100000001014db4 -> 0x1014db4) reads the same data in both sandboxes.
+        t_lo, t_hi = (code_lo, code_hi) if not is_ours else (guard if guard is not None else (0, 0))
+        if t_hi > t_lo:
+            p_lo = t_lo & PAGE_MASK
+            p_hi = (t_hi + PAGE - 1) & PAGE_MASK
+            if not is_ours or not any(p in self.fixed_pages for p in range(p_lo, p_hi, PAGE)):
+                raw = _trap_pages(tgt, p_lo, p_hi)
+                raw[t_lo - p_lo : t_hi - p_lo] = tgt.img.read(t_lo, t_hi - t_lo)
+                mu.mem_map(p_lo, p_hi - p_lo, UC_PROT_READ | UC_PROT_EXEC)
+                mu.mem_write(p_lo, bytes(raw))
+                for p in range(p_lo, p_hi, PAGE):
+                    self.fixed_pages.add(p)
+                if is_ours:
+                    # Ours entering these pages is a call into the target's code region (e.g.
+                    # recursion): trap it like the target's int3 pages, never run target bytes.
+                    mu.hook_add(UC_HOOK_BLOCK, self._on_guard_block, begin=p_lo, end=p_hi - 1)
 
         # Pre-map any allowed inlined helper functions from mb_warband_linux .text
         for h_addr in sorted(inline_helpers):
@@ -1618,6 +1718,10 @@ class Sandbox:
         self._float_pool: list[float] = []
         self._stop: str = ""
         self._calls: list[tuple[int, tuple]] = []
+        self._stub_stack: dict[int, int] = {}  # stack byte -> value a callee stub stored there this run
+        # stack byte -> value it held when handed to a stub as a mutable pointee the stub did not
+        # store: the real callee defines it, so its earlier contents are not part of later inputs
+        self._stub_handed: dict[int, int] = {}
         self._dirty: set[int] = set()
         self._run_pages: set[int] = set()
         self._this_run_faults = 0
@@ -1657,6 +1761,10 @@ class Sandbox:
                     self._obs_ranges.append((base & PAGE_MASK, (base + len(data) + PAGE - 1) & PAGE_MASK))
         for lo, hi in self._obs_ranges:
             mu.hook_add(UC_HOOK_MEM_WRITE, self._on_mem_write, begin=lo, end=hi - 1)
+        # A store into the target function's address range: in the target it would rewrite its own
+        # code, in ours it lands in plain memory. Stop it as the same fault in both sandboxes.
+        if guard is not None:
+            mu.hook_add(UC_HOOK_MEM_WRITE, self._on_guard_write, begin=guard[0], end=guard[1] - 1)
         self._block_hook = mu.hook_add(UC_HOOK_BLOCK, self._on_block, begin=code_lo, end=code_hi - 1)
         self._read_hook = None
         self._callsite_regs_cache: dict[int, frozenset[int]] = {}
@@ -1803,6 +1911,15 @@ class Sandbox:
                 b = bytes(self.mu.mem_read(ptr, n))
                 if spec.is_cstr:
                     b = b.split(b"\x00", 1)[0]
+                elif self._stub_handed or (spec.mut and self._stub_stack):
+                    wild = frozenset(
+                        i
+                        for i, v in enumerate(b)
+                        if self._stub_handed.get(ptr + i, -1) == v
+                        or (spec.mut and self._stub_stack.get(ptr + i, -1) == v)
+                    )
+                    if wild:
+                        return ("stack", StaleBytes(b, wild))
                 return ("stack", b)
             except UcError:
                 return ("stack", b"")
@@ -1894,6 +2011,86 @@ class Sandbox:
                 break
         return tuple(out)
 
+    def _store_outputs(self, callee: int, call_idx: int, specs: list[ArgSpec], rsp: int) -> None:
+        """Store deterministic results through a stubbed callee's non-const scalar/math out-params.
+
+        Values depend only on (seed, callee, call index, arg index), so both sides see the same
+        results whichever stack slot or object they pass, and mixing up two outputs is a DIFF.
+        """
+        for a_idx, sp in enumerate(specs):
+            if not sp.out:
+                continue
+            ptr = self._read_arg(sp.reg, rsp)
+            if ptr < 0x10000 or ptr >= 0x0000_8000_0000_0000:
+                continue
+            h = hashlib.blake2b(
+                struct.pack("<QQQQ", self._seed & 0xFFFFFFFFFFFFFFFF, callee, call_idx, a_idx), digest_size=16
+            ).digest()
+            for k, (off, fmt) in enumerate(sp.out):
+                if fmt == "P":
+                    # A pointer result: like a stubbed pointer return (zero/small/full by mode)
+                    pv = struct.unpack_from("<Q", h, 8)[0]
+                    val = 0 if self._mode == "zero" else (pv & 3 if self._mode == "small" else pv)
+                    self._stub_store(ptr + off, struct.pack("<Q", val))
+                    continue
+                if self._mode == "zero":
+                    val: object = False if fmt == "?" else 0
+                elif fmt == "?":
+                    val = bool(h[k] & 1)
+                elif fmt in "fd":
+                    val = _OUT_FLOATS[h[k] & 7] if h[k] & 0x80 else ((h[k] & 0x7F) - 64) / 4.0
+                else:
+                    val = _OUT_INTS[h[k] & 7]
+                    if fmt in "BHIQ":
+                        val &= (1 << (8 * struct.calcsize(fmt))) - 1
+                self._stub_store(ptr + off, struct.pack("<" + fmt, val))
+
+    def _note_handed(self, specs: list[ArgSpec], rsp: int) -> None:
+        """Remember the compared bytes of each mutable stack pointee handed to a stubbed callee."""
+        for sp in specs:
+            if not sp.mut or sp.kind != "ptr":
+                continue
+            ptr = self._read_arg(sp.reg, rsp)
+            if not (STACK_BASE <= ptr < STACK_TOP):
+                continue
+            n = sp.is_ref_scalar or 8
+            try:
+                b = bytes(self.mu.mem_read(ptr, n))
+            except UcError:
+                continue
+            for i, v in enumerate(b):
+                self._stub_handed[ptr + i] = v
+
+    def _stub_store(self, addr: int, data: bytes) -> None:
+        """A callee stub's store: maps a lazy page like a first touch would; never into code/rodata."""
+        p = addr & PAGE_MASK
+        if (addr + len(data) - 1) & PAGE_MASK != p:
+            return  # straddles pages: rare, skip on both sides alike
+        if p in self.fixed_pages and not (STACK_BASE <= addr < STACK_TOP):
+            return
+        if p not in self.mapped_pages and p not in self.fixed_pages:
+            if p >= ARG_HEAP_BASE and self._this_run_faults >= MAX_PAGES_PER_RUN:
+                return
+            try:
+                self.mu.mem_map(p, PAGE, UC_PROT_READ | UC_PROT_WRITE)
+            except UcError:
+                return
+            if p >= ARG_HEAP_BASE:
+                self._this_run_faults += 1
+            self.mapped_pages.add(p)
+            self.mu.mem_write(p, self._fill_page(p))
+            self._run_pages.add(p)
+        try:
+            self.mu.mem_write(addr, data)
+        except UcError:
+            return
+        if STACK_BASE <= addr < STACK_TOP:
+            for i, v in enumerate(data):
+                self._stub_stack[addr + i] = v
+                self._stub_handed.pop(addr + i, None)
+        if any(lo <= p < hi for lo, hi in self._obs_ranges):
+            self._dirty.add(p)
+
     def _write_libm_outputs(self, cname: str) -> None:
         """Store the real results through a libm function's output pointers.
 
@@ -1970,12 +2167,25 @@ class Sandbox:
                     vals.append(raw & 0xFFFFFFFFFFFFFFFF)
             if self.syms.is_variadic(callee):
                 vals.append(("varargs", self._varargs(callee, specs, rsp)))
+            wo = WRITE_ONLY_ARGS.get(cname)
+            if wo:
+                vals = [("write-only",) if i in wo else v for i, v in enumerate(vals)]
             args_t = tuple(vals)
 
+        # Freeing a null pointer does nothing, and GCC drops or keeps the null test
+        # depending on what it can prove (e.g. after memmove's nonnull source), so
+        # such a call is left out of the trace on both sides.
+        null_free = cname in NULL_FREE_FUNCS and isinstance(args_t, tuple) and args_t[:1] == (0,)
         call_idx = len(self._calls)
-        self._calls.append((callee, args_t))
-        if cname in LIBM_OUT_PARAMS:
+        if not null_free:
+            self._calls.append((callee, args_t))
+        if null_free:
+            pass
+        elif cname in LIBM_OUT_PARAMS:
             self._write_libm_outputs(cname)
+        elif specs is not None and cname not in NORETURN_FUNCS:
+            self._note_handed(specs, rsp)
+            self._store_outputs(callee, call_idx, specs, rsp)
 
         # Noreturn callees (__assert_fail, abort, __stack_chk_fail, throw) never return!
         if cname in NORETURN_FUNCS:
@@ -2070,9 +2280,13 @@ class Sandbox:
         ]
         if img_secs:
             data = bytearray(PAGE)
-            for lo, hi, _sec in img_secs:
+            for lo, hi, sec in img_secs:
                 a = max(lo, page_addr)
-                chunk = self.tgt.img.read(a, min(hi, page_addr + PAGE) - a)
+                n = min(hi, page_addr + PAGE) - a
+                # .text reads as int3 like the pre-mapped trap pages (_trap_pages): a wild data
+                # pointer into code must see the same bytes in both sandboxes, and the target's
+                # own function page is traps outside the function
+                chunk = b"\xcc" * n if sec["sh_flags"] & 0x4 else self.tgt.img.read(a, n)
                 data[a - page_addr : a - page_addr + len(chunk)] = chunk
         else:
             data = bytearray(_page_bytes(self._seed, page_addr, self._mode, self._int_pool, self._float_pool))
@@ -2091,6 +2305,15 @@ class Sandbox:
             end = min(PAGE, off + len(ov_bytes))
             data[off:end] = ov_bytes[: end - off]
         return bytes(data)
+
+    def _on_guard_block(self, _uc, addr: int, _size: int, _user) -> None:
+        self._handle_call_trap(addr)
+
+    def _on_guard_write(self, _uc, _access: int, addr: int, _size: int, _val: int, _user) -> None:
+        if not self._stop:
+            self._stop = f"fault:{addr:#x}"
+        self._resume_rip = None
+        self.mu.emu_stop()
 
     def _on_mem_unmapped(self, _uc, access: int, addr: int, size: int, _val: int, _user) -> bool:
         # Null / wild non-canonical pointer dereference -> stop cleanly as fault
@@ -2144,6 +2367,8 @@ class Sandbox:
         self._float_pool = float_pool
         self._stop: str = ""
         self._calls = []
+        self._stub_stack = {}
+        self._stub_handed = {}
         self._dirty = set()
         self._blocks = set()
         self._reads = []
@@ -2726,6 +2951,7 @@ def _check_equiv_once(
         inline_helpers=t_inline,
         rodata_ranges=[],
         is_ours=False,
+        guard=(addr, addr + size),
     )
     sb_o = Sandbox(
         entry=loaded.entry,
@@ -2737,6 +2963,7 @@ def _check_equiv_once(
         rodata_ranges=loaded.rodata_ranges,
         is_ours=True,
         loaded_obj=loaded,
+        guard=(addr, addr + size),
     )
 
     # Same base assignment as generate_inputs: the i-th pointer arg lives at ARG_HEAP_BASE + i * stride

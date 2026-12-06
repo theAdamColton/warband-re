@@ -16,6 +16,7 @@
 class Simple_trigger_list
 {
   public:
+    ~Simple_trigger_list();
     int read(rglIO_Stream &stream, char const *name, int trigger_no);
     void tick(int event);
 
@@ -26,6 +27,30 @@ class Simple_trigger_list
 };
 
 #include "../src/rgl/rgl_string.h"
+
+// WBRE_EQUIV _ZN19Simple_trigger_listD1Ev: identical delete-loop logic and offsets; only codegen differs
+// (GCC hoists the loop-exit compare above the ~rglString call and schedules the epilogue pops differently).
+// WBRE_EQUIV _ZN19Simple_trigger_listD2Ev: same body as D1 (alias in the target).
+inline Simple_trigger_list::~Simple_trigger_list()
+{
+    if (triggers)
+    {
+        int64_t count = *(int64_t *)((char *)triggers - 8);
+        Simple_trigger *end = (Simple_trigger *)((char *)triggers + count * 0xc0);
+        if (triggers != end)
+        {
+            Simple_trigger *p = end;
+            do
+            {
+                p--;
+                if (p->block.operations)
+                    ::operator delete[](p->block.operations);
+                p->block.name.~rglString();
+            } while (triggers != p);
+        }
+        ::operator delete[]((char *)triggers - 8);
+    }
+}
 
 // One scene-prop kind; 0x118 bytes.
 struct Mob_kind

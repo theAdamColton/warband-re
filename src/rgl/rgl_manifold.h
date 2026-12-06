@@ -93,9 +93,11 @@ class rglManifold
     bool get_path_bwn_faces(int, int, int *, rglVec3 *, int &, int &, float const &, int, int, int, int, int,
                             bool const &);
 
-    // WBRE_WIP _ZN11rglManifold37find_region_with_tag_for_joker_regionERKiS1_PiRiS1_S1_S1_: GCC 5.4 recursively inlines the inline self-recursive call up to its recursion-size budget, producing a much larger function; the target emits the recursive call out of line with identical control flow and data access. [demoted seed=0x6fecf86cb435c756: run #52 (m4:0x30100000=-1): stop mismatch: target=steps vs ours=pages]
-    int find_region_with_tag_for_joker_region(const int &region, const int &joker_region, int *path,
-                                              int &depth, const int &mask, const int &tag, const int &target)
+    // WBRE_EQUIV _ZN11rglManifold37find_region_with_tag_for_joker_regionERKiS1_PiRiS1_S1_S1_: same region walk, path scan, tag/mask tests and recursion (kept out of line by noinline); only block order and register allocation differ.
+    __attribute__((noinline)) int find_region_with_tag_for_joker_region(const int &region,
+                                                                        const int &joker_region, int *path,
+                                                                        int &depth, const int &mask,
+                                                                        const int &tag, const int &target)
     {
         for (int i = 0; i < faces[region].vertex_count; ++i)
         {
@@ -128,15 +130,13 @@ class rglManifold
                 int b = f.flags & mask;
                 if (a == tag)
                 {
-                    if (a != b)
-                        continue;
-                }
-                else
-                {
-                    if (tag != b)
+                    if (a == b)
                         return f.f_48;
                     continue;
                 }
+                if (tag != b)
+                    return f.f_48;
+                continue;
             }
             int old = depth;
             ++depth;

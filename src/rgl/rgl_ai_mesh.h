@@ -62,8 +62,8 @@ template <class T> class rglList
         T *free;              // 0x20
     };
 
-    // WBRE_WIP _ZN7rglListI15rglAI_mesh_edgeE13push_back_newEv: identical edge clear() but GCC 5.4 assigns the page-fill loop's pointer/index the opposite registers
     // WBRE_WIP _ZN7rglListI15rglAI_mesh_faceE13push_back_newEv: identical face clear() but GCC 5.4 assigns the page-fill loop's pointer/index the opposite registers
+    // WBRE_WIP _ZN7rglListI15rglAI_mesh_edgeE13push_back_newEv: byte-identical except the page-fill (ctor) loop's element pointer/counter registers are swapped (target rax/rdx, ours rdx/rax); fuzz only diverges on the unhooked __cxa_throw_bad_array_new_length path.
     T *push_back_new()
     {
         pool *p = m_pool;

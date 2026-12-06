@@ -725,6 +725,110 @@ float Agent::handle_turning(const float &dt)
     match_move_dir_with_look_dir(dt);
     return face_angle - old_angle;
 }
+__attribute__((noinline)) static void attack_info_stub(int const &action, int &which, int &atk_type)
+{
+    Agent::get_attack_action_info(action, which, atk_type);
+}
+// Turns the movement direction towards `dir`, limited by the current actions
+// and the kick velocity, and blends the turn step over several frames.
+// WBRE_EQUIV _ZN5Agent28set_movement_dirf_restrictedERKfS1_: same logic and branches, but the target
+// calls get_attack_action_info out of line (keeping which/atk_type in stack slots next to the sincosf
+// outputs) while the weak class-static helper gets inlined here; the target also materialises its float
+// constants RIP-relative into different registers and expands the rate caps with minss vs branches
+// (register allocation, block placement and constant pooling only)
+void Agent::set_movement_dirf_restricted(const float &dir, const float &dt)
+{
+    float angle = dir - face_angle;
+    while (angle < -3.1415927f)
+        angle += 6.2831855f;
+    while (angle > 3.1415927f)
+        angle -= 6.2831855f;
+    get_weapon_item(0);
+    float blend_decay = turn_blend - 4.0f * dt;
+    turn_blend = blend_decay < 0.0f ? 0.0f : blend_decay;
+
+    float rate = 40.0f;
+    if (basic_game.mode == 1 && no != cur_mission->player_agent_no)
+        rate = 20.0f;
+
+    int which = -1;
+    int atk_type = -1;
+    if (action_slot[1].state >= 0)
+        attack_info_stub(action_slot[1].state, which, atk_type);
+
+    bool attack_capped = false;
+    if (action_slot[0].state == 0x18)
+        rate = rate < 7.0f ? rate : 7.0f;
+    if (!(integrate_flag & 1))
+        rate = std::min(rate, 16.0f);
+    if (which == 0)
+    {
+        if ((unsigned)(atk_type - 1) <= 1)
+        {
+            rate = rate < 14.0f ? rate : 14.0f;
+            attack_capped = true;
+        }
+        else
+            rate = std::min(rate, module_ini_options.field_1b4 ? 11.0f : 16.0f);
+    }
+    else if (which == 1)
+    {
+        if ((unsigned)(atk_type - 1) <= 1)
+        {
+            rate = rate < 7.0f ? rate : 7.0f;
+            attack_capped = true;
+        }
+        else
+            rate = std::min(rate, module_ini_options.field_1b4 ? 11.0f : 16.0f);
+    }
+    if (!attack_capped && controller == 1)
+        rate = std::min(rate, 15.0f);
+
+    if (type == 0)
+    {
+        float len_sq = kick_vel_y * kick_vel_y + kick_vel_x * kick_vel_x;
+        if (len_sq > 0.01f)
+            rate = std::min(rate, 60.0f / (sqrtf(len_sq) + 0.1f));
+    }
+
+    float lim;
+    if (turn_rate_limit > rate)
+        lim = rate;
+    else
+        lim = turn_rate_limit * (1.0f - 5.0f * dt) + 5.0f * dt * rate;
+    turn_rate_limit = lim;
+
+    float blend;
+    if (lim < 30.0f)
+    {
+        float b = 13.0f * dt + turn_blend;
+        if (b > 0.5f)
+            b = 0.5f;
+        turn_blend = b;
+        blend = 1.0f - b;
+    }
+    else
+        blend = 1.0f - turn_blend;
+
+    float step;
+    if (-lim * dt > angle)
+        step = -lim * dt;
+    else
+        step = lim * dt < angle ? lim * dt : angle;
+    float frac = 10.0f * dt < 1.0f ? 10.0f * dt : 1.0f;
+    float delta = (turn_blend * frac + blend) * step;
+    face_angle += delta;
+    while (face_angle < -3.1415927f)
+        face_angle += 6.2831855f;
+    while (face_angle > 3.1415927f)
+        face_angle -= 6.2831855f;
+    float s, c;
+    sincosf(face_angle, &s, &c);
+    facing.z = 0;
+    facing.y = 0.0f * s + c;
+    facing.x = 0.0f * c - s;
+    turn_accum = turn_accum * (1.0f - 4.0f * dt) + delta;
+}
 // Weapon proficiency slot used by an item type (one-handed, two-handed,
 // polearm, archery, crossbow, throwing, firearm).
 static inline int proficiency_index(int type)

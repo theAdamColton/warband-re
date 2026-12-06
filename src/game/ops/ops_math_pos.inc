@@ -62,3 +62,39 @@ case 715: // get squared distance between positions along z
     else
         set_param(local_variables, 0);
     break;
+
+case 729: // set position register x
+    if (check_register_no((int)vals[0]))
+        basic_game.position_registers[vals[0]].o.x =
+            (float)vals[1] / (float)basic_game.fixed_point_multiplier;
+    break;
+
+case 730: // set position register y
+    if (check_register_no((int)vals[0]))
+        basic_game.position_registers[vals[0]].o.y =
+            (float)vals[1] / (float)basic_game.fixed_point_multiplier;
+    break;
+
+case 731: // set position register z
+    if (check_register_no((int)vals[0]))
+        basic_game.position_registers[vals[0]].o.z =
+            (float)vals[1] / (float)basic_game.fixed_point_multiplier;
+    break;
+
+case 744: // set position register scale x
+    if (check_register_no((int)vals[0]))
+        basic_game.position_registers[vals[0]].rot_s.x =
+            (float)vals[1] / (float)basic_game.fixed_point_multiplier;
+    break;
+
+case 745: // set position register scale y
+    if (check_register_no((int)vals[0]))
+        basic_game.position_registers[vals[0]].rot_f.y =
+            (float)vals[1] / (float)basic_game.fixed_point_multiplier;
+    break;
+
+case 746: // set position register scale z
+    if (check_register_no((int)vals[0]))
+        basic_game.position_registers[vals[0]].rot_u.z =
+            (float)vals[1] / (float)basic_game.fixed_point_multiplier;
+    break;

@@ -74,7 +74,16 @@ class rglSphere : public rglBody_part
         refresh_min_max();
     }
 
-    virtual void operator=(const rglSphere &other);
+    // WBRE_EQUIV _ZN9rglSphereaSERKS_: identical copies (field_8, local_center->local+center, radius, flags) and the same devirtualized refresh_min_max guard with box_min_/box_max_ inlined; GCC 5.4 reloads other.m_local_center for the second store and schedules the stores in a different order
+    virtual void operator=(const rglSphere &other)
+    {
+        field_8 = other.field_8;
+        m_local_center = other.m_local_center;
+        m_center = other.m_local_center;
+        m_radius = other.m_radius;
+        flags = other.flags;
+        refresh_min_max();
+    }
 
     virtual rglVec3 box_min_()
     {

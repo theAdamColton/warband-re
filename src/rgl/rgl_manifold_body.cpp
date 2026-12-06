@@ -1,5 +1,15 @@
 #include "rgl_manifold_body.h"
 
+// Defined inline to keep the weak binding, but out of line so the gate compiles
+// it without -fkeep-inline-functions (which would inline the vector assignments).
+inline void rglManifold_body::operator=(const rglManifold_body &other)
+{
+    faces = other.faces;
+    bm_faces = other.bm_faces;
+    flags = other.flags;
+    refresh_min_max();
+}
+
 void rglManifold_body::skip_reading(rglIO_Stream &stream)
 {
     int n;

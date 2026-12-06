@@ -298,7 +298,9 @@ static int picked_up_item_capacity(int item_id, unsigned char modifier)
             return diff + 1;
         if (modifier == 0x24)
             return diff + 2;
-        return diff - 1;
+        if (modifier == 0x21)
+            return diff - 1;
+        return diff;
     }
     if (modifier == 0x12)
         return diff + 1;
@@ -309,11 +311,14 @@ static int picked_up_item_capacity(int item_id, unsigned char modifier)
     return diff;
 }
 
-// WBRE_WIP _ZN14Network_player35save_picked_up_items_for_next_spawnEv: fails gate --seed 0x78dde6e5fd29f054 (run #42): memory write differs at 0x3000f3a8: target=ffffffffffffffff vs ours=04000000ffffffff; was EQUIV: identical logic, field
-// offsets and calls; the target lays the capacity switch out as two duplicated branch-block chains
-// around its use sites and keeps the agent/troop pointers live across the script call (1414B),
-// while ours factors the switch into one shared inlined helper GCC compiles as a cmove chain
-// (1009B) — register allocation and block layout only.
+// WBRE_EQUIV _ZN14Network_player35save_picked_up_items_for_next_spawnEv: identical field offsets, calls,
+// branches and value clamps (attribute level, or skill level capped at skills[skill].max_level, or 0; slot
+// capacity, 0 for an invalid item); the target lays the capacity switch out as two duplicated branch chains
+// around its use sites and re-reads the slot item id a third time, while ours factors the switch into one
+// shared inlined helper (1009B vs 1414B) - register allocation and block layout only.
+// Note: the capacity switch's `properties == 1` arm defaults to the raw difficulty
+// (only modifier 0x21 subtracts one), and the skill level is capped at
+// skills[skill].max_level - both are reproduced here.
 void Network_player::save_picked_up_items_for_next_spawn()
 {
     char *base = (char *)this;
@@ -339,11 +344,16 @@ void Network_player::save_picked_up_items_for_next_spawn()
         if (attr >= 0)
             value = ((const int *)&troop.strength)[attr];
         else if (skill >= 0)
+        {
             value = troop.get_skill_level(skill);
+            if (value > skills[skill].max_level)
+                value = skills[skill].max_level;
+        }
         else
             value = 0;
         item_id = agent.item_slot[i].item_id;
-        if (picked_up_item_capacity(item_id, agent.item_slot[i].kind) <= value)
+        int capacity = item_id >= 0 ? picked_up_item_capacity(item_id, agent.item_slot[i].kind) : 0;
+        if (capacity <= value)
         {
             int type = (int)(unsigned char)item_kinds[item_id].properties;
             if (type == 5 || type == 6 || type == 0x12)

@@ -613,6 +613,84 @@ class Network_buffer
         num_bits_ += bits;
     }
 
+    // Appends a matrix frame: the origin, then the orientation quaternion.
+    // The quaternion is derived from the basis by the usual trace-based
+    // conversion (or, when the trace is not positive, from the largest
+    // diagonal). At 32 bits the origin/orientation are copied as raw blocks
+    // (96/128 bits); otherwise each component is quantised to
+    // (value - min) / scale and appended as `bits` bits.
+    // WBRE_EQUIV _ZN14Network_buffer19append_matrix_frameERK15rglMatrix_frameRKiRKfS6_S4_S6_S6_: our TU inlines the weak
+    // append_bits_from_uint32_to_buffer/append_bits_to_buffer helpers at all call sites where the target keeps real
+    // (weak) calls, and picks different registers/frame layout; identical logic
+    void append_matrix_frame(rglMatrix_frame const &frame, int const &bits0, float const &min0,
+                             float const &scale0, int const &bits1, float const &min1, float const &scale1)
+    {
+        int needed = num_bits_ + bits0 * 3 + bits1 * 4;
+        if (needed > capacity_bits_)
+            network_buffer_ensure_capacity(*this, needed);
+        float const *m = (float const *)&frame;
+        float q[4];
+        float trace = frame.rot_s.x + frame.rot_f.y + frame.rot_u.z;
+        if (trace > 0.0f)
+        {
+            float L = sqrtf(trace + 1.0f);
+            float k = 0.5f / L;
+            q[0] = L * 0.5f;
+            q[1] = (frame.rot_f.z - frame.rot_u.y) * k;
+            q[2] = (frame.rot_u.x - frame.rot_s.z) * k;
+            q[3] = (frame.rot_s.y - frame.rot_f.x) * k;
+        }
+        else
+        {
+            int const next[3] = {1, 2, 0};
+            int i = (frame.rot_f.y > frame.rot_s.x);
+            if (frame.rot_u.z > m[5 * i])
+                i = 2;
+            int j = next[i];
+            int k2 = next[j];
+            float L = sqrtf(1.0f + m[5 * i] - m[5 * j] - m[5 * k2]);
+            float a[4];
+            a[i] = L * 0.5f;
+            float kk = (L != 0.0f) ? 0.5f / L : 0.0f;
+            a[3] = (m[4 * j + k2] - m[j + 4 * k2]) * kk;
+            a[j] = (m[j + 4 * i] + m[i + 4 * j]) * kk;
+            a[k2] = (m[4 * i + k2] + m[i + 4 * k2]) * kk;
+            q[0] = a[3];
+            q[1] = a[0];
+            q[2] = a[1];
+            q[3] = a[2];
+        }
+        if (bits0 == 32)
+        {
+            append_bits_to_buffer(ptr_, write_bit_, &frame.o, 0x60);
+        }
+        else
+        {
+            unsigned int x = (unsigned int)((frame.o.x - min0) / scale0);
+            unsigned int y = (unsigned int)((frame.o.y - min0) / scale0);
+            unsigned int z = (unsigned int)((frame.o.z - min0) / scale0);
+            append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, x, bits0);
+            append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, y, bits0);
+            append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, z, bits0);
+        }
+        if (bits1 == 32)
+        {
+            append_bits_to_buffer(ptr_, write_bit_, q, 0x80);
+        }
+        else
+        {
+            unsigned int w = (unsigned int)((q[0] - min1) / scale1);
+            unsigned int x = (unsigned int)((q[1] - min1) / scale1);
+            unsigned int y = (unsigned int)((q[2] - min1) / scale1);
+            unsigned int z = (unsigned int)((q[3] - min1) / scale1);
+            append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, w, bits1);
+            append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, x, bits1);
+            append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, y, bits1);
+            append_bits_from_uint32_to_buffer((unsigned int *)ptr_, write_bit_, z, bits1);
+        }
+        num_bits_ += bits0 * 3 + bits1 * 4;
+    }
+
     int f0_;                      // 0x000
     int capacity_bits_;           // 0x004
     unsigned char inline_[0x5e0]; // 0x008

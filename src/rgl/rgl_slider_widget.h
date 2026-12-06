@@ -223,6 +223,19 @@ class rglSlider_widget : public rglWidget_base
         return result;
     }
 
+    virtual void render(rglRender_context *ctx, float &time, const rglVec2 &a, const rglVec2 &b)
+    {
+        mesh_flags[4] = true;
+        mesh_flags[0] = true;
+        if (meshes[4])
+        {
+            unsigned int axis = (unsigned int)f_314;
+            meshes[4]->f_278.o.v[axis] =
+                f_318 + (value_f - f_308) / (f_30c - f_308) * (layout_size.v[axis] - 2.0f * f_318);
+        }
+        rglWidget_base::render(ctx, time, a, b);
+    }
+
   protected:
     int f_314;   // 0x314
     float f_318; // 0x318

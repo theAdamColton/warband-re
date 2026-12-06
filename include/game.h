@@ -528,6 +528,20 @@ class Game
             parties[party_b].flag_288 = 1;
         }
     }
+    // Collects party_no and, recursively, every party attached to it into
+    // out (at most 128 entries); count is the running index in out.
+    // WBRE_EQUIV _ZN4Game28get_all_attached_parties_auxEiPiRi: identical bound/validity checks, stores and recursion over attached_parties; the target keeps rglHash_vector<Party>::is_valid and operator[] as calls while standalone GCC inlines both (and the probe's modulo) into the body, so only codegen differs
+    void get_all_attached_parties_aux(int party_no, int *out, int &count)
+    {
+        if ((unsigned)party_no >= (unsigned)parties.end_id)
+            return;
+        if (!parties.is_valid(party_no) || count >= 0x80)
+            return;
+        out[count] = party_no;
+        count++;
+        for (size_t i = 0; i < parties[party_no].attached_parties.size(); i++)
+            get_all_attached_parties_aux(parties[party_no].attached_parties[i], out, count);
+    }
     // Combined strength of a party and of every party attached to it; defined
     // inline in game_party_strength.h (it reads the campaign options).
     float get_total_party_strength(int party_no);
@@ -1443,8 +1457,20 @@ class Game
         return count;
     }
 
-    // Gold amount as display text.
-    rglString get_money_string(int amount);
+    // Gold amount as display text: script 20 may replace the text, otherwise
+    // the "ui_value_denars" locale string is formatted with the amount.
+    __attribute__((noinline)) rglString get_money_string(int amount)
+    {
+        basic_game.m_810 = "";
+        if (!run_game_script(0x14, amount, 0))
+        {
+            char buf[512];
+            rgl_snprintf(buf, sizeof buf, language_manager.get_text(rglString("ui_value_denars")).char_p(),
+                         amount);
+            basic_game.m_810 = buf;
+        }
+        return basic_game.m_810;
+    }
 
     // Picks a random troop from the upgrade chain of the given troop.
     // WBRE_EQUIV _ZN4Game16get_random_troopEib: target keeps the random value in eax and the pick in edx with cmovg ecx,edx; GCC 5.4 here accumulates the LCG in edx and flips the cmov operands (pure register-allocation diff)

@@ -187,6 +187,9 @@
   "_ZN4Game13add_info_meshEP19rglStrategic_entity": [
     "0x132d06b4ccbcfcc1"
   ],
+  "_ZN4Game26create_party_from_templateE7rglVec2i": [
+    "0xec95fd77b83f7721@7"
+  ],
   "_ZN5Agent12select_agentEjf": [
     "0x8f3c553f212855a@43"
   ],

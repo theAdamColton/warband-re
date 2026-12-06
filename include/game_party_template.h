@@ -85,7 +85,7 @@ inline void Game::party_add_template(int party_no, int template_no, int param_3)
 // inserts the id into the hash table, initialises the party, copies the
 // template's name/flags, gives it a random facing, adds the six template
 // stacks, attaches it to the scene and counts it on the template.
-// WBRE_EQUIV _ZN4Game26create_party_from_templateE7rglVec2i: codegen only; identical free-list pop,
+// WBRE_WIP _ZN4Game26create_party_from_templateE7rglVec2i: codegen only; identical free-list pop, [demoted seed=0xec95fd77b83f7721: run #7 (small): call #0 before fault differs: target=_ZN14rglHash_vectorI5PartyE13add_new_chunkEv((805308528,)) vs ours=]
 // hash insert, random facing rotation and stack-count rounding; the target makes 14 operator[] calls
 // where ours splits the facing/pos/hero-flag statements differently, plus block layout and store
 // grouping differ (verified against the prior failing seed 0x9e3779b97f4a7c15 and fresh seeds)

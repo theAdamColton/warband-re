@@ -1415,3 +1415,118 @@ void Agent::tick2()
             rgl_sound_manager.set_channel_position(voice_channel_b, input->frame.o);
     }
 }
+
+// WBRE_EQUIV _ZN5Agent20refresh_label_bannerEv: same lookups, flags and tint maths, but the target keeps the two label-visibility paths as separate blocks with the shared epilogue out of line (1153 vs 1086 bytes; block placement and register allocation only)
+// Shows the agent's team banner and name label. The banner belongs to friends,
+// the label to the agent the local player controls (faded towards the camera
+// position the further it is), and both are scaled with the height of the
+// agent's mount.
+void Agent::refresh_label_banner()
+{
+    Agent_label_root *root = (Agent_label_root *)entity_ptrs[26];
+    if (root == 0 || root->enabled == 0)
+        return;
+    Agent_label_entity *label = root->entity[0];
+    Agent_label_entity *banner = root->entity[1];
+    bool own = false;
+
+    if (basic_game.mode != 0)
+    {
+        if (player_no < 0)
+        {
+            // No player of our own: the mission's player agent has to be one we
+            // belong to, and its group has to hold an agent of ours.
+            unsigned int g = group_no_client;
+            if (g > 250)
+                g = 250;
+            int pa = cur_mission->player_agent_no;
+            if (pa >= 0 && pa < cur_mission->agents.num_allocated)
+            {
+                Agent &other = cur_mission->agents[pa];
+                if (other.valid && other.player_no == (int)g)
+                {
+                    Group_orders &group = cur_mission->teams[g].groups[troop_group_class(this)];
+                    int id = group.field_0;
+                    if (id >= 0 && id < cur_mission->agents.num_allocated)
+                        own = cur_mission->agents[id].valid != 0;
+                }
+            }
+        }
+        label->visible = 0;
+        int slot = multiplayer_data.selected_player_no;
+        if (slot >= 0)
+        {
+            unsigned int team = this->team;
+            if (team > 7)
+                team = 7;
+            if (multiplayer_data.players[slot].team == (int)team)
+                label->visible = 1;
+        }
+    }
+    else
+    {
+        int group_class = special_class;
+        if (group_class < 0)
+            group_class = troop_group_class(this);
+        unsigned int team = group_no_client;
+        if (team > 7)
+            team = 7;
+        label->visible = 0;
+        if (controller == 1)
+        {
+            int id = cur_mission->teams[team].groups[group_class].field_0;
+            if (id >= 0 && id < cur_mission->agents.num_allocated)
+            {
+                Agent &other = cur_mission->agents[id];
+                if (other.valid)
+                    own = cur_mission->player_agent_no == id;
+            }
+        }
+        if (cur_mission->player_agent_no > 0 && cur_mission->is_friend(cur_mission->player_agent_no, no))
+            label->visible = 1;
+    }
+
+    unsigned int color;
+    if (own)
+    {
+        int visible = label->visible;
+        banner->visible = visible;
+        if (visible == 0)
+            return;
+        color = 0xd7ffffff;
+    }
+    else
+    {
+        banner->visible = 0;
+        if (label->visible == 0)
+            return;
+        rglVec3 const &pos = input != 0 ? input->frame.o : position;
+        float dy = cur_mission->camera_position.y - pos.y;
+        float dx = cur_mission->camera_position.x - pos.x;
+        float dist2 = dy * dy + dx * dx;
+        if (dist2 > 600.0f)
+            color = 0xffffffff;
+        else if (!(dist2 >
+                   400.0f)) // the target tests "not above", so a NaN distance tints like the near case
+            color = 0xa5ffffff;
+        else
+        {
+            int alpha = (int)(((dist2 - 400.0f) / 200.0f) * 90.0f + 165.0f);
+            color = ((unsigned int)alpha << 24) | 0xffffff;
+        }
+    }
+    label->color = color;
+    banner->color = 0xcd00ff00;
+
+    int mount = horse_agent_no;
+    if (mount >= 0 && mount < cur_mission->agents.num_allocated)
+    {
+        Agent &ridden = cur_mission->agents[mount];
+        if (ridden.valid)
+        {
+            root->scale = 2.9f * ridden.height_scale - (height_scale - 1.0f) * 1.5f;
+            return;
+        }
+    }
+    root->scale = 2.05f - (height_scale - 1.0f) * 0.06f;
+}

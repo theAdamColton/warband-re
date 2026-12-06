@@ -175,7 +175,9 @@ struct Group_orders
     int field_8;    // 0x08
     int field_c;    // 0x0c
     int fire_order; // 0x10 0 fire at will, 1 hold fire (module option 0x184 set)
-    char pad_14[0x58 - 0x14];
+    char pad_14[0x3c - 0x14];
+    int group_no; // 0x3c index of this group within its team
+    char pad_40[0x58 - 0x40];
     int hold_fire; // 0x58 0 none, 1 hold, else release
     char pad_5c[0x60 - 0x5c];
     rglVec3 position;                // 0x60 formation anchor

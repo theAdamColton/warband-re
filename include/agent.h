@@ -333,6 +333,28 @@ struct Agent_cache_record
     rglBody_part *blocker;  // 0x30 what blocked the last line-of-sight check
 };
 
+// The agent's floating entities: the name label and the team banner, held
+// side by side (Agent+0x940 -> +0x48).
+struct Agent_label_entity
+{
+    char pad_0[0x164];  // 0x00
+    unsigned int color; // 0x164 packed ARGB tint
+    char pad_168[0x2b8 - 0x168];
+    int visible; // 0x2b8
+};
+
+// The agent's label holder (entity_ptrs[26], Agent+0x940): the entity pair
+// plus the scale the label entities are drawn at.
+struct Agent_label_root
+{
+    char pad_0[0x48];            // 0x00
+    Agent_label_entity **entity; // 0x48 [0] name label, [1] team banner
+    char pad_50[0xc0 - 0x50];    // 0x50
+    int enabled;                 // 0xc0 shows the labels at all
+    char pad_c4[0x100 - 0xc4];   // 0xc4
+    float scale;                 // 0x100
+};
+
 class Agent;
 struct Agent_grid_node;
 class hkpCapsuleShape;

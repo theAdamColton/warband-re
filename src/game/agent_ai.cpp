@@ -23,8 +23,21 @@ class rglIntersection
 };
 int rgl_intersect_bodies(rglBody_part const *a, rglBody_part const *b, int count, rglIntersection *out);
 
-// Body that blocked the most recent agent_is_visible line-of-sight check.
-static rglBody_part *last_sight_blocker;
+// The global table the AI scratch pointers live in (defined elsewhere).
+struct Pre_target_agent_position
+{
+    rglVec3 pos; // 0x00
+    int field_10;
+    int field_14;
+    int field_18;
+    int field_1c; // 0x1c
+    int field_20; // 0x20
+};
+extern Pre_target_agent_position pre_target_agent_position;
+
+// Body that blocked the most recent agent_is_visible line-of-sight check: the
+// pointer slot the target keeps just past pre_target_agent_position (0x44df100).
+#define last_sight_blocker (*(rglBody_part **)&pre_target_agent_position.field_10)
 
 // Eye position and look direction for AI visibility checks: a point 0.2
 // along the head bone's forward axis, and the head's up axis, in world space.
@@ -48,7 +61,10 @@ void Agent::get_ai_eye(rglVec3 &pos, rglVec3 &dir) const
 // eye to the other's head not crossing obstacle, roughly in front of us (or
 // very close), and not blocked by the scene. Records the blocking body in the
 // other agent's cache entry.
-// WBRE_WIP _ZN5Agent16agent_is_visibleEiP12rglBody_part: same size; only register allocation differs (dir.x/dir.z swapped, one je encoded long in the target). equiv.py places the file-static last_sight_blocker at our own .bss address, not the target's 0x44df100, so the pointer passed to check_point_can_see_point mismatches
+// WBRE_EQUIV _ZN5Agent16agent_is_visibleEiP12rglBody_part: identical control flow and values; the only
+// differences are codegen: the target keeps dir.x in xmm0 / dir.z in xmm6 (we swap those two registers
+// around the obstacle test and the sqrtf spill), and the resulting size difference re-encodes the
+// near/far branches
 bool Agent::agent_is_visible(int agent_no, rglBody_part *obstacle)
 {
     Agent &other = cur_mission->agents[agent_no];

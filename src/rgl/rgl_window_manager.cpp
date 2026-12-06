@@ -461,7 +461,7 @@ void rglWindow_manager::post_message_line(const rglString &text, const int &colo
     m_msg_strings.push_back(text);
 }
 
-// WBRE_EQUIV _ZN17rglWindow_manager26post_message_line_killfeedERK9rglStringRKiRKb: same source (ru-text cleanup, the >100
+// WBRE_WIP _ZN17rglWindow_manager26post_message_line_killfeedERK9rglStringRKiRKb: same source (ru-text cleanup, the >100 [demoted seed=0xeab75fcc92a7af69: run #60 (m8:0x20c2048=0): call #12 differs: target=_ZN9rglStringC1EPKc((('stack', b'\x00\x00\x80?\x00\x00\x00\x00'), ('r]
 // message-list trim, the 80-char space wrap recursion, the round-robin slot draw, the bounding-box/height
 // accumulator and the log push_back), only remove_capped_parts_except_img replaces remove_capped_parts); GCC 5.4
 // inlines std::vector<rglString>::_M_erase (the target calls the weak copy), duplicates the trim test into the wrap

@@ -96,6 +96,9 @@
   "_ZN17rglRender_context21update_sun_visibilityEv": [
     "0x20e6b81897fd426a@173"
   ],
+  "_ZN17rglWindow_manager26post_message_line_killfeedERK9rglStringRKiRKb": [
+    "0xeab75fcc92a7af69@60"
+  ],
   "_ZN19Achievement_manager20set_achievement_statEiii": [
     "0x40834def9a3ad168@40"
   ],

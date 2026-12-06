@@ -997,16 +997,20 @@ class Agent
     unsigned int action_flags;        // 0x0864 bit 2: weapon-specific alternatives, bit 3: mounted ones
     char pad_868[0x870 - 0x868];      // 0x0868
     void *entity_ptrs[28];            // 0x0870 (entity pointer table)
-    char pad_950[0x978 - 0x950];      // 0x0950
-    int field_978;                    // 0x0978 seeds the voice pitch
-    char pad_97c[0x980 - 0x97c];      // 0x097c
-    int team;                         // 0x0980
-    int group_no_client;              // 0x0984 group index for client-side orders
-    int special_class;                // 0x0988 group override, -1 none
-    char pad_98c[0x990 - 0x98c];      // 0x098c
-    int timer_type;                   // 0x0990 rgl_cur_msec index
-    unsigned long class_change_msec;  // 0x0998 set_special_class time + 1500 s
-    char pad_9a0[0x9a4 - 0x9a0];      // 0x09a0
+    char pad_950[0x958 - 0x950];      // 0x0950
+    rglParticle_system *particle_system_958; // 0x0958 hoof-dust system (Mission::add_particle_systems)
+    rglParticle_system *particle_system_960; // 0x0960 first water-splash system
+    rglParticle_system *particle_system_968; // 0x0968 second water-splash system
+    rglParticle_system *particle_system_970; // 0x0970 third water-splash system
+    int field_978;                           // 0x0978 seeds the voice pitch
+    char pad_97c[0x980 - 0x97c];             // 0x097c
+    int team;                                // 0x0980
+    int group_no_client;                     // 0x0984 group index for client-side orders
+    int special_class;                       // 0x0988 group override, -1 none
+    char pad_98c[0x990 - 0x98c];             // 0x098c
+    int timer_type;                          // 0x0990 rgl_cur_msec index
+    unsigned long class_change_msec;         // 0x0998 set_special_class time + 1500 s
+    char pad_9a0[0x9a4 - 0x9a0];             // 0x09a0
     Item item_slot[10]; // 0x09a4 4 weapon slots (cur_ammo bits 8..11: reload progress), then armour
     unsigned char item_slot_flag[10];   // 0x09f4 per-slot picked-up marker
     char pad_9fe[0xa00 - 0x9fe];        // 0x09fe

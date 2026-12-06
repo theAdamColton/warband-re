@@ -17,6 +17,8 @@
 #include "../src/rgl/rgl_ai_mesh.h"
 #include "../src/rgl/rgl_physics_manager.h"
 #include "../src/rgl/rgl_scene.h"
+#include "../src/rgl/rgl_particle_system_manager.h"
+#include "../src/rgl/rgl_strategic_entity.h"
 #include "../src/game/fading_out_entity.h"
 #include "../src/rgl/rgl_string.h"
 #include "../src/rgl/rgl_timer.h"
@@ -316,68 +318,97 @@ struct Site_map_entry
     char pad_50[0xf8 - 0x50];
 };
 
+// One loaded skybox entry as read by Mission::add_particle_systems: the
+// ambient colour at 0x140 and its additive twin at 0x150 (the same bytes as
+// the per-TU Skybox_entry/Skybox_flare_entry layouts elsewhere). The fields
+// are volatile because the target reads all six at function entry, before
+// the guards; a plain read lets GCC 5.4 sink them into the one branch that
+// uses them, which would skip the load (and its fault on a null skyboxes
+// pointer) that the target performs.
+struct Mission_skybox_ambient
+{
+    char pad_0[0x140];
+    volatile float f_140;
+    volatile float f_144;
+    volatile float f_148;
+    char pad_14c[0x150 - 0x14c];
+    volatile float f_150;
+    volatile float f_154;
+    volatile float f_158;
+    char pad_15c[0x170 - 0x15c]; // the skyboxes array stride is 0x170 (target: imul 0x170)
+};
+
+// The module.ini flag at 0x1b0 as read by Mission::add_particle_systems
+// (module_ini_options carries a different local layout in each TU, see
+// game_party_counts.h).
+struct Mission_module_options
+{
+    char pad_0[0x1b0];
+    int particle_flag; // 0x1b0 keeps the systems on when the config flag is off
+};
+
 class Mission
 {
   public:
-    rglScene *scene;                       // 0x0000
-    rglStable_vector<Agent> agents;        // 0x0008
-    char pad_40[0x60 - 0x40];              // 0x0040
-    rglStable_vector<Missile> missiles;    // 0x0060
-    char pad_98[0xd0 - 0x98];              // 0x0098
-    int player_agent_no;                   // 0x00d0
-    char pad_d4[0xd8 - 0xd4];              // 0x00d4
-    Item item_slots[96];                   // 0x00d8 backup copies of agent items
-    Item extra_item_slots[10];             // 0x03d8 backup copies of agent items
-    char pad_428[0x4c0 - 0x428];           // 0x0428
-    unsigned char field_4c0;               // 0x04c0 set when the local player is assigned to an agent
-    char pad_4c1[0xa6e0 - 0x4c1];          // 0x04c1
-    Mission_team teams[251];               // 0xa6e0, 0xc640
-    char pad_a7e0[0xc64c - 0xc640];        // 0xc640
-    int team_relations[8][16];             // 0xc64c -1 enemy, 0 neutral, 1 friend
-    char pad_c84c[0xc858 - 0xc84c];        // 0xc84c
-    int mission_template_no;               // 0xc858
-    int scene_no;                          // 0xc85c index into cur_game->sites
-    char pad_c860[0xc864 - 0xc860];        // 0xc860
-    bool battle_started;                   // 0xc864 set by setup_battle_scene
-    char pad_c865[0xcc70 - 0xc865];        // 0xc865
-    int field_cc70;                        // 0xcc70 reinforcement team state read by add_reinforcements
-    int field_cc74;                        // 0xcc74 the second team state add_reinforcements reads
-    char pad_cc78[0xcc88 - 0xcc78];        // 0xcc78
-    Mission_team_count team_counts[8];     // 0xcc88
-    char pad_cd48[0xd774 - 0xcd48];        // 0xcd48
-    int field_d774;                        // 0xd774
-    char pad_d778[0xd77c - 0xd778];        // 0xd778
-    unsigned int field_d77c;               // 0xd77c bit 0: the player stands with a weapon
-    float field_d780;                      // 0xd780
-    float field_d784;                      // 0xd784
-    float field_d788;                      // 0xd788
-    float field_d78c;                      // 0xd78c
-    float bounds_min_x;                    // 0xd790 scene walkable area
-    float bounds_min_y;                    // 0xd794
-    float bounds_max_x;                    // 0xd798
-    float bounds_max_y;                    // 0xd79c
-    float water_level;                     // 0xd7a0
-    char pad_d7a4[0xd7a9 - 0xd7a4];        // 0xd7a4
-    bool no_agent_sounds;                  // 0xd7a9 agents make no step sounds
-    char pad_d7aa[0xd7ec - 0xd7aa];        // 0xd7aa
-    char field_d7ec[0x10];                 // 0xd7ec copy of the player agent's position (qwords at +0/+8)
-    char pad_d7fc[0xd848 - 0xd7fc];        // 0xd7fc
-    rglEntity *edit_cursor;                // 0xd848 map-editor selection cursor entity
-    char pad_d850[0xd860 - 0xd850];        // 0xd850
-    rglEntity *edit_sel_marker;            // 0xd860 map-editor selection marker entity
-    char pad_d868[0xd870 - 0xd868];        // 0xd868
-    rglEntity *edit_object;                // 0xd870 map-editor object entity
-    char pad_d878[0xd8cc - 0xd878];        // 0xd878
-    int weather_mode;                      // 0xd8cc 1: agents move 10% slower
-    char pad_d8d0[0xd8d4 - 0xd8d0];        // 0xd8d0
-    int skybox_no;                         // 0xd8d4
-    float skybox_fade;                     // 0xd8d8 sun-flare fade divisor (150 / this)
-    char pad_d8dc[0xd91c - 0xd8dc];        // 0xd8dc
-    rglVec3 camera_position;               // 0xd91c camera target
-    char pad_d92c[0xd930 - 0xd92c];        // 0xd92c
-    unsigned char announce_reinforcements; // 0xd930 set when the next wave is friendly
-    unsigned char announce_enemies;        // 0xd931 set when the next wave is hostile
-    char pad_d932[0xd938 - 0xd932];        // 0xd932
+    rglScene *scene;                    // 0x0000
+    rglStable_vector<Agent> agents;     // 0x0008
+    char pad_40[0x60 - 0x40];           // 0x0040
+    rglStable_vector<Missile> missiles; // 0x0060
+    char pad_98[0xd0 - 0x98];           // 0x0098
+    int player_agent_no;                // 0x00d0
+    char pad_d4[0xd8 - 0xd4];           // 0x00d4
+    Item item_slots[96];                // 0x00d8 backup copies of agent items
+    Item extra_item_slots[10];          // 0x03d8 backup copies of agent items
+    char pad_428[0x4c0 - 0x428];        // 0x0428
+    unsigned char field_4c0;            // 0x04c0 set when the local player is assigned to an agent
+    char pad_4c1[0xa6e0 - 0x4c1];       // 0x04c1
+    Mission_team teams[251];            // 0xa6e0, 0xc640
+    char pad_a7e0[0xc64c - 0xc640];     // 0xc640
+    int team_relations[8][16];          // 0xc64c -1 enemy, 0 neutral, 1 friend
+    char pad_c84c[0xc858 - 0xc84c];     // 0xc84c
+    int mission_template_no;            // 0xc858
+    int scene_no;                       // 0xc85c index into cur_game->sites
+    char pad_c860[0xc864 - 0xc860];     // 0xc860
+    bool battle_started;                // 0xc864 set by setup_battle_scene
+    char pad_c865[0xcc70 - 0xc865];     // 0xc865
+    int field_cc70;                     // 0xcc70 reinforcement team state read by add_reinforcements
+    int field_cc74;                     // 0xcc74 the second team state add_reinforcements reads
+    char pad_cc78[0xcc88 - 0xcc78];     // 0xcc78
+    Mission_team_count team_counts[8];  // 0xcc88
+    char pad_cd48[0xd774 - 0xcd48];     // 0xcd48
+    int field_d774;                     // 0xd774
+    char pad_d778[0xd77c - 0xd778];     // 0xd778
+    unsigned int field_d77c;            // 0xd77c bit 0: the player stands with a weapon
+    float field_d780;                   // 0xd780
+    float field_d784;                   // 0xd784
+    float field_d788;                   // 0xd788
+    float field_d78c;                   // 0xd78c
+    float bounds_min_x;                 // 0xd790 scene walkable area
+    float bounds_min_y;                 // 0xd794
+    float bounds_max_x;                 // 0xd798
+    float bounds_max_y;                 // 0xd79c
+    float water_level;                  // 0xd7a0
+    char pad_d7a4[0xd7a9 - 0xd7a4];     // 0xd7a4
+    bool no_agent_sounds;               // 0xd7a9 agents make no step sounds
+    char pad_d7aa[0xd7ec - 0xd7aa];     // 0xd7aa
+    char field_d7ec[0x10];              // 0xd7ec copy of the player agent's position (qwords at +0/+8)
+    char pad_d7fc[0xd848 - 0xd7fc];     // 0xd7fc
+    rglEntity *edit_cursor;             // 0xd848 map-editor selection cursor entity
+    char pad_d850[0xd860 - 0xd850];     // 0xd850
+    rglEntity *edit_sel_marker;         // 0xd860 map-editor selection marker entity
+    char pad_d868[0xd870 - 0xd868];     // 0xd868
+    rglEntity *edit_object;             // 0xd870 map-editor object entity
+    char pad_d878[0xd8cc - 0xd878];     // 0xd878
+    int weather_mode;                   // 0xd8cc 1: agents move 10% slower
+    int field_d8d0;    // 0xd8d0 ground kind; 4: snow (the hoof dust switches to its snow variant)
+    int skybox_no;     // 0xd8d4
+    float skybox_fade; // 0xd8d8 sun-flare fade divisor (150 / this)
+    char pad_d8dc[0xd91c - 0xd8dc];                          // 0xd8dc
+    rglVec3 camera_position;                                 // 0xd91c camera target
+    char pad_d92c[0xd930 - 0xd92c];                          // 0xd92c
+    unsigned char announce_reinforcements;                   // 0xd930 set when the next wave is friendly
+    unsigned char announce_enemies;                          // 0xd931 set when the next wave is hostile
+    char pad_d932[0xd938 - 0xd932];                          // 0xd932
     std::vector<rglStrategic_entity *> fade_corpses;         // 0xd938 corpses waiting to fade out
     rglStable_vector<Fading_out_entity> fading_out_entities; // 0xd950 fade-out slots
     char pad_d988[0xd98c - 0xd988];                          // 0xd988
@@ -820,6 +851,108 @@ class Mission
                                  Item const &, Item const &, int, float, int);
     unsigned int add_missile(bool const &, rglVec3 const &, rglVec3 const &, Item const &, Item const &, int);
     rglParticle_system *add_particle_system_burst(int, rglMatrix_frame const &, int);
+
+    // Attaches the mission's ambient particle systems to the agent's scene
+    // entity: the hoof-dust system chosen by the ground/weather state (tinted
+    // by the skybox ambient colour) and the three water-splash systems around
+    // the agent's feet. Indoors only the splashes are added.
+    // WBRE_EQUIV _ZN7Mission20add_particle_systemsER5Agent: identical guards, calls, arguments, offsets, entry skybox loads and float order; the target duplicates the devirtualised entity-call blocks around a 0x98 frame and keeps the skybox multiplies in separate registers, ours keeps a 0x68 frame and one copy of each block - both devirtualise the entity call through the same vtable-slot compare with the same inlined push_back and fallback indirect call
+    void add_particle_systems(Agent &agent)
+    {
+        // skyboxes and module_ini_options carry a different local layout in
+        // each TU (see free_sun_flare.cpp and game_party_counts.h), so declare
+        // the objects at block scope with the layouts above.
+        extern Mission_skybox_ambient *skyboxes;
+        extern Mission_module_options module_ini_options;
+
+        // The target loads the skybox colours at entry, before the guards
+        // (the volatile fields keep the loads there).
+        Mission_skybox_ambient &sky = skyboxes[skybox_no];
+        float ambient_x = sky.f_140;
+        float ambient_y = sky.f_144;
+        float ambient_z = sky.f_148;
+        float tint_add_x = sky.f_150;
+        float tint_add_y = sky.f_154;
+        float tint_add_z = sky.f_158;
+
+        if (!rgl_config.m_at_0x28 && !module_ini_options.particle_flag)
+            return;
+
+        if (!(cur_game->sites[scene_no].flags & 1))
+        {
+            rglVec3 pos;
+            pos.x = 0.0f;
+            pos.y = 0.0f;
+            pos.z = 0.1f;
+            int tag_id;
+            bool create = true;
+            if (field_d8d0 == 4)
+                tag_id = 5;
+            else if (weather_mode == 0)
+            {
+                pos.z = 0.4f;
+                tag_id = 4;
+            }
+            else if (weather_mode == 1)
+                tag_id = 6;
+            else
+                create = false; // no hoof dust; the splashes still run (the entry guard
+            // guarantees the config flag or the ini flag is set)
+            if (create)
+            {
+                int tag = psys_manager.code_map[tag_id];
+                if (tag >= 0) // the target skips the creation when the map has no such definition
+                {
+                    rglParticle_system *ps = psys_manager.create_particle_system_instance(tag, pos, 0);
+                    if (ps)
+                    {
+                        ((rglStrategic_entity *)agent.input)->add_particle_system(ps);
+                        agent.particle_system_958 = ps;
+                        float tint_x = tint_add_x + ambient_x * 0.4f;
+                        float tint_y = tint_add_y + ambient_y * 0.4f;
+                        float tint_z = tint_add_z + ambient_z * 0.4f;
+                        ps->f_0x50 *= tint_x;
+                        ps->f_0x58 *= tint_x;
+                        ps->f_0x60 *= tint_y;
+                        ps->f_0x68 *= tint_y;
+                        ps->f_0x70 *= tint_z;
+                        ps->f_0x78 *= tint_z;
+                    }
+                }
+            }
+        }
+
+        rglVec3 pos;
+        pos.x = 0.0f;
+        pos.y = agent.type == 1 ? 0.65f : 0.15f;
+        pos.z = 0.0f;
+
+        int tag = psys_manager.code_map[7];
+        rglParticle_system *ps = psys_manager.create_particle_system_instance(tag, pos, 0);
+        if (ps)
+        {
+            *(float *)&ps->m_0x100 = water_level;
+            ((rglStrategic_entity *)agent.input)->add_particle_system(ps);
+            agent.particle_system_960 = ps;
+        }
+        tag = psys_manager.code_map[8];
+        ps = psys_manager.create_particle_system_instance(tag, pos, 0);
+        if (ps)
+        {
+            *(float *)&ps->m_0x100 = water_level + 0.05f;
+            ((rglStrategic_entity *)agent.input)->add_particle_system(ps);
+            agent.particle_system_968 = ps;
+        }
+        pos.y += 0.6f;
+        tag = psys_manager.code_map[9];
+        ps = psys_manager.create_particle_system_instance(tag, pos, 0);
+        if (ps)
+        {
+            *(float *)&ps->m_0x100 = water_level + 0.06f;
+            ((rglStrategic_entity *)agent.input)->add_particle_system(ps);
+            agent.particle_system_970 = ps;
+        }
+    }
 
     void create_ai_mesh();
     // Builds the editor's marker entities (the AI-mesh visualisation entity

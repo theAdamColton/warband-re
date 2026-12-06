@@ -148,3 +148,77 @@ case 1810: // count scene prop instances
         set_param(local_variables, (long long)cur_mission->get_num_instances_of_scene_prop(kind_no));
     break;
 }
+
+case 1830: // get number of scene item instances
+{
+    int kind_no = (int)vals[1];
+    if (kind_no >= 0 && kind_no < num_item_kinds)
+        set_param(local_variables, (long long)cur_mission->get_num_instances_of_scene_item(kind_no));
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d", current_opcode,
+                     kind_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1832: // get number of scene spawned item instances
+{
+    int kind_no = (int)vals[1];
+    if (kind_no >= 0 && kind_no < num_item_kinds)
+        set_param(local_variables, (long long)cur_mission->get_num_instances_of_scene_spawned_item(kind_no));
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d", current_opcode,
+                     kind_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1970: // set spawn position from position register
+    if (check_register_no((int)vals[0]))
+        cur_game->spawn_frame = basic_game.position_registers[vals[0]];
+    break;
+
+case 1972: // spawn agent
+{
+    basic_game.registers[0] = -1;
+    int troop_no = (int)vals[0];
+    if (troop_no >= 0 && troop_no < cur_game->field_141b0)
+    {
+        int group_no = 0;
+        int face = (unsigned int)cur_game->troop_kinds[troop_no].flags & 0xf;
+        int item_ids[10];
+        int *item = item_ids;
+        int *item_end = item_ids + 10;
+        while (item != item_end)
+            *item++ = -1;
+        vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+        basic_game.registers[0] =
+            cur_mission->add_agent(cur_game->spawn_frame, -1, troop_no, -1, -1, 0, group_no,
+                                   (vc_rand_seed >> 0x10) & 0x7fff, face, 0, 0, 0, item_ids, -1, -1);
+    }
+    break;
+}
+
+case 1907: // finish mission (start the mission clock)
+{
+    int v = (int)vals[0];
+    int clock_index = *(int *)((char *)cur_mission + 0xcd80);
+    int delta = (int)((float)-v * 100000.0f);
+    *(char *)((char *)cur_mission + 0xcd90) = 1;
+    *(long long *)((char *)cur_mission + 0xcd88) = (long long)rgl_cur_msec[clock_index] - delta;
+    break;
+}
+
+case 1834: // current scene flag 0x800 is clear
+{
+    int scene_no = cur_mission->scene_no;
+    if (scene_no >= 0 && scene_no < *(int *)((char *)cur_game + 0x14210))
+        res = (cur_game->sites[scene_no].flags & 0x800) == 0;
+    break;
+}

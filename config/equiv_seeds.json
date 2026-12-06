@@ -251,6 +251,9 @@
   "_ZN7rglMesh22recompute_bounding_boxEv": [
     "0x14c25f5a29d57fb@21"
   ],
+  "_ZN7rglMesh25remove_unused_vertex_dataEv": [
+    "0x50783e90ee08944b@19"
+  ],
   "_ZN9rglString14next_token_strERS_": [
     "0xa40244ea5aeaf901@63"
   ],

@@ -440,6 +440,22 @@ struct Track
 // first lookup (the probe and the end_id check end up inside the function) while
 // its later lookups keep the call; this mirrors the operator[] body so that first
 // site stays inline here too.
+// The slot index rglHash_vector<Party>::operator[] resolves id to (-1 when the
+// probe runs out), i.e. the index the target feeds to its chunk arithmetic.
+static inline int game_party_slot_index(rglHash_vector<Party> &parties, unsigned int id)
+{
+    if (id <= 10006 && parties.hash_table[id].id == id)
+        return parties.hash_table[id].index;
+    int h = id % 10007;
+    int tries = 0;
+    while (parties.hash_table[h].id != id && tries < 1000)
+    {
+        h = (h + 79) % 10007;
+        tries++;
+    }
+    return (tries < 1000) ? parties.hash_table[h].index : -1;
+}
+
 static inline Party &game_party_ref(rglHash_vector<Party> &parties, unsigned int id)
 {
     if (id >= (unsigned)parties.end_id)
@@ -554,6 +570,9 @@ class Game
     // inline below the class.
     void add_track(int party_no, const rglVec3 &pos, const float &radius);
     void get_track_frame(Track &track);
+    // Marks every party of `faction` (by its party id) as needing a label
+    // refresh; defined inline below the class.
+    void update_party_labels_of_faction(int faction);
     // Moves every member of party_a into party_b and (when party_b is the
     // player's party) re-seeds the member appearance table, then removes
     // party_a. remove_party is defined out of line elsewhere; party_join_party
@@ -2001,6 +2020,60 @@ inline void Game::add_track(int party_no, const rglVec3 &pos, const float &radiu
                   ((unsigned int)(unsigned char)party.f234 << 8);
     get_track_frame(track);
     tracks.push_back(track);
+}
+
+// Walks the allocated party slots; for every live slot it takes the party's id,
+// looks that party up and flags it (flag_289) when its faction matches, then
+// resumes the slot scan one past the looked-up party's own slot.
+// WBRE_EQUIV _ZN4Game30update_party_labels_of_factionEi: identical slot scans,
+// hash lookups (operator[] inlined three times by the target) and stores; the
+// target merges the lookup bodies into shared blocks and reuses r8/rbp across
+// them, so only block layout and register allocation differ.
+inline void Game::update_party_labels_of_faction(int faction)
+{
+    int num_allocated = parties.items.num_allocated;
+    int end = parties.end_id;
+    int id = end;
+    if (num_allocated >= 1)
+    {
+        for (int i = 0;;)
+        {
+            Party &party = parties.items[i];
+            if (party.valid == 1)
+            {
+                id = party.id;
+                break;
+            }
+            i++;
+            if (i == num_allocated)
+                break;
+        }
+    }
+    for (;;)
+    {
+        if ((unsigned)end <= (unsigned)id)
+            return;
+        Party &party = parties[id];
+        if (party.f214 == faction)
+            parties[id].flag_289 = 1;
+        int slot = game_party_slot_index(parties, (unsigned)id) + 1;
+        id = end;
+        if (num_allocated > slot)
+        {
+            for (int i = slot;;)
+            {
+                Party &next = parties.items[i];
+                if (next.valid == 1)
+                {
+                    id = next.id;
+                    break;
+                }
+                i++;
+                if (num_allocated == i)
+                    break;
+            }
+        }
+    }
 }
 
 #endif // WBRE_GAME_H

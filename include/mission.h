@@ -356,7 +356,8 @@ class Mission
     int weather_mode;                   // 0xd8cc 1: agents move 10% slower
     char pad_d8d0[0xd8d4 - 0xd8d0];     // 0xd8d0
     int skybox_no;                      // 0xd8d4
-    char pad_d8d8[0xd91c - 0xd8d8];     // 0xd8d8
+    float skybox_fade;                  // 0xd8d8 sun-flare fade divisor (150 / this)
+    char pad_d8dc[0xd91c - 0xd8dc];     // 0xd8dc
     rglVec3 camera_position;            // 0xd91c camera target
     char pad_d92c[0xd938 - 0xd92c];     // 0xd92c
     std::vector<rglStrategic_entity *> fade_corpses;         // 0xd938 corpses waiting to fade out

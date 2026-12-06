@@ -30,7 +30,10 @@ class hkpAllCdPointCollector
             hkContainerHeapAllocator::s_alloc.bufFree(m_points, size * 0x40);
         }
     }
-    virtual void addCdPoint(const hkpCdPoint &point) = 0;
+    // The binary's collector is concrete (addCdPoint is a global out-of-line
+    // function there, not pure virtual); declared-only so no weak copy is
+    // emitted from this header.
+    virtual void addCdPoint(const hkpCdPoint &point);
 
   private:
     char pad_08[8];   // 0x08

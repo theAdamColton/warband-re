@@ -748,6 +748,14 @@ void Agent::get_ai_input(float, Control_rec &control)
     float angle = atan2f(-field_8be0, field_8be4);
     set_look_dirf_server(angle);
 
+    // The input-history pointers live inside the control-stream deque
+    // (std::deque<Control_stream_element> internals at 0x8c08): aliases at
+    // the same offsets that the class used to declare as members.
+    char *&input_cur = *(char **)((char *)this + 0x8c18);    // _M_start._M_cur
+    char *&input_start = *(char **)((char *)this + 0x8c20);  // _M_start._M_first
+    char *&input_stop = *(char **)((char *)this + 0x8c28);   // _M_start._M_last
+    char **&input_list = *(char ***)((char *)this + 0x8c30); // _M_start._M_node
+    char *&input_end = *(char **)((char *)this + 0x8c38);    // _M_finish._M_cur
     Agent_input_record *rec = (Agent_input_record *)input_cur;
     bool advanced = false;
     if (rec != (Agent_input_record *)input_end)

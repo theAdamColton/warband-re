@@ -7,8 +7,10 @@
 #define WBRE_AGENT_H
 
 #include <cmath>
+#include <deque>
 #include <vector>
 
+#include "../src/game/my_agent_point_collector.h"
 #include "../src/rgl/rgl_vec.h"
 #include "item.h"
 #include "rgl_math.h"
@@ -58,6 +60,14 @@ struct Agent_input_inner
     char pad_0[0x70];
     void *elems; // 0x70
 };
+// One entry of the agent's control-stream history deque: a control record
+// plus its flags and rgl_cur_msec[2] expiry timestamp (0x30 bytes; a deque
+// node buffer holds 10 of them, 480 B).
+struct Control_stream_element
+{
+    char data[0x30];
+};
+
 // Skeleton bone (0x248 bytes): its frame relative to its parent bone at
 // 0x48 and relative to the skeleton at 0x88.
 class rglMeta_mesh;
@@ -331,7 +341,10 @@ void put_into_cache(const rglVec3 &pos, Agent_cache_record *cache, int &count, c
 class Agent
 {
   public:
-    virtual ~Agent();
+    // Destroys, in order: the control-stream deque (0x8c08), the two embedded
+    // contact-point collectors (0x5c0, 0x390), the offer/relation vectors and
+    // field_108. All of that comes from the member destructors above.
+    virtual ~Agent() {}
     void _rgl_construct_obj() {}
 
     int get_currently_being_used_item_id() const;
@@ -844,7 +857,7 @@ class Agent
     rglVec3 body_up;             // 0x00a8 body frame up axis
     char pad_b8[0xc8 - 0xb8];    // 0x00b8
     rglMatrix_frame frame;       // 0x00c8 render frame
-    char pad_108[0x120 - 0x108]; // 0x0108
+    std::vector<int> field_108;  // 0x0108 buffer freed by ~Agent
   public:
     int horse_agent_no; // 0x0120 mount (riders)
     int rider_agent_no; // 0x0124 (horses)
@@ -930,10 +943,13 @@ class Agent
     rglQuad *ground_quad; // 0x0370 quad the agent stands on
 
   private:
-    char pad_378[0x37c - 0x378]; // 0x0378
-    float turn_rate_limit;       // 0x037c smoothed maximum turning speed (rad/s)
-    rglVec3 ai_face_pos;         // 0x0380 position ai_face was last looked up for
-    char pad_390[0x7f0 - 0x390]; // 0x0390
+    char pad_378[0x37c - 0x378];                // 0x0378
+    float turn_rate_limit;                      // 0x037c smoothed maximum turning speed (rad/s)
+    rglVec3 ai_face_pos;                        // 0x0380 position ai_face was last looked up for
+    hkpAllCdPointCollector contact_collector_1; // 0x0390 embedded contact-point collector
+    char pad_3b0[0x5c0 - 0x3b0];                // 0x03b0
+    hkpAllCdPointCollector contact_collector_2; // 0x05c0 embedded contact-point collector
+    char pad_5e0[0x7f0 - 0x5e0];                // 0x05e0
 
   public:
     void *physics_entity; // 0x07f0
@@ -1010,14 +1026,9 @@ class Agent
     char pad_8bec[0x8bf8 - 0x8bec];
     int field_8bf8; // 0x8bf8 copied to control.agent_flags_lo
     int field_8bfc; // 0x8bfc copied to control.agent_flags_hi
-    char pad_8c00[0x8c18 - 0x8c00];
-    char *input_cur;   // 0x8c18 current input-history record
-    char *input_start; // 0x8c20 start of the current input block
-    char *input_stop;  // 0x8c28 end of the current input block
-    char **input_list; // 0x8c30 walks the input block headers (+8: next block)
-    char *input_end;   // 0x8c38 end of the input records
-    char pad_8c40[0x8c58 - 0x8c40];
-    char input_control[0x25]; // 0x8c58 copy of the latest Control_rec
+    char pad_8c00[0x8c08 - 0x8c00];
+    std::deque<Control_stream_element> control_stream; // 0x8c08 input-history records (ends 0x8c58)
+    char input_control[0x25];                          // 0x8c58 copy of the latest Control_rec
     char pad_8c7d[0x8c80 - 0x8c7d];
     Agent_cache_record ai_cache[16]; // 0x8c80 nearby agents, nearest first
     int num_ai_cache;                // 0x9000

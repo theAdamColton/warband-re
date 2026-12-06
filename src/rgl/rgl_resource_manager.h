@@ -140,6 +140,9 @@ class rglResource_manager
         return m_default_material;
     }
 
+#ifdef WBRE_NO_INLINE_GET_UI_FONT_MATERIAL
+    __attribute__((noinline))
+#endif
     rglMaterial *get_ui_font_material()
     {
         if (!m_ui_font_material)

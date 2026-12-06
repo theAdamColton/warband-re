@@ -1,5 +1,10 @@
 // rglWindow_manager out-of-line methods.
 
+// The target keeps its rgl_rm.get_ui_font_material() calls out of line in this
+// TU, so the inline body must not be inlined here (guard read before
+// rgl_resource_manager.h parses the class).
+#define WBRE_NO_INLINE_GET_UI_FONT_MATERIAL
+
 #include "../../include/rgl_window_manager.h"
 #include "../../include/basic_game.h"
 #include "rgl_gl_common.h"
@@ -102,9 +107,9 @@ void rglWindow_manager::init()
     basic_game.m_81d0 = true;
 }
 
-// WBRE_WIP _ZN17rglWindow_manager25set_overlay_mesh_positionERK7rglVec2i: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #523): memory write differs at 0x30004e78: target=ffffffff; was EQUIV: same clamps, bounding-box
-// adjustments and flag-1/2 mode store; GCC hoists the mode=1 store and constant loads and
-// allocates the scaling block's registers differently (615 vs 629 bytes)
+// WBRE_EQUIV _ZN17rglWindow_manager25set_overlay_mesh_positionERK7rglVec2i: same clamps,
+// bounding-box adjustments and flag-1/2 mode store; GCC hoists the mode=1 store and the
+// constant loads and allocates the scaling block's registers differently (615 vs 629 bytes)
 void rglWindow_manager::set_overlay_mesh_position(const rglVec2 &pos, int flag)
 {
     m_4e78 = pos.x;
@@ -140,7 +145,9 @@ void rglWindow_manager::set_overlay_mesh_position(const rglVec2 &pos, int flag)
         if (m_4ea0 && (m_4ea1 || m_feb8 <= 0.5f))
         {
             float scale = (float)m_c38 / ((float)m_client_height / m_c00);
-            scale = scale > 1.0f ? scale : 1.0f;
+            // x86 maxss: 1.0 wins unless the comparison is false (NaN keeps NaN).
+            if (1.0f > scale)
+                scale = 1.0f;
             m_4e78 = (m_4e78 - 0.5f) * scale + 0.5f;
         }
         overlay_position_mode = 1;
@@ -531,4 +538,71 @@ void rglWindow_manager::post_message_line_killfeed(const rglString &text, const 
     window_mesh.set_material(rgl_rm.get_ui_font_background_material());
 
     m_msg_strings.push_back(text);
+}
+
+// The tutorial message: rebuild the text mesh when the text, the colour or the
+// position changed, then size the background quad to the text's bounding box.
+// WBRE_EQUIV _ZN17rglWindow_manager25set_tutorial_message_textERK9rglStringRKiS4_: same copy/ru-text
+// prefix, same regenerate condition, same add_text arguments and base-mesh walk; only GCC codegen
+// differs (the two saved-position floats stored as separate movss instead of one qword copy, the
+// walk loop rotated/unrolled, register allocation and the extra length reload) (935 vs 888 bytes)
+void rglWindow_manager::set_tutorial_message_text(const rglString &text, const int &color,
+                                                  const int &duration)
+{
+    rglString line(text);
+    if (ru_text_flag)
+        basic_game.subprocess_text_for_ru(line);
+    if (!line.same_as(m_tutorial_message_text) || m_tutorial_color != color ||
+        m_tutorial_pos_x != m_tutorial_pos_x_saved || m_tutorial_pos_y != m_tutorial_pos_y_saved)
+    {
+        m_tutorial_message_mesh.material = rgl_rm.get_ui_font_material();
+        m_tutorial_message_mesh.clear();
+        if (line.length > 0)
+        {
+            rglVec2 size;
+            size.x = m_tutorial_pos_x;
+            size.y = m_tutorial_pos_y;
+            float x = 0.0f;
+            unsigned int flags = m_tutorial_wrap == 0 ? 0x100u : 0x110u;
+            rgl_default_font->add_text(line, x, size, m_tutorial_message_mesh, color, -0.35f, 0.35f, flags,
+                                       0.3f);
+        }
+        m_tutorial_message_text = line;
+        m_tutorial_color = color;
+    }
+    m_tutorial_pos_x_saved = m_tutorial_pos_x;
+    m_tutorial_pos_y_saved = m_tutorial_pos_y;
+    if (line.length > 0)
+    {
+        m_tutorial_message_mesh.render_flags = 1;
+        m_tutorial_message_bg.render_flags = 1;
+        m_tutorial_message_mesh.recompute_bounding_box();
+        rglMesh *mesh = &m_tutorial_message_bg;
+        if (!mesh->has_own_faces)
+        {
+            do
+                mesh = mesh->base_mesh;
+            while (!mesh->has_own_faces);
+        }
+        if (mesh->mesh_vertices.size() != 0)
+        {
+            rglVec2 a;
+            a.x = -0.37f;
+            a.y = m_tutorial_message_mesh.f_394.a.y - 0.02f;
+            rglVec2 b;
+            b.x = 0.37f;
+            b.y = m_tutorial_message_mesh.f_394.b.y + 0.02f;
+            mesh->rescale_mesh_2d(a, b);
+        }
+    }
+    else
+    {
+        m_tutorial_message_mesh.render_flags = 0;
+        m_tutorial_message_bg.render_flags = 0;
+    }
+    if (!m_tutorial_message_bg.material)
+        m_tutorial_message_bg.material = rgl_rm.get_ui_font_material();
+    m_tutorial_shown = duration > 0;
+    m_tutorial_start_msec =
+        rgl_cur_msec[m_tutorial_timer_type] - (unsigned long)(int)((float)(-duration) * 100000.0f);
 }

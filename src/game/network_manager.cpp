@@ -1049,7 +1049,43 @@ struct Server_player_data_cell
     int f_c0;
 
     Server_player_data_cell() : f0(0), f4(0), f8(0), f_a8(0), f_b0(0), f_b8(0), f_c0(0) {}
+
+    float get_priority_multiplier(unsigned int target);
 };
+
+// The server's outgoing packet-sequence counter (0x40f33e0, the first field of the
+// movement-data block Client_network reads); addressed in place, never copied.
+static int &server_packet_seq = *(int *)0x40f33e0;
+
+// WBRE_EQUIV _ZN23Server_player_data_cell23get_priority_multiplierEj: identical control flow and
+// values (room = packet_seq - 3 - seq clamped to [1,99], diff = seq - target clamped to max 200,
+// result diff*mult*mult; else d = target - seq, d^4 when d <= 29 else 810000.0f). Only codegen
+// differs: the target lays the target > seq block out as the fall-through and jumps (jae) to the
+// seq >= target block while pre-loading the 810000.0f constant, and normalises the diff clamp to
+// cmp 0xc7/cmovg; our GCC inverts the branch (jb), loads packet_seq earlier and normalises the
+// clamp to cmp 0xc8/cmovg (branch polarity, instruction scheduling and cmov form only).
+float Server_player_data_cell::get_priority_multiplier(unsigned int target)
+{
+    unsigned int seq = f0;
+    if (seq >= target)
+    {
+        int room = server_packet_seq - 3 - (int)seq;
+        int mult = 1;
+        if (room > 0)
+            mult = room <= 99 ? room : 99;
+        int diff = (int)(seq - target);
+        if (diff > 200)
+            diff = 200;
+        return (float)(diff * mult * mult);
+    }
+    int d = (int)(target - seq);
+    if (d <= 29)
+    {
+        int squared = d * d;
+        return (float)(squared * squared);
+    }
+    return 810000.0f;
+}
 
 struct Player_server_table_slot
 {

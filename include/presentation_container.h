@@ -4,6 +4,8 @@
 #define WBRE_PRESENTATION_CONTAINER_H
 
 #include <cmath>
+#include <cstddef>
+#include <new>
 #include <utility>
 #include <vector>
 
@@ -24,10 +26,59 @@
 
 extern template void std::vector<rglWidget_base *>::emplace_back<rglWidget_base *>(rglWidget_base *&&);
 
+// One meshes.txt record (0x168 bytes): the mesh name, its cached mesh, a flags
+// int, a highlight name and the translate/rotate/scale transforms.
+struct Game_mesh_entry
+{
+    rglString name;      // 0x00
+    rglMesh *mesh;       // 0x98 cached rglResource_manager::get_mesh result
+    int flags;           // 0xa0
+    rglString highlight; // 0xa8
+    float translate_x;   // 0x140
+    float translate_y;   // 0x144
+    float translate_z;   // 0x148
+    float rotate_x;      // 0x14c
+    float rotate_y;      // 0x150
+    float rotate_z;      // 0x154
+    float scale_x;       // 0x158
+    float scale_y;       // 0x15c
+    float scale_z;       // 0x160
+    char pad_164[4];     // 0x164
+};
+
 class Game_mesh_manager
 {
   public:
     rglMesh *get_mesh_via_copy(int mesh_id);
+
+    // WBRE_EQUIV _ZN17Game_mesh_managerD2Ev: same body as the D1 alias; identical codegen difference.
+    // WBRE_EQUIV _ZN17Game_mesh_managerD1Ev: identical null check, count cookie read, reverse
+    // rglString destruction (highlight then name per entry) and delete of the block; only codegen
+    // differs: the target keeps this in r12 and compares the reloaded member against the saved
+    // current element with three pushes, while our GCC keeps this in rbp, pre-decrements the
+    // iterator and aligns the frame with sub rsp, 8 (register allocation / loop rotation only).
+    ~Game_mesh_manager()
+    {
+        if (mesh_entries == 0)
+            return;
+        Game_mesh_entry *entries = mesh_entries;
+        // The array was allocated with a leading count cookie (new[]-style block).
+        long count = ((long *)entries)[-1];
+        Game_mesh_entry *e = entries + count;
+        if (e != entries)
+        {
+            do
+            {
+                e -= 1;
+                e->highlight.~rglString();
+                e->name.~rglString();
+            } while (e != mesh_entries);
+        }
+        operator delete[]((char *)e - 8);
+    }
+
+    Game_mesh_entry *mesh_entries; // 0x00
+    int mesh_count;                // 0x08
 };
 
 extern Game_mesh_manager game_mesh_manager;

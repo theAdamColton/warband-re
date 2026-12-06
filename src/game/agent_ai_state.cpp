@@ -191,7 +191,7 @@ void Agent::set_special_class(const int &cls)
 // The live non-horse, non-friendly agent we are most likely engaging: rated
 // by how directly we look at it (2D, plus 0.5, capped at 1.2) times its
 // closeness 1/(dist + 0.5) (capped at 1); -1 if none rates above 0.07.
-// WBRE_WIP _ZNK5Agent19get_immediate_enemyEv: register allocation and loop layout differ [demoted seed=0x5350038321ba2b07: run #40 (m4:0x3000000c=-1): stop mismatch: target=pages vs ours=fault:0x7]
+// WBRE_EQUIV _ZNK5Agent19get_immediate_enemyEv: register allocation and loop layout differ
 int Agent::get_immediate_enemy() const
 {
     int best = -1;

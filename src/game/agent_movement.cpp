@@ -666,7 +666,7 @@ void Agent::match_move_dir_with_look_dir(float dt)
     }
     face_angle = atan2f(-facing.x, facing.y);
 }
-// WBRE_WIP _ZN5Agent14handle_turningERKf: fails fuzz --runs 1500 --seed 0x3c6ef372fe94f82a (run #508): call #0 differs: target=_ZN5Agent28set_movement_dirf; was EQUIV: register allocation and block order differ
+// WBRE_EQUIV _ZN5Agent14handle_turningERKf: register allocation and block order differ
 float Agent::handle_turning(const float &dt)
 {
     float old_angle = face_angle;

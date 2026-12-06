@@ -1530,3 +1530,98 @@ void Agent::refresh_label_banner()
     }
     root->scale = 2.05f - (height_scale - 1.0f) * 0.06f;
 }
+
+// Weapon-class helper: the target keeps this out of line at @0x107cf00 (also
+// called from do_ai_movement, handle_blows and shoot_missile); it maps the
+// item kind to a proficiency stat column. The 1.011 reference computes the
+// same factors inline in Agent::damage_factor.
+static int weapon_speed_class(int item_id, bool offhand_used)
+{
+    int kind = item_kinds[item_id].properties & 0xff;
+    if (kind == 8)
+        return 3; // bow
+    if (kind == 9)
+        return 4; // crossbow
+    if (kind == 10)
+        return 5; // thrown
+    if (kind == 0x10 || kind == 0x11)
+        return 6; // pistol / musket
+    if (kind == 4)
+        return 2; // two-handed polearm
+    return (kind != 2 && !offhand_used) ? 1 : 0;
+}
+
+// WBRE_WIP _ZNK5Agent16get_weapon_speedEib: semantically complete (matches the
+// target's control flow, the 1.011 damage_factor chain and the real callees'
+// register usage), but the target keeps the 0.01f swing-speed factor in xmm1
+// across the get_weapon_item call -- the real callee never touches xmm
+// registers -- while GCC 5.4 spills it to the stack; the equivalence fuzzer's
+// call stub clobbers xmm1 with the second return eightbyte on every stubbed
+// call, so the behaviour check reads the target's stale-register value against
+// our spilled reload (gate seed 0xcdbd3567d72ec6b3 run #42: target=0xca5e0936
+// vs ours=0xc70e1a88, identical 4-call sequence and memory reads)
+float Agent::get_weapon_speed(int hand, bool mounted) const
+{
+    Item item;
+    if (mounted)
+    {
+        int slot = wielded[hand];
+        if (slot < 0)
+            return 1.0f;
+        item = item_slot[slot];
+        if (item.item_id < 0)
+            return 1.0f;
+        if (hand != 0 && field_a10 != 0)
+            return 1.0f;
+    }
+    else
+    {
+        item = get_weapon_item(hand);
+        if (item.item_id < 0)
+            return 1.0f;
+    }
+
+    float speed = (float)item.speed_rating() * 0.01f;
+    int kind = item_kinds[item.item_id].properties & 0xff;
+
+    if (kind <= 17 && ((0x3071cu >> kind) & 1))
+    {
+        int off_id = get_weapon_item(1).item_id;
+        int cls = weapon_speed_class(item.item_id, off_id >= 0);
+        float stat = cur_game->troop_kinds[troop_no].f2b8[cls];
+        float frac = kind == 8 ? 0.11f : 0.07f;
+        speed *= (float)(int)stat * 0.01f * frac + (1.0f - frac);
+    }
+
+    if (kind == 3 || kind == 4)
+    {
+        int off_id = get_weapon_item(1).item_id;
+        if (off_id >= 0 || horse_agent_no >= 0)
+        {
+            speed -= 0.15f;
+            if (item_kinds[item.item_id].properties & 0x200000)
+                speed -= 0.05f;
+        }
+    }
+    else if (kind == 7)
+    {
+        speed *= (float)cur_game->troop_get_skill_level(troop_no, 0x1a, true) * 0.03f + 1.0f;
+    }
+
+    if (basic_game.mode != 0)
+    {
+        speed *= (float)*(int *)((char *)&network_manager + 0x1c) * 0.03f + 0.94f;
+    }
+    else if (kind == 2 || kind == 3 || kind == 4)
+    {
+        if (no == cur_mission->player_agent_no)
+        {
+            if (rgl_config.m_at_0x50 > 2)
+                speed *= (float)rgl_config.m_at_0x50 * 0.03f + 0.94f;
+        }
+        else
+            speed *= (float)rgl_config.m_at_0x50 * 0.03f + 0.94f;
+    }
+
+    return speed;
+}

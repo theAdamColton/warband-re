@@ -25,6 +25,8 @@ struct rglQuad;
 class rglBody_part;
 class rglAI_mesh_face;
 class rglTerrain_map;
+class rglManifold;
+class Game;
 
 class rglShadowmap;
 
@@ -105,6 +107,7 @@ class rglScene
 {
     friend class rglShadowmap;
     friend class Agent;
+    friend class Game;
 
   public:
     // The scene tears itself down: everything the clear_all() left behind (the
@@ -380,7 +383,8 @@ class rglScene
     std::vector<rglEntity *> m_entities;         // 0xf8
     std::vector<rglEntity *> m_visible_entities; // 0x110
     int m_entity_count;                          // 0x128
-    char pad_12c[0x138 - 0x12c];                 // 0x12c
+    char pad_12c[4];                             // 0x12c
+    rglManifold *m_manifold;                     // 0x130 path-finding/collision manifold
     int *m_ai_mesh_stamp;                        // 0x138
     std::vector<rglLight *> m_lights;            // 0x140
     std::vector<rglMesh *> m_meshes;             // 0x158

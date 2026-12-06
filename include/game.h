@@ -33,6 +33,9 @@
 
 #include <vector>
 
+class rglScene;
+class rglBody_part;
+
 // A skill kind; 0x1e0 bytes.
 struct Skill
 {
@@ -560,6 +563,15 @@ class Game
     // Animates the campaign-map water meshes; defined inline in
     // game_update_water.h.
     void update_water();
+    // Ground height under pos within scene's grid; defined inline in
+    // game_height.h. Returns 1 when a containing quad was found.
+    int get_height_at_point(rglScene *scene, const rglVec2 &pos, float &height);
+    // The body part under pos whose quad winds all one way around pos (the
+    // campaign-map scene's own grid); defined inline in game_height.h.
+    static rglBody_part *find_quad_at_point(rglVec2 const *pos);
+    // Random point within radius of pos (out), searched up to 50000 times;
+    // defined inline in game_height.h. Returns the region-flags outcome.
+    int get_random_point_near_pos(rglVec2 pos, float radius, rglVec2 &out, bool flag);
 
     // Detaches a party from its current attachment, then re-attaches it to
     // one of the special parties (main/first/second) or sets its flag.

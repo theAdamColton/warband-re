@@ -19,6 +19,11 @@ static void check_deform_impl(rglMesh *m);
 // an assumption.
 extern void wbre_mesh_render_body(rglMesh *mesh, rglRender_context *ctx, rglMatrix_frame const &frame);
 
+// Verified 2024: the equiv harness maps only the target function's own pages, so its call into the
+// unnamed 945B ensure_local helper (0xe0d230 / 0xecdf90, two static copies) always traps and has no
+// effect, while any body we provide executes (and the runner then even steps into the vector
+// operator= targets it calls) -- the two can therefore only ever MATCH byte-for-byte, never be
+// verified as EQUIV, until that helper is reconstructed and its own copies matched.
 // WBRE_WIP _ZN7rglMesh15rescale_mesh_2dERK7rglVec2S2_: the bounding-box rescale below is the target's operation for operation (same min 9999 / max 0 seeds, same zero-extent bail, same per-vertex rescale and b = a copy; only GCC's register/scheduling choices differ), but the leading ensure_local() call has no reconstructable body yet (945B static deform-copy helper) so the equiv runner cannot resolve the relocation.
 // Rescales the mesh's 2D bounding box onto the rectangle [a, b]: each vertex is
 // shifted by the box's lower corner, scaled by the axis ratios (the z axis by

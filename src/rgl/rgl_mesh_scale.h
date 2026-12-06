@@ -19,6 +19,11 @@ struct rglMesh_deform_rec
     char pad_10[0x20]; // 0x10
 }; // 0x30
 
+// Verified 2024: the equiv harness maps only the target function's own pages, so its call into the
+// unnamed 945B ensure_local helper (0xe0d230 / 0xecdf90, two static copies) always traps and has no
+// effect, while any body we provide executes (and the runner then even steps into the vector
+// operator= targets it calls) -- the two can therefore only ever MATCH byte-for-byte, never be
+// verified as EQUIV, until that helper is reconstructed and its own copies matched.
 // WBRE_WIP _ZN7rglMesh14scale_verticesEf: the vertex loop matches the target instruction for instruction, but the leading ensure_local() call has no reconstructable body yet (the 945B static deform-copy helper is unnamed in the target) so the equiv runner cannot resolve the relocation; the deform-record loop also differs (GCC 5.4 turns the unsigned do-while into a counted loop, 514 vs 512 bytes).
 // Multiplies every vertex position, every deform position and the bounding
 // volume by `factor`. Meshes sharing their data with a base mesh first take

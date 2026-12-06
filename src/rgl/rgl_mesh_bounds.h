@@ -73,7 +73,7 @@ inline void rglMesh::recompute_bounding_box()
     }
 }
 
-// WBRE_WIP _ZNK7rglMesh20compute_bounding_boxER7rglVec3S1_b: fails fuzz --runs 1500 --seed 0x3c6ef372fe94f82a (run #13): memory write differs at 0x30100000: target=00ffffff00ffffff vs ; was EQUIV: same base-mesh walk, same 1e7/-1e7 seeds, same per-vertex min/max over the frame-transformed (flag) or raw vertex; the target keeps the min/max operands in registers (movss+minss) and hoists the has_own_faces test above the seed stores, while GCC 5.4 here uses memory-operand minss/maxss and lays the blocks out differently (434 vs 420 bytes)
+// WBRE_EQUIV _ZNK7rglMesh20compute_bounding_boxER7rglVec3S1_b: same base-mesh walk, 1e7/-1e7 seeds and per-vertex min/max over the frame-transformed (flag) or raw vertex, with the target's minss/maxss NaN semantics (min/max operand order); only GCC's register allocation and block order differ (block layout/codegen only)
 // Expands [min, max] (both seeded outside every possible coordinate) over the
 // vertices of the first mesh in the base chain that has faces of its own; with
 // `flag` the vertices are taken through this mesh's placement frame.
@@ -109,12 +109,12 @@ inline void rglMesh::compute_bounding_box(rglVec3 &min, rglVec3 &max, bool flag)
             p.z = v.z;
             if (flag)
                 p = f_278.transform_to_parent(p);
-            min.x = p.x < min.x ? p.x : min.x;
-            min.y = p.y < min.y ? p.y : min.y;
-            min.z = p.z < min.z ? p.z : min.z;
-            max.x = p.x > max.x ? p.x : max.x;
-            max.y = p.y > max.y ? p.y : max.y;
-            max.z = p.z > max.z ? p.z : max.z;
+            min.x = min.x < p.x ? min.x : p.x;
+            min.y = min.y < p.y ? min.y : p.y;
+            min.z = min.z < p.z ? min.z : p.z;
+            max.x = max.x > p.x ? max.x : p.x;
+            max.y = max.y > p.y ? max.y : p.y;
+            max.z = max.z > p.z ? max.z : p.z;
             i++;
         } while (i < count);
     }

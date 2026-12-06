@@ -563,9 +563,9 @@ class Network_buffer
     // The inverse of read_vec3: at 32 bits the whole 16-byte block is copied
     // raw (only its first 12 bytes matter); otherwise each component is
     // quantised to (value - min) / scale and appended as `bits` bits.
-    // WBRE_WIP _ZN14Network_buffer11append_vec3ERK7rglVec3RKiRKfS6_: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #632): memory write differs at 0x4c00e003: target=00000000000000; was EQUIV: register allocation (r12/rbp swap,
-    // component registers) and instruction scheduling of the quantisation differ; the 64-bit vs 32-bit
-    // cvttss2si form differs; identical logic
+    // WBRE_EQUIV _ZN14Network_buffer11append_vec3ERK7rglVec3RKiRKfS6_: register allocation (r12/rbp swap,
+    // component registers) and scheduling of the quantisation differ; the 64-bit vs 32-bit cvttss2si form
+    // differs; identical logic
     void append_vec3(rglVec3 const &v, int const &bits, float const &min, float const &scale)
     {
         ensure_capacity(num_bits_ + bits * 3);

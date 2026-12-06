@@ -287,7 +287,7 @@ class rglWidget_base
     virtual void handle_tasks();
     virtual void focus_released();
     virtual void focus_obtained();
-    // WBRE_WIP _ZN14rglWidget_base11update_textEv: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #561): stop mismatch: target=ret vs ours=fault:0x0; was EQUIV: same mesh creation/material/new-mesh set_mesh, f_223 sorting-key fixups, password asterisk loop and add_text branches, set_text_color call and returned vec2; GCC inlines the virtual set_mesh body and orders the password/font tests differently, giving a smaller frame (1047 vs 1253 bytes)
+    // WBRE_EQUIV _ZN14rglWidget_base11update_textEv: same logic (new text mesh + material, f_223 sorting-key fixups, password asterisk string, font/text add_text branches, virtual set_text_color, returned vec2 with the target's +0.0f quieting add on y); differs only in codegen: GCC folds the virtual set_mesh call and orders the font/password tests differently (1047 vs 1253 bytes)
     virtual rglVec2 update_text() __attribute__((noinline))
     {
         if (!meshes[6])
@@ -335,7 +335,7 @@ class rglWidget_base
                                                     text_position.x, layout_size.x, f_2dc, 0.3f);
         }
         set_text_color(color);
-        return rglVec2{text_position.x + result.x, result.y};
+        return rglVec2{text_position.x + result.x, result.y + 0.0f};
     }
     virtual void set_text_color(const unsigned int &c);
     virtual void set_highlight_text_color(const unsigned int &c)

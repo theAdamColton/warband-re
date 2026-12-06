@@ -7,7 +7,9 @@
 class hkpEntity
 {
   public:
-    bool isActive() const;
+    // The binary's isActive() leaves a raw byte in al and every caller tests it
+    // with setne, so it is declared as a byte rather than a canonical bool.
+    signed char isActive() const;
     void activate();
 };
 

@@ -251,7 +251,7 @@ class rglStrategic_entity : public rglEntity
     // physics body and particle systems.
     void apply_body_movement(float const &dt);
 
-    // WBRE_WIP _ZN19rglStrategic_entity4tickEf: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #585): stop mismatch: target=ret vs ours=calls; was EQUIV: same guards (composite-shape moveable optimisation, 0x800000/frame_changed gate, unit-scale split, radius growth, physics active refresh, frame_changed -> apply_body_movement), the same stores and call order; only codegen differs -- the target devirtualises radius()/set_radius()/frame_changed() behind vtable guards and inlines the base set_radius body (ours has no body for it and emits the virtual call), and keeps the shape pointer in rbp instead of rdi
+    // WBRE_EQUIV _ZN19rglStrategic_entity4tickEf: same guards (composite-shape moveable optimisation, 0x800000/frame_changed gate, unit-scale split, radius growth, physics active refresh, frame_changed -> apply_body_movement), the same stores and call order; only codegen differs -- the target devirtualises radius()/set_radius()/frame_changed()/box_max()/box_min() behind vtable guards and keeps the shape pointer in rbp, the particle-system loop tests != while the mesh loops test <, and it pushes 4 callee-saved registers instead of 6
     // Advances the entity one frame: scales the collision shape's frame by the
     // entity scale (composite shapes skip it unless they ask for movement or
     // the frame changed), refreshes the bounding box from the shape, ticks the
@@ -302,12 +302,12 @@ class rglStrategic_entity : public rglEntity
         }
         if (body)
             ((rglSkeleton *)body)->tick(this, dt, initial_frame);
-        for (std::vector<rglMesh *>::iterator mit = meshes.begin(); mit != meshes.end(); ++mit)
+        for (std::vector<rglMesh *>::iterator mit = meshes.begin(); mit < meshes.end(); ++mit)
             (*mit)->tick_particle_systems(this, dt, initial_frame);
-        for (std::vector<rglMeta_mesh *>::iterator mit = meta_meshes.begin(); mit != meta_meshes.end(); ++mit)
+        for (std::vector<rglMeta_mesh *>::iterator mit = meta_meshes.begin(); mit < meta_meshes.end(); ++mit)
             (*mit)->tick_particle_systems(this, dt, initial_frame);
         if (f_159 && !f_171 && !f_172 && physics_entity && rgl_physics_manager.f_30 != 0)
-            f_158 = ((hkpEntity *)physics_entity)->isActive();
+            f_158 = ((hkpEntity *)physics_entity)->isActive() != 0;
         if (frame_changed())
             apply_body_movement(dt);
         f_172 = f_171;

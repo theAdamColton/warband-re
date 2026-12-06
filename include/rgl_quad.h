@@ -32,7 +32,147 @@ class rglQuad : public rglBody_part
             stream << vertices[i];
         stream << flags;
     }
-    virtual rglBody_part *copy() const;
+    // WBRE_EQUIV _ZNK7rglQuad4copyEv: identical default-construct/field-copy, edge-normal loop and
+    // box reduction (the target devirtualises and inlines box_min_/box_max_ with their asserts; the
+    // inline ternaries here reproduce the target's fused minss/maxss semantics exactly, NaN and
+    // signed zeros included); differs only in register allocation and loop scheduling.
+    virtual rglBody_part *copy() const
+    {
+        rglQuad *result = new rglQuad();
+        result->flags = flags;
+        result->vertex_count = vertex_count;
+        for (int i = 0; i < vertex_count; i++)
+            result->vertices[i] = vertices[i];
+        result->field_124 = -1;
+        for (int i = 0; i < vertex_count; i++)
+        {
+            const rglVec3 &a = result->world_vertices[i];
+            const rglVec3 &b = result->world_vertices[(i + 1) % vertex_count];
+            rglVec3 d;
+            d.z = b.z - a.z;
+            d.y = b.y - a.y;
+            d.x = b.x - a.x;
+            rglVec3 &edge = result->vertices[5 + i];
+            edge = cross(result->vertices[4], d);
+            edge.w = edge.x * edge.x + edge.y * edge.y + edge.z * edge.z;
+            if (edge.w > 0.0f)
+            {
+                float inv = 1.0f / sqrtf(edge.w);
+                edge.x *= inv;
+                edge.y *= inv;
+                edge.z *= inv;
+            }
+            else
+            {
+                edge.x = 0.0f;
+                edge.y = 1.0f;
+                edge.z = 0.0f;
+            }
+        }
+        // The target devirtualises and inlines box_min_()/box_max_() here, assert
+        // included (a virtual dispatch would skip the assert under the fuzzer's
+        // synthetic vtable); the ternaries reproduce the target's fused
+        // minss/maxss semantics exactly, NaN and signed zeros included.
+        if (result->vertex_count <= 0)
+            __assert_fail("num_edges > 0", "/home/taleworlds/Develop/MBExp/Program/src/../../rgl/rglBody.h",
+                          733, "virtual rglVec3 rglQuad::box_min_()");
+        rglVec3 mn = result->world_vertices[0];
+        for (int i = 1; i < result->vertex_count; i++)
+        {
+            const rglVec3 &v = result->world_vertices[i];
+            mn.x = (mn.x < v.x) ? mn.x : v.x;
+            mn.y = (mn.y < v.y) ? mn.y : v.y;
+            mn.z = (mn.z < v.z) ? mn.z : v.z;
+        }
+        result->m_box_min = mn;
+        if (result->vertex_count > 0)
+            __assert_fail("num_edges > 0", "/home/taleworlds/Develop/MBExp/Program/src/../../rgl/rglBody.h",
+                          742, "virtual rglVec3 rglQuad::box_max_()");
+        rglVec3 mx = result->world_vertices[0];
+        for (int i = 1; i < result->vertex_count; i++)
+        {
+            const rglVec3 &v = result->world_vertices[i];
+            mx.x = (mx.x > v.x) ? mx.x : v.x;
+            mx.y = (mx.y > v.y) ? mx.y : v.y;
+            mx.z = (mx.z > v.z) ? mx.z : v.z;
+        }
+        result->m_box_max = mx;
+        return result;
+    }
+    // WBRE_EQUIV _ZN7rglQuad9set_frameERK15rglMatrix_frame: identical frame transform (same
+    // coefficients, same per-component accumulation order), face normal (cross of the first two
+    // edges), 1e-10f normalise with isnan sqrtf path, (0,1,0) fallback, edge-normal loop and
+    // virtual refresh_min_max; the target hoists all 12 frame loads (o.x first) and packs the
+    // world-vertex stores, while GCC 5.4 reloads per iteration -- same values, only register
+    // allocation/scheduling differs (the o.x pre-read only reproduces the target's first-load order).
+    virtual void set_frame(const rglMatrix_frame &frame)
+    {
+        // The target hoists the frame coefficients before the loop and reads
+        // frame.o.x first; hoisting it here reproduces that first-load order
+        // (the guard keeps the frame unread when vertex_count <= 0, as in the
+        // target). Component order z/y/x matches transform_to_parent.
+        if (vertex_count > 0)
+        {
+            const float ox = frame.o.x;
+            for (int i = 0; i < vertex_count; i++)
+            {
+                const rglVec3 &v = vertices[i];
+                rglVec3 w;
+                w.z = frame.rot_s.z * v.x + frame.rot_f.z * v.y + frame.rot_u.z * v.z + frame.o.z;
+                w.y = frame.rot_s.y * v.x + frame.rot_f.y * v.y + frame.rot_u.y * v.z + frame.o.y;
+                w.x = frame.rot_s.x * v.x + frame.rot_f.x * v.y + frame.rot_u.x * v.z + ox;
+                w.w = 0.0f;
+                world_vertices[i] = w;
+            }
+        }
+        rglVec3 e1 = world_vertices[1] - world_vertices[0];
+        rglVec3 e2 = world_vertices[2] - world_vertices[1];
+        vertices[4].x = e1.y * e2.z - e1.z * e2.y;
+        vertices[4].y = e1.z * e2.x - e1.x * e2.z;
+        vertices[4].z = e1.x * e2.y - e1.y * e2.x;
+        float len2 =
+            vertices[4].x * vertices[4].x + vertices[4].y * vertices[4].y + vertices[4].z * vertices[4].z;
+        float len = std::isnan(len2) ? sqrtf(len2) : sqrtf(len2);
+        if (len > 1e-10f)
+        {
+            float inv = 1.0f / len;
+            vertices[4].x *= inv;
+            vertices[4].y *= inv;
+            vertices[4].z *= inv;
+        }
+        else
+        {
+            vertices[4].x = 0.0f;
+            vertices[4].y = 1.0f;
+            vertices[4].z = 0.0f;
+        }
+        for (int i = 0; i < vertex_count; i++)
+        {
+            const rglVec3 &a = world_vertices[i];
+            const rglVec3 &b = world_vertices[(i + 1) % vertex_count];
+            rglVec3 d;
+            d.z = b.z - a.z;
+            d.y = b.y - a.y;
+            d.x = b.x - a.x;
+            rglVec3 &edge = vertices[5 + i];
+            edge = cross(vertices[4], d);
+            edge.w = edge.x * edge.x + edge.y * edge.y + edge.z * edge.z;
+            if (edge.w > 0.0f)
+            {
+                float inv = 1.0f / sqrtf(edge.w);
+                edge.x *= inv;
+                edge.y *= inv;
+                edge.z *= inv;
+            }
+            else
+            {
+                edge.x = 0.0f;
+                edge.y = 1.0f;
+                edge.z = 0.0f;
+            }
+        }
+        refresh_min_max();
+    }
     // WBRE_EQUIV _ZN7rglQuad10scale_bodyERK7rglVec3: identical semantics and math; GCC emits a
     // 9-byte loop-alignment nop the target lacks (its loop starts unaligned) and schedules the
     // face-normal negation sequentially instead of loading all three components first, +8 bytes

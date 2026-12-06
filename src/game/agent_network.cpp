@@ -149,11 +149,11 @@ void Agent::set_hit_points_client(const int &hp)
     hit_points_f = f;
     hit_points_i = (int)ceilf(f);
 }
-// One 56-byte bone-animation record of the block an action describes; an
+// One 80-byte bone-animation record of the block an action describes; an
 // action carries one per skeleton bone.
 struct Bone_anim_rec
 {
-    char data[56];
+    char data[80];
 };
 // The animation block an action-table entry points at: the record range it
 // was built for (begin/end delimit it) sits at 0x20 of the entry's 0x98
@@ -176,10 +176,10 @@ static long long anim_record_stamp(const Player_animation_record &record)
     return *(const long long *)&record.agent;
 }
 // WBRE_EQUIV _ZN5Agent22set_next_action_clientERKiS1_: same statements, calls and
-// memory writes; the target's compiler divides the record range by 56 with a
-// reciprocal multiply (ours: magic + shift), keeps the hand's state in a
-// register instead of reloading it, and lays the blocks out differently
-// (register allocation and block placement only)
+// memory writes; the target's compiler divides the record range with a
+// reciprocal multiply, keeps the hand's state in a register instead of
+// reloading it, and lays the blocks out differently (register allocation and
+// block placement only)
 // Client side of an action change: unpacks the network's action word into the
 // hand's action channel, computes the animation rate the wielded weapon asks
 // for, and drops the change when the player's own agent in a server already has
@@ -206,6 +206,7 @@ void Agent::set_next_action_client(const int &slot, const int &action)
         flags = *(const int *)(actions[action].data + 0x144);
         Anim_rec_range *range = *(Anim_rec_range **)((*(char **)(entry + 0x98)) + 0x20);
         if (input->skeleton->num_bones != (range->end - range->begin) / sizeof(Bone_anim_rec))
+
             return;
         id = action;
         channel = action;
@@ -280,11 +281,11 @@ void Agent::set_next_action_client(const int &slot, const int &action)
         action_slot[slot].speed = rate;
         if (field_a10 == 0 && get_weapon_item(1).item_id >= 0)
         {
+            // The off-hand's rate only raises the animation rate, never lowers it.
             rate = get_weapon_speed(1, false);
-            if (0.1f > rate)
-                rate = 0.1f;
-            else
-                rate = 10.0f <= rate ? 10.0f : rate;
+            if (rate < action_slot[slot].speed)
+                rate = action_slot[slot].speed;
+            rate = 10.0f <= rate ? 10.0f : rate;
             action_slot[slot].speed = rate;
         }
     }

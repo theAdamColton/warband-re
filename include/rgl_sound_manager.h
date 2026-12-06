@@ -9,6 +9,7 @@ class rglSound_manager
   public:
     void set_mood(int mood);
     void stop_sound(int id);
+    void stop_all_sounds(bool stop_every);
     void set_channel_position(int const &id, rglVec3 const &pos);
 };
 

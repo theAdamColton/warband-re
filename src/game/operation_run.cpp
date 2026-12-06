@@ -12,6 +12,7 @@
 #include "../../include/mission.h"
 #include "../../include/multiplayer_data.h"
 #include "../../include/presentation_window.h"
+#include "../../include/rgl_sound_manager.h"
 #include "../../include/rgl_window_manager.h"
 #include "../../include/script.h"
 

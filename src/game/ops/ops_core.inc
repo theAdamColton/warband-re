@@ -347,3 +347,54 @@ case 438: // set res from active player's bool field at 0xf558
     }
     break;
 }
+
+case 90: // store player morale
+    set_param(local_variables, (long long)(int)(cur_game->field_144ac * 100.0));
+    break;
+
+case 92: // store player honor/other float
+    set_param(local_variables, (long long)(int)(cur_game->field_144b0 * 100.0));
+    break;
+
+case 91: // set player morale
+{
+    int value = (int)vals[0];
+    if (value > 99)
+        value = 99;
+    if (value < 0)
+        value = 0;
+    cur_game->field_144ac = (float)value * 0.01f;
+    break;
+}
+
+case 93: // set player honor/other float
+{
+    int value = (int)vals[0];
+    if (value > 99)
+        value = 99;
+    if (value < 0)
+        value = 0;
+    cur_game->field_144b0 = (float)value * 0.01f;
+    break;
+}
+
+case 131: // party is active/valid?
+    if (check_party_no((int)vals[0]))
+        res = (*(int *)((char *)&cur_game->parties[(unsigned int)vals[0]] + 0x300) == 8);
+    break;
+
+case 152: // troop is not wounded?
+{
+    int troop_no = (int)vals[0];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+        res = (*(int *)((char *)&cur_game->troop_kinds[troop_no] + 0x1048) >= 0);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+        res = false;
+    }
+    break;
+}

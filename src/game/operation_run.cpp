@@ -75,6 +75,7 @@ extern "C" void _ZN4Game14conclude_questEi(Game *, int);
 extern "C" void _ZN4Game15start_encounterEii(Game *, int, int);                           // 0xe7baf0
 extern "C" void _ZN4Game22ensure_inventory_spaceEii(Game *, int, int);                    // 0x105b810
 extern "C" void _ZN4Game24add_merchandise_to_troopEiiii(Game *, int, int, int, int);      // 0x10615f0
+extern "C" void _ZN4Game21party_upgrade_with_xpEifi(Game *, int, float, int);             // 0x105e410
 bool check_party_no(int party_no);                                                        // 0x1029c20
 extern "C" Party &_ZN14rglHash_vectorI5PartyEixEj(rglHash_vector<Party> *, unsigned int); // 0xe77c40
 bool check_register_no(int reg_no);                                                       // 0x1029b40

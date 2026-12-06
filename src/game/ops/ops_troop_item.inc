@@ -364,3 +364,74 @@ case 1513: // add merchandise to troop from faction
     }
     break;
 }
+
+case 1515: // get troop experience
+{
+    int troop_no = (int)vals[1];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+        set_param(local_variables, (long long)cur_game->troop_kinds[troop_no].experience);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1516: // get troop class
+{
+    int troop_no = (int)vals[1];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+        set_param(local_variables, (long long)cur_game->troop_kinds[troop_no].troop_class);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1550: // set troop faction
+{
+    int troop_no = (int)vals[0];
+    int faction_no = (int)vals[1];
+    if (troop_no >= 0 && troop_no < *(int *)((char *)cur_game + 0x141b0))
+    {
+        if (faction_no >= 0 && faction_no < *(int *)((char *)cur_game + 0x14200))
+            cur_game->troop_kinds[troop_no].f_284 = faction_no;
+        else
+        {
+            char buf[512];
+            rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Faction ID: %d",
+                         current_opcode, faction_no);
+            report_script_error(buf);
+        }
+    }
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
+                     troop_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1608: // get party terrain type
+    if (check_party_no((int)vals[1]))
+        set_param(local_variables, (long long)cur_game->parties[(int)vals[1]].f5368);
+    break;
+
+case 1609: // get party field 0x234
+    if (check_party_no((int)vals[1]))
+        set_param(local_variables, (long long)cur_game->parties[(int)vals[1]].f234);
+    break;
+
+case 1673: // upgrade party members with xp
+    if (check_party_no((int)vals[0]) && vals[1] > 0 && (unsigned long long)vals[2] <= 2)
+        _ZN4Game21party_upgrade_with_xpEifi(cur_game, (int)vals[0], (float)vals[1], (int)vals[2]);
+    break;

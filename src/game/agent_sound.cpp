@@ -1,11 +1,32 @@
 // Agent sound helpers (eye height, sounds made by the agent).
 
 #include "../../include/agent.h"
+#include "../../include/basic_game.h"
+#include "../../include/game_sounds.h"
 #include "../../include/item.h"
 #include "../../include/face_generator.h"
 #include "../../include/mission.h"
 #include "../../include/mission_template.h"
 #include "../../include/rgl_random.h"
+
+// The multiplayer player slots Agent::play_sound broadcasts to: the pool of
+// 0x103c8-byte records the game keeps at a fixed address (the same layout
+// include/network_player.h describes, kept local here so this file's MPL_event
+// stays the one mission.h declares).
+class Network_player
+{
+  public:
+    int status;                      // 0x0000 2: active
+    char pad_4[0xf384 - 0x4];        // 0x0004
+    int agent_no;                    // 0xf384 agent assigned to the player (-1 none)
+    char pad_f388[0xf398 - 0xf388];  // 0xf388
+    int agent_created;               // 0xf398 1: the agent has been created
+    char pad_f39c[0xf4e8 - 0xf39c];  // 0xf39c
+    rglVec3 last_position;           // 0xf4e8 last position the player reported
+    char pad_f4f8[0x103c8 - 0xf4f8]; // 0xf4f8
+
+    void add_event_to_send(MPL_event const &event);
+};
 
 // Eye height: 1.5 m scaled; a riding human adds most of the mount's height.
 float Agent::get_eye_height() const
@@ -207,4 +228,102 @@ FMOD_RESULT Agent::voice_callback(FMOD_CHANNEL *channel, FMOD_CHANNEL_CALLBACKTY
         }
     }
     return 0;
+}
+
+// Plays a sound at pos: the local sound first (by code, or by id on the sound
+// channels), then, in a hosted multiplayer session, one event per active
+// player whose own agent is usable, filtered by how far the sound carries.
+// WBRE_EQUIV _ZN5Agent10play_soundERKbiS1_RKiS3_RK7rglVec3RKf: same guards, sound calls, per-player loop, distance tiering and event dispatch; the target keeps the properties/event in one stack slot addressed as ev+8/ev+0x10 in the writer calls while ours passes the event itself, and GCC differs in register allocation, block order and the props/event slot reuse (codegen + that one address form)
+void Agent::play_sound(const bool &flag, int channel, const bool &positional, const int &sound,
+                       const int &priority, const rglVec3 &pos, const float &pitch)
+{
+    // The local player's own sounds go out as voice events carrying the
+    // priority instead of the sound code.
+    int id = sound;
+    bool by_priority = false;
+    if (positional && no == cur_mission->player_agent_no)
+    {
+        id = priority;
+        by_priority = true;
+    }
+    if (id >= 0)
+    {
+        rglSound_properties props;
+        props.m_8 = -1;
+        props.m_c = by_priority ? 1 : 0;
+        *reinterpret_cast<rglVec3 *>(&props.m_10) = pos;
+        props.m_20 = pitch;
+        props.m_24 = 0;
+        if (channel > 0)
+        {
+            props.m_0 = channel == 1 ? &voice_channel_a : &voice_channel_b;
+            int faction = 0;
+            if (troop_no >= 0 && troop_no < cur_game->field_141b0)
+                faction = cur_game->troop_kinds[troop_no].f_284;
+            game_sounds.play_sound_no(id, &props, faction);
+        }
+        else
+        {
+            props.m_0 = 0;
+            int zero = 0;
+            game_sounds.play_sound_code(id, &props, zero);
+        }
+    }
+    if (!flag || (unsigned)(basic_game.mode - 2) >= 2u)
+        return;
+
+    // How far the sound carries: the per-sound radius, defaulting to 30 m.
+    float radius = 30.0f;
+    if (sound <= 0x81)
+        radius = game_sounds.m_floats[sound];
+    int code = id;
+    if (channel <= 0)
+        code = game_sounds.sound_array[code];
+    // Entries flagged to reach everyone are sent regardless of distance.
+    bool to_everyone = (game_sounds.m_8[code].m_98 >> 20) & 1;
+
+    Network_player *end = (Network_player *)0x40f30c8;
+    for (Network_player *p = (Network_player *)0x3128340; p != end; ++p)
+    {
+        if (p->status != 2 || p->agent_created != 1)
+            continue;
+        rglVec3 from;
+        if (!cur_mission->agents.is_valid(p->agent_no) || cur_mission->agents[p->agent_no].status != 1)
+            from = p->last_position;
+        else
+            from = cur_mission->agents[p->agent_no].position;
+        float dx = pos.x - from.x;
+        float dy = pos.y - from.y;
+        float dz = pos.z - from.z;
+        float dist_sq = dz * dz + (dy * dy + dx * dx);
+        if (dist_sq != 0.0f || radius * radius >= dist_sq)
+        {
+            by_priority = false;
+            if (positional && no == cur_mission->player_agent_no)
+            {
+                by_priority = true;
+                id = priority;
+            }
+            else
+                id = sound;
+            if (id < 0)
+                continue;
+            MPL_event event;
+            // How loud the sound reaches this player: full, quartered, or none.
+            int level;
+            if (to_everyone)
+                level = 0;
+            else if (by_priority || radius * radius * 0.25f > dist_sq)
+                level = 2;
+            else
+                level = 4;
+            if (channel == 1)
+                network_manager.get_make_voice_event(event, no, level, sound, pos, pitch, priority);
+            else if (channel == 2)
+                network_manager.get_make_module_sound_event(event, no, level, sound, pos, pitch, priority);
+            else
+                network_manager.get_make_sound_event(event, sound, level, pos, pitch, priority);
+            p->add_event_to_send(event);
+        }
+    }
 }

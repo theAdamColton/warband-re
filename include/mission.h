@@ -1253,6 +1253,12 @@ struct Network_manager
         pthread_mutex_destroy(reinterpret_cast<pthread_mutex_t *>(self + 0x68));
     }
 
+    void get_make_sound_event(MPL_event &e, int const &a, int const &b, rglVec3 const &v, float const &f,
+                              int const &g);
+    void get_make_voice_event(MPL_event &e, int const &a, int const &b, int const &c, rglVec3 const &v,
+                              float const &f, int const &g);
+    void get_make_module_sound_event(MPL_event &e, int const &a, int const &b, int const &c, rglVec3 const &v,
+                                     float const &f, int const &g);
     void get_delete_mission_object_event(MPL_event &e, int const &param);
     void get_delete_agent_event(MPL_event &e, int const &param);
     void ensure_client_table_size(int const &table, int const &size);

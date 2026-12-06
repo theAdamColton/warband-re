@@ -45,11 +45,11 @@ struct sound_code
 
 struct sound_entry
 {
-    rglString m_string;       // 0x00
-    char pad_98[0x9c - 0x98]; // 0x98
-    int m_sounds[32];         // 0x9c sound ids
-    sound_code m_codes[32];   // 0x11c sound codes
-    int m_num_codes;          // 0x19c
+    rglString m_string;     // 0x00
+    int m_98;               // 0x98 flags; bit 20: Agent::play_sound sends it to every player
+    int m_sounds[32];       // 0x9c sound ids
+    sound_code m_codes[32]; // 0x11c sound codes
+    int m_num_codes;        // 0x19c
 };
 
 class Game_sounds
@@ -62,7 +62,7 @@ class Game_sounds
     void setup_sound_code_map();
     void read(rglIO_Stream &stream, const int &id, int unused, const rglString &name);
 
-  private:
+  public:
     int m_0;              // 0x00
     sound_entry *m_8;     // 0x08
     int sound_array[130]; // 0x10 sound code to sound id mapping

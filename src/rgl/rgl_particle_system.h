@@ -69,7 +69,7 @@ class rglParticle_system
     float f_0xa8;         // 0x0a8
     float f_0xac;         // 0x0ac
     float f_0xb0;         // 0x0b0
-    char pad_0xb4[4];     // 0x0b4
+    float f_0xb4;         // 0x0b4
     float f_0xb8;         // 0x0b8
     float f_0xbc;         // 0x0bc
     float f_0xc0;         // 0x0c0

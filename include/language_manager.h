@@ -5,6 +5,9 @@
 #define WBRE_LANGUAGE_MANAGER_H
 
 #include "../src/rgl/rgl_string.h"
+#include "basic_game.h"
+
+#include <cstdio>
 
 #include <vector>
 
@@ -27,7 +30,10 @@ class Language_Manager
     void load_csv_file(const rglString &path);
     // The two-letter code of a language's display name ("English" -> "en");
     // names it does not know pass through unchanged.
-    rglString get_language_two_char_code(rglString name);
+    __attribute__((noinline)) rglString get_language_two_char_code(rglString name);
+    // Stores the two-letter code of "language" in the current language slot and,
+    // when "write_file" is set, rewrites language.txt in the player's common folder.
+    bool set_language(rglString language, bool write_file);
 
     std::vector<rglString> ids[NUM_BUCKETS];    // 0x00000
     std::vector<rglString> texts[NUM_BUCKETS];  // 0x14ec8
@@ -107,6 +113,30 @@ inline rglString Language_Manager::get_language_two_char_code(rglString name)
     if (name == "Turkce")
         return "tr";
     return name;
+}
+
+// WBRE_EQUIV _ZN16Language_Manager12set_languageE9rglStringb: same statements, calls and branches; only codegen differs (target materialises the true return before the write test and normalises the m_3ed88 store with setne, and it lays its two unwind landing pads 8 bytes further apart)
+inline bool Language_Manager::set_language(rglString language, bool write_file)
+{
+    if (language.get_length() - language.get_cursor() > 3)
+        language = get_language_two_char_code(language);
+
+    if (language.same_as(m_3ecf0))
+        return false;
+
+    m_3ecf0 = language;
+    m_3ed88 = m_3ecf0 == "ru";
+
+    if (write_file)
+    {
+        FILE *file = basic_game.open_personal_common_file("language.txt", "w");
+        fputc(m_3ecf0[0], file);
+        fputc(m_3ecf0[1], file);
+        if (m_3ecf0.get_length() == 3)
+            fputc(m_3ecf0[2], file);
+        fclose(file);
+    }
+    return true;
 }
 
 #endif

@@ -44,6 +44,11 @@ class rglString
         return length;
     }
 
+    int get_cursor() const
+    {
+        return cursor;
+    }
+
     void replace_underscores_with_spaces();
     void replace_spaces_with_underscores();
     void convert_to_uppercase();

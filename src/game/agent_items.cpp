@@ -36,7 +36,9 @@ struct Module_ini_options
     char pad_0[0x130];
     float armor_soak_factor[3];      // 0x130 against cut, pierce, blunt
     float armor_reduction_factor[3]; // 0x13c against cut, pierce, blunt
-    char pad_148[0x188 - 0x148];
+    char pad_148[0x154 - 0x148];
+    int dropped_item_lifetime; // 0x154 seconds a dropped item instance lives (180)
+    char pad_158[0x188 - 0x158];
     int field_188; // 0x188
     int field_18c; // 0x18c nonzero: weapon proficiency slows movement while aiming
     int field_190; // 0x190 nonzero: alternative athletics/agility speed formula
@@ -473,4 +475,133 @@ bool Agent::can_use_item(int instance_no)
         return (hit_entity == 0 || obj.entity == hit_entity) && hit_part == 0;
     }
     return true;
+}
+
+// WBRE_EQUIV _ZN5Agent13drop_item_auxERKiRKf: same guards, trigger_params stores, -54 trigger pass and slot reset; codegen only differs (this/slot swap r14/r13 vs r13/rbp, the ground-height slot at rsp+0x10 vs +0x18, inverted cmov in the trigger rounding, rotated dispatch: 1557 vs 1524 bytes)
+// Drops the item in `slot`: a scene-prop instance appears at the agent's feet
+// (scattered by `force` when it is positive), the -54 triggers fire and the
+// slot is emptied.
+void Agent::drop_item_aux(const int &slot, const float &force)
+{
+    rglMatrix_frame frame = *(rglMatrix_frame *)((char *)this + 0x88);
+    float height;
+    rglQuad *quad;
+    cur_mission->scene->get_ground_height_at(frame.o, height, quad);
+    frame.o.z = height + 0.1f;
+    if (force > 0.0f)
+    {
+        float ry = (float)(vc_rand() % 15817) / 15817.0f - 0.5f;
+        float rx = (float)(vc_rand() % 15817) / 15817.0f - 0.5f;
+        float length = sqrtf(ry * ry + rx * rx + 0.0f);
+        float dx, dy, dz;
+        if (length > 1e-10f)
+        {
+            float scale = 1.0f / length;
+            dy = ry * scale;
+            dx = rx * scale;
+            dz = 0.0f * scale;
+        }
+        else
+        {
+            dx = 0.0f;
+            dy = 1.0f;
+            dz = 0.0f;
+        }
+        if (force != 1.0f)
+        {
+            dx *= force;
+            dy *= force;
+            dz *= force;
+        }
+        frame.o.x += dx;
+        frame.o.y += dy;
+        frame.o.z += dz;
+    }
+
+    int owner = -1;
+    const int meta_type = 6;
+    float lifetime = (float)module_ini_options.dropped_item_lifetime;
+    int no = cur_mission->add_mission_object(meta_type, item_slot[slot].item_id, item_slot[slot].cur_ammo,
+                                             frame, owner, lifetime);
+    if (basic_game.mode != 1)
+    {
+        basic_game.trigger_params[0] = this->no;
+        basic_game.trigger_params[1] = item_slot[slot].item_id;
+        basic_game.trigger_params[2] = no;
+        Mission_template &mt = mission_templates[cur_mission->mission_template_no];
+        for (int i = 0; i < mt.num_triggers; i++)
+        {
+            Mission_trigger &t = mt.triggers[i];
+            if (t.status == 2)
+            {
+                float elapsed =
+                    (float)(long long)(rgl_cur_msec[t.rearm_timer_type] - t.rearm_msec) / 100000.0f;
+                if (!(elapsed >= t.rearm_interval))
+                    continue;
+                t.status = 0;
+                t.check_msec = rgl_cur_msec[t.check_timer_type];
+            }
+            if (t.status == 0)
+            {
+                float interval = t.check_interval;
+                if (!(interval <= -0.1f))
+                    continue;
+                float floored = floorf(interval);
+                int id = (int)floored + 1;
+                if (interval - floored <= 0.5f)
+                    id = (int)floored;
+                if (id != -54)
+                    continue;
+                if (t.conditions.run(id))
+                {
+                    t.status = 2;
+                    t.rearm_msec = rgl_cur_msec[t.rearm_timer_type];
+                    t.consequences.run(id);
+                    continue;
+                }
+            }
+            if (t.status == 1)
+            {
+                float elapsed =
+                    (float)(long long)(rgl_cur_msec[t.delay_timer_type] - t.delay_msec) / 100000.0f;
+                if (!(elapsed >= t.delay))
+                    continue;
+                t.status = 2;
+                t.rearm_msec = rgl_cur_msec[t.rearm_timer_type];
+                t.consequences.run(-54);
+            }
+        }
+    }
+
+    item_slot[slot].item_id = -1;
+    int hand = wielded[0];
+    item_slot[slot].cur_ammo = 0;
+    alternate_mode[slot] = 0;
+    item_slot_flag[slot] = 0;
+    if (rgl_HLSL_mode != 0 && hand >= 0)
+    {
+        rglMeta_mesh *meta_mesh = (rglMeta_mesh *)entity_ptrs[hand + 9];
+        if (meta_mesh != 0)
+        {
+            int num = meta_mesh->num_lods;
+            for (int i = 0; i < num; i++)
+            {
+                rglMesh *mesh = meta_mesh->lods[i].meshes[0];
+                mesh->f_174 = 0;
+                mesh->color = 0xffffffff;
+                if ((mesh->material->flags & 0x700) == 0x700)
+                    mesh->sorting_key_valid = false;
+            }
+        }
+    }
+    if (hand == slot)
+    {
+        int empty = -1;
+        set_wielded_item(0, empty);
+    }
+    if (wielded[1] == slot)
+    {
+        int empty = -1;
+        set_wielded_item(1, empty);
+    }
 }

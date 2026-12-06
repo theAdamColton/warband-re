@@ -742,6 +742,9 @@ class Agent
     void set_group_no_client(const int &group_no);
     int get_wielded_item(const int &hand) const;
     void drop_item(const int &slot, const int &count);
+    // Puts the item in `slot` into the world as a scene prop at the agent's feet
+    // (jittered by `force`), fires the -54 trigger and empties the slot.
+    void drop_item_aux(const int &slot, const float &force);
     void get_shield_info(int slot, int &hp, int &max_hp) const;
     bool can_equip(const Item &item) const;
     void compute_slope(float dt);

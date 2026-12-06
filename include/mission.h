@@ -486,6 +486,13 @@ class Mission
         return frame;
     }
 
+    // Creates a scene-prop instance of `meta_type` at `frame`. `item_id` and
+    // `cur_ammo` describe the item the instance holds, `owner` is the agent it
+    // belongs to (-1: nobody) and `lifetime` the seconds it prunes after.
+    // Returns the instance number. Not reconstructed: see src/game/mission_object.cpp.
+    int add_mission_object(const int &meta_type, const int &item_id, const int &cur_ammo,
+                           const rglMatrix_frame &frame, const int &owner, const float &lifetime);
+
     // WBRE_EQUIV _ZN7Mission14add_item_armorER4ItemPi: target branches to the out-of-line modifier switches while GCC keeps them inline, and uses branches instead of cmov for the negative clamp
     static void add_item_armor(Item &item, int *stats)
     {

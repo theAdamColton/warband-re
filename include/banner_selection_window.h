@@ -41,9 +41,10 @@ class Banner_selection_window : public Game_window
         create_window();
     }
 
-    // WBRE_WIP _ZN23Banner_selection_window5checkEf: the original keeps three separate [demoted seed=0x1c40ce7778e79a49: run #37 (m8:0x40fde28=ptr): stop mismatch: target=ret vs ours=fault:0x7]
-    // function epilogues (elapsed guard, init path, set_active_window path); GCC tail-merges
-    // ours into one shared epilogue, which only changes block layout.
+    // WBRE_EQUIV _ZN23Banner_selection_window5checkEf: identical calls, field stores, branches and
+    // values (elapsed guard, presentation reset, container clear_all, conv dispatch);
+    // GCC inverts the elapsed-guard polarity, tail-merges the three epilogues into one and
+    // fully devirtualises clear_all, so only block layout differs.
     void check(float dt)
     {
         m_presentation.tick(dt);
@@ -54,7 +55,8 @@ class Banner_selection_window : public Game_window
             m_presentation.m_8 = m_presentation.m_0;
             if (m_presentation.m_38 != 0)
                 m_presentation.m_38->clear_all();
-            if (cur_game->conv_end != cur_game->conv_begin && *(int *)(cur_game->conv_end - 8) == 0xf)
+            long long pending = cur_game->conv_end - cur_game->conv_begin;
+            if ((pending >> 3) != 0 && *(int *)(cur_game->conv_end - 8) == 0xf)
             {
                 int window_id = *(int *)(cur_game->conv_end - 4);
                 cur_game->conv_end -= 8;

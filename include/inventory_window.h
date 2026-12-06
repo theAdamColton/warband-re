@@ -160,13 +160,15 @@ class Inventory_window : public Game_window
 
     // Refresh a money label: which == 0 shows the player's gold, otherwise the
     // gold of the currently selected troop (m_18).
-    // WBRE_WIP _ZN16Inventory_window11update_goldEi: target hoists the cur_game load and player_troop read before the branch; ours sinks them into the zero arm and reloads cur_game at the call (same semantics) [demoted seed=0x9e42bd446a91e98: run #9 (float): stop mismatch: target=fault:0x74c vs ours=ret]
     void update_gold(int which)
     {
-        int troop_no = which ? m_18 : cur_game->player_troop;
+        Game *game = cur_game;
+        int troop_no = game->player_troop;
+        if (which)
+            troop_no = m_18;
         char buf[512];
         rgl_snprintf(buf, sizeof buf, language_manager.get_text(rglString("ui_money_value")).char_p(),
-                     cur_game->get_money_string(cur_game->troop_kinds[troop_no].gold).char_p());
+                     game->get_money_string(game->troop_kinds[troop_no].gold).char_p());
         m_180[which]->set_text(rglString(buf));
     }
 

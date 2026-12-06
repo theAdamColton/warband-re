@@ -30,7 +30,8 @@
     "0x7b4601fe93043e91@1"
   ],
   "_ZN12Group_window8activateEv": [
-    "0x9fbeb7a13d2e2a1a@12"
+    "0x9fbeb7a13d2e2a1a@12",
+    "0x1318125da7bd0d75@24"
   ],
   "_ZN12Meta_mission21finalize_meta_missionEv": [
     "0x1c5e594ae2cb1ca0@8"

@@ -388,3 +388,51 @@ case 1805: // clear the path of every AI agent whose mesh face gets flagged
     }
     break;
 }
+
+case 1702: // agent is alive?
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        res = *(int *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x34) == 1;
+    break;
+}
+
+case 1703: // agent has knocked-down status?
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        res = *(int *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x34) == 4;
+    break;
+}
+
+case 1707: // agent field_2a8 is set
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        res = *(int *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x2a8) == 1;
+    break;
+}
+
+case 1725: // set agent field_92b1
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        *(bool *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x92b1) = vals[1] != 0;
+    break;
+}
+
+case 1733: // set agent field_92b0
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        *(bool *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x92b0) = vals[1] != 0;
+    break;
+}
+
+case 1735: // clear agent field_904c
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        *(int *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x904c) = 0;
+    break;
+}

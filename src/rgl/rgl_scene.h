@@ -108,6 +108,7 @@ class rglScene
     friend class rglShadowmap;
     friend class Agent;
     friend class Game;
+    friend class Mission;
 
   public:
     // The scene tears itself down: everything the clear_all() left behind (the

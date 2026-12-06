@@ -33,6 +33,7 @@ class Multiplayer_data;
 extern Multiplayer_data multiplayer_data;
 
 class rglScene;
+class rglCapsule;
 class rglAI_mesh_face;
 class rglMeta_mesh;
 class rglStrategic_entity;
@@ -841,6 +842,7 @@ class Mission
     bool check_defend_dir_blocks_attack_dir(const int &defend_dir, const int &attack_dir) const;
     bool check_attack_crush_trough_block(const int &victim_no, const int &attacker_no, const Item &item,
                                          Missile *missile, Blow &blow, Attack_rec &attack);
+    bool check_attack_collides_buildings(rglVec3 *, rglCapsule &, rglVec3 &, rglBody_part *&, bool const &);
     float get_swing_power(const int &agent_no, const int &target_agent_no, bool flag) const;
     void multiplayer_callback_write_missile_to_buffer(int missile_no, Network_buffer &buffer);
     int multiplayer_callback_write_agent_to_buffer(int agent_no, Network_buffer &buffer);

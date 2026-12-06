@@ -286,7 +286,18 @@ struct Mission_entry
 // position (its first 0x40 bytes are an rglMatrix_frame).
 struct Site_point_frame
 {
-    char pad[0x138];
+    rglMatrix_frame frame;  // 0x00 the spawn frame handed to add_agent (o is the spawn position)
+    char pad_40[0x40];      // 0x40
+    rglMatrix_frame backup; // 0x80 the last frame this site point settled on
+    int flip_no;            // 0xc0 round number; alternates the sample direction each round
+    int tries;              // 0xc4 samples taken in the current round (reset by a flip)
+    char pad_c8[8];         // 0xc8
+    int msec_index;         // 0xd0 index into rgl_cur_msec
+    unsigned long msec;     // 0xd8 rgl_cur_msec[msec_index] sampled by refresh_site_point
+    float field_e0;         // 0xe0 set to 0.1 by refresh_site_point
+    char pad_e4[0xc];       // 0xe4
+    rglQuad *quad;          // 0xf0 the ground quad found under the spawn position
+    char pad_f8[0x138 - 0xf8];
 };
 
 // One element of the Site's scene-map region (Site+0x3e8, 0xf8-byte stride)

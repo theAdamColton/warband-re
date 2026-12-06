@@ -1652,3 +1652,107 @@ void Mission::check_corpse_movements()
         it = corpses.begin();
     }
 }
+
+// WBRE_EQUIV _ZN7Mission18refresh_site_pointEi: identical sampling (same box, ground/floor tests,
+// visibility check, LCG draws, round flips and tail copies); only codegen differs -- GCC 5.4 folds
+// the two flip blocks into one and keeps the sample point in registers (1389 vs 1434 bytes)
+// Re-picks the spawn position of one site point: samples points in a small box
+// around the stored position, keeps the first one whose ground quad is a floor
+// (flagged, or steep enough to count as ground), whose height is within 2 of the
+// stored position and from which the stored position is visible, and moves the
+// stored position onto it. A round gives up after 101 samples; then the stored
+// frame is restored from the backup and the samples are taken in the mirrored
+// direction, for at most 10 rounds.
+void Mission::refresh_site_point(int site_point)
+{
+    Site_point_frame &sp = *(Site_point_frame *)((const char *)this + 0xb10 + (long long)site_point * 0x138);
+    sp.field_e0 = 0.1f;
+    sp.msec = rgl_cur_msec[sp.msec_index];
+    int tries = sp.tries;
+    sp.quad = 0;
+    // The target tests the wrapped successor, so keep the wrap (a saturated
+    // `tries` must not be folded into `tries > 9`).
+    unsigned int next = (unsigned int)tries + 1u;
+    sp.tries = (int)next;
+    float spread_x;
+    float spread_y;
+    float spread_z;
+    int rounds = 0;
+    int draws = 0;
+    if ((int)next > 10)
+    {
+        memcpy(&sp.frame, &sp.backup, sizeof(rglMatrix_frame));
+        int no = sp.flip_no + 1;
+        sp.flip_no = no;
+        sp.tries = 0;
+        float s = (no & 1) ? -0.6f : 0.6f;
+        spread_x = s * sp.frame.rot_s.x - 1.8f * sp.frame.rot_f.x;
+        spread_y = s * sp.frame.rot_s.y - 1.8f * sp.frame.rot_f.y;
+        spread_z = s * sp.frame.rot_s.z - 1.8f * sp.frame.rot_f.z;
+    }
+    else
+    {
+        spread_x = 1.2f * sp.frame.rot_s.x;
+        spread_y = 1.2f * sp.frame.rot_s.y;
+        spread_z = 1.2f * sp.frame.rot_s.z;
+    }
+    for (;;)
+    {
+        rglVec3 pos;
+        pos.x = spread_x + sp.frame.o.x;
+        pos.y = spread_y + sp.frame.o.y;
+        pos.z = spread_z + sp.frame.o.z;
+        float height;
+        rglQuad *quad = 0;
+        scene->get_ground_height_at(pos, height, quad);
+        if (quad != 0)
+        {
+            sp.quad = quad;
+            if ((quad->flags & 0x10) != 0 || fabsf(quad->vertices[4].z) > 0.35f)
+            {
+                if (fabsf(sp.frame.o.z - height) < 2.0f)
+                {
+                    rglVec3 eye = sp.frame.o;
+                    eye.z += 0.7f;
+                    rglVec3 foot = pos;
+                    foot.z = height + 0.7f;
+                    if (scene->check_point_can_see_point(eye, foot, 15.0f, 0) != 0)
+                    {
+                        sp.frame.o = pos;
+                        sp.frame.o.z = height;
+                        break;
+                    }
+                }
+            }
+        }
+        unsigned int seed = vc_rand_seed;
+        seed = seed * 0x343fd + 0x269ec3;
+        vc_rand_seed = seed * 0x343fd + 0x269ec3;
+        if (++draws > 100)
+        {
+            if (++rounds > 9)
+                break;
+            memcpy(&sp.frame, &sp.backup, sizeof(rglMatrix_frame));
+            int no = sp.flip_no + 1;
+            sp.flip_no = no;
+            sp.tries = 0;
+            float s = (no & 1) ? -0.6f : 0.6f;
+            spread_x = s * sp.frame.rot_s.x - 1.8f * sp.frame.rot_f.x;
+            spread_y = s * sp.frame.rot_s.y - 1.8f * sp.frame.rot_f.y;
+            spread_z = s * sp.frame.rot_s.z - 1.8f * sp.frame.rot_f.z;
+            draws = 0;
+            continue;
+        }
+        int r1 = (int)((seed >> 0x10) & 0x7fff) % 15817;
+        int r2 = (int)((vc_rand_seed >> 0x10) & 0x7fff) % 15817;
+        spread_x = ((float)r1 / 15817.0f - 0.5f) * 1.2f;
+        spread_y = ((float)r2 / 15817.0f - 0.5f) * 1.2f;
+    }
+    if (sp.quad == 0)
+    {
+        void *row = *(void **)((char *)scene + 0x80);
+        sp.quad = *(rglQuad **)row;
+    }
+    if (sp.tries == 0)
+        memcpy(&sp.backup, &sp.frame, sizeof(rglMatrix_frame));
+}

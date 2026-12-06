@@ -314,10 +314,12 @@ int rglMesh::get_unique_allocated_size()
     return size;
 }
 
-// WBRE_WIP _ZN7rglMesh25remove_unused_vertex_dataEv: same swap-last-into-unused-slot algorithm and the same two resize(size()-1) calls, but GCC 5.4 inlines vector::_M_default_append's grow/fill path here while the target keeps the out-of-line calls (0xde14b0/0xde17b0) - same memory effects. [demoted seed=0x50783e90ee08944b: run #19 (small): stop mismatch: target=steps vs ours=ret]
+// WBRE_EQUIV _ZN7rglMesh25remove_unused_vertex_dataEv: same swap-last-into-unused-slot algorithm (re-test the same index after a removal), the same guarded face renumber and the same two resize(size()-1) calls; GCC 5.4 inlines vector::_M_default_append's grow/fill path here while the target keeps the out-of-line calls (0xde14b0/0xde17b0) - same memory effects.
 // Drops every vertex no face refers to, swapping the last vertex (and its
 // corner) into the freed slot and renumbering the faces that pointed at it;
 // returns how many were removed and flags the mesh for a rebuild.
+// The removed slot keeps index i (the loop re-tests the same index); the
+// target's dec/inc pair at +0x204/+0xca nets zero, so no decrement here.
 int rglMesh::remove_unused_vertex_data()
 {
     int removed = 0;
@@ -361,7 +363,6 @@ int rglMesh::remove_unused_vertex_data()
         face_corners.resize(face_corners.size() - 1);
 
         ++removed;
-        --i;
     }
 
     if (removed)

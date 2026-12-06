@@ -60,6 +60,9 @@
   "_ZN14Network_player5resetEv": [
     "0xa10369de4f40b496@171"
   ],
+  "_ZN14Server_network33update_server_confirmed_sent_dataER14Network_playerPKjRKi": [
+    "0x95c9d2446659ce51@80"
+  ],
   "_ZN15Tableau_manager27setup_game_tableau_code_mapEv": [
     "0xbbdfd3c7fb5333aa@1"
   ],

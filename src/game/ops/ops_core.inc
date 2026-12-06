@@ -173,6 +173,69 @@ case 456: // set team slot field at multiplayer_data+0x110
     break;
 }
 
+case 450: // set_param team slot field at multiplayer_data+0x108
+{
+    unsigned team_no = (unsigned)vals[1];
+    if (basic_game.mode == 0 || team_no > 1)
+    {
+        char buf[0x200];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT WARNING ON OPCODE %d: Invalid Team ID: %d", current_opcode,
+                     team_no);
+        report_script_error(buf);
+    }
+    else
+        set_param(local_variables,
+                  (long long)*(int *)((char *)&multiplayer_data + (long long)vals[1] * 0x14 + 0x108));
+    break;
+}
+
+case 452: // set_param team slot field at multiplayer_data+0x10c
+{
+    unsigned team_no = (unsigned)vals[1];
+    if (basic_game.mode == 0 || team_no > 1)
+    {
+        char buf[0x200];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT WARNING ON OPCODE %d: Invalid Team ID: %d", current_opcode,
+                     team_no);
+        report_script_error(buf);
+    }
+    else
+        set_param(local_variables,
+                  (long long)*(int *)((char *)&multiplayer_data + (long long)vals[1] * 0x14 + 0x10c));
+    break;
+}
+
+case 453: // set team slot field at multiplayer_data+0x10c
+{
+    unsigned team_no = (unsigned)vals[0];
+    if (basic_game.mode == 0 || team_no > 1)
+    {
+        char buf[0x200];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT WARNING ON OPCODE %d: Invalid Team ID: %d", current_opcode,
+                     team_no);
+        report_script_error(buf);
+    }
+    else if (vals[1] >= 0)
+        *(int *)((char *)&multiplayer_data + (long long)vals[0] * 0x14 + 0x10c) = (int)vals[1];
+    break;
+}
+
+case 455: // set_param team slot field at multiplayer_data+0x110
+{
+    unsigned team_no = (unsigned)vals[1];
+    if (basic_game.mode == 0 || team_no > 1)
+    {
+        char buf[0x200];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT WARNING ON OPCODE %d: Invalid Team ID: %d", current_opcode,
+                     team_no);
+        report_script_error(buf);
+    }
+    else
+        set_param(local_variables,
+                  (long long)*(int *)((char *)&multiplayer_data + (long long)vals[1] * 0x14 + 0x110));
+    break;
+}
+
 case 477: // set network_manager.m_at_0x2c
     if (basic_game.mode != 0 && (unsigned long long)vals[0] <= 1)
         *(int *)((char *)&network_manager + 0x2c) = (int)vals[0];
@@ -250,6 +313,14 @@ case 495: // set_param network_manager.m_at_0x10
 case 497: // set_param network_manager.m_at_0xc
     if (basic_game.mode != 0)
         set_param(local_variables, *(int *)((char *)&network_manager + 0xc));
+    break;
+
+case 491: // set fields at multiplayer_data+0xfc/+0x100
+    if (basic_game.mode != 0 && (unsigned long long)(vals[0] - 2) <= 0xc6)
+    {
+        *(int *)((char *)&multiplayer_data + 0xfc) = (int)vals[0];
+        *(int *)((char *)&multiplayer_data + 0x100) = (int)vals[0];
+    }
     break;
 
 case 47: // set_player_troop

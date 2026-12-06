@@ -296,7 +296,8 @@ class rglTable_widget : public rglContainer_widget
 class rglScrollbar_widget : public rglWidget_base
 {
   public:
-    rglScrollbar_widget()
+    // noinline: create_scrollbar() makes a plain out-of-line call to it in the target.
+    __attribute__((noinline)) rglScrollbar_widget()
     {
         f_314 = 0;
         f_6a8 = 0;
@@ -521,7 +522,7 @@ class rglScrollbar_widget : public rglWidget_base
         }
     }
 
-  private:
+  public:
     float f_314;
     rglString f_318;
     rglString f_3b0;

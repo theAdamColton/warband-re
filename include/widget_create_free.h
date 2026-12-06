@@ -291,4 +291,87 @@ inline rglSimple_button *widget_create_transparent_button(rglContainer_widget *p
     return button;
 }
 
+// A bare rglWidget_base (0x318 bytes) displaying the `mesh_name` mesh copy: when
+// (f1, f2, f3, f4) is (-1, -1, 0, 0) the text settings are read from the ini table
+// with the key parent->m_318 + "_" + name; otherwise the widget is positioned at
+// (f1, f2) and sized (f3, f4). The mesh copy becomes the widget's raw mesh when
+// layout_size is zero, otherwise its mesh 0; the widget is added to `parent`.
+inline rglWidget_base *widget_create_image(rglContainer_widget *parent, rglString const &name,
+                                           rglString const &mesh_name, float const &f1, float const &f2,
+                                           float const &f3, float const &f4)
+{
+    rglWidget_base *widget = new rglWidget_base();
+    if (f1 == -1.0f && f2 == -1.0f && f3 == 0.0f && f4 == 0.0f)
+    {
+        rglString underscore("_");
+        rglString prefixed = parent->m_318 + underscore;
+        widget_apply_text_settings(widget, prefixed + name);
+    }
+    else
+    {
+        widget->set_position(rglVec2{f1, f2});
+        // Slot cast keeps the set_size() call a plain indirect call.
+        typedef void (*set_size_fn)(rglWidget_base *, rglVec2 const &);
+        ((set_size_fn *)(*(void ***)widget))[0xf0 / sizeof(void *)](widget, rglVec2{f3, f4});
+    }
+    // The slot is cached before the mesh is built, exactly where the original loads it.
+    typedef void (*set_mesh_fn)(rglWidget_base *, rglWidget_mesh_kind, rglMesh *);
+    set_mesh_fn set_mesh;
+    if (widget->layout_size.x == 0.0f && widget->layout_size.y == 0.0f)
+        set_mesh = ((set_mesh_fn *)(*(void ***)widget))[0x130 / sizeof(void *)];
+    else
+        set_mesh = ((set_mesh_fn *)(*(void ***)widget))[0x120 / sizeof(void *)];
+    rglMesh *mesh = rgl_rm.get_mesh(mesh_name)->create_copy();
+    set_mesh(widget, RGL_WIDGET_MESH_0, mesh);
+    // Slot cast keeps the container call a plain indirect call.
+    typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+    ((add_child_fn *)(*(void ***)parent))[0x1e8 / sizeof(void *)](parent, widget);
+    return widget;
+}
+
+// WBRE_WIP _Z16create_scrollbarP19rglContainer_widgetffff: fully reconstructed - same size (675B),
+// call sequence, arguments, order, bindings and field offsets (six mesh-name temporaries built in
+// target order, f_314 = 0.2942, six operator= assigns, six dtors, f_6a8 = 1, set_position,
+// vtable-slot set_size(f3, f4), vtable-slot add_child); only the stack-slot layout differs (GCC lays
+// the six rglString temporaries out ascending 0x10..0x330 where the target lays them descending
+// 0x330..0x10, flipping the lea disp8/disp32 encodings and shifting the assignment/destructor/vec2
+// offsets). Unicorn EQUIV cannot verify it: every fuzz run stops in the single straight-line target
+// block at the first dereference of the operator-new pointer (the fuzzer's synthesized return is a
+// random 64-bit value), and the coverage-guided cret#0=ptr mutation then dies on the vtable-slot
+// call because a synthetic heap page only carries a vtable pointer when 0x10000-aligned, so every
+// trial ERRORs with "insufficient coverage: only 1/14 target blocks executed" (8 distinct seed
+// bases checked).
+// A vertical rglScrollbar_widget (0x6c0 bytes) at (x, y) sized (w, h): the six mesh-name
+// strings are built as temporaries, the handle length (f_314) is set to 0.2942 and the
+// strings are assigned to the widget's begin/mid/end mesh names (slidebar_* on the slide,
+// scrollbar_* on the bar), then the widget is positioned, sized and added to `parent`.
+inline rglScrollbar_widget *create_scrollbar(rglContainer_widget *parent, float x, float y, float w, float h)
+{
+    rglScrollbar_widget *bar = new rglScrollbar_widget();
+    {
+        rglString dark_bar("scrollbar_new_dark");
+        rglString mid_bar("scrollbar_new_mid");
+        rglString light_bar("scrollbar_new_light");
+        rglString dark_slide("slidebar_new_dark");
+        rglString mid_slide("slidebar_new_mid");
+        rglString light_slide("slidebar_new_light");
+        bar->f_314 = 0.2942f;
+        bar->f_318 = light_slide;
+        bar->f_3b0 = mid_slide;
+        bar->f_448 = dark_slide;
+        bar->f_4e0 = light_bar;
+        bar->f_578 = mid_bar;
+        bar->f_610 = dark_bar;
+    }
+    bar->f_6a8 = 1;
+    bar->set_position(rglVec2{x, y});
+    // Slot cast keeps the set_size() call a plain indirect call.
+    typedef void (*set_size_fn)(rglWidget_base *, rglVec2 const &);
+    ((set_size_fn *)(*(void ***)bar))[0xf0 / sizeof(void *)](bar, rglVec2{w, h});
+    // Slot cast keeps the container call a plain indirect call.
+    typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+    ((add_child_fn *)(*(void ***)parent))[0x1e8 / sizeof(void *)](parent, bar);
+    return bar;
+}
+
 #endif

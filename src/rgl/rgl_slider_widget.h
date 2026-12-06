@@ -37,7 +37,7 @@ class rglSlider_widget : public rglWidget_base
         }
     }
 
-    // WBRE_WIP _ZN16rglSlider_widget4tickEf: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #39): memory write differs at 0x3f000167: target=010000803f000080 vs ; was EQUIV: same size/alpha/position animation maths, the two mesh rescales, calculate_size_from_meshes + set_size(0.25*x, size_min.y) and the set_text_color calls; the target reaches the color setter through a runtime vtable-slot comparison against rglWidget_base::set_text_color (inlining the base store on the taken path) which no source-level call reproduces
+    // WBRE_EQUIV _ZN16rglSlider_widget4tickEf: identical size/alpha/position animation maths, mesh rescales and color stores (incl. the alpha-only byte stores); only instruction scheduling and the target's speculative devirtualisation of set_text_color (vtable-slot compare + inlined base store) differ, which no source-level call reproduces
     virtual void tick(float time)
     {
         (void)time;
@@ -84,8 +84,9 @@ class rglSlider_widget : public rglWidget_base
             float src_a = (float)(int)((unsigned int)alpha_anim_source >> 24);
             float dst_a = (float)(int)((unsigned int)alpha_anim_target >> 24);
             float a = (src_a * (f_7c - t_alpha) + dst_a * t_alpha) * (1.0f / f_7c);
-            int whole = (int)floorf(a);
-            int alpha = (!(a - (float)whole <= 0.5f)) ? whole + 1 : whole;
+            float whole_f = floorf(a);
+            int whole = (int)whole_f;
+            int alpha = (!(a - whole_f <= 0.5f)) ? whole + 1 : whole;
             unsigned int ab = (unsigned int)((unsigned int)alpha & 0xff);
             meshes[0]->color = (meshes[0]->color & 0x00ffffffu) | (ab << 24);
             meshes[4]->color = (meshes[4]->color & 0x00ffffffu) | (ab << 24);

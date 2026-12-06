@@ -535,3 +535,56 @@ case 1492: // set all item probabilities
         item_kinds[i].field_d08 = value;
     break;
 }
+
+case 1685: // get party skill level
+{
+    int level = 0;
+    if (check_party_no((int)vals[1]) && (unsigned long long)vals[2] <= 0x29)
+        level = cur_game->parties[(unsigned int)vals[1]].get_skill_level((int)vals[2]);
+    set_param(local_variables, (long long)level);
+    break;
+}
+
+case 1522: // raise troop weapon proficiency
+{
+    int troop_no = (int)vals[0];
+    if (((bool (*)(int))0x9de0ec)(troop_no) && vals[2] > 0 && (unsigned long long)vals[1] <= 6)
+        ((void (*)(void *, int, float))0xedf450)(&cur_game->troop_kinds[troop_no], (int)vals[1],
+                                               (float)vals[2]);
+    break;
+}
+
+case 1540: // get troop inventory capacity
+{
+    int troop_no = (int)vals[1];
+    if (((bool (*)(int))0x9de0ec)(troop_no))
+        set_param(local_variables, (long long)(cur_game->troop_kinds[troop_no].inv_count() + 10));
+    else
+        set_param(local_variables, 0);
+    break;
+}
+
+case 1607: // set party field 0x218 low nibble
+    if (check_party_no((int)vals[0]))
+    {
+        Party &party = cur_game->parties[(unsigned int)vals[0]];
+        int value = (int)vals[1];
+        if (value > 15)
+            value = 15;
+        if (value < 0)
+            value = 0;
+        party.f218 = (party.f218 & ~0xf) | value;
+    }
+    break;
+
+case 1610: // add troops to party
+    if (check_party_no((int)vals[0]) && ((bool (*)(int))0x9de0ec)((int)vals[1]) && vals[2] > 0)
+        basic_game.registers[0] = cur_game->add_troops_to_party((int)vals[0], (int)vals[1],
+                                                                 (int)vals[2], false);
+    break;
+
+case 1611: // add prisoners to party
+    if (check_party_no((int)vals[0]) && ((bool (*)(int))0x9de0ec)((int)vals[1]) && vals[2] > 0)
+        basic_game.registers[0] = cur_game->add_troops_to_party((int)vals[0], (int)vals[1],
+                                                                 (int)vals[2], true);
+    break;

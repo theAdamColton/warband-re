@@ -213,7 +213,7 @@ done:
 // flags, and either within the plain seeing range or (for a party whose
 // visibility is not cached) within the sight-scaled range. A scripted
 // visibility hook (command 0x1d) gets the final say.
-// WBRE_EQUIV _ZN5Party19get_visible_partiesEPiRKiRi: codegen only; GCC schedules the inlined hash-vector first()/next() slot scans, the six-clause visibility filter's branch layout and the float range/distance compares differently (830 vs 965 bytes); identical slot iteration, filters, script call and stores
+// WBRE_WIP _ZN5Party19get_visible_partiesEPiRKiRi: codegen only; GCC schedules the inlined hash-vector first()/next() slot scans, the six-clause visibility filter's branch layout and the float range/distance compares differently (830 vs 965 bytes); identical slot iteration, filters, script call and stores [demoted seed=0xaf4f9ebbc19e4afa: run #63 (m4:0x4c00e00c=1): call #2 differs: target=sqrtf((4294967295,)) vs ours=<none>]
 void Party::get_visible_parties(int *party_ids, int const &max_party_ids, int &num_party_ids)
 {
     num_party_ids = 0;

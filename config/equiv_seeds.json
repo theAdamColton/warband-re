@@ -221,6 +221,9 @@
   "_ZN5Party19add_particle_systemEi": [
     "0x1e7c8fa764fb26e2@39"
   ],
+  "_ZN5Party19get_visible_partiesEPiRKiRi": [
+    "0xaf4f9ebbc19e4afa@63"
+  ],
   "_ZN5Party27raise_stack_to_non_prisonerEi": [
     "0xb04803050f6cf874@1"
   ],

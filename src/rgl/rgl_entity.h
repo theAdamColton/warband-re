@@ -11,6 +11,7 @@
 
 #include "../../include/rgl_containers.h"
 #include "../../include/rgl_math.h"
+#include "rgl_body_part.h"
 #include "rgl_physics_manager.h"
 #include "rgl_resource.h"
 #include "rgl_scene.h"
@@ -18,7 +19,20 @@
 #include "rgl_texture.h"
 #include "rgl_vec.h"
 
-class rglBody_part;
+// The physics side of an entity: the Havok world object stored at rglEntity
+// 0x150. Only its setShape vtable slot (0x28) is reached by
+// change_frame_and_scale; the earlier slots are padding so setShape lands at
+// the real object's offset. Never instantiated, so no vtable is emitted.
+class rgl_entity_physics_proxy
+{
+  public:
+    virtual void proxy_vf0() = 0;
+    virtual void proxy_vf1() = 0;
+    virtual void proxy_vf2() = 0;
+    virtual void proxy_vf3() = 0;
+    virtual void proxy_vf4() = 0;
+    virtual void set_shape(void *shape) = 0;
+};
 class rglIO_Stream;
 class rglParticle_system;
 class rglRender_context;

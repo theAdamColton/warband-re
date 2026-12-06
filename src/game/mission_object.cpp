@@ -53,7 +53,40 @@ void Mission_object::make_sound(bool flag, int sound, int priority)
     }
 }
 
-// Mission_object::start_up(bool const&) (1094B) is not reconstructed: its tail is a
-// speculative devirtualisation of rglEntity::change_frame_and_scale(), whose body is
-// still declaration-only here (rgl_entity.h), so the call cannot be inlined and the
-// function compiles 447B against the target's 1094B.
+// Mission_object::start_up(bool const&) (1094B) resolves the prop's ground height and
+// re-frames/scales its scene entity. The tail is a speculative devirtualisation of
+// rglEntity::change_frame_and_scale() (now inline in rgl_entity.h), and the entity
+// lookup is rglScene::get_entity_with_index().
+// WBRE_EQUIV _ZN14Mission_object8start_upERKb: identical size clamp, ground-height
+// probe, entity lookup and re-frame/scale; the target inlines change_frame_and_scale()
+// and get_entity_with_index() into the body while GCC 5.4 keeps change_frame_and_scale()
+// as an out-of-line call (the only codegen difference; same stores, calls and branches).
+void Mission_object::start_up(bool const &flag)
+{
+    m_274 = m_270 > 0.0f ? m_270 : 100.0f;
+    if (!flag)
+        return;
+    rglEntity *ent = entity;
+    if (!ent)
+        return;
+
+    rglVec3 pos;
+    pos.x = ent->initial_frame.o.x;
+    pos.y = ent->initial_frame.o.y;
+    pos.z = ent->initial_frame.o.z + 1.0f;
+    float height;
+    rglQuad *quad = 0;
+    cur_mission->scene->get_ground_height_at(pos, height, quad);
+    if (!quad)
+        return;
+    int index = quad->entity_id;
+    if (index < 0)
+        return;
+
+    rglEntity *found = cur_mission->scene->get_entity_with_index(index);
+    if (found->body_parts.size() && (found->body_parts[0]->flags & 0x40000))
+        ent->m_move_on = found;
+
+    m_1c.o.z = 0.1f + height;
+    ent->change_frame_and_scale(m_1c, (rglVec3 const &)m_15c);
+}

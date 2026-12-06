@@ -27,7 +27,7 @@ struct rglAIque_element
     rglAIque_element() {}
     bool operator<(const rglAIque_element &other) const
     {
-        return f_c < other.f_c;
+        return f_c > other.f_c;
     }
 };
 struct rglAIque_element2
@@ -473,10 +473,11 @@ class rglAI_mesh
                 float hy = goal->f_3c - neighbour->f_3c;
                 float h = sqrtf(hx * hx + hy * hy);
 
-                element.face = neighbour;
-                element.f_8 = g;
-                element.f_c = g + h;
-                open->push_back(element);
+                rglAIque_element next_elem;
+                next_elem.face = neighbour;
+                next_elem.f_8 = g;
+                next_elem.f_c = g + h;
+                open->push_back(next_elem);
                 std::push_heap(open->begin(), open->end(), std::less<rglAIque_element>());
             }
 
@@ -560,7 +561,7 @@ class rglAI_mesh
         if (path_count != 1)
         {
             // The target copies edge, x, y, z but leaves the 4-byte pad alone.
-            for (int i = 0; i < path_count - 2; i++)
+            for (int i = 0; i < path_count - 1; i++)
             {
                 path_edges[i].edge = path_edges[i + 1].edge;
                 path_edges[i].x = path_edges[i + 1].x;

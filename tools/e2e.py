@@ -4,6 +4,7 @@ Scenarios:
   e1  launch -> main menu ("Finished All" in rgl_log.txt)
   e2  launch -> main menu -> click "Custom Battle" -> click "Start" -> battle scene
   e3  launch -> Custom Battle -> Start -> play ~1s -> Tab -> Exit -> Custom Battle -> Start -> play ~1s -> Tab -> Exit
+  e4  launch -> Custom Battle -> Start -> settle ~5s -> verify friendly troops charge forward (green troop rings in view)
 
 Each run gets a private directory under build/e2e/runs/:
   game/   symlinks to the pinned install + a hard link of the exe, so the
@@ -108,6 +109,21 @@ def _frame_diff(a: bytes, b: bytes) -> float:
     # Subsample every 16th byte for speed (~57k samples at 640x480x3)
     sa, sb = a[::16], b[::16]
     return sum(abs(x - y) for x, y in zip(sa, sb, strict=True)) / len(sa)
+
+
+def _count_friendly_charge_ring_px(rgb: bytes, width: int = 640) -> int:
+    """Count bright green friendly troop banner ring pixels in the charging lane (x=100..350, y=200..280)."""
+    if len(rgb) < width * 280 * 3:
+        return 0
+    count = 0
+    for y in range(200, 280):
+        row = y * width * 3
+        for x in range(100, 350):
+            i = row + x * 3
+            r, g, b = rgb[i], rgb[i + 1], rgb[i + 2]
+            if g > 130 and g - r > 50 and g - b > 60:
+                count += 1
+    return count
 
 
 class X11Driver:
@@ -328,6 +344,7 @@ def run_e1(
     battle_started_s = None
     menu_to_cb_diff = 0.0
     cb_to_battle_diff = 0.0
+    charge_ring_px: int | None = None
     e3_cycles: list[dict] = []
     shots: list[str] = []
     pid = None
@@ -473,6 +490,48 @@ def run_e1(
                 if drv is not None and gs.poll() is None and not status_file.exists():
                     drv.close()
 
+        if scenario == "E4" and menu_s is not None and not (run / "status").exists():
+            display = (run / "display").read_text().strip() if (run / "display").exists() else ""
+            drv = X11Driver(display) if display else None
+            status_file = run / "status"
+            try:
+                time.sleep(0.8)
+                if drv is not None and not status_file.exists():
+                    p1 = run / "shots" / "01_main_menu.png"
+                    rgb1 = drv.screenshot(p1, shot_req)
+                    if rgb1 is not None:
+                        shots.append(str(p1))
+                    drv.click(*custom_battle_xy, hover_s=0.08, hold_s=0.08)
+                    custom_battle_s = time.monotonic() - t0
+                    p2 = run / "shots" / "02_custom_battle_menu.png"
+                    rgb2, menu_to_cb_diff = drv.wait_transition(
+                        rgb1, p2, shot_req, status_file, timeout_s=8.0
+                    )
+                    if rgb2 is not None:
+                        shots.append(str(p2))
+                    if not status_file.exists():
+                        drv.click(*start_battle_xy, hover_s=0.08, hold_s=0.08)
+                        p2b = run / "shots" / "02b_battle_start.png"
+                        rgb_b0, cb_to_battle_diff = drv.wait_transition(
+                            rgb2, p2b, shot_req, status_file, timeout_s=15.0
+                        )
+                        if rgb_b0 is not None:
+                            shots.append(str(p2b))
+                        settle_s = 5.0 if battle_settle_s is None else battle_settle_s
+                        deadline_b = min(t0 + timeout, time.monotonic() + settle_s)
+                        while time.monotonic() < deadline_b and not status_file.exists():
+                            time.sleep(0.15)
+                        if not status_file.exists():
+                            battle_started_s = time.monotonic() - t0
+                            p3 = run / "shots" / "03_battle_scene.png"
+                            rgb3 = drv.screenshot(p3, shot_req)
+                            if rgb3 is not None:
+                                shots.append(str(p3))
+                                charge_ring_px = _count_friendly_charge_ring_px(rgb3)
+            finally:
+                if drv is not None and gs.poll() is None and not status_file.exists():
+                    drv.close()
+
         if pid is not None and not (run / "status").exists():
             try:
                 os.kill(pid, signal.SIGTERM)
@@ -500,6 +559,14 @@ def run_e1(
     crashed = bool(crash) or (sig is not None and sig in CRASH_SIGNALS)
     if scenario == "E2":
         reached = battle_started_s is not None and menu_to_cb_diff >= 10.0 and cb_to_battle_diff >= 10.0
+    elif scenario == "E4":
+        reached = (
+            battle_started_s is not None
+            and menu_to_cb_diff >= 10.0
+            and cb_to_battle_diff >= 10.0
+            and charge_ring_px is not None
+            and charge_ring_px >= 60
+        )
     elif scenario == "E3":
         reached = len(e3_cycles) == 2 and all(
             c["menu_to_cb_diff"] >= 10.0
@@ -518,8 +585,9 @@ def run_e1(
         "menu_s": round(menu_s, 2) if menu_s is not None else None,
         "custom_battle_s": round(custom_battle_s, 2) if custom_battle_s is not None else None,
         "battle_started_s": round(battle_started_s, 2) if battle_started_s is not None else None,
-        "menu_to_cb_diff": round(menu_to_cb_diff, 1) if scenario == "E2" else None,
-        "cb_to_battle_diff": round(cb_to_battle_diff, 1) if scenario == "E2" else None,
+        "menu_to_cb_diff": round(menu_to_cb_diff, 1) if scenario in ("E2", "E4") else None,
+        "cb_to_battle_diff": round(cb_to_battle_diff, 1) if scenario in ("E2", "E4") else None,
+        "charge_ring_px": charge_ring_px if scenario == "E4" else None,
         "cycles": e3_cycles if scenario == "E3" else None,
         "wall_s": round(time.monotonic() - t0, 2),
         "exit_status": status,
@@ -535,7 +603,7 @@ def run_e1(
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("scenario", choices=["e1", "e2", "e3"])
+    ap.add_argument("scenario", choices=["e1", "e2", "e3", "e4"])
     ap.add_argument("--wbre", default=str(ROOT / "build" / "wbre" / "libwbre.so"), help="path or 'none'")
     ap.add_argument("--env", action="append", default=[], metavar="K=V")
     ap.add_argument("--module", default="Native")

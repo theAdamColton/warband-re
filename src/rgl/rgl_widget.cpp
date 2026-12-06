@@ -20,6 +20,55 @@ rglWidget_base::~rglWidget_base()
     }
 }
 
+// The engine's "is the UI text Russian" flag: an unnamed .bss byte eight bytes
+// below rgl_need_to_reset_device (the same byte yes_no_window.h spells
+// yes_no_ru_flag), addressed through that neighbour so the reference keeps the
+// engine's absolute location.
+extern bool rgl_need_to_reset_device;
+#define ru_text_flag (*(char *)((char *)&rgl_need_to_reset_device - 8))
+
+// WBRE_EQUIV _ZN14rglWidget_base8set_textERK9rglString: same text_size rescale, ru-text cleanup, text_position
+// fixups, conditional set_size/update_text pair, mesh_flags[6] marking and outline-material fetch; the text
+// offset is computed before set_size (neither update_child nor any set_size override touches text_size), the
+// update_text result stays packed as one qword instead of two float slots and GCC 5.4 schedules the set_size
+// temp and canary check differently (573 vs 621 bytes)
+double rglWidget_base::set_text(const rglString &s)
+{
+    if (f_2dc & 2)
+    {
+        float v = layout_size.y * 0.95f;
+        text_size.y = v;
+        text_size.x = v;
+    }
+    text = s;
+    if (ru_text_flag)
+        basic_game.subprocess_text_for_ru(text);
+    if (f_2dc & 1)
+    {
+        text_position.x = 0;
+        text_position.y = layout_size.y * 0.9f - text_size.y * 0.6f;
+    }
+    if ((f_2dc & 0x300) == 0x200)
+        set_size(rglVec2{1.0f, 0.75f});
+    rglVec2 result = update_text();
+    if (f_2dc & 0x200)
+    {
+        float off = result.y - text_size.y * 0.63f;
+        if (f_2dc & 0x100)
+            set_size(rglVec2{layout_size.x, result.y});
+        else
+            set_size(rglVec2{result.x, result.y});
+        text_position.y = off;
+        update_text();
+    }
+    mesh_flags[6] = true;
+    if (f_2dc & 0x10000)
+        meshes[6]->set_material(rgl_rm.get_ui_font_outline_material());
+    double out;
+    memcpy(&out, &result, sizeof(out));
+    return out;
+}
+
 void rglWidget_base::add_tooltip(const rglString &text)
 {
     tooltip_text = text;

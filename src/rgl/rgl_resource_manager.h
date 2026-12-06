@@ -153,6 +153,16 @@ class rglResource_manager
         return m_ui_font_material;
     }
 
+    rglMaterial *get_ui_font_outline_material()
+    {
+        if (!m_at_0x5a0)
+        {
+            rglString name("ui_font_outline");
+            m_at_0x5a0 = get_material(name);
+        }
+        return (rglMaterial *)m_at_0x5a0;
+    }
+
     rglMaterial *get_matte_material()
     {
         if (!m_at_0x5b0)

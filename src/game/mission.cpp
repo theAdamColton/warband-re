@@ -1479,7 +1479,9 @@ void Mission::create_ai_mesh()
 // WBRE_EQUIV _ZN7Mission20issue_order_to_groupERKiS1_: the group clamps compile to branches with out-of-line stores here while the target uses cmovae, and the group-scan local layout differs (the -1 message value gets its own stack slot); the count compare keeps the target's unsigned pointer-division semantics; identical team clamp, group scan, calls and display guard
 // Builds the editor's marker entities (the AI-mesh visualisation entity and
 // the water-level quad marking the edited entity) and shows the mouse.
-// WBRE_WIP _ZN7Mission15enter_edit_modeEv: GCC 5.4 inlines the std::vector<rglMesh*>::push_back fast path at the four mesh pushes (the target calls the shared weak instance out of line) and assigns the mesh/string temporaries to different registers and stack slots (0xd8 vs 0xe8 frame); identical add_entity/new/material/push/compute_radius/build/set_radius sequence, vertex constants (±1000/water_level), corner colour 0x663333ff and f_2cc/f_2ec/f_170 stores [demoted seed=0x8c6891044ede58: run #53 (cret#1=ptr): call #5 before fault differs: target=_ZN9rglStringD1Ev((('stack', ????????????????),)) vs ours=<no]
+// The three AI meshes share one material: the binary stores it with the mesh's
+// own setter (refcount + face-data-id update) rather than a bare field write.
+// WBRE_EQUIV _ZN7Mission15enter_edit_modeEv: identical add_entity/set_radius/new rglMesh/get_material/meshes.push_back/compute_radius/build_*/add_vertex/add_face_corner/add_face sequence, the ±1000/water_level vertex constants, the 0x663333ff corner colour and the f_2cc/f_2ec/f_170 stores; only codegen differs -- GCC keeps the two rglString temporaries in rbp with the mesh pointers spilled around each push_back and gives the function a 0xe8 frame against the target's 0xd8, and inlines the vector push_back fast path the target calls out of line
 void Mission::enter_edit_mode()
 {
     if (!edit_marker_entity)
@@ -1490,9 +1492,10 @@ void Mission::enter_edit_mode()
         ai_mesh_edge = new rglMesh();
         ai_mesh_face = new rglMesh();
         rglString name("vertex_color_blend_mat");
-        ai_mesh_vertex->material = rgl_rm.get_material(name);
-        ai_mesh_edge->material = ai_mesh_vertex->material;
-        ai_mesh_face->material = ai_mesh_vertex->material;
+        rglMaterial *blend = rgl_rm.get_material(name);
+        ai_mesh_vertex->set_material(blend);
+        ai_mesh_edge->set_material(blend);
+        ai_mesh_face->set_material(blend);
         edit_marker_entity->meshes.push_back(ai_mesh_vertex);
         edit_marker_entity->compute_radius();
         edit_marker_entity->meshes.push_back(ai_mesh_edge);
@@ -1510,7 +1513,7 @@ void Mission::enter_edit_mode()
         edit_entity = scene->add_entity(9);
         edit_mesh = new rglMesh();
         rglString name("vertex_color_blend_mat");
-        edit_mesh->material = rgl_rm.get_material(name);
+        edit_mesh->set_material(rgl_rm.get_material(name));
         edit_entity->meshes.push_back(edit_mesh);
         edit_entity->compute_radius();
         rglTrueVec3 v;

@@ -550,11 +550,11 @@ void rglResource_manager::init_shaders()
     }
 }
 
-// WBRE_EQUIV _ZN19rglResource_manager23get_reference_meta_meshERK9rglString: target inlines the vector grow path; ours calls _M_emplace_back_aux (register allocation/loop layout also differ)
+// WBRE_EQUIV _ZN19rglResource_manager23get_reference_meta_meshERK9rglString: register allocation swaps this/name (r12 vs rbp) and GCC rotates the search loop; grow path is inlined as in the target, logic identical
 rglMeta_mesh *rglResource_manager::get_reference_meta_mesh(rglString const &name)
 {
     std::vector<rglMeta_mesh *>::iterator it = m_meta_meshes.begin();
-    while (__builtin_expect(it != m_meta_meshes.end(), 0))
+    while (it != m_meta_meshes.end())
     {
         std::vector<rglMeta_mesh *>::iterator cur = it++;
         if ((*cur)->name.same_as(name))
@@ -562,7 +562,7 @@ rglMeta_mesh *rglResource_manager::get_reference_meta_mesh(rglString const &name
     }
     rglMeta_mesh *mesh = create_meta_mesh_copy(name, true);
     mesh->name = name;
-    m_meta_meshes.push_back(mesh);
+    m_meta_meshes.emplace_back(mesh);
     return mesh;
 }
 

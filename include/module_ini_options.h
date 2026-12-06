@@ -13,6 +13,7 @@ class Module_ini_options
     ~Module_ini_options() {}
 
     void reset_to_default();
+    void read_operation_set_version();
 
     rglString m_0;  // 0x00
     int m_98;       // 0x98 set once compatible module resources loaded

@@ -4,6 +4,14 @@
 
 #include "../../include/basic_game.h"
 
+#include <cstdio>
+#include <cstring>
+
+#include "../../src/rgl/rgl_ini_file.h"
+
+extern rglString mod_dir;
+_IO_FILE *fcaseopen(const char *name, const char *mode);
+
 void Module_ini_options::reset_to_default()
 {
     m_98 = 0;
@@ -140,4 +148,109 @@ void Module_ini_options::reset_to_default()
     m_290 = 0;
     m_294 = 0;
     m_298 = 0;
+}
+// WBRE_EQUIV _ZN18Module_ini_options26read_operation_set_versionEv: GCC 5.4 reorders the read loop and state machine (different block layout and register allocation, 1451B vs 1418B); identical semantics: same mod_dir+"module.ini" path, strcpy_chk/fcaseopen, 4096-entry rglIni_file parse with the same state machine, and the same "operation_set_version" strtol lookup stored to m_278
+void Module_ini_options::read_operation_set_version()
+{
+    rglString path(mod_dir);
+    path.append("module.ini");
+    m_278 = 0;
+    char file_name[256];
+    strcpy(file_name, path.char_p());
+    FILE *f = fcaseopen(file_name, "r");
+    if (f != nullptr)
+    {
+        rglIni_file ini;
+        {
+            rglString key;
+            rglString value;
+            char line[256];
+            ini.count = 0;
+            while (!feof(f))
+            {
+                int n = 0;
+                char c;
+                do
+                {
+                    c = (char)fgetc(f);
+                    line[n] = c;
+                    n++;
+                } while (!feof(f) && c != '\n' && n < 250);
+                line[n] = 0;
+                if (line[0] == '#')
+                    continue;
+                if (line[0] == '\n')
+                    continue;
+                if (ini.count > 0xfff)
+                {
+                    rgl_warning("Too many lines in Ini file. Ignoring...");
+                    continue;
+                }
+                key.clear();
+                value.clear();
+                int len = strlen(line);
+                if (len > 0)
+                {
+                    int state = 0;
+                    char *q = line;
+                    char *end = line + len - 1;
+                    while (true)
+                    {
+                        char c = *q;
+                        if (c > ' ' && c != '=')
+                        {
+                            if (state == 0)
+                            {
+                                key.append(c);
+                                state = 1;
+                            }
+                            else if (state == 2)
+                            {
+                                value.append(c);
+                                state = 3;
+                            }
+                            else if (state == 1)
+                            {
+                                key.append(c);
+                            }
+                            else if (state == 3)
+                            {
+                                value.append(c);
+                            }
+                        }
+                        else
+                        {
+                            if (state == 1)
+                                state = 2;
+                            else if (state == 3)
+                                state = 4;
+                        }
+                        if (q == end)
+                            break;
+                        q++;
+                    }
+                }
+                key.convert_to_lowercase();
+                ini.entries[ini.count].key = key;
+                ini.entries[ini.count].value = value;
+                ini.count++;
+            }
+        }
+        fclose(f);
+        for (int i = 0; i < ini.count; i++)
+        {
+            rglString key;
+            rglString value;
+            if (i >= 0 && i < ini.count)
+            {
+                key = ini.entries[i].key;
+                value = ini.entries[i].value;
+            }
+            if (key == "operation_set_version")
+            {
+                m_278 = (int)strtol(value.char_p(), nullptr, 10);
+                break;
+            }
+        }
+    }
 }

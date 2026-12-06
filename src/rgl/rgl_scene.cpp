@@ -5,11 +5,13 @@
 #include <algorithm>
 
 #include "rgl_body_part.h"
+#include "rgl_camera.h"
 #include "rgl_entity.h"
 #include "rgl_gl_common.h"
 #include "rgl_light.h"
 #include "rgl_particle_system.h"
 #include "rgl_physics_manager.h"
+#include "rgl_renderer.h"
 
 // The entity's grid-cell occupancy list: the entity stores nodes that point at
 // the per-cell entries kept in the rglScene_map cells at 0x48.
@@ -443,4 +445,76 @@ rglParticle_system *rglScene::get_empty_burst_particle_system()
     }
     m_particle_system_count++;
     return ps;
+}
+
+// The part of the render context render_in_passes touches: the embedded camera
+// at 0xb8 and the four scene vectors copied to 0x1fc..0x218.
+// An 8-byte field the compiler may place at a 4-byte-aligned offset, so the
+// view lands exactly on the target's 0x1fc.
+typedef unsigned long long wbre_u64_a4 __attribute__((aligned(4)));
+
+struct rglRender_context_view
+{
+    char pad_0[0xb8];
+    rglCamera camera;            // 0xb8 embedded camera
+    char pad_dc[0x1fc - 0x1d8];  // 0xdc (rest of the camera)
+    wbre_u64_a4 m_at_0x1fc;      // 0x1fc
+    wbre_u64_a4 m_at_0x204;      // 0x204
+    wbre_u64_a4 m_at_0x20c;      // 0x20c
+    wbre_u64_a4 m_at_0x214;      // 0x214
+    char pad_21c[0x270 - 0x21c]; // 0x21c
+    rglScene *m_scene;           // 0x270
+};
+
+// Draws every entity of the scene whose index falls in `pass` out of
+// num_passes:
+// WBRE_EQUIV _ZN8rglScene16render_in_passesEP17rglRender_contextii: identical two-list walk, index % num_passes gate, world-space transform, per-plane distance tree and the entity->render virtual; only codegen differs -- the target keeps the entity pointer in rdi and folds the plane loop into one rotated block (895B) while GCC 5.4 keeps it in r15 and splits the preheader spills differently (851B) the entity's f_f4 is transformed into world space and tested
+// against the camera's clip planes by its bounding radius; the survivors are
+// rendered through their virtual render().
+void rglScene::render_in_passes(rglRender_context *ctx, int pass, int num_passes)
+{
+    rglRender_context_view *view = (rglRender_context_view *)ctx;
+    rglCamera &camera = view->camera;
+
+    m_at_0xd8 = 0;
+    view->m_scene = this;
+    view->m_at_0x204 = m_at_0xa8;
+    view->m_at_0x1fc = m_at_0xa0;
+    view->m_at_0x214 = m_at_0xb8;
+    view->m_at_0x20c = m_at_0xb0;
+    camera.compute_clip_planes();
+    rgl_renderer.add_render_context_to_this_frame(ctx);
+
+    rglRender_prerequisites prereqs;
+    prereqs.m_picked = false;
+
+    auto render_list = [&](std::vector<rglEntity *> &entities)
+    {
+        for (rglEntity **p = &*entities.begin(); p < &*entities.end(); p++)
+        {
+            rglEntity *entity = *p;
+            if (entity->m_index % num_passes != pass)
+                continue;
+            rglVec3 pos = entity->initial_frame.transform_to_parent(entity->f_f4);
+            float radius = *entity->radius();
+            bool inside = true;
+            for (int i = 0; i < camera.nplanes; i++)
+            {
+                const rglPlane &plane = camera.planes[i];
+                float dx = pos.x - plane.pos.x;
+                float dy = pos.y - plane.pos.y;
+                float dz = pos.z - plane.pos.z;
+                float dist = (dy * plane.normal.y) + (dx * plane.normal.x) + (dz * plane.normal.z);
+                if (-radius > dist)
+                {
+                    inside = false;
+                    break;
+                }
+            }
+            if (inside)
+                entity->render(ctx, prereqs);
+        }
+    };
+    render_list(m_static_entities);
+    render_list(m_entities);
 }

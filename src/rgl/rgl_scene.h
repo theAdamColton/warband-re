@@ -282,11 +282,15 @@ class rglScene
     rglTerrain_map *m_terrain_map; // 0x98 terrain grid the AI mesh is built from
 
   private:
-    char pad_a0[0xc0 - 0xa0]; // 0xa0
-    void *m_at_0xc0;          // 0xc0
-    char pad_c8[8];           // 0xc8
-    void *m_at_0xd0;          // 0xd0
-    char pad_d8[8];           // 0xd8
+    unsigned long long m_at_0xa0; // 0xa0 two rglVec2 pairs handed to the render context
+    unsigned long long m_at_0xa8; // 0xa8
+    unsigned long long m_at_0xb0; // 0xb0
+    unsigned long long m_at_0xb8; // 0xb8
+    void *m_at_0xc0;              // 0xc0
+    char pad_c8[8];               // 0xc8
+    void *m_at_0xd0;              // 0xd0
+    int m_at_0xd8;                // 0xd8 cleared by render_in_passes
+    char pad_dc[4];               // 0xdc
 
   public:
     std::vector<rglEntity *> m_static_entities; // 0xe0

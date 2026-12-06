@@ -19,7 +19,13 @@ class rglBody_part;
 class rglIO_Stream;
 class rglParticle_system;
 class rglRender_context;
-struct rglRender_prerequisites;
+// What the scene renderer hands to rglEntity::render: the entity was picked
+// out by the scene's own visibility test (byte 0), the rest is filled in by
+// the caller.
+struct rglRender_prerequisites
+{
+    bool m_picked;
+};
 
 // One corner (vertex instance) of a mesh face: 72 bytes.
 struct rglCorner

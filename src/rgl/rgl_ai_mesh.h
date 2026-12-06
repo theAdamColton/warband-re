@@ -32,11 +32,13 @@ struct rglAIque_element
 };
 struct rglAIque_element2
 {
-    float f_0;
-    int f_4;
+    void *f_0;  // 0x00
+    float f_8;  // 0x08
+    float f_c;  // 0x0c
+    void *f_10; // 0x10
     bool operator<(const rglAIque_element2 &other) const
     {
-        return f_0 < other.f_0;
+        return f_c > other.f_c;
     }
 };
 

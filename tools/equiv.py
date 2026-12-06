@@ -120,6 +120,8 @@ PAGE_MASK = ~(PAGE - 1)
 ARG_HEAP_BASE = 0x3000_0000  # arg i at ARG_HEAP_BASE + i * 0x10_0000
 ARG_HEAP_STRIDE = 0x0010_0000
 SYNTH_PTR_BASE = 0x4000_0000
+VEC_HEAP_BASE = 0x5800_0000  # deterministic bump allocator for modeled std::vector::_M_emplace_back_aux
+VEC_HEAP_LIMIT = VEC_HEAP_BASE + 16 * PAGE
 VTABLE_BASE = 0x6000_0000  # synthetic vtables (64 slots each, stride 0x1000)
 VSLOT_BASE = 0x6800_0000  # synthetic vtable method targets (unmapped -> call trap)
 VSLOT_END = 0x7000_0000
@@ -1725,6 +1727,7 @@ class Sandbox:
         self._dirty: set[int] = set()
         self._run_pages: set[int] = set()
         self._this_run_faults = 0
+        self._vec_bump = VEC_HEAP_BASE
         self._blocks: set[int] = set()
         self._reads: list[tuple[int, int]] = []
         self._reads_seen: set[int] = set()
@@ -2091,6 +2094,88 @@ class Sandbox:
         if any(lo <= p < hi for lo, hi in self._obs_ranges):
             self._dirty.add(p)
 
+    _VEC_EMPLACE_CACHE: ClassVar[dict[tuple[int, int], int | None]] = {}
+    _VEC_TRIVIAL_CALLEES: ClassVar[frozenset[str]] = frozenset(
+        {"_Znwm", "_ZdlPv", "memmove", "memcpy", "__cxa_begin_catch", "__cxa_rethrow", "__cxa_end_catch", "_Unwind_Resume"}
+    )
+
+    def _vec_emplace_elem_size(self, callee: int, cname: str) -> int | None:
+        """Return sizeof(T) for a trivial-copy std::vector<T>::_M_emplace_back_aux, else None."""
+        if "::_M_emplace_back_aux" not in cname and "19_M_emplace_back_aux" not in cname:
+            return None
+        ck = (id(self.tgt), callee)
+        if ck in self._VEC_EMPLACE_CACHE:
+            return self._VEC_EMPLACE_CACHE[ck]
+        sz = self.tgt.size_at(callee)
+        if not sz or sz > 1024:
+            self._VEC_EMPLACE_CACHE[ck] = None
+            return None
+        insns = list(CS.disasm(self.tgt.img.read(callee, sz), callee))
+        # Only model trivial-copy vectors (no non-trivial ctor/dtor calls inside _M_emplace_back_aux).
+        for ins in insns:
+            if ins.mnemonic == "call" and ins.op_str.startswith("0x"):
+                tname = self.tgt.name_at(int(ins.op_str, 16)).removesuffix("@plt")
+                if tname not in self._VEC_TRIVIAL_CALLEES and not tname.startswith("_ZSt17__throw_"):
+                    self._VEC_EMPLACE_CACHE[ck] = None
+                    return None
+        # GCC 5.4's empty-vector path: `test %reg, %reg; je <empty>` where `<empty>` loads `mov <reg>, <elem_size>`.
+        by_addr = {ins.address: ins for ins in insns}
+        elem_size: int | None = None
+        for ins in insns:
+            if ins.mnemonic == "je" and ins.op_str.startswith("0x"):
+                tgt_ins = by_addr.get(int(ins.op_str, 16))
+                if tgt_ins is not None and tgt_ins.mnemonic == "mov" and "," in tgt_ins.op_str:
+                    rhs = tgt_ins.op_str.split(",", 1)[1].strip()
+                    try:
+                        val = int(rhs, 0)
+                    except ValueError:
+                        continue
+                    if 1 <= val <= 512:
+                        elem_size = val
+                        break
+        self._VEC_EMPLACE_CACHE[ck] = elem_size
+        return elem_size
+
+    def _emulate_vec_emplace_back_aux(self, elem_size: int) -> bool:
+        """Deterministically grow a valid/empty std::vector<T> on _M_emplace_back_aux so loops/heaps run."""
+        vec_ptr = self.mu.reg_read(UC_X86_REG_RDI)
+        elem_ptr = self.mu.reg_read(UC_X86_REG_RSI)
+        try:
+            begin, end, cap = struct.unpack("<QQQ", self.mu.mem_read(vec_ptr, 24))
+            elem_bytes = bytes(self.mu.mem_read(elem_ptr, elem_size))
+        except UcError:
+            return False
+        if begin == 0 and end == 0 and cap == 0:
+            old_bytes = b""
+        elif begin != 0 and end >= begin and (end - begin) <= 4096 and (end - begin) % elem_size == 0:
+            try:
+                old_bytes = bytes(self.mu.mem_read(begin, end - begin))
+            except UcError:
+                return False
+        else:
+            return False
+        old_elems = len(old_bytes) // elem_size
+        new_elems = old_elems + 1
+        new_cap_elems = max(4, new_elems * 2)
+        alloc_bytes = (new_cap_elems * elem_size + 15) & ~15
+        buf = self._vec_bump
+        if buf + alloc_bytes > VEC_HEAP_LIMIT:
+            return False
+        self._vec_bump = buf + alloc_bytes
+        payload = old_bytes + elem_bytes
+        # Write payload in page-safe chunks via _stub_store so dirty pages & lazy mapping stay consistent.
+        off = 0
+        while off < len(payload):
+            cur = buf + off
+            chunk = min(len(payload) - off, PAGE - (cur & (PAGE - 1)))
+            self._stub_store(cur, payload[off : off + chunk])
+            off += chunk
+        # Write [begin, end, cap] to the vector header (split if it straddles a page).
+        hdr = struct.pack("<QQQ", buf, buf + len(payload), buf + new_cap_elems * elem_size)
+        for i in (0, 8, 16):
+            self._stub_store(vec_ptr + i, hdr[i : i + 8])
+        return True
+
     def _write_libm_outputs(self, cname: str) -> None:
         """Store the real results through a libm function's output pointers.
 
@@ -2183,6 +2268,10 @@ class Sandbox:
             pass
         elif cname in LIBM_OUT_PARAMS:
             self._write_libm_outputs(cname)
+        elif (vec_esz := self._vec_emplace_elem_size(callee, cname)) is not None and self._emulate_vec_emplace_back_aux(
+            vec_esz
+        ):
+            pass
         elif specs is not None and cname not in NORETURN_FUNCS:
             self._note_handed(specs, rsp)
             self._store_outputs(callee, call_idx, specs, rsp)
@@ -2393,6 +2482,7 @@ class Sandbox:
             self.mapped_pages.clear()
             self._run_pages.clear()
         self._this_run_faults = 0
+        self._vec_bump = VEC_HEAP_BASE
 
         # Refresh previously mapped dynamic pages with this run's deterministic seed + overrides
         for p in self._run_pages:

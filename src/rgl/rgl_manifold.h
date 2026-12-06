@@ -42,12 +42,12 @@ struct rglManifold_face;
 // Priority-queue entry of the manifold path finder; compared by estimated total cost.
 struct que_element
 {
-    rglManifold_face *face; // 0x00 face the entry stands for
-    float f_8;              // 0x08 cost from the start
-    float f_c;              // 0x0c estimated total cost
+    int face;  // 0x00 face index the entry stands for
+    float f_4; // 0x04 cost from the start
+    float f_8; // 0x08 estimated total cost
     bool operator<(const que_element &other) const
     {
-        return f_c < other.f_c;
+        return f_8 > other.f_8;
     }
 };
 

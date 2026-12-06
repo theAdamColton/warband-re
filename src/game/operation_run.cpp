@@ -63,11 +63,12 @@ extern "C" rglIO_text_stream &_ZN17rglIO_text_streamlsEPKc(rglIO_text_stream *, 
 extern "C" void _ZN4Game12remove_partyEi(Game *, int);
 extern "C" void _ZN4Game10fail_questEi(Game *, int);
 extern "C" void _ZN4Game14conclude_questEi(Game *, int);
-extern "C" void _ZN4Game15start_encounterEii(Game *, int, int);        // 0xe7baf0
-extern "C" void _ZN4Game22ensure_inventory_spaceEii(Game *, int, int); // 0x105b810
-bool check_party_no(int party_no);                                     // 0x1029c20
-bool check_register_no(int reg_no);                                    // 0x1029b40
-extern int current_operation_no;                                       // 0x44df09c
+extern "C" void _ZN4Game15start_encounterEii(Game *, int, int);                           // 0xe7baf0
+extern "C" void _ZN4Game22ensure_inventory_spaceEii(Game *, int, int);                    // 0x105b810
+bool check_party_no(int party_no);                                                        // 0x1029c20
+extern "C" Party &_ZN14rglHash_vectorI5PartyEixEj(rglHash_vector<Party> *, unsigned int); // 0xe77c40
+bool check_register_no(int reg_no);                                                       // 0x1029b40
+extern int current_operation_no;                                                          // 0x44df09c
 void post_message_to_screen(const rglString &text, const int &color);
 
 // Reports a script error the way the interpreter's (stripped) 0x1029770 helper

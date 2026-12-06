@@ -289,3 +289,93 @@ case 1096: // set faction field 0xd44
     }
     break;
 }
+
+case 1098: // set quest field 0xd64
+{
+    int quest_no = (int)vals[0];
+    if (quest_no >= 0 && quest_no < *(int *)((char *)cur_game + 0x14220))
+        *(char *)((char *)cur_game->quests + vals[0] * 0xda0 + 0xd64) = (vals[1] != 0);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Quest ID: %d", current_opcode,
+                     quest_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 1097: // set party field 0x5df4
+if (check_party_no((int)vals[0]))
+{
+    Party &party = _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]);
+    *(char *)((char *)&party + 0x5df4) = (vals[1] != 0);
+}
+break;
+
+case 911: // add mesh object
+{
+    int mesh_id = (int)vals[1];
+    if (cur_presentation_container != 0 && mesh_id >= 0 && mesh_id < *(int *)0x215b308)
+        set_param(local_variables,
+                  ((Presentation_container *)cur_presentation_container)->add_mesh_object(mesh_id));
+    else if (cur_presentation_container != 0)
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Mesh ID: %d", current_opcode,
+                     mesh_id);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 900: // queue presentation window change
+{
+    int presentation_no = (int)vals[0];
+    if (presentation_no >= 0 && presentation_no < *(int *)0x40f3f48)
+    {
+        Window_change_info info = {15, presentation_no};
+        _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_(
+            (char *)cur_game + 0x818, &info);
+    }
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Presentation ID: %d",
+                     current_opcode, presentation_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 930: // set object mesh rotation
+{
+    int index = (int)vals[0];
+    bool valid =
+        cur_presentation_container != 0 && index >= 0 &&
+        (unsigned long)index < (((unsigned long)((void **)cur_presentation_container)[1] -
+                                 (unsigned long)((void **)cur_presentation_container)[0]) /
+                                8);
+    if (!valid)
+        valid = ((bool (*)(int *))0x9de3a3)(&index);
+    if (valid)
+        ((void (*)(void *, int, rglMat3 const &))0x1057ce0)(
+            cur_presentation_container, (int)vals[0],
+            *(rglMat3 const *)(0x40f6820 + (vals[1] << 6)));
+    break;
+}
+
+case 949: // object obtain focus
+{
+    int index = (int)vals[0];
+    bool valid =
+        cur_presentation_container != 0 && index >= 0 &&
+        (unsigned long)index < (((unsigned long)((void **)cur_presentation_container)[1] -
+                                 (unsigned long)((void **)cur_presentation_container)[0]) /
+                                8);
+    if (!valid)
+        valid = ((bool (*)(int *))0x9de3a3)(&index);
+    if (valid)
+        ((Presentation_container *)cur_presentation_container)->object_obtain_focus(index);
+    break;
+}

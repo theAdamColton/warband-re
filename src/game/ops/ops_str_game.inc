@@ -920,3 +920,48 @@ case 2055: // change_screen_quit
     game_screen.set_active_window(4);
     break;
 }
+
+case 2140: // store_asin
+    set_param(local_variables,
+              (long long)(asinf((float)vals[1] / (float)basic_game.fixed_point_multiplier) *
+                          *(const float *)0x143c788 * (float)basic_game.fixed_point_multiplier));
+    break;
+
+case 2141: // store_acos
+    set_param(local_variables,
+              (long long)(acosf((float)vals[1] / (float)basic_game.fixed_point_multiplier) *
+                          *(const float *)0x143c788 * (float)basic_game.fixed_point_multiplier));
+    break;
+
+case 2142: // store_atan
+{
+    float m = (float)basic_game.fixed_point_multiplier;
+    set_param(local_variables,
+              (long long)(atanf((float)vals[1] / m) * *(const float *)0x143c788 * m));
+    break;
+}
+
+case 2003: // mission_set_time_speed
+    if (!basic_game.mode && cur_mission && vals[0] > 0)
+    {
+        *(int *)((char *)cur_mission + 0xdbc8) = 0;
+        *(float *)((char *)cur_mission + 0xdbb0) =
+            (float)vals[0] / (float)basic_game.fixed_point_multiplier;
+    }
+    break;
+
+case 2077:
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        *(bool *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x9069) = vals[1] != 0;
+    break;
+}
+
+case 2083:
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        *(bool *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0xb40) = vals[1] != 0;
+    break;
+}

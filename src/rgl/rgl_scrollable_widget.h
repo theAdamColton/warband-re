@@ -606,13 +606,12 @@ inline void rglContainer_widget::update_child(rglWidget_base *child)
     }
 }
 
-// WBRE_WIP _ZN20rglScrollable_widget4tickEf: same slider/scroll-offset update, [demoted seed=0xf279bc49016b9b5c: run #27 (float): call #4 before fault differs: target=<none> vs ours=floorf((1461942464,))]
-// size/colour/alpha/position animation blending, shared alpha-tail update, board/child
-// relocation and final tooltip+child tick; GCC orders the slider and update-child
-// out-of-line blocks differently, allocates the animation xmm registers/spills
-// differently and shares the alpha tail via a boolean instead of a jmp (ours 2247 vs
-// target 2286 bytes). The timer subtraction is cast to signed because rgl_cur_msec is
-// signed in the original.
+// WBRE_EQUIV _ZN20rglScrollable_widget4tickEf: same slider/scroll-offset update, size/colour/alpha/
+// position animation blending (each with its animating-flag finalise branch), shared alpha-tail
+// update, board/child relocation and final tooltip+child tick; only GCC codegen differs: register
+// allocation for the rounding results (target r13/r14/rbp, ours r13/r14/edx), inverted cmov
+// polarity (cmovae vs cmovb on the same comparison), extra xmm spills/reloads of the timer values
+// around the animation blocks, and a different block layout (ours 2391 vs target 2286 bytes).
 inline void rglScrollable_widget::tick(float dt)
 {
     tick_tooltip();
@@ -674,6 +673,13 @@ inline void rglScrollable_widget::tick(float dt)
             ((float)((src >> 16) & 0xff) * rem + (float)((tgt >> 16) & 0xff) * t_color) * inv);
         rglWidget_base *child = f_830->m_children.front();
         child->set_text_color((color | child->color) & 0xff000000 | (unsigned int)(r | (g << 8) | (b << 16)));
+        child->update_text();
+    }
+    else if (color_animating)
+    {
+        color_animating = false;
+        rglWidget_base *child = f_830->m_children.front();
+        child->set_text_color((color | child->color) & 0xff000000 | (color_anim_target & 0xffffff));
         child->update_text();
     }
 

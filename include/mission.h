@@ -389,7 +389,7 @@ class Mission
     rglMesh *ai_mesh_vertex;                                 // 0xdab8
     rglMesh *ai_mesh_edge;                                   // 0xdac0
     rglEntity *edit_marker_entity;                           // 0xdac8
-    char pad_dad0[0xdad8 - 0xdad0];                          // 0xdad0
+    rglMesh *edit_mesh;                                      // 0xdad0 edit-mode marker quad mesh
     rglEntity *edit_entity;                                  // 0xdad8 edit-mode marker entity
     char pad_dae0[0xdae8 - 0xdae0];                          // 0xdae0
     rglMatrix_frame cam_start;                               // 0xdae8
@@ -770,6 +770,9 @@ class Mission
     rglParticle_system *add_particle_system_burst(int, rglMatrix_frame const &, int);
 
     void create_ai_mesh();
+    // Builds the editor's marker entities (the AI-mesh visualisation entity
+    // and the water-level quad marking the edited entity) and shows the mouse.
+    void enter_edit_mode();
 
     static void add_troop_or_horse_to_scene(rglScene *, int, int, rglMatrix_frame const &, int const &,
                                             int const &, rglMeta_mesh **, int, int, int *);

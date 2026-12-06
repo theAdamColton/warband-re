@@ -1476,6 +1476,72 @@ void Mission::create_ai_mesh()
 
 // Issues an order to the group whose leader is agent_no.
 // WBRE_EQUIV _ZN7Mission20issue_order_to_groupERKiS1_: the group clamps compile to branches with out-of-line stores here while the target uses cmovae, and the group-scan local layout differs (the -1 message value gets its own stack slot); the count compare keeps the target's unsigned pointer-division semantics; identical team clamp, group scan, calls and display guard
+// Builds the editor's marker entities (the AI-mesh visualisation entity and
+// the water-level quad marking the edited entity) and shows the mouse.
+// WBRE_EQUIV _ZN7Mission15enter_edit_modeEv: GCC 5.4 inlines the std::vector<rglMesh*>::push_back fast path at the four mesh pushes (the target calls the shared weak instance out of line) and assigns the mesh/string temporaries to different registers and stack slots (0xd8 vs 0xe8 frame); identical add_entity/new/material/push/compute_radius/build/set_radius sequence, vertex constants (±1000/water_level), corner colour 0x663333ff and f_2cc/f_2ec/f_170 stores
+void Mission::enter_edit_mode()
+{
+    if (!edit_marker_entity)
+    {
+        edit_marker_entity = scene->add_entity(9);
+        edit_marker_entity->set_radius(100000.0f, true);
+        ai_mesh_vertex = new rglMesh();
+        ai_mesh_edge = new rglMesh();
+        ai_mesh_face = new rglMesh();
+        rglString name("vertex_color_blend_mat");
+        ai_mesh_vertex->material = rgl_rm.get_material(name);
+        ai_mesh_edge->material = ai_mesh_vertex->material;
+        ai_mesh_face->material = ai_mesh_vertex->material;
+        edit_marker_entity->meshes.push_back(ai_mesh_vertex);
+        edit_marker_entity->compute_radius();
+        edit_marker_entity->meshes.push_back(ai_mesh_edge);
+        edit_marker_entity->compute_radius();
+        edit_marker_entity->meshes.push_back(ai_mesh_face);
+        edit_marker_entity->compute_radius();
+        ai_mesh.build_face_mesh(*ai_mesh_face);
+        ai_mesh.build_edge_mesh(*ai_mesh_edge);
+        ai_mesh.build_vertex_mesh(*ai_mesh_vertex);
+        edit_marker_entity->set_radius(100000.0f, true);
+        edit_marker_entity->f_170 = false;
+    }
+    if (!edit_entity)
+    {
+        edit_entity = scene->add_entity(9);
+        edit_mesh = new rglMesh();
+        rglString name("vertex_color_blend_mat");
+        edit_mesh->material = rgl_rm.get_material(name);
+        edit_entity->meshes.push_back(edit_mesh);
+        edit_entity->compute_radius();
+        rglTrueVec3 v;
+        v.z = water_level;
+        v.x = -1000.0f;
+        v.y = -1000.0f;
+        int i0 = edit_mesh->add_vertex(v);
+        v.x = 1000.0f;
+        int i1 = edit_mesh->add_vertex(v);
+        v.y = 1000.0f;
+        int i2 = edit_mesh->add_vertex(v);
+        v.x = -1000.0f;
+        int i3 = edit_mesh->add_vertex(v);
+        rglVec2 uv = {0.0f, 0.0f};
+        unsigned int color = 0x663333ff;
+        unsigned int flag = 0;
+        edit_mesh->add_face_corner(i0, uv, color, v, flag);
+        edit_mesh->add_face_corner(i1, uv, color, v, flag);
+        edit_mesh->add_face_corner(i2, uv, color, v, flag);
+        edit_mesh->add_face_corner(i3, uv, color, v, flag);
+        edit_mesh->add_face(i0, i1, i2);
+        edit_mesh->add_face(i0, i2, i3);
+        edit_mesh->f_2cc = true;
+        edit_mesh->f_2ec = true;
+        edit_entity->set_radius(100000.0f, true);
+        edit_entity->f_170 = true;
+    }
+    rgl_window_manager.set_mouse_visible(true);
+    if (cur_mission->player_agent_no >= 0)
+        cur_mission->agents[cur_mission->player_agent_no].show_head();
+}
+
 void Mission::issue_order_to_group(int const &agent_no, int const &order)
 {
     Agent &agent = agents[(unsigned)agent_no];

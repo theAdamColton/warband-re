@@ -868,3 +868,55 @@ case 2290:
     if (check_party_no((int)vals[1]))
         set_param(local_variables, (long long)cur_game->parties[(unsigned int)vals[1]].f2c4);
     break;
+
+case 2291: // get_party_ai_object
+    if (check_party_no((int)vals[1]))
+        set_param(local_variables,
+                  (long long)*(const int *)((char *)&cur_game->parties[(unsigned int)vals[1]] + 0x2c8));
+    break;
+
+case 2293: // get_party_ai_current_behavior
+    if (check_party_no((int)vals[1]))
+        set_param(local_variables,
+                  (long long)*(const int *)((char *)&cur_game->parties[(unsigned int)vals[1]] + 0x300));
+    break;
+
+case 2173: // store_troop_faction
+    if (((bool (*)(int))0x9de0ec)((int)vals[1]))
+        set_param(local_variables, (long long)cur_game->troop_kinds[vals[1]].f_284);
+    break;
+
+case 2051: // change_screen_equip_other
+{
+    if (((bool (*)(int))0x9de0ec)((int)vals[0]))
+    {
+        *(int *)((char *)cur_game + 0x14468) = (int)vals[0];
+        Window_change_info info = {3, -1};
+        _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_(
+            (char *)cur_game + 0x818, &info);
+    }
+    break;
+}
+
+case 2263: // store_quest_troop
+    if (((bool (*)(int))0x9ddf1b)((int)vals[1]))
+        set_param(local_variables,
+                  (long long)*(const int *)((const char *)cur_game->quests + vals[1] * 0xda0 + 0xd68));
+    break;
+
+case 2055: // change_screen_quit
+{
+    Game_window **window = game_screen.m_windows;
+    Game_window **end = window + 0x100 / sizeof(Game_window *);
+    do
+    {
+        Game_window *w = *window;
+        *(int *)((char *)w + 8) = 0;
+        *(int *)((char *)w + 0xc) = 99;
+        ++window;
+    } while (window != end);
+    delete cur_game;
+    cur_game = 0;
+    game_screen.set_active_window(4);
+    break;
+}

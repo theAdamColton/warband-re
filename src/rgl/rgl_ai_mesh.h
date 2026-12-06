@@ -228,7 +228,7 @@ class rglAI_mesh_face
     // Replaces the edge in slot `slot`: the old edge loses this face (the edge
     // keeps at most two faces) and `edge`, if not null, becomes this face's new
     // edge.
-    void set_edge(const int &slot, rglAI_mesh_edge *edge)
+    __attribute__((noinline)) void set_edge(const int &slot, rglAI_mesh_edge *edge)
     {
         rglAI_mesh_edge *old = edges[slot];
         if (old)
@@ -286,8 +286,9 @@ class rglAI_mesh_face
     }
 };
 
-// The vertex list's push_back_new is inlined at its call sites, while the
-// edge and face versions stay out of line (as in the original build).
+// The edge and face versions of push_back_new stay out of line (as in the
+// original build); the vertex version is called out of line in subdivide_edge
+// but inlined in read_stream, so it keeps the generic inline definition.
 template <> __attribute__((noinline)) inline rglAI_mesh_edge *rglList<rglAI_mesh_edge>::push_back_new()
 {
     pool *p = m_pool;
@@ -836,7 +837,7 @@ class rglAI_mesh
         }
     }
 
-    // WBRE_WIP _ZN10rglAI_mesh14subdivide_edgeEv: same edge search, midpoint construction and per-face re-triangulation; GCC 5.4 inlines set_edge at every call site and lays out the rectangle-splitting loop differently [demoted seed=0xcf5046fcb946be1: run #218 (m8:0x30000070=0): stop mismatch: target=fault:0x0 vs ours=steps]
+    // WBRE_EQUIV _ZN10rglAI_mesh14subdivide_edgeEv: same edge search, midpoint construction and per-face re-triangulation; GCC 5.4 inlines the vertex-list push_back_new at its call site while the target calls it out of line (read_stream keeps it inlined in the target), shifting the frame and call layout
     bool subdivide_edge()
     {
         rglAI_mesh_edge *edge = 0;
@@ -863,8 +864,8 @@ class rglAI_mesh
         split->f_2c = true;
 
         rglAI_mesh_face *faces[2];
-        faces[0] = edge->f_18;
-        faces[1] = edge->f_20;
+        faces[0] = edge->f_20;
+        faces[1] = edge->f_18;
 
         for (int fi = 0; fi < edge->f_28; fi++)
         {
@@ -926,9 +927,9 @@ class rglAI_mesh
                         nf->vertices[1] = face_verts[cur];
                         nf->vertices[2] = mid;
                         nf->set_edge(0, face_edges[prev]);
-                        if ((nf->vertices[2] == split->a && nf->vertices[0] != split->b) ||
-                            (split->b == nf->vertices[2] && split->a == nf->vertices[0]))
-                            nf->set_edge(2, split);
+                        if ((nf->vertices[2] == last_new->a && nf->vertices[0] == last_new->b) ||
+                            (last_new->b == nf->vertices[2] && last_new->a == nf->vertices[0]))
+                            nf->set_edge(2, last_new);
                         else
                             nf->set_edge(2, edge);
                         rglAI_mesh_edge *ne = m_edges.push_back_new();
@@ -946,10 +947,11 @@ class rglAI_mesh
             face->vertices[1] = face_verts[(last_index + 1) % n];
             face->vertices[2] = mid;
             face->set_edge(0, face_edges[last_index]);
-            if (face->vertices[1] == split->a)
+            if ((face->vertices[1] == split->a && face->vertices[2] == split->b) ||
+                (split->b == face->vertices[1] && split->a == face->vertices[2]))
                 face->set_edge(1, split);
             else
-                face->set_edge(1, edge);
+                face->set_edge(1, last_new);
             face->set_edge(2, last_new);
         }
 

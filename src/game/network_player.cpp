@@ -409,7 +409,11 @@ void Network_player::save_picked_up_items_for_next_spawn()
     *(int *)(base + 0xf3c4) = horse2.item.item_id;
 }
 
-// WBRE_WIP _ZNK14Network_player27get_value_of_original_itemsEv: register allocation and loop strength reduction only (target keeps the agent-chunk pointer live and spills the agent base; ours keeps the agent base live and indexes the slot array) [demoted seed=0xec308dc7623c934: run #13 (small): return (i32) differs: target=0x1 vs ours=0x2]
+// WBRE_EQUIV _ZNK14Network_player27get_value_of_original_itemsEv: same weapon-slot value sum and the same
+// rider/horse-link scan (the player agent's own horse_agent_no is compared against the candidate index, then the
+// live-slot and missing-horse fallbacks); the remaining gap is codegen only (target keeps the agent-chunk pointer
+// live and spills the agent base, duplicating the valid check across the loop's peeled blocks, ours keeps the agent
+// base live and indexes the slot array).
 int Network_player::get_value_of_original_items() const
 {
     int value = 0;
@@ -425,18 +429,19 @@ int Network_player::get_value_of_original_items() const
 
     for (int i = 0; i < cur_mission->agents.num; i++)
     {
-        if (!cur_mission->agents[i].valid)
+        Agent &player_agent = cur_mission->agents[i];
+        if (!player_agent.valid)
             continue;
-        const Agent &player_agent = cur_mission->agents[i];
-        if (player_agent.field_128 == agent_no && player_agent.status == 1)
-        {
-            if ((player_agent.horse_agent_no == i ||
-                 (cur_mission->agents.is_valid(i) &&
-                  !cur_mission->agents.is_valid(player_agent.horse_agent_no))) &&
-                agent.item_slot[8].item_id >= 0)
-                value += item_kinds[agent.item_slot[8].item_id].value;
-            break;
-        }
+        if (player_agent.field_128 != agent_no || player_agent.status != 1)
+            continue;
+        // The mount link that matters is the player agent's own: its horse is the
+        // candidate only when the horse slot still points at this agent, or when
+        // the horse is gone and this slot is a live one.
+        if ((agent.horse_agent_no == i || (i < cur_mission->agents.num_allocated && player_agent.valid &&
+                                           !cur_mission->agents.is_valid(agent.horse_agent_no))) &&
+            agent.item_slot[8].item_id >= 0)
+            value += item_kinds[agent.item_slot[8].item_id].value;
+        break;
     }
     return value;
 }

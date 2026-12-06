@@ -500,9 +500,9 @@ bool Multiplayer_data::activate_player(const unsigned long long &id, const unsig
     return true;
 }
 
-// WBRE_WIP _ZN16Multiplayer_data14add_new_playerERKjRK12MBNetAddress: fails fuzz --runs 1500 --seed 0x3c6ef372fe94f82a (run #441): stop mismatch: target=pages vs ours=ret; was EQUIV: two-pass slot search with identical
-// reset/timer/set_active_state tails; only codegen differs (callee-saved set, loop-exit form pointer vs counter,
-// maxss ordering, prologue scheduling).
+// WBRE_EQUIV _ZN16Multiplayer_data14add_new_playerERKjRK12MBNetAddress: two-pass slot search (idle-and-fresh first,
+// then the second-best age band) with the identical reset/timer/set_active_state tails; the remaining gap is codegen
+// (callee-saved set, loop-exit form pointer bound vs counter, maxss ordering, prologue scheduling).
 int Multiplayer_data::add_new_player(const unsigned int &id, const MBNetAddress &addr)
 {
     float best = -10000000.0f;

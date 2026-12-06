@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 
+extern "C" void SteamAPI_RegisterCallback(void *p, int callback_id);
 extern "C" void SteamAPI_UnregisterCallback(void *p);
 
 // Steam callback payload structures.
@@ -36,9 +37,33 @@ struct UserStatsStored_t
 };
 #pragma pack(pop)
 
-template <class T, class U, bool V> class CCallback
+class CCallbackBase
+{
+  protected:
+    CCallbackBase()
+    {
+        m_registered = 0;
+        m_callback_id = 0;
+    }
+
+    char m_registered; // 0x08
+    int m_callback_id; // 0x0c
+};
+
+template <class T, class U, bool V> class CCallback : public CCallbackBase
 {
   public:
+    CCallback() {}
+
+    CCallback(T *pObj, void (T::*func)(U *), int callback_id)
+    {
+        m_base = pObj;
+        m_registered = V ? 2 : 0;
+        m_target = reinterpret_cast<uint64_t &>(func);
+        m_off = 0;
+        SteamAPI_RegisterCallback(this, callback_id);
+    }
+
     virtual void Run(void *a);
     virtual void Run(void *a, bool b, unsigned long long c);
     virtual size_t GetCallbackSizeBytes()
@@ -53,10 +78,9 @@ template <class T, class U, bool V> class CCallback
     }
 
   private:
-    char m_registered;
-    void *m_base;
-    uint64_t m_target;
-    ptrdiff_t m_off;
+    void *m_base;      // 0x10
+    uint64_t m_target; // 0x18
+    ptrdiff_t m_off;   // 0x20
 };
 
 template <class T, class U, bool V> void CCallback<T, U, V>::Run(void *a)

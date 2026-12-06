@@ -25,6 +25,17 @@ extern "C" ISteamGameServer *SteamGameServer();
 
 Steam_manager steam_manager;
 
+Steam_manager::Steam_manager()
+    : cb_connected(this, &Steam_manager::OnSteamServersConnected, SteamServersConnected_t::k_iCallback),
+      cb_disconnected(this, &Steam_manager::OnSteamServersDisconnected,
+                      SteamServersDisconnected_t::k_iCallback),
+      cb_policy(this, &Steam_manager::OnPolicyResponse, GSPolicyResponse_t::k_iCallback),
+      cb_approve(this, &Steam_manager::OnGSClientApprove, GSClientApprove_t::k_iCallback),
+      cb_deny(this, &Steam_manager::OnGSClientDeny, GSClientDeny_t::k_iCallback),
+      cb_kick(this, &Steam_manager::OnGSClientKick, GSClientKick_t::k_iCallback)
+{
+}
+
 class Network_manager
 {
   public:

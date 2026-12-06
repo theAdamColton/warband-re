@@ -484,3 +484,52 @@ case 1766: // agent field_984 = value
         *(int *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x984) = (int)vals[1];
     break;
 }
+case 1728: // agent refill ammo
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        cur_mission->agents[(unsigned int)vals[0]].refill_ammo((int)vals[1]);
+    break;
+}
+
+case 1754: // set agent field_90e0
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        *(bool *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x90e0) = vals[1] != 0;
+    break;
+}
+
+case 1758: // set agent attach offset x
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        cur_mission->agents[(unsigned int)vals[0]].attach_offset_x = (float)vals[1];
+    break;
+}
+
+case 1759: // set agent attach offset z
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        cur_mission->agents[(unsigned int)vals[0]].attach_offset_z = (float)vals[1];
+    break;
+}
+
+case 1818: // set mission object field_278
+{
+    int object_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+        cur_mission->mission_objects[(unsigned int)vals[0]].m_278 = (int)vals[1];
+    break;
+}
+
+case 1797: // set weather mode and fade
+    if (cur_mission != 0)
+    {
+        *(int *)((char *)cur_mission + 0xd8cc) = (int)vals[0];
+        *(float *)((char *)cur_mission + 0xd8c8) = (float)vals[1] * 0.01f;
+        if (vals[1] > 50 && vals[0] != 0)
+            *(int *)((char *)cur_mission + 0xd8c4) = 3;
+    }
+    break;

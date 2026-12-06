@@ -372,6 +372,11 @@ class rglText_box : public rglButton_base
 class rglText_box_simple : public rglText_box
 {
   public:
+    // The class adds no members, so this only runs rglText_box's focus cleanup and
+    // then rglButton_base's; it is spelled out because the binary owns these two
+    // out-of-line thunks (vtable slots 2 and 3).
+    ~rglText_box_simple() {}
+
     virtual int get_type()
     {
         return 7;

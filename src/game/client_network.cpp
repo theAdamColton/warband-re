@@ -403,11 +403,10 @@ void Client_network::reset_table_data_to_default(int const &table, int const &in
 // velocity components. The buffer fields are read through raw offsets
 // (0x5f0 ptr_, 0x5f8 num_bits_, 0x5fc write_bit_) in the target's order:
 // write_bit_, num_bits_, then ptr_ reloaded per bit read.
-// WBRE_WIP _ZN14Client_network25read_player_movement_dataER14Network_buffer: identical read order, [demoted seed=0x5833fe5c34fdaaf4: run #249 (m8:0x301005f0=ptr): call #0 differs: target=_Z31read_bits_from_buffer_to_uint32PKjRiRjRKiS4_((1207967744, (806]
-// bit masks, gates and stores; the target lays the two 23-bit runs and the position/velocity tail out
-// as duplicated out-of-line blocks with the bits/sign slots reused on the stack (1421B), while ours
-// factors the runs into shared loops and keeps the values in registers (codegen only; the dead
-// `bits == 0x20` raw-float arms are folded away).
+// WBRE_EQUIV _ZN14Client_network25read_player_movement_dataER14Network_buffer: same 23-bit slot layout
+// (23 value bits + continuation flag in the slot's last bit), same position/velocity tails and stores;
+// the target emits the two runs and the tail as duplicated out-of-line blocks with dead bits==0x20
+// arms and keeps the values in xmm registers, while ours factors the runs into shared loops (codegen).
 void Client_network::read_player_movement_data(Network_buffer &buf)
 {
     Client_movement_data &data = client_movement_data;
@@ -415,7 +414,8 @@ void Client_network::read_player_movement_data(Network_buffer &buf)
     int pos = *(int *)(base + 0x5fc);
     int end = *(int *)(base + 0x5f8);
 
-    // First run of 23-bit values.
+    // First run of 23-bit values; each 24-bit slot is 23 value bits plus the
+    // continuation flag in the slot's last bit.
     unsigned long long packed = 0;
     int shift = 0;
     while (pos + 0x17 < end)
@@ -423,9 +423,10 @@ void Client_network::read_player_movement_data(Network_buffer &buf)
         unsigned int const *buffer = *(unsigned int const **)(base + 0x5f0);
         packed |= (unsigned long long)read_movement_bits(buffer, pos) << (shift & 0x3f);
         shift += 0x17;
+        int flag = read_movement_flag_bit(buffer, pos + 0x17);
         pos += 0x18;
         *(int *)(base + 0x5fc) = pos;
-        if (read_movement_flag_bit(buffer, pos) != 1)
+        if (flag != 1)
             break;
     }
     data.packed_a = packed << 6;
@@ -451,9 +452,10 @@ void Client_network::read_player_movement_data(Network_buffer &buf)
     {
         packed |= (unsigned long long)read_movement_bits(buffer, pos) << (shift & 0x3f);
         shift += 0x17;
+        int flag = read_movement_flag_bit(buffer, pos + 0x17);
         pos += 0x18;
         *(int *)(base + 0x5fc) = pos;
-        if (read_movement_flag_bit(buffer, pos) != 1)
+        if (flag != 1)
             break;
     }
     data.packed_b = packed << 6;

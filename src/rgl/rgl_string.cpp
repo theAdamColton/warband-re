@@ -853,7 +853,7 @@ int rglString::get_int_value()
 }
 
 // WBRE_EQUIV _ZN9rglString10next_tokenEPcRi: compiler codegen only - the whitespace-skip loop's entry length/cursor compare and the operator[] assert compare have swapped operands (cmp cursor,length/jge + cmp length,cursor/jbe vs the target's cmp length,cursor/jle + cmp cursor,length/jae)
-// WBRE_WIP _ZN9rglString14next_token_strERS_: compiler codegen only - identical statements and CFG; the target shrink-wraps its prologue past the early return, flips two length/cursor compare operand orders, and reaches the operator[] assert via its own out-of-line stub [demoted seed=0xa40244ea5aeaf901: run #63 (m8:0x30000008=ptr): call #0 differs: target=_ZN9rglString6appendEc((806354944, 160)) vs ours=<none>]
+// WBRE_EQUIV _ZN9rglString14next_token_strERS_: compiler codegen only - identical statements and CFG; the target shrink-wraps its prologue past the early return, flips two length/cursor compare operand orders, and reaches the operator[] assert via its own out-of-line stub
 void rglString::next_token_str(rglString &out)
 {
     out.clear();
@@ -873,7 +873,7 @@ void rglString::next_token_str(rglString &out)
     }
     else
     {
-        while (cursor < length && (*this)[cursor] > ' ')
+        while (cursor < length && (unsigned char)(*this)[cursor] > ' ')
         {
             out.append((*this)[cursor]);
             cursor++;

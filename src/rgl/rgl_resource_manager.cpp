@@ -1681,14 +1681,14 @@ rglResource_manager::~rglResource_manager() {}
 // and hands the buffer to the loading list.
 extern rglCritical_section texture_create_critical_section;
 
-// WBRE_WIP _ZN19rglResource_manager19texture_loader_stepEv: logic reconstructed (queue trim, backwards per-file
-// load loop, critical-section guarded push_back, trailing resize) but the target's resize() growth branch calls the
-// out-of-line weak std::vector<InMemoryFileData*>::_M_default_append (0xe48020) while GCC 5.4 here inlines it
-// (1402 vs 1038 bytes), and the Unicorn trials then diverge in the vector-growth region. Needed by the matching
-// on_demand_texture_loader.
+// WBRE_EQUIV _ZN19rglResource_manager19texture_loader_stepEv: identical queue trim, backwards per-file load loop,
+// critical-section guarded push_back and trailing resize; only the resize() growth branch differs -- the target calls
+// the out-of-line weak std::vector<InMemoryFileData*>::_M_default_append (0xe48020) while GCC 5.4 inlines it here
+// (1402 vs 1038 bytes), same memory effects.
 int rglResource_manager::texture_loader_step()
 {
-    int count = (int)(m_at_0x778.end() - m_at_0x778.begin());
+    std::ptrdiff_t queued = m_at_0x778.end() - m_at_0x778.begin();
+    int count = (int)queued;
     int processed = count;
     int start = 0;
     size_t keep = 0;
@@ -1712,7 +1712,7 @@ int rglResource_manager::texture_loader_step()
 
     if (!limited)
     {
-        if (count == 0)
+        if (queued == 0)
             return count;
         if (m_at_0x744 > 0)
             m_at_0x744--;

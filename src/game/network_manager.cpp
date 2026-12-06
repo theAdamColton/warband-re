@@ -2224,7 +2224,7 @@ static int const dead_three_bits = 7;
 static float const dead_vec_scale = -50.0f;
 static float const dead_vec_offset = 0.05f;
 
-// WBRE_EQUIV _ZN15Network_manager20get_agent_dead_eventER9MPL_eventRKiS3_S3_RKjRK7rglVec3S3_iS8_S3_S3_S3_S3_: identical field/width sequence, death-type switch and vector payloads; GCC lays the independent blocks out differently and keeps more locals in the frame.
+// WBRE_EQUIV _ZN15Network_manager20get_agent_dead_eventER9MPL_eventRKiS3_S3_RKjRK7rglVec3S3_iS8_S3_S3_S3_S3_: identical field/width sequence and death-type switch; note the target's case 3 falls through into case 2 (it also appends d), and GCC lays the independent blocks out differently.
 void Network_manager::get_agent_dead_event(MPL_event &e, int const &a, int const &b, int const &c,
                                            unsigned int const &death_type, rglVec3 const &v1, int const &d,
                                            int e2, rglVec3 const &v2, int const &f, int const &g,

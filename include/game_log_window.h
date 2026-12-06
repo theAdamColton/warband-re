@@ -35,7 +35,7 @@ class Game_log_window : public Game_window
         create_window(m_8 != 0);
     }
 
-    // WBRE_EQUIV _ZN15Game_log_window5checkEf: identical tick/event chain, widget offsets,
+    // WBRE_WIP _ZN15Game_log_window5checkEf: identical tick/event chain, widget offsets, [demoted seed=0x4e38f0cc1fbf7f68: run #15 (float): stop mismatch: target=fault:0x80000bf000000 vs ours=fault:0x80000bf01447c]
     // cur_game/window field stores and active-window ids; the target inlines
     // rglWidget_base::get_event with a specialised 0x10000 mask (store-then-shift) and lays
     // the guards out in cold blocks, so only codegen/scheduling differs.

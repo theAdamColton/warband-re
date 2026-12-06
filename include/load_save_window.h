@@ -5,30 +5,29 @@
 #include "rgl_window_manager.h"
 #include "../src/rgl/rgl_string.h"
 
-struct Load_save_window_entry
-{
-    rglString str_a; // 0x00
-    rglString str_b; // 0x98
-    char pad[0x10];  // 0x130
-}; // 0x140
-
+// Load_save_window owns a block of 0x140-byte entries at 0x150 (each holding a
+// name rglString at +0x00 and a second rglString at +0x98) plus one more
+// rglString at 0xd18.  The block is kept as raw storage so the destructor's
+// explicit release loop is the only thing that runs.
 class Load_save_window : public Game_window
 {
   public:
-    // WBRE_WIP _ZN16Load_save_windowD1Ev: pointer loop codegen differs (201B vs 115B)
-    // WBRE_WIP _ZN16Load_save_windowD0Ev: side-effect of D1
-    // WBRE_WIP _ZN16Load_save_windowD2Ev: side-effect of D1
+    // WBRE_EQUIV _ZN16Load_save_windowD2Ev: identical release order and offsets (rglString at
+    // 0xd18, then 9 x 0x140 entries back to 0x150, then the Game_window base); only the loop-entry
+    // guard's cmp operand order differs (1 byte at +0x2c), the loop-back compare matches.
+    // WBRE_EQUIV _ZN16Load_save_windowD1Ev: same body as D2 (alias), same 1-byte cmp order diff.
+    // WBRE_EQUIV _ZN16Load_save_windowD0Ev: D2 body plus operator delete, same cmp order diff.
     ~Load_save_window()
     {
-        string_d18.~rglString();
-        Load_save_window_entry *p = entries + 9;
-        Load_save_window_entry *end = entries;
-        while (p != end)
+        ((rglString *)(m_payload + 0xbc8))->~rglString();
+        char *p = m_payload + 0xb40;
+        char *end = m_payload;
+        do
         {
-            p--;
-            p->str_b.~rglString();
-            p->str_a.~rglString();
-        }
+            p -= 0x140;
+            ((rglString *)(p + 0x98))->~rglString();
+            ((rglString *)p)->~rglString();
+        } while (end != p);
     }
 
     void deactivate()
@@ -42,9 +41,7 @@ class Load_save_window : public Game_window
     }
 
   private:
-    Load_save_window_entry entries[9]; // 0x150
-    char pad_c90[0xd18 - 0xc90];       // 0xc90
-    rglString string_d18;              // 0xd18
+    char m_payload[0xc60]; // 0x150: 9 x 0x140 entries, trailing rglString at 0xbc8
 };
 
 #endif

@@ -2,6 +2,7 @@
 
 #include "rgl_container_widget.h"
 #include "rgl_popup.h"
+#include "rgl_scrollable_widget.h"
 
 #include "../../include/rgl_window_manager.h"
 
@@ -142,4 +143,51 @@ bool rglPopup::handle_event(rglWindow_event e)
         return false;
     rgl_window_manager.m_4e99 = true;
     return true;
+}
+
+// Defined here (not rgl_scrollable_widget.cpp): the original's TU defined
+// rglContainer_widget::is_over_widget next to it, and GCC only emits the
+// speculative-devirtualisation guard for a candidate override when its body
+// is visible in the TU.
+// WBRE_EQUIV _ZN15rglTable_widget12handle_eventE15rglWindow_event: same logic (helper dispatch when
+// flags&3 clear, f_1798 row get_event loop, f_1818/row hit-tests with speculative-devirtualisation
+// guards, inlined set_value_i body on the devirtualised path); only GCC codegen differs: register
+// allocation (r12/ebx for this/event vs rbx/r12d), frame layout (sub rsp 0x20 with the canary and
+// loop index at rsp+0x18/rsp+0x14 vs rsp+0x10 with rsp+8/rsp+4), the hit bool is kept in a stack
+// spill (rsp+0xf) instead of the target's ebp, setne-bpl vs mov-ebp-eax for the helper result and
+// different block order/scheduling (819 vs 743 bytes).
+bool rglTable_widget::handle_event(rglWindow_event e)
+{
+    bool result = false;
+    if ((flags & 3) == 0)
+        result = rgl_container_dispatch_event(this, e);
+    for (int i = 0; i < f_3d8; i++)
+    {
+        if (f_1798[i]->get_event((rglWindow_event)0x10000))
+        {
+            sort_values(i);
+            add_event((rglWindow_event)0x10000);
+        }
+    }
+    if (result)
+        return true;
+    if ((e & 0x10) != 0)
+    {
+        if (is_over_widget(f_1818, rgl_window_manager.m_mouse_pos))
+        {
+            sort_values(f_1788);
+            add_event((rglWindow_event)0x10000);
+            return true;
+        }
+        for (int r = 0; r < (int)f_1770.size(); r++)
+        {
+            if (is_over_widget(f_1770[r], rgl_window_manager.m_mouse_pos))
+            {
+                set_value_i(r);
+                add_event((rglWindow_event)0x10000);
+                return true;
+            }
+        }
+    }
+    return false;
 }

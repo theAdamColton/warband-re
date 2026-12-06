@@ -223,8 +223,9 @@ class rglTable_widget : public rglContainer_widget
         inner->add_event((rglWindow_event)0x10000);
     }
 
-    // Out of line in the original (vtable slot 45 for handle_event); bodies not reconstructed yet.
     void sort_values(const int &column);
+    // Out of line in the original (vtable slot 45): defined in rgl_container_widget.cpp, the TU
+    // that also defines rglContainer_widget::is_over_widget (the hit-test devirtualisation guard).
     virtual bool handle_event(rglWindow_event e) override;
 
     rglTable_cell *row_add_cell(rglTable_row *row)
@@ -276,11 +277,11 @@ class rglTable_widget : public rglContainer_widget
     std::vector<rglWidget_base *> f_1770; // 0x1770
     int f_1788;                           // 0x1788
     char pad_178c[4];
-    float f_1790;            // 0x1790
-    float f_1794;            // 0x1794
-    rglWidget_base **f_1798; // 0x1798
-    char pad_17a0[0x1818 - 0x17a0];
-    rglWidget_base *f_1818; // 0x1818
+    float f_1790;               // 0x1790
+    float f_1794;               // 0x1794
+    rglWidget_base *f_1798[16]; // 0x1798: row widgets, indexed by the f_3d8 count (inline array:
+                                // the target loads f_1798[i] with one SIB operand off `this`)
+    rglWidget_base *f_1818;     // 0x1818
 };
 
 class rglScrollbar_widget : public rglWidget_base

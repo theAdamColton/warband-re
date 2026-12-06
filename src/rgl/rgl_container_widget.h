@@ -147,4 +147,8 @@ class rglContainer_widget : public rglWidget_base
     float f_3c8;                              // 0x3c8
 };
 
+// Shared container event dispatch (a static helper in the original's TU); defined in
+// rgl_container_widget.cpp, also called by rglTable_widget::handle_event.
+char rgl_container_dispatch_event(rglContainer_widget *self, rglWindow_event e);
+
 #endif

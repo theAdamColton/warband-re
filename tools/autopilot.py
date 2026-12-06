@@ -402,7 +402,11 @@ def pick_batch(
             bsz = (
                 10
                 if max_sz <= 60
-                else (8 if max_sz <= 150 else (6 if max_sz <= 300 else (4 if max_sz <= 1200 else 2)))
+                else (
+                    8
+                    if max_sz <= 150
+                    else (6 if max_sz <= 300 else (4 if max_sz <= 600 else (2 if max_sz <= 1200 else 1)))
+                )
             )
         else:
             bsz = 10 if max_sz <= 60 else (6 if max_sz <= 150 else (2 if max_sz <= 300 else 1))
@@ -483,6 +487,7 @@ def build_prompt(
     vtable_section: str,
     packet: str,
     allow_equiv: bool = False,
+    wip: set[str] | None = None,
 ) -> str:
     file_hint = (
         "Existing related files (read these FIRST to reuse class layouts and conventions):\n"
@@ -505,6 +510,13 @@ def build_prompt(
         )
     fn_list = "\n".join(
         f"  {i + 1}. `{u.get('demangled') or u['symbol']}` ({u['size']}B, {u.get('binding')}, {u['addr']})"
+        + (
+            f" — ALREADY HAS a `// WBRE_WIP {u['symbol']}: ...` body (`rg -n {u['symbol']} src include`): read its "
+            "reason, fix the real semantic difference it describes (or confirm it is codegen-only), then flip the "
+            "marker to `WBRE_EQUIV`/remove it once the gate passes. If it still fails, leave it as WIP untouched."
+            if wip and u["symbol"] in wip
+            else ""
+        )
         for i, u in enumerate(funcs)
     )
     vt_block = f"\n## Class Vtable(s)\n{vtable_section}\n" if vtable_section else ""
@@ -880,6 +892,11 @@ def main(argv: list[str] | None = None) -> int:
         help="allow WBRE_EQUIV fallback after 3 byte-MATCH attempts and ship new EQUIV functions",
     )
     ap.add_argument(
+        "--include-wip",
+        action="store_true",
+        help="also queue functions that have a WBRE_WIP body (repair them into MATCH/EQUIV)",
+    )
+    ap.add_argument(
         "--ops-shard",
         default=None,
         help="work Operation::run opcodes instead of functions: shard name (e.g. ops_core) or 'all'",
@@ -939,7 +956,7 @@ def main(argv: list[str] | None = None) -> int:
         choice = pick_batch(
             insp.units,
             base_funcs | base_equiv | in_flight_syms,
-            base_wip,
+            set() if a.include_wip else base_wip,
             areas=areas,
             tiers=tiers,
             min_size=a.min_size,
@@ -1010,6 +1027,7 @@ def main(argv: list[str] | None = None) -> int:
             vtable_section=vtable_section,
             packet=packet,
             allow_equiv=a.allow_equiv,
+            wip=base_wip if a.include_wip else None,
         )
 
         if a.dry_run:
@@ -1245,7 +1263,7 @@ def main(argv: list[str] | None = None) -> int:
             if u["symbol"] not in submitted_syms
             and u["symbol"] not in base_funcs
             and u["symbol"] not in base_equiv
-            and u["symbol"] not in base_wip
+            and (a.include_wip or u["symbol"] not in base_wip)
         ]
         # Don't permanently skip untouched functions when a timed-out batch still shipped
         # partial progress, or on a first output-token truncation (retry once with halved batch size).

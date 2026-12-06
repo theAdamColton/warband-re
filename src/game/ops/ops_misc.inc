@@ -91,3 +91,93 @@ case 2702: // item difficulty
     }
     break;
 }
+
+case 2703: // item head armor
+{
+    int item_no = (int)vals[1];
+    if (item_no >= 0 && item_no < num_item_kinds)
+        set_param(local_variables, (long long)item_kinds[vals[1]].head_armor_val);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d", current_opcode,
+                     item_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 2704: // item body armor
+{
+    int item_no = (int)vals[1];
+    if (item_no >= 0 && item_no < num_item_kinds)
+        set_param(local_variables, (long long)item_kinds[vals[1]].body_armor_val);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d", current_opcode,
+                     item_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 2705: // item accuracy
+{
+    int item_no = (int)vals[1];
+    if (item_no >= 0 && item_no < num_item_kinds)
+        set_param(local_variables, (long long)item_kinds[vals[1]].accuracy_val);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d", current_opcode,
+                     item_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 2706: // item hit points
+{
+    int item_no = (int)vals[1];
+    if (item_no >= 0 && item_no < num_item_kinds)
+        set_param(local_variables, (long long)item_kinds[vals[1]].hit_points);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d", current_opcode,
+                     item_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 2707: // item missile speed
+{
+    int item_no = (int)vals[1];
+    if (item_no >= 0 && item_no < num_item_kinds)
+        set_param(local_variables, (long long)item_kinds[vals[1]].missile_len);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d", current_opcode,
+                     item_no);
+        report_script_error(buf);
+    }
+    break;
+}
+
+case 2708: // item speed rating
+{
+    int item_no = (int)vals[1];
+    if (item_no >= 0 && item_no < num_item_kinds)
+        set_param(local_variables, (long long)item_kinds[vals[1]].speed_rating);
+    else
+    {
+        char buf[512];
+        rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Item Kind ID: %d", current_opcode,
+                     item_no);
+        report_script_error(buf);
+    }
+    break;
+}

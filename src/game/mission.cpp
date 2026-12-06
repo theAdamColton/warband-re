@@ -68,8 +68,9 @@ struct Network_manager
     int field_38; // 0x38
     int field_3c; // 0x3c
     char pad_40[0x44 - 0x40];
-    int field_44;  // 0x44
-    int item_bits; // 0x48
+    int field_44;       // 0x44
+    int item_bits;      // 0x48
+    int prop_kind_bits; // 0x4c bits of the scene-prop kind (sub_kind_no)
 
     void get_create_new_missile_event(MPL_event &event, int const &missile_no);
     void get_assign_player_to_agent_event(MPL_event &event, int const &a, int const &b);
@@ -119,6 +120,17 @@ static int const missile_thirty_two_bits = 32;
 static int const missile_zero_offset = 0;
 static int const agent_position_bits = 7;
 static int const agent_position_offset = -3;
+// Mission-object serialisation: the type/kind, the flag, the position (three
+// 17-bit components) and the orientation (four 12-bit components).
+static int const object_kind_bits = 4;
+static int const object_frame_bits = 99; // 3 * 17 + 4 * 12
+static float const object_position_offset = 50.0f;
+static float const object_position_scale = 0.01f;
+static float const object_orientation_offset = 1.01f;
+static float const object_orientation_scale = 0.0005f;
+static float const object_zero = 0.0f;
+static float const object_half = 0.5f;
+static float const object_one = 1.0f;
 
 // Defined here, where the mission loops inline it; other files call the
 // out-of-line copy.
@@ -218,6 +230,87 @@ int Mission::multiplayer_callback_write_agent_to_buffer(int agent_no, Network_bu
                                       status_bits);
     buffer.num_bits_ += 1;
     return 0;
+}
+
+// Writes one mission object to the network buffer: its type, scene-prop kind
+// and m_258, the caller's flag as 32 bits, then the object frame as three
+// 17-bit position components and its rotation as four 12-bit components
+// quantised from a quaternion-like encoding of the 3x3 rotation (when the
+// trace is positive the four components come straight off the matrix, else the
+// largest diagonal element selects which component is which).
+// WBRE_EQUIV _ZN7Mission51multiplayer_callback_write_mission_object_to_bufferEiR14Network_bufferRKb: same appends (type/kind/m_258 through Network_buffer::append_int, the flag as 32 bits, one capacity check for the 3x17 + 4x12 block, num_bits_ += 99) and the same quaternion-style encoding of the frame rotation, but GCC 5.4 keeps the matrix indices in more registers, spills the four components to its own frame slots and lays the quantisation out with a different frame (1639 vs 1446 bytes; frame layout, scheduling and rodata mapping only)
+void Mission::multiplayer_callback_write_mission_object_to_buffer(int object, Network_buffer &buffer,
+                                                                  bool const &flag)
+{
+    Mission_object &obj = mission_objects[(unsigned int)object];
+    int bits = missile_thirty_two_bits;
+    int offset = missile_zero_offset;
+    buffer.append_int(obj.meta_type, object_kind_bits, missile_minus_one);
+    buffer.append_int(obj.sub_kind_no, network_manager.prop_kind_bits, missile_zero_offset);
+    buffer.append_int(obj.m_258, bits, offset);
+
+    unsigned int value = flag;
+    int needed = buffer.num_bits_ + bits;
+    if ((int)needed > buffer.capacity_bits_)
+        network_buffer_ensure_capacity(buffer, needed);
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.ptr_, buffer.write_bit_, value, bits);
+    buffer.num_bits_ += bits;
+
+    needed = buffer.num_bits_ + object_frame_bits;
+    if ((int)needed > buffer.capacity_bits_)
+        network_buffer_ensure_capacity(buffer, needed);
+
+    // The frame rotation as a flat row-major matrix; element (i, j) is m[4*i+j].
+    float const *m = (float const *)&obj.m_1c.rot_s.x;
+    float components[4];
+    float trace = m[0] + m[5] + m[10];
+    if (trace > object_zero)
+    {
+        float length = sqrtf(trace + object_one);
+        float inv = object_half / length;
+        components[3] = object_half * length;
+        components[0] = (m[6] - m[9]) * inv;
+        components[1] = (m[8] - m[2]) * inv;
+        components[2] = (m[1] - m[4]) * inv;
+    }
+    else
+    {
+        int next_index[3] = {1, 2, 0};
+        int k = m[5] > m[0];
+        if (m[10] > m[5 * k])
+            k = 2;
+        int p = next_index[k];
+        int q = next_index[p];
+        float length = sqrtf(m[5 * k] - (m[5 * p] + m[5 * q]) + object_one);
+        float inv = length;
+        if (length > object_zero)
+            inv = object_half / length;
+        components[k] = object_half * length;
+        components[3] = (m[4 * p + q] - m[4 * q + p]) * inv;
+        components[p] = (m[4 * k + p] + m[4 * p + k]) * inv;
+        components[q] = (m[4 * k + q] + m[4 * q + k]) * inv;
+    }
+
+    // The target quantises through a 64-bit cvttss2si, so an out-of-range or
+    // NaN component keeps the low half of the 64-bit indefinite value (0).
+    int position_bits = missile_position_bits;
+    int x = (int)(long)((obj.m_1c.o.x + object_position_offset) / object_position_scale);
+    int y = (int)(long)((obj.m_1c.o.y + object_position_offset) / object_position_scale);
+    int z = (int)(long)((obj.m_1c.o.z + object_position_offset) / object_position_scale);
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.ptr_, buffer.write_bit_, x, position_bits);
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.ptr_, buffer.write_bit_, y, position_bits);
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.ptr_, buffer.write_bit_, z, position_bits);
+
+    int orientation_bits = missile_twelve_bits;
+    int c3 = (int)(long)((components[3] + object_orientation_offset) / object_orientation_scale);
+    int c0 = (int)(long)((components[0] + object_orientation_offset) / object_orientation_scale);
+    int c1 = (int)(long)((components[1] + object_orientation_offset) / object_orientation_scale);
+    int c2 = (int)(long)((components[2] + object_orientation_offset) / object_orientation_scale);
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.ptr_, buffer.write_bit_, c3, orientation_bits);
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.ptr_, buffer.write_bit_, c0, orientation_bits);
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.ptr_, buffer.write_bit_, c1, orientation_bits);
+    append_bits_from_uint32_to_buffer((unsigned int *)buffer.ptr_, buffer.write_bit_, c2, orientation_bits);
+    buffer.num_bits_ += object_frame_bits;
 }
 
 // WBRE_EQUIV _ZN7Mission47multiplayer_callback_create_missile_from_bufferEiR14Network_bufferRKbS3_: the bound check folds write_bit + 12 <= num_bits into write_bit + 11 < num_bits (constant and branch polarity) and GCC lays the speed block out cold; identical logic

@@ -756,6 +756,7 @@ class Mission
     int multiplayer_callback_write_agent_to_buffer(int agent_no, Network_buffer &buffer);
     void multiplayer_callback_create_missile_from_buffer(int, Network_buffer &, bool const &, bool const &);
     void multiplayer_callback_create_agent_from_buffer(int, Network_buffer &, bool const &, bool const &);
+    void multiplayer_callback_write_mission_object_to_buffer(int, Network_buffer &, bool const &);
     unsigned int add_missile_aux(bool const &, rglVec3 const &, rglVec3 const &, rglVec3 const &,
                                  Item const &, Item const &, int, float, int);
     unsigned int add_missile(bool const &, rglVec3 const &, rglVec3 const &, Item const &, Item const &, int);

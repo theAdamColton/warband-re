@@ -323,7 +323,7 @@ void Agent::set_look_dirf_client(const float &angle)
         d += 6.2831855f;
     look_yaw += d;
 }
-// WBRE_WIP _ZN5Agent19set_position_clientERK7rglVec3: equivalent, but equiv.py passes the by-value rglVec3 in a GPR and so compares the unused rcx as the bool arg
+// WBRE_EQUIV _ZN5Agent19set_position_clientERK7rglVec3: the three pos[i] + position_offset[i]*20 sums read pos in the order z, y, x (the target's scheduling), so a null pos faults on a different component; the values, stores and calls are identical
 void Agent::set_position_client(const rglVec3 &pos)
 {
     if ((no == cur_mission->player_agent_no ||
@@ -331,9 +331,9 @@ void Agent::set_position_client(const rglVec3 &pos)
         cur_mission->m_59cf8)
         return;
     rglVec3 p;
-    p.x = pos.x + position_offset[0] * 20.0f;
-    p.y = pos.y + position_offset[1] * 20.0f;
     p.z = pos.z + position_offset[2] * 20.0f;
+    p.y = pos.y + position_offset[1] * 20.0f;
+    p.x = pos.x + position_offset[0] * 20.0f;
     p.w = 0;
     rglVec3 old = position;
     position = p;

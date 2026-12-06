@@ -1255,35 +1255,47 @@ done:
     set_action_channel(hand, action);
 }
 
-// WBRE_WIP _ZN5Agent15add_agent_offerERKiRKf: the target pushes agent_no through _M_emplace_back_aux<int> and walks the two vectors with pointers (495 vs 398 bytes) [demoted seed=0x5fdcf9058c56df91: run #1 (small): stop mismatch: target=steps vs ours=ret]
+// WBRE_EQUIV _ZN5Agent15add_agent_offerERKiRKf: the original's single-exit pointer walk over the two vectors (one end pointer, a dedicated same-agent block) compiles to 495B; our straightforward loop is 716B with the same reads, writes and order
 // Records an offer to agent_no lasting duration seconds (0: practically
-// forever), refreshing an existing offer or reusing a lapsed slot.
+// forever), refreshing an existing offer or reusing a lapsed slot. The
+// element count is read once: the loop walks both vectors with pointers.
 inline void Agent::add_agent_offer(const int &agent_no, const float &duration)
 {
     float now = (float)(long)rgl_cur_msec[2] / 100000.0f;
+    int *a = offer_agents.data();
+    float *e = offer_expiry.data();
+    int *a_end = offer_agents.data() + offer_agents.size();
     bool found = false;
-    for (size_t i = 0; i < offer_agents.size(); i++)
+    while (a != a_end)
     {
-        if (offer_expiry[i] < now)
+        if (e[0] < now)
         {
-            if (offer_agents[i] != agent_no)
+            if (a[0] != agent_no)
             {
-                offer_agents[i] = agent_no;
-                offer_expiry[i] = (duration == 0.0f ? 100000.0f : duration) + now;
+                a[0] = agent_no;
+                e[0] = (duration == 0.0f ? 100000.0f : duration) + now;
                 found = true;
+                ++a;
+                ++e;
                 continue;
             }
         }
-        else if (offer_agents[i] != agent_no)
+        else if (a[0] != agent_no)
+        {
+            ++a;
+            ++e;
             continue;
+        }
         float t = (duration == 0.0f ? 100000.0f : duration) + now;
         found = true;
-        offer_expiry[i] = t > offer_expiry[i] ? t : offer_expiry[i];
+        e[0] = t > e[0] ? t : e[0];
+        ++a;
+        ++e;
     }
     if (found)
         return;
     offer_agents.push_back(agent_no);
-    offer_expiry.push_back((duration == 0.0f ? 100000.0f : duration) + now);
+    offer_expiry.push_back(now + (duration == 0.0f ? 100000.0f : duration));
 }
 
 // Entry of the mission's agent-grid cell lists.

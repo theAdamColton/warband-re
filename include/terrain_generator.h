@@ -527,7 +527,7 @@ class Terrain_generator
     // plant shadows): lazily allocate each set's array and shade every entry.
     // In non-HLSL mode with environment shadows on, assign the shadow map's
     // material to every entity of the shadow grid instead. `entities` is unused.
-    // WBRE_EQUIV _ZN17Terrain_generator13build_shadowsERSt6vectorIP19rglStrategic_entitySaIS2_EE: identical statements, calls, offsets and memory effects; GCC 5.4 keeps the shadow-grid row/column counts in registers instead of reloading them per iteration (the target reloads; the grid stores cannot alias the counts in the real game), rotates the HLSL flora-set loop blocks, and the local static helper orders its two argument moves differently (same call sequence, same 0x18-byte queue entry).
+    // WBRE_WIP _ZN17Terrain_generator13build_shadowsERSt6vectorIP19rglStrategic_entitySaIS2_EE: identical statements, calls, offsets and memory effects; GCC 5.4 keeps the shadow-grid row/column counts in registers instead of reloading them per iteration (the target reloads; the grid stores cannot alias the counts in the real game), rotates the HLSL flora-set loop blocks, and the local static helper orders its two argument moves differently (same call sequence, same 0x18-byte queue entry). [demoted seed=0xdb8525c7f1a21453: run #68 (m4:0x30f925e0=-1): call #6 differs: target=__cxa_throw_bad_array_new_length(('__unk__', frozenset({0}), (345918]
     inline void build_shadows(std::vector<rglStrategic_entity *> &entities)
     {
         if (rgl_HLSL_mode == 0)

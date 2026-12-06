@@ -87,6 +87,9 @@
   "_ZN16rglStable_vectorI17Fading_out_entityE7add_newEv": [
     "0xe717666786bd8260@67"
   ],
+  "_ZN17Terrain_generator13build_shadowsERSt6vectorIP19rglStrategic_entitySaIS2_EE": [
+    "0xdb8525c7f1a21453@68"
+  ],
   "_ZN17Terrain_generator16add_flora_bodiesER16Placed_flora_setRKb": [
     "0xd6ef43f488de379f@81"
   ],

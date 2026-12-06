@@ -28,6 +28,8 @@ struct rglWindow_manager
 {
     // Add a line to the on-screen message log.
     void post_message_line(const rglString &text, const int &color, const bool &flag);
+    // Same, but keeps <img=...> tags intact while trimming capitalised runs.
+    void post_message_line_killfeed(const rglString &text, const int &color, const bool &flag);
     void post_qued_msg_line(const rglString &text, int color);
     // WBRE_EQUIV _ZN17rglWindow_manager16pop_msg_line_queEv: same source; GCC codegen differs (no push rbp / lea rbp base, sub rsp 0xb0 vs 0xb8, loop rotated so the empty-queue path skips the rglString dtor call instead of jumping past it)
     void pop_msg_line_que()
@@ -196,7 +198,8 @@ struct rglWindow_manager
     float m_fdb8[32];               // 0xfdb8 per-window value 1000000.0f
     float m_fe38[32];               // 0xfe38 per-window value 0.1f
     float m_feb8;                   // 0xfeb8
-    char pad_febc[0xff3c - 0xfebc];
+    int m_msg_colors[32];           // 0xfebc per-window message text colour
+
     bool m_ff3c; // 0xff3c
     bool m_ff3d; // 0xff3d
     char pad_ff3e[0xff48 - 0xff3e];

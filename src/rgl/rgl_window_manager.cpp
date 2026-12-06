@@ -363,3 +363,172 @@ void rglWindow_manager::update_ping_samples_mesh()
     m_ping_mesh.f_2cc = true;
     m_ping_mesh.f_2ec = true;
 }
+
+// The engine's "is the UI text Russian" flag: an unnamed .bss byte eight bytes
+// below rgl_need_to_reset_device (the same byte yes_no_window.h spells
+// yes_no_ru_flag), addressed through that neighbour so the reference keeps the
+// engine's absolute location.
+extern bool rgl_need_to_reset_device;
+#define ru_text_flag (*(char *)((char *)&rgl_need_to_reset_device - 8))
+
+extern rglFont *rgl_default_font;
+
+// Adds one line to the on-screen message log. Long lines are split at the last
+// space inside the first 80 characters and each half posted again; the drawn
+// text goes into the round-robin slot m_4eb4 selects.
+// WBRE_EQUIV _ZN17rglWindow_manager17post_message_lineERK9rglStringRKiRKb: same source (ru-text cleanup, the >100
+// message-list trim, the 80-char space wrap recursion, the round-robin slot draw, the bounding-box/height
+// accumulator and the log push_back); GCC 5.4 inlines std::vector<rglString>::_M_erase (the target calls the weak
+// copy), duplicates the trim test into the wrap branch and spills more locals (+187B)
+void rglWindow_manager::post_message_line(const rglString &text, const int &color, const bool &flag)
+{
+    if (!basic_game.m_81d0)
+        return;
+
+    rglString line;
+    if (!ru_text_flag || flag)
+    {
+        rglString cleaned = text.remove_capped_parts();
+        line = cleaned;
+    }
+    else
+    {
+        line = text;
+        basic_game.subprocess_text_for_ru(line);
+        rglString cleaned = line.remove_capped_parts();
+        line = cleaned;
+    }
+
+    while (m_msg_strings.size() > 100)
+        m_msg_strings.erase(m_msg_strings.begin());
+
+    if (line.get_length() > 0x50)
+    {
+        int index = 0;
+        int cut = 0;
+        while (true)
+        {
+            cut = index;
+            int found = line.search_char(' ', index + 1);
+            if (found > 0x4f)
+                break;
+            index = found;
+        }
+        if (cut > 0)
+        {
+            rglString head = line.get_substring(0, cut);
+            rglString tail = line.get_substring(cut + 1, line.get_length());
+            post_message_line(head, color, false);
+            post_message_line(tail, color, false);
+            return;
+        }
+    }
+
+    int slot = (m_4eb4 + 31) % 32;
+    m_4eb4 = slot;
+
+    rglMeta_mesh &meta = m_meta_meshes[slot];
+    rglVec2 text_size;
+    text_size.x = 0.017f;
+    text_size.y = 0.017f;
+    // y = -0.03, glyph size, white, x = 0.02, wrap width 0.8, no flags, 30% opacity.
+    rgl_default_font->draw_text_with_image(line, -0.03f, text_size, meta, 0xffffffffu, 0.02f, 0.8f, 0u, 0.3f);
+
+    rglMesh &window_mesh = m_window_meshes[slot];
+    window_mesh.clear();
+    rglMatrix_frame frame;
+    frame.identity();
+    rglMesh *mesh = meta.lods[0].meshes[0];
+    window_mesh.add_mesh_aux(mesh, frame, -1, 0xffffffffu, false);
+
+    m_msg_colors[slot] = color;
+    m_fdb8[slot] = 0;
+    mesh->recompute_bounding_box();
+    float height = mesh->f_394.b.y - mesh->f_394.a.y;
+    m_fe38[slot] = height;
+    m_4eb0 += height;
+
+    mesh->set_material(rgl_rm.get_ui_font_material());
+    window_mesh.set_material(rgl_rm.get_ui_font_background_material());
+
+    m_msg_strings.push_back(text);
+}
+
+// WBRE_EQUIV _ZN17rglWindow_manager26post_message_line_killfeedERK9rglStringRKiRKb: same source (ru-text cleanup, the >100
+// message-list trim, the 80-char space wrap recursion, the round-robin slot draw, the bounding-box/height
+// accumulator and the log push_back), only remove_capped_parts_except_img replaces remove_capped_parts); GCC 5.4
+// inlines std::vector<rglString>::_M_erase (the target calls the weak copy), duplicates the trim test into the wrap
+// branch and spills more locals (+187B)
+void rglWindow_manager::post_message_line_killfeed(const rglString &text, const int &color, const bool &flag)
+{
+    if (!basic_game.m_81d0)
+        return;
+
+    rglString line;
+    if (!ru_text_flag || flag)
+    {
+        rglString cleaned = text.remove_capped_parts_except_img();
+        line = cleaned;
+    }
+    else
+    {
+        line = text;
+        basic_game.subprocess_text_for_ru(line);
+        rglString cleaned = line.remove_capped_parts_except_img();
+        line = cleaned;
+    }
+
+    while (m_msg_strings.size() > 100)
+        m_msg_strings.erase(m_msg_strings.begin());
+
+    if (line.get_length() > 0x50)
+    {
+        int index = 0;
+        int cut = 0;
+        while (true)
+        {
+            cut = index;
+            int found = line.search_char(' ', index + 1);
+            if (found > 0x4f)
+                break;
+            index = found;
+        }
+        if (cut > 0)
+        {
+            rglString head = line.get_substring(0, cut);
+            rglString tail = line.get_substring(cut + 1, line.get_length());
+            post_message_line_killfeed(head, color, false);
+            post_message_line_killfeed(tail, color, false);
+            return;
+        }
+    }
+
+    int slot = (m_4eb4 + 31) % 32;
+    m_4eb4 = slot;
+
+    rglMeta_mesh &meta = m_meta_meshes[slot];
+    rglVec2 text_size;
+    text_size.x = 0.017f;
+    text_size.y = 0.017f;
+    // y = -0.03, glyph size, white, x = 0.02, wrap width 0.8, no flags, 30% opacity.
+    rgl_default_font->draw_text_with_image(line, -0.03f, text_size, meta, 0xffffffffu, 0.02f, 0.8f, 0u, 0.3f);
+
+    rglMesh &window_mesh = m_window_meshes[slot];
+    window_mesh.clear();
+    rglMatrix_frame frame;
+    frame.identity();
+    rglMesh *mesh = meta.lods[0].meshes[0];
+    window_mesh.add_mesh_aux(mesh, frame, -1, 0xffffffffu, false);
+
+    m_msg_colors[slot] = color;
+    m_fdb8[slot] = 0;
+    mesh->recompute_bounding_box();
+    float height = mesh->f_394.b.y - mesh->f_394.a.y;
+    m_fe38[slot] = height;
+    m_4eb0 += height;
+
+    mesh->set_material(rgl_rm.get_ui_font_material());
+    window_mesh.set_material(rgl_rm.get_ui_font_background_material());
+
+    m_msg_strings.push_back(text);
+}

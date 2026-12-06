@@ -10,6 +10,7 @@
 #include "rgl_vec.h"
 
 class rglMesh;
+class rglMeta_mesh;
 
 // Value kinds attached to hyperlink runs (only the type name matters for
 // rglFont::add_hypertext's signature).
@@ -42,6 +43,12 @@ class rglFont
     rglVec2 add_text(const rglString &text, const float &x, const rglVec2 &size, rglMesh &mesh,
                      const unsigned int &color, const float &pos, const float &layout, unsigned int flags,
                      const float &opacity);
+
+    // Same as add_text, but builds the text into a meta mesh's LOD list instead of
+    // a plain mesh. Out of line in the target, so declared only here.
+    rglVec2 draw_text_with_image(const rglString &text, const float &x, const rglVec2 &size,
+                                 rglMeta_mesh &mesh, const unsigned int &color, const float &pos,
+                                 const float &layout, unsigned int flags, const float &opacity);
 
     rglVec2 add_hypertext(const rglString &text, const float &y, const rglVec2 &size, rglMesh &mesh,
                           const unsigned int &color_a, const unsigned int &color_b,

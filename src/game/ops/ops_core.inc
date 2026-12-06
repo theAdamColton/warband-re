@@ -634,3 +634,62 @@ case 415: // set_param local player slot (-1 outside multiplayer)
     else
         set_param(local_variables, -1LL);
     break;
+
+case 432: // set active player's short field at 0xf510
+{
+    int player_no = (int)vals[0];
+    if (((bool (*)(const int *))0x9de378)(&player_no))
+        *(short *)((char *)&multiplayer_data.players[0] + (long long)vals[0] * 0x103c8 + 0xf510) =
+            (short)vals[1];
+    break;
+}
+
+case 434: // set active player's short field at 0xf512
+{
+    int player_no = (int)vals[0];
+    if (((bool (*)(const int *))0x9de378)(&player_no))
+        *(short *)((char *)&multiplayer_data.players[0] + (long long)vals[0] * 0x103c8 + 0xf512) =
+            (short)vals[1];
+    break;
+}
+
+case 436: // set active player's short field at 0xf514
+{
+    int player_no = (int)vals[0];
+    if (((bool (*)(const int *))0x9de378)(&player_no))
+        *(short *)((char *)&multiplayer_data.players[0] + (long long)vals[0] * 0x103c8 + 0xf514) =
+            (short)vals[1];
+    break;
+}
+
+case 458: // set_param team slot field at multiplayer_data+0x114
+{
+    if (basic_game.mode != 0 && (unsigned long long)vals[1] <= 1)
+        set_param(local_variables,
+                  (long long)*(int *)((char *)&multiplayer_data + (long long)vals[1] * 0x14 + 0x114));
+    break;
+}
+
+case 479: // change server settings (max players, etc.)
+{
+    if (basic_game.mode != 0 && (unsigned long long)vals[0] <= 4)
+    {
+        int value = (int)vals[0];
+        ((void (*)(void *, const int &, const int &, const int &))0xea25c0)(
+            (char *)&network_manager + 0xf0, *(const int *)((char *)&network_manager + 0x14),
+            *(const int *)((char *)&network_manager + 0x0), value);
+    }
+    break;
+}
+
+case 430: // active player's int field at 0xf1b0 > 2 (not in mode 3)
+{
+    if (basic_game.mode != 3)
+    {
+        int player_no = (int)vals[0];
+        if (((bool (*)(const int *))0x9de378)(&player_no))
+            res = *(int *)((char *)&multiplayer_data.players[0] + (long long)vals[0] * 0x103c8 + 0xf1b0) >
+                  2;
+    }
+    break;
+}

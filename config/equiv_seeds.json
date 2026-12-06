@@ -227,6 +227,9 @@
   "_ZN5Agent21set_look_dir_z_clientERKf": [
     "0x1b853d0d5446f549@55"
   ],
+  "_ZN5Agent22set_next_action_clientERKiS1_": [
+    "0xb5b34560d030114f@25"
+  ],
   "_ZN5Agent24add_blood_to_body_meshesERK7rglVec3f": [
     "0x2a4fdfc9eebb396c@47"
   ],

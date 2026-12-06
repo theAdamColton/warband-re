@@ -175,7 +175,7 @@ static long long anim_record_stamp(const Player_animation_record &record)
 {
     return *(const long long *)&record.agent;
 }
-// WBRE_EQUIV _ZN5Agent22set_next_action_clientERKiS1_: same statements, calls and
+// WBRE_WIP _ZN5Agent22set_next_action_clientERKiS1_: same statements, calls and [demoted seed=0xb5b34560d030114f: run #25 (small): stop mismatch: target=ret vs ours=fault:0xfffff000000d1]
 // memory writes; the target's compiler divides the record range with a
 // reciprocal multiply, keeps the hand's state in a register instead of
 // reloading it, and lays the blocks out differently (register allocation and

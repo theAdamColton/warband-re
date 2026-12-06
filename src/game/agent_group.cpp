@@ -186,31 +186,32 @@ void Agent_group::listen_none(const int &agent_no)
             set_class_leader_agent_id(i, -1);
     }
 }
-// WBRE_WIP _ZN11Agent_group10listen_allERKiRKb: out of batch; reconstructed from disasm, codegen unverified
 // Like listen_none, but picks a new leader for every class led by agent_no (or all
 // classes when not a server), using is_new_leader_better to rank candidates.
 void Agent_group::listen_all(const int &agent_no, const bool &flag)
 {
-    if (basic_game.mode)
+    if (!basic_game.mode)
     {
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < 9; i++)
         {
             if (classes[i].is_new_leader_better(agent_no))
                 set_class_leader_agent_id(i, agent_no);
         }
-        return;
-    }
-    for (int i = 0; i < 8; i++)
-    {
-        if (classes[i].is_new_leader_better(agent_no))
-            set_class_leader_agent_id(i, agent_no);
-    }
-    if (!flag)
-    {
-        for (int i = 0; i < (int)classes.size(); i++)
+        if (!flag)
         {
-            if (classes[i].leader_agent_no == agent_no)
-                set_class_leader_agent_id(i, -1);
+            for (int i = 9; i < classes.size(); i++)
+            {
+                if (classes[i].leader_agent_no == agent_no)
+                    set_class_leader_agent_id(i, -1);
+            }
+        }
+    }
+    else
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            if (classes[i].is_new_leader_better(agent_no))
+                set_class_leader_agent_id(i, agent_no);
         }
     }
 }

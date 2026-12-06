@@ -1082,7 +1082,7 @@ void Agent::create_blood_burst(float const &damage)
     frame.o = last_blow.burst_pos;
     frame.ortogonalize();
 
-    int tag_1 = psys_manager.default_blood_a;
+    int tag_1 = psys_manager.code_map[2]; // psys_game_blood
     int tag_2 = 0;
     if (face_gen.num_skins != 0)
     {
@@ -1093,7 +1093,7 @@ void Agent::create_blood_burst(float const &damage)
             tag_1 = a;
     }
     if (tag_2 == 0)
-        tag_2 = psys_manager.default_blood_b;
+        tag_2 = psys_manager.code_map[3]; // psys_game_blood_2
 
     if (tag_1 >= 0)
     {

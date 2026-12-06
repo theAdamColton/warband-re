@@ -365,3 +365,94 @@ case 2160:
     set_param(local_variables,
               (long long)_ZN4Game21count_troops_in_partyEiib(cur_game, (int)vals[1], (int)vals[2], false));
     break;
+
+case 2131:
+    set_param(local_variables, vals[0] / (long long)*(const int *)0x40f6368);
+    break;
+
+case 2161:
+    set_param(local_variables,
+              (long long)_ZN4Game21count_troops_in_partyEiib(cur_game, (int)vals[1], (int)vals[2], true));
+    break;
+
+case 2165:
+    set_param(local_variables,
+              (long long)_ZN4Game29count_item_instances_on_troopEiib(cur_game, (int)vals[1], (int)vals[2], true));
+    break;
+
+case 2257:
+    set_param(local_variables,
+              (long long)((int (*)(Game *, int, int, int, int))0x105a490)(cur_game, 1, -1, -1, -1));
+    break;
+
+case 2261:
+    set_param(local_variables,
+              (long long)*(const int *)((const char *)cur_game->quests + vals[1] * 0xda0 + 0xd70));
+    break;
+
+case 2053:
+{
+    bool valid = true;
+    int id = (int)vals[1];
+    switch (vals[0])
+    {
+    case 0:
+        goto done_2053;
+    case 1:
+        if (id < 0 || id >= *(int *)((char *)cur_game + 0x141b0))
+        {
+            char buf[512];
+            rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d",
+                         current_opcode, id);
+            report_script_error(buf);
+            valid = false;
+        }
+        break;
+    case 2:
+        if (id < 0 || id >= *(int *)((char *)cur_game + 0x14200))
+        {
+            char buf[512];
+            rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Faction ID: %d",
+                         current_opcode, id);
+            report_script_error(buf);
+            valid = false;
+        }
+        break;
+    case 3:
+        if (!check_party_no(id))
+            valid = false;
+        break;
+    case 4:
+        if (id < 0 || id >= *(int *)((char *)cur_game + 0x14220))
+        {
+            char buf[512];
+            rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Quest ID: %d",
+                         current_opcode, id);
+            report_script_error(buf);
+            valid = false;
+        }
+        break;
+    case 5:
+        if (id < 0 || id >= *(int *)((char *)cur_game + 0x14230))
+        {
+            char buf[512];
+            rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Info_page ID: %d",
+                         current_opcode, id);
+            report_script_error(buf);
+            valid = false;
+        }
+        break;
+    default:
+        goto done_2053;
+    }
+    if (valid)
+    {
+        Window_change_info info = {0x10, -1};
+        _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_(
+            (char *)cur_game + 0x818, &info);
+        *(int *)((char *)cur_game + 0x1447c) = (int)vals[0];
+        *(int *)((char *)cur_game + 0x14480) = (int)vals[1];
+    }
+done_2053:
+    break;
+}

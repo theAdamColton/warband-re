@@ -1484,10 +1484,6 @@ class Game
     // How many instances of item_id troop_no carries: over its inventory
     // slots (a hero's count depends on its skill level, everyone else uses the
     // flat 0x5a), plus its ten equipment slots when `equipment` is set.
-    // WBRE_EQUIV _ZN4Game29count_item_instances_on_troopEiib: identical slots,
-    // comparisons and counting loops; the target keeps the capped skill level in
-    // 64-bit registers (cmovg rax,rdx, no sign-extension before the table index)
-    // while GCC 5.4 here keeps it in eax and sign-extends it.
     int count_item_instances_on_troop(int item_id, int troop_no, bool equipment)
     {
         const Troop_kind &troop = troop_kinds[troop_no];
@@ -1498,7 +1494,7 @@ class Game
             int max = skills[12].max_level;
             if (level > max)
                 level = max;
-            slots = (level >= 0 && level <= 10) ? k_hero_inv_slots[level] : 0x60;
+            slots = (level >= 0 && level <= 10) ? k_hero_inv_slots[(unsigned)level] : 0x60;
         }
         else
             slots = 0x5a;

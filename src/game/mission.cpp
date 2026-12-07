@@ -739,26 +739,28 @@ bool Mission::check_scene_prop_instance_has_agent_on_it(const int &instance_no, 
     return false;
 }
 
-// WBRE_EQUIV _ZN7Mission36get_hold_fire_order_from_group_classERKiS1_: team address should be ((team + 0x537) << 5) + 0x10, not folded into one displacement, 126 vs 138 bytes
 // The fire order of a team's group as -1 hold fire, 0 none, 1 fire at will.
 int Mission::get_hold_fire_order_from_group_class(const int &team_no, const int &group_class)
 {
     if (module_ini_options.use_fire_orders)
     {
         int i = group_class < 9 ? group_class : 0;
-        int order = teams[team_no].groups[i].fire_order;
+        Group_orders *g = *(Group_orders **)((char *)this + ((long)team_no + 0x537) * 32 + 16);
+        int order = g[i].fire_order;
+        int result = 1;
         if (order != 0)
         {
-            int hold = order == 1;
-            return hold - 1;
+            int eq = order == 1;
+            result = eq - 1;
         }
-        return 1;
+        return result;
     }
     int i = group_class < 9 ? group_class : 0;
-    int order = teams[team_no].groups[i].hold_fire;
-    if (order == 0)
-        return 0;
-    return order == 1 ? 1 : -1;
+    Group_orders *g = *(Group_orders **)((char *)this + ((long)team_no + 0x537) * 32 + 16);
+    int order = g[i].hold_fire;
+    if (order != 0)
+        return (order == 1) * 2 - 1;
+    return 0;
 }
 
 // WBRE_EQUIV _ZN7Mission65is_there_a_listening_group_class_whose_fire_order_is_fire_at_willEv: nested loop induction and register allocation differ (309 vs 312 bytes), same guard/count/clamp/field logic
@@ -1438,14 +1440,15 @@ class Tableau_manager
 
 extern Tableau_manager tableau_manager;
 
-// WBRE_EQUIV _ZN7Mission33add_troop_or_horse_to_cur_tableauEiiRK15rglMatrix_frameRKiS4_: GCC keeps the vector end in r10 and folds begin[count-1] to end[-1] (147B vs 151B, inverted branch polarity); identical load, size test and call
+// Adds the troop (or horse) to the scene of tableau_manager's last entry, using
+// that scene's tail fields as the spawn's scratch output.
 void Mission::add_troop_or_horse_to_cur_tableau(int troop_no, int kind_no, rglMatrix_frame const &frame,
                                                 int const &a, int const &b)
 {
     rglScene **begin = tableau_manager.data_begin;
     rglScene **end = tableau_manager.data_end;
     long count = end - begin;
-    if (count != 0)
+    if (__builtin_expect(count != 0, 0))
     {
         rglScene *scene = *reinterpret_cast<rglScene **>(reinterpret_cast<char *>(begin) + (count - 1) * 8);
         Scene_tail_fields *fields = reinterpret_cast<Scene_tail_fields *>(scene);

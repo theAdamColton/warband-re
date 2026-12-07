@@ -63,6 +63,9 @@ struct Client_movement_data
 
 static Client_movement_data &client_movement_data = *(Client_movement_data *)0x40f33e0;
 
+// The movement flag as a named external so references are RIP-relative (0x40f33f8).
+extern int client_movement_flag;
+
 extern Network_manager network_manager;
 
 void Client_network::disconnect_player_immediate(int const &player_no)
@@ -131,27 +134,25 @@ void Client_network::client_produce_outputs_to_multiplayer_all()
 }
 
 // Re-applies the last received movement packet to the local player's agent.
-static void apply_player_movement_data_inner()
+static __attribute__((noinline)) void apply_player_movement_data_inner()
 {
-    client_movement_data.movement_flag = 0;
     int agent_no = cur_mission->player_agent_no;
-    if (agent_no < 0 || !cur_mission->m_59cf8)
-        return;
-    Agent &agent = cur_mission->agents[agent_no];
-    if (agent.horse_agent_no < 0)
-        cur_mission->set_player_position_client(agent_no);
-    else
-        cur_mission->set_player_horse_position_client(agent.horse_agent_no);
+    if (agent_no >= 0 && cur_mission->m_59cf8)
+    {
+        Agent &agent = cur_mission->agents[agent_no];
+        if (agent.horse_agent_no < 0)
+            cur_mission->set_player_position_client(agent_no);
+        else
+            cur_mission->set_player_horse_position_client(agent.horse_agent_no);
+    }
+    client_movement_flag = 0;
 }
 
-// WBRE_EQUIV _ZN14Client_network26apply_player_movement_dataEv: the original is a
-// 18-byte thunk that jumps to an unnamed out-of-line copy of this body at
-// 0xe91960; our helper is inlined into the thunk instead.
+// Tail-calls the out-of-line copy of this body (0xe91960).
 void Client_network::apply_player_movement_data()
 {
-    if (client_movement_data.movement_flag == 0)
-        return;
-    apply_player_movement_data_inner();
+    if (__builtin_expect(client_movement_flag, 1) != 0)
+        apply_player_movement_data_inner();
 }
 
 enum TIMER_COMMAND

@@ -296,6 +296,20 @@ case 548: // player slot eq
     break;
 }
 
+case 509: // team set slot
+    if ((unsigned long long)vals[0] <= 7)
+    {
+        long long slot = vals[1];
+        if ((unsigned long long)slot <= 0xfffff)
+        {
+            Custom_data *slots = (Custom_data *)((char *)cur_mission + vals[0] * 0x40 + 0xc660 + 0x10);
+            int size = (int)slot + 1;
+            _ZN11Custom_data11ensure_sizeERKi(slots, size);
+            slots->data[slot] = vals[2];
+        }
+    }
+    break;
+
 case 549: // team slot eq
 {
     res = false;

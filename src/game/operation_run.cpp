@@ -85,6 +85,8 @@ extern "C" void _ZN4Game21party_upgrade_with_xpEifi(Game *, int, float, int);   
 bool check_party_no(int party_no);                                                             // 0x1029c20
 extern "C" Party &_ZN14rglHash_vectorI5PartyEixEj(rglHash_vector<Party> *, unsigned int);      // 0xe77c40
 extern "C" void _ZN12rglMeta_mesh12set_materialEP11rglMaterial(rglMeta_mesh *, rglMaterial *); // 0x1055eb0
+extern "C" void _ZN11Custom_data11ensure_sizeERKi(Custom_data *, const int &);                 // 0x1056410
+extern "C" void _ZN5Party16setup_party_iconEv(Party *);                                        // 0xe73050
 bool check_register_no(int reg_no);                                                            // 0x1029b40
 extern int current_operation_no;                                                               // 0x44df09c
 extern int num_game_postfx_params;                                                             // 0x31144f0

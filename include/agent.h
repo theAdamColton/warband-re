@@ -1024,7 +1024,7 @@ class Agent
     int alternate_mode[4];              // 0x0a14 per slot: use the item's alternative (next) kind
     int armor[3];                       // 0x0a24 head, body, leg armour
     float equipment_weight;             // 0x0a30 total weight carried
-    char pad_a34[0xa38 - 0xa34];        // 0x0a34
+    float field_a34;                    // 0x0a34
     Agent_input_subobj *input;          // 0x0a38
     char pad_a40[0xa44 - 0xa40];        // 0x0a40
     rglVec3 move_target;                // 0x0a44 point the AI is moving to
@@ -1121,7 +1121,8 @@ class Agent
     char pad_9144[4];                   // 0x9144
     Blow last_blow;                     // 0x9148
     unsigned char field_91d0;           // 0x91d0
-    char pad_91d1[0x91ec - 0x91d1];     // 0x91d1
+    char pad_91d1[0x91e8 - 0x91d1];     // 0x91d1
+    float field_91e8;                   // 0x91e8
     float field_91ec;                   // 0x91ec
     char pad_91f0[0x91f4 - 0x91f0];     // 0x91f0
     float speed_multiplier;             // 0x91f4

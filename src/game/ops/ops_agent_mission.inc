@@ -72,6 +72,22 @@ case 1985: // set current tableau scene field_550
     break;
 }
 
+case 1987: // set current tableau scene vector at field_554 (fixed point)
+{
+    char *begin = *(char **)0x40f3ef8;
+    char *end = *(char **)0x40f3f00;
+    long long count = (end - begin) >> 3;
+    if (count != 0)
+    {
+        char *scene = *(char **)(begin + (count - 1) * 8);
+        float fpm = (float)basic_game.fixed_point_multiplier;
+        *(float *)(scene + 0x55c) = (float)vals[2] / fpm;
+        *(float *)(scene + 0x558) = (float)vals[1] / fpm;
+        *(float *)(scene + 0x554) = (float)vals[0] / fpm;
+    }
+    break;
+}
+
 case 1997: // set current tableau scene field_3f8
 {
     char *begin = *(char **)0x40f3ef8;
@@ -605,6 +621,30 @@ case 1981: // set scene prop meta mesh tableau material
     }
     break;
 
+case 1982: // set prop mesh tableau material
+    if (((bool (*)(int))0x9de4c2)((int)vals[0]) && context == -40)
+    {
+        rglMesh *mesh = ((rglMesh * (*)(int))0x9dd649)(-40);
+        if (mesh)
+        {
+            int key = (int)vals[1];
+            int tableau_no = (int)vals[0];
+            mesh->set_material(tableau_manager.get_tableau_material(tableau_no, key));
+        }
+        else
+        {
+            rglMeta_mesh *meta_mesh = ((rglMeta_mesh * (*)(int))0x9dd5ca)(-40);
+            if (meta_mesh)
+            {
+                int key = (int)vals[1];
+                int tableau_no = (int)vals[0];
+                _ZN12rglMeta_mesh12set_materialEP11rglMaterial(meta_mesh,
+                                                               tableau_manager.get_tableau_material(tableau_no, key));
+            }
+        }
+    }
+    break;
+
 case 1983: // set mesh tableau material
     if (((bool (*)(int))0x9de4c2)((int)vals[0]) && context == -70)
     {
@@ -617,6 +657,57 @@ case 1983: // set mesh tableau material
         }
     }
     break;
+
+case 1734: // set agent field_a34 (percent)
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && vals[1] >= 0)
+        cur_mission->agents[(unsigned int)vals[0]].field_a34 = (float)vals[1] * 0.01f;
+    break;
+}
+
+case 1801: // scene prop has agent on it
+{
+    int object_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+    {
+        int agent_no = (int)vals[1];
+        if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        {
+            int agent = (int)vals[1];
+            int object = (int)vals[0];
+            res = cur_mission->check_scene_prop_instance_has_agent_on_it(object, agent);
+        }
+    }
+    break;
+}
+
+case 1820: // set mission object size in use, growing the requested size
+{
+    int object_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+    {
+        Mission_object &obj = cur_mission->mission_objects[(unsigned int)vals[0]];
+        float size = (float)vals[1];
+        obj.m_274 = size;
+        if (size > obj.m_270)
+            obj.m_270 = size;
+    }
+    break;
+}
+
+case 1866: // stop mission object animation
+{
+    int object_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de64d)(&object_no) && cur_mission != 0)
+    {
+        Mission_object &obj = cur_mission->mission_objects[(unsigned int)vals[0]];
+        obj.m_198 = 0;
+        obj.m_190 = 0;
+        obj.m_19c = 0;
+    }
+    break;
+}
 
 case 1818: // set mission object field_278
 {

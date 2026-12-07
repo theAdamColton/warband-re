@@ -2,6 +2,41 @@
 // Add `case <opcode>:` blocks here; test with:
 //   uv run tools/gate.py --fix src/game/ops/ops_troop_item.inc
 
+case 1613: // party force add members
+    if (check_party_no((int)vals[0]) && ((bool (*)(int))0x9de0ec)((int)vals[1]) && vals[2] > 0)
+    {
+        int troop_no = (int)vals[1];
+        _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0])
+            .force_add_member(troop_no, (int)vals[2], 0, 0);
+    }
+    break;
+
+case 1614: // party force add prisoners
+    if (check_party_no((int)vals[0]) && ((bool (*)(int))0x9de0ec)((int)vals[1]) && vals[2] > 0)
+    {
+        int troop_no = (int)vals[1];
+        _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0])
+            .force_add_member(troop_no, (int)vals[2], 1, 0);
+    }
+    break;
+
+case 1676: // party set icon
+    if (check_party_no((int)vals[0]) && ((bool (*)(int))0x9ddcf0)((int)vals[1]))
+    {
+        Party &party = _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]);
+        party.flags = (party.flags & ~0xffULL) | (unsigned char)vals[1];
+        _ZN5Party16setup_party_iconEv(&_ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]));
+    }
+    break;
+
+case 1677: // party set banner icon
+    if (check_party_no((int)vals[0]) && ((bool (*)(int))0x9ddcf0)((int)vals[1]))
+    {
+        _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).f23c = (int)vals[1];
+        _ZN5Party16setup_party_iconEv(&_ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]));
+    }
+    break;
+
 case 1690:
     set_param(local_variables, *(const int *)(cur_meta_mission + 0x1c));
     break;

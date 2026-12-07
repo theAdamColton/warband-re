@@ -154,6 +154,14 @@ case 2099: // set agent field_91ec (percent)
     break;
 }
 
+case 2065: // store agent field_91e8 (percent)
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)(int)(100.0f * cur_mission->agents[(unsigned int)vals[1]].field_91e8));
+    break;
+}
+
 case 2375:
     *(long long *)((char *)cur_mission + 0xcd58) = rgl_cur_msec[*(int *)((char *)cur_mission + 0xcd50)];
     break;

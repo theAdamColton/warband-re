@@ -58,7 +58,8 @@ struct Mob_kind
     rglString name;               // 0x000
     unsigned char flags_98;       // 0x098
     unsigned char flags_99;       // 0x099 bit 0x40 invisible outside edit mode
-    char pad_9a[0x100 - 0x9a];    // 0x09a
+    unsigned char flags_9a;       // 0x09a bit 0x08: missiles do not stick into props of this kind
+    char pad_9b[0x100 - 0x9b];    // 0x09b
     Simple_trigger_list triggers; // 0x100
 };
 

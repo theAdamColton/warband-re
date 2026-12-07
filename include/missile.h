@@ -13,6 +13,9 @@ namespace rgl
 class Capsule;
 }
 
+class rglEntity;
+class rglMeta_mesh;
+
 class Missile
 {
   public:
@@ -26,6 +29,9 @@ class Missile
         f_2048 = -1;
         f_206c = 0;
     }
+    // Defined out of line in the resource-manager TU (weak, 4990 B): builds the
+    // missile's own meta mesh from the item kind's entry.
+    rglMeta_mesh *create_missile_meta_mesh() const;
     float missile_length();
     rglVec3 get_movement_dir() const;
     rglVec3 get_velocity_vec() const;
@@ -33,17 +39,26 @@ class Missile
     void get_trajectory_capsule(class rglCapsule &c, rglVec3 const &dir);
     void stick_make_invisible();
     void update_entity_frame();
+    void stick_and_remove_missile();
 
   private:
     friend class Mission;
 
-    char pad_08[0x0c];              // 0x08-0x13
-    int f_14;                       // 0x14
-    int f_18;                       // 0x18
-    char f_1c;                      // 0x1c
-    char pad_1d[3];                 // 0x1d-0x1f
-    int f_20;                       // 0x20
-    char pad_24[0x80 - 0x24];       // 0x24-0x7f
+    int valid;      // 0x08 slot in use (rglStable_vector)
+    int no;         // 0x0c id in cur_mission->missiles
+    int pad_10;     // 0x10
+    int f_14;       // 0x14
+    int f_18;       // 0x18
+    char f_1c;      // 0x1c
+    char pad_1d[3]; // 0x1d-0x1f
+    int f_20;       // 0x20 what the missile stuck into: 1 the
+    //                                scene, 2 its own entity's mesh, 3 an agent
+    //                                bone, 4 a scene prop, 5 an agent's shield
+    int obj_no;                     // 0x24 scene-prop instance (f_20 == 4)
+    int agent_no;                   // 0x28 agent instance (f_20 == 3 or 5)
+    int bone_no;                    // 0x2c skeleton bone (f_20 == 3)
+    rglMatrix_frame frame;          // 0x30 world frame
+    char pad_70[0x80 - 0x70];       // 0x70-0x7f
     rglVec3 f_80;                   // 0x80
     float f_90;                     // 0x90
     float f_94;                     // 0x94
@@ -53,7 +68,7 @@ class Missile
     rglVec3 f_b0;                   // 0xb0
     char pad_c0[0x20];              // 0xc0-0xdf
     rglVec3 positions[500];         // 0xe0-0x201f
-    unsigned long long f_2020;      // 0x2020
+    rglEntity *f_2020;              // 0x2020 the missile's scene entity (0 once removed)
     char pad_2028[4];               // 0x2028-0x202b
     int f_202c;                     // 0x202c
     float f_2030;                   // 0x2030

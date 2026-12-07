@@ -419,35 +419,37 @@ static void init_team_groups(char *team, const int &team_no)
 class Mission
 {
   public:
-    rglScene *scene;                    // 0x0000
-    rglStable_vector<Agent> agents;     // 0x0008
-    char pad_40[0x60 - 0x40];           // 0x0040
-    rglStable_vector<Missile> missiles; // 0x0060
-    char pad_98[0xd0 - 0x98];           // 0x0098
-    int player_agent_no;                // 0x00d0
-    int field_d4;                       // 0x00d4 set to -1 when a new party encounter starts
-    Item item_slots[96];                // 0x00d8 backup copies of agent items
-    Item extra_item_slots[10];          // 0x03d8 backup copies of agent items
-    char pad_428[0x4c0 - 0x428];        // 0x0428
-    unsigned char field_4c0;            // 0x04c0 set when the local player is assigned to an agent
-    char pad_4c1[0xa6e0 - 0x4c1];       // 0x04c1
-    Mission_team teams[251];            // 0xa6e0, 0xc640
-    char pad_a7e0[0xc64c - 0xc640];     // 0xc640
-    int team_relations[8][16];          // 0xc64c -1 enemy, 0 neutral, 1 friend
-    char pad_c84c[0xc858 - 0xc84c];     // 0xc84c
-    int mission_template_no;            // 0xc858
-    int scene_no;                       // 0xc85c index into cur_game->sites
-    int field_c860;                     // 0xc860 third int of start_new_party_encounter_mission
-    bool battle_started;                // 0xc864 set by setup_battle_scene
-    int attached_parties[2][128];       // 0xc868/0xca68 party ids attached to each side
-    int attached_counts[2];             // 0xcc68/0xcc6c running count in each list
-    int field_cc70;                     // 0xcc70 reinforcement team state read by add_reinforcements
-    int field_cc74;                     // 0xcc74 the second team state add_reinforcements reads
-    char pad_cc78[0xcc88 - 0xcc78];     // 0xcc78
-    Mission_team_count team_counts[8];  // 0xcc88
-    char pad_cd48[0xcda8 - 0xcd48];     // 0xcd48
-    unsigned char field_cda8;           // 0xcda8 cleared when a new party encounter starts
-    char pad_cda9[0xceb0 - 0xcda9];     // 0xcda9
+    rglScene *scene;                          // 0x0000
+    rglStable_vector<Agent> agents;           // 0x0008
+    char pad_40[0x60 - 0x40];                 // 0x0040
+    rglStable_vector<Missile> missiles;       // 0x0060
+    char pad_98[0xa0 - 0x98];                 // 0x0098
+    std::vector<int> stuck_object_nos;        // 0x00a0 scene-prop instances a missile stuck into
+    std::vector<rglMeta_mesh *> stuck_meshes; // 0x00b8 the meshes added for them
+    int player_agent_no;                      // 0x00d0
+    int field_d4;                             // 0x00d4 set to -1 when a new party encounter starts
+    Item item_slots[96];                      // 0x00d8 backup copies of agent items
+    Item extra_item_slots[10];                // 0x03d8 backup copies of agent items
+    char pad_428[0x4c0 - 0x428];              // 0x0428
+    unsigned char field_4c0;                  // 0x04c0 set when the local player is assigned to an agent
+    char pad_4c1[0xa6e0 - 0x4c1];             // 0x04c1
+    Mission_team teams[251];                  // 0xa6e0, 0xc640
+    char pad_a7e0[0xc64c - 0xc640];           // 0xc640
+    int team_relations[8][16];                // 0xc64c -1 enemy, 0 neutral, 1 friend
+    char pad_c84c[0xc858 - 0xc84c];           // 0xc84c
+    int mission_template_no;                  // 0xc858
+    int scene_no;                             // 0xc85c index into cur_game->sites
+    int field_c860;                           // 0xc860 third int of start_new_party_encounter_mission
+    bool battle_started;                      // 0xc864 set by setup_battle_scene
+    int attached_parties[2][128];             // 0xc868/0xca68 party ids attached to each side
+    int attached_counts[2];                   // 0xcc68/0xcc6c running count in each list
+    int field_cc70;                           // 0xcc70 reinforcement team state read by add_reinforcements
+    int field_cc74;                           // 0xcc74 the second team state add_reinforcements reads
+    char pad_cc78[0xcc88 - 0xcc78];           // 0xcc78
+    Mission_team_count team_counts[8];        // 0xcc88
+    char pad_cd48[0xcda8 - 0xcd48];           // 0xcd48
+    unsigned char field_cda8;                 // 0xcda8 cleared when a new party encounter starts
+    char pad_cda9[0xceb0 - 0xcda9];           // 0xcda9
     void *field_ceb0_ptrs[3]; // 0xceb0 vector-shaped triple (start/finish/end), cleared on mission start
     char pad_cec8[0xd774 - 0xcec8]; // 0xcec8
     int field_d774;                 // 0xd774

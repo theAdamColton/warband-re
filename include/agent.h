@@ -91,6 +91,7 @@ struct Anim_rec
 class rglMeta_mesh;
 class rglMesh;
 class rglLight;
+class Missile;
 
 // The part of a skeleton's animation state read by the game.
 struct rglSkeleton_pose
@@ -841,6 +842,9 @@ class Agent
     void leave_items_to_ground();
     void show_head();
     void hide_head();
+    // Adds a missile that stuck into this agent's shield to its shield meshes
+    // (defined out of line in the agent TU).
+    void add_missile_to_shield(Missile *missile, rglMatrix_frame const &frame);
     void update_weapon_meshes();
     void refresh_meshes_and_encumbrance();
     void issue_order(int order);
@@ -880,6 +884,7 @@ class Agent
     friend class Agent_group_class;
     friend class rglAI_mesh;
     friend class Mission;
+    friend class Missile;
     friend class Tactical_window;
     friend class Client_network;
     friend class Network_player;

@@ -418,7 +418,10 @@ class Party : public rglGame_object
     char f5428;                        // 0x5428
     char pad_5429[0x5470 - 0x5429];    // 0x5429..0x5470
     rglString str_array[16];           // 0x5470 (16 * 0x98 = 0x980, ends at 0x5DF0)
-    char pad_5df0[0x5e08 - 0x5df0];
+    char pad_5df0[0x5df8 - 0x5df0];
+    int f5df8; // 0x5df8 rgl_cur_msec timer type of f5e00
+    char pad_5dfc[0x5e00 - 0x5dfc];
+    unsigned long f5e00;            // 0x5e00 timestamp (script-set via opcode 1644)
     int f5e08;                      // 0x5e08 int& for get_path_bwn_faces
     char pad_5e0c[0x5e10 - 0x5e0c]; // end at 0x5e10
 };

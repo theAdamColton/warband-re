@@ -711,3 +711,47 @@ case 1529: // troop_remove_gold
         }
     }
     break;
+
+case 1616: // remove regular prisoners from party
+    basic_game.registers[0] = 0;
+    if (check_party_no((int)vals[0]) && ((bool (*)(int))0x9de0ec)((int)vals[1]) && vals[2] > 0)
+        basic_game.registers[0] =
+            cur_game->remove_troops_from_party((int)vals[0], (int)vals[1], (int)vals[2], true, false);
+    break;
+
+case 1619: // remove troops from party (second flag)
+    basic_game.registers[0] = 0;
+    if (check_party_no((int)vals[0]) && ((bool (*)(int))0x9de0ec)((int)vals[1]) && vals[2] > 0)
+        basic_game.registers[0] =
+            cur_game->remove_troops_from_party((int)vals[0], (int)vals[1], (int)vals[2], false, true);
+    break;
+
+case 1620: // set party faction
+    if (check_party_no((int)vals[0]) && ((bool (*)(int))0x9de076)((int)vals[1]))
+    {
+        cur_game->parties[(unsigned int)vals[0]].f214 = (int)vals[1];
+        cur_game->parties[(unsigned int)vals[0]].flag_289 = 1;
+    }
+    break;
+
+case 1644: // set party timestamp to N hours ago
+    if (check_party_no((int)vals[0]))
+    {
+        Party &party = cur_game->parties[(unsigned int)vals[0]];
+        int hours = (int)vals[1];
+        if (hours < 0)
+            hours = 0;
+        party.f5e00 = rgl_cur_msec[party.f5df8] - (long)(int)((float)-hours * 100000.0f);
+    }
+    break;
+
+case 1655: // store party stack instance no
+    if (check_party_no((int)vals[1]) && (unsigned long long)vals[2] <= 0x1f)
+    {
+        if (vals[1] == cur_game->main_party)
+            set_param(local_variables, (long long)cur_game->member_seeds[vals[2]][0]);
+        else
+            set_param(local_variables,
+                      (long long)_ZN4Game27get_instance_no_by_party_idEiiii(cur_game, (int)vals[1], (int)vals[2], 0, 0));
+    }
+    break;

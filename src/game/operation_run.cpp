@@ -25,15 +25,16 @@
 #include "../rgl/rgl_gl_common.h"
 #include "../rgl/rgl_postfx_params.h"
 
-extern int script_error_flag;                                                       // 0x44df094
-extern int num_script_errors;                                                       // 0x44df098
-extern int rgl_full_mode_activated;                                                 // 0x19dccf0
-extern int rgl_full_mode_activated7;                                                // 0x40f5b2c
-extern "C" void _ZN4Game16add_xp_as_rewardEi(Game *, int);                          // 0x105d1d0
-extern "C" int _ZN4Game16get_random_troopEib(Game *, int, bool);                    // 0x105a850
-extern "C" int _ZN4Game29count_item_instances_on_troopEiib(Game *, int, int, bool); // 0x1059310
-extern "C" int _ZN4Game21count_troops_in_partyEiib(Game *, int, int, bool);         // 0x105d300
-extern "C" void _ZN4Game22remove_gold_from_troopEii(Game *, int, int);              // 0xeebdf0
+extern int script_error_flag;                                                          // 0x44df094
+extern int num_script_errors;                                                          // 0x44df098
+extern int rgl_full_mode_activated;                                                    // 0x19dccf0
+extern int rgl_full_mode_activated7;                                                   // 0x40f5b2c
+extern "C" void _ZN4Game16add_xp_as_rewardEi(Game *, int);                             // 0x105d1d0
+extern "C" int _ZN4Game16get_random_troopEib(Game *, int, bool);                       // 0x105a850
+extern "C" int _ZN4Game29count_item_instances_on_troopEiib(Game *, int, int, bool);    // 0x1059310
+extern "C" int _ZN4Game21count_troops_in_partyEiib(Game *, int, int, bool);            // 0x105d300
+extern "C" int _ZN4Game27get_instance_no_by_party_idEiiii(Game *, int, int, int, int); // 0x105b6b0
+extern "C" void _ZN4Game22remove_gold_from_troopEii(Game *, int, int);                 // 0xeebdf0
 extern "C" void _ZN16Multiplayer_data35kick_player_later_with_notificationERKi(void *,
                                                                                const int &); // 0xe8bc30
 extern "C" void _ZN7Mission18add_reinforcementsEii(Mission *, int, int);                     // 0x105c6f0

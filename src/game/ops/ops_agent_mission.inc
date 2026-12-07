@@ -736,3 +736,11 @@ case 1988: // set current tableau scene camera frame from position register
         }
     }
     break;
+
+case 1772: // store agent default class
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].get_default_class());
+    break;
+}

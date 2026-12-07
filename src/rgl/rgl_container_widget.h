@@ -150,5 +150,10 @@ class rglContainer_widget : public rglWidget_base
 // Shared container event dispatch (a static helper in the original's TU); defined in
 // rgl_container_widget.cpp, also called by rglTable_widget::handle_event.
 char rgl_container_dispatch_event(rglContainer_widget *self, rglWindow_event e);
+// Bool-typed alias of the same helper, defined out of line in
+// rgl_scrollable_widget.cpp: rglContainer_widget::handle_event's tail-jump
+// thunk needs the call's result passed through unconverted, which only a
+// bool-typed callee allows.
+bool rgl_container_dispatch_event_bool(rglContainer_widget *self, rglWindow_event e);
 
 #endif

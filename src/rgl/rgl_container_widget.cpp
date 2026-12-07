@@ -102,12 +102,11 @@ char rgl_container_dispatch_event(rglContainer_widget *self, rglWindow_event e)
     return result;
 }
 
-// WBRE_EQUIV _ZN19rglContainer_widget12handle_eventE15rglWindow_event: same logic (skip children, run the container event impl, else return false); GCC inverts the flags&3 branch polarity and the tail-jmp targets the shared impl symbol instead of 0xdcd850
 bool rglContainer_widget::handle_event(rglWindow_event e)
 {
-    if (flags & 3)
+    if (__builtin_expect(flags & 3, 0))
         return false;
-    return rgl_container_dispatch_event(this, e);
+    return rgl_container_dispatch_event_bool(this, e);
 }
 
 // WBRE_EQUIV _ZN19rglContainer_widget12handle_tasksEv: identical logic (scan children for event bit
@@ -133,9 +132,19 @@ void rglContainer_widget::handle_tasks()
     rglWidget_base::handle_tasks();
 }
 
+// The popup's copy of the container's event dispatch. The container's own
+// out-of-line thunk carries a branch hint for its tail-jump layout; the
+// original's popup inlined the plain form of the same body.
+static inline char rgl_container_handle_event_inlined(rglContainer_widget *self, rglWindow_event e)
+{
+    if (self->flags & 3)
+        return 0;
+    return rgl_container_dispatch_event(self, e);
+}
+
 bool rglPopup::handle_event(rglWindow_event e)
 {
-    if (rglContainer_widget::handle_event(e))
+    if (rgl_container_handle_event_inlined(this, e))
         return true;
     if (!f_3cc)
         return false;

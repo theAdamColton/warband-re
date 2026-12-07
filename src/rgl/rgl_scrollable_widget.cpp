@@ -57,3 +57,10 @@ void rglTable_row::set_alternating_style(bool const &alternating)
     }
     mesh_flags[5] = alternating;
 }
+
+// Bool-typed alias of rgl_container_dispatch_event (defined out of line here so
+// rglContainer_widget::handle_event's thunk gets a rel32 tail-jump to it).
+__attribute__((noinline)) bool rgl_container_dispatch_event_bool(rglContainer_widget *self, rglWindow_event e)
+{
+    return rgl_container_dispatch_event(self, e);
+}

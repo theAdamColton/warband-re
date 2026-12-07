@@ -246,20 +246,20 @@ void rglString::ensure_length_discard_impl(unsigned int n) noexcept
     data[0] = 0;
 }
 
-// WBRE_EQUIV _ZN9rglString13ensure_lengthEj: identical zero-check + tail call to ensure_length_impl; GCC 5.4 inverts the branch polarity (jne-over vs je-over) and pads the layout, 21B vs 18B
 void rglString::ensure_length(unsigned int n)
 {
     if (n == 0)
         return;
-    ensure_length_impl(n);
+    if (n != 0)
+        ensure_length_impl(n);
 }
 
-// WBRE_EQUIV _ZN9rglString21ensure_length_discardEj: identical zero-check + tail call to ensure_length_discard_impl; GCC 5.4 inverts the branch polarity (jne-over vs je-over) and pads the layout, 21B vs 18B
 void rglString::ensure_length_discard(unsigned int n)
 {
     if (n == 0)
         return;
-    ensure_length_discard_impl(n);
+    if (n != 0)
+        ensure_length_discard_impl(n);
 }
 
 void rglString::clear()

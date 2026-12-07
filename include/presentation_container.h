@@ -101,7 +101,161 @@ extern rglIni_file game_variables_ini;
 class Presentation_container
 {
   public:
-    void tick(float const &dt);
+    // WBRE_EQUIV _ZN22Presentation_container4tickERKf: identical control flow, field offsets, values and
+    // call sequence (trigger list tick, fmodf clamp, the wheel-nearest-scrollable search with its
+    // scroll_up_down/add_event tail, the f_198 deform-time clamp walk and the six get_event dispatches
+    // with their type sub-dispatch); only codegen differs -- our GCC loads the get_event vtable slot
+    // once per child into r14 and reuses it across the six calls (the target reloads [rdi]/[rax+0xb8]
+    // per call), keeps the vector end in r12/rbx instead of reloading [r12]/[r12+8] each iteration,
+    // uses five callee-saved pushes plus r14/r15 where the target uses four, and lays the cold
+    // event/trigger blocks out in a different order (register allocation / block layout only).
+    void tick(float const &dt) __attribute__((noinline))
+    {
+        if (m_18 < 0)
+            return;
+
+        Simple_trigger_list *triggers =
+            (Simple_trigger_list *)((char *)&presentation_manager.items[m_18] + 0xa0);
+        long long elapsed = (long long)rgl_cur_msec[m_20] - m_28;
+        basic_game.trigger_params[0] = (long long)(int)((float)elapsed / 100000.0f * 1000.0f);
+        triggers->tick(-0x3d);
+
+        float clamp = fmodf((float)(long long)rgl_cur_msec[0] / 100000.0f, 1.0f) * 40.0f + 100.0f;
+
+        std::vector<rglWidget_base *> &objects = *reinterpret_cast<std::vector<rglWidget_base *> *>(this);
+
+        int wheel = rgl_window_manager.m_mouse_wheel;
+        if (wheel != 0)
+        {
+            if (objects.empty())
+                return;
+            float best = 10000000000.0f;
+            int best_index = -1;
+            for (size_t i = 0; i < objects.size(); i++)
+            {
+                rglWidget_base *w = objects[i];
+                if (w->get_type() != 8)
+                    continue;
+                rglScrollable_widget *sw = (rglScrollable_widget *)w;
+                float mx = rgl_window_manager.m_mouse_pos.x;
+                float ax = sw->position.x + sw->size_min.x;
+                float bx = sw->position.x + sw->layout_size.x;
+                float dx = 0.0f;
+                if (mx < ax || bx <= mx)
+                {
+                    float da = __builtin_fabsf(mx - ax);
+                    float db = __builtin_fabsf(mx - bx);
+                    dx = (db > da) ? da * da : db * db;
+                }
+                float my = rgl_window_manager.m_mouse_pos.y;
+                float ay = sw->position.y + sw->size_min.y;
+                float by = sw->position.y + sw->layout_size.y;
+                float dy = 0.0f;
+                if (my < ay || by <= my)
+                {
+                    float da = __builtin_fabsf(my - ay);
+                    float db = __builtin_fabsf(my - by);
+                    dy = (db > da) ? da * da : db * db;
+                }
+                float sum = dy + dx;
+                if (sum < best)
+                {
+                    best = sum;
+                    best_index = (int)i;
+                }
+            }
+            if (best_index >= 0)
+            {
+                rglScrollbar_widget *sb = ((rglScrollable_widget *)objects[best_index])->f_818[1];
+                sb->scroll_up_down((float)wheel);
+                sb->add_event((rglWindow_event)0x10000);
+            }
+        }
+
+        for (size_t i = 0; i < objects.size(); i++)
+        {
+            rglWidget_base *w = objects[i];
+            char *p = (char *)w;
+
+            if (*(bool *)(p + 0x198))
+            {
+                for (int j = 0; j < 10; j++)
+                {
+                    rglMesh *mesh = w->meshes[j];
+                    if (!mesh)
+                        continue;
+                    rglMesh *owner = mesh;
+                    while (!owner->has_own_faces)
+                        owner = owner->base_mesh;
+                    if (owner->deform.count > 0)
+                    {
+                        float d = (float)owner->deform.data[owner->deform.count - 1];
+                        mesh->deform_time_b = d < clamp ? d : clamp;
+                    }
+                }
+            }
+
+            typedef bool (*get_event_fn)(rglWidget_base *, rglWindow_event);
+            get_event_fn get_event = (get_event_fn)((*(void ***)p)[0xb8 / sizeof(void *)]);
+            unsigned int index = (unsigned int)i;
+
+            if (get_event(w, (rglWindow_event)2))
+            {
+                basic_game.trigger_params[1] = 0;
+                basic_game.trigger_params[0] = index;
+                triggers->tick(-0x3f);
+            }
+            if (get_event(w, (rglWindow_event)4))
+            {
+                basic_game.trigger_params[1] = 1;
+                basic_game.trigger_params[0] = index;
+                triggers->tick(-0x3f);
+            }
+            if (get_event(w, (rglWindow_event)0x10000))
+            {
+                basic_game.trigger_params[0] = index;
+                if (w->get_type() == 2 || w->get_type() == 3)
+                {
+                    basic_game.trigger_params[1] = (long long)(int)w->get_value_f();
+                }
+                else if (w->get_type() == 5 || w->get_type() == 0xb || w->get_type() == 0xe)
+                {
+                    basic_game.trigger_params[1] = (long long)w->get_value_i();
+                }
+                else if (w->get_type() == 6 || w->get_type() == 7)
+                {
+                    basic_game.m_2cc0[0] = *(rglString *)(p + 0x230);
+                }
+                else if (w->get_type() == 9 && *(int *)(p + 0x31c) == 1)
+                {
+                    basic_game.trigger_params[1] = (long long)(unsigned char)*(unsigned char *)(p + 0x318);
+                }
+                else if (w->get_type() == 0xc)
+                {
+                    basic_game.trigger_params[1] = (long long)(int)*(int *)(p + 0x2f8);
+                }
+                triggers->tick(-0x3e);
+            }
+            if (get_event(w, (rglWindow_event)0x10))
+            {
+                basic_game.trigger_params[1] = 0;
+                basic_game.trigger_params[0] = index;
+                triggers->tick(-0x40);
+            }
+            if (get_event(w, (rglWindow_event)0x40))
+            {
+                basic_game.trigger_params[1] = 1;
+                basic_game.trigger_params[0] = index;
+                triggers->tick(-0x40);
+            }
+            if (get_event(w, (rglWindow_event)0x100))
+            {
+                basic_game.trigger_params[1] = 2;
+                basic_game.trigger_params[0] = index;
+                triggers->tick(-0x40);
+            }
+        }
+    }
     // WBRE_EQUIV _ZN22Presentation_container4initEP8rglPopupiPSt6vectorIPS_SaIS3_EE: identical calls, field
     // stores, branches and values; our GCC inlines the container update_children loop (calling the
     // update_child vtable slot per child) instead of one virtual call, restructures the child-position

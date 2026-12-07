@@ -655,13 +655,13 @@ def build_prompt(
                 if allow_equiv
                 else f" — ALREADY HAS a `// WBRE_WIP {u['symbol']}: ...` body {_loc_hint(u['symbol'])}: read its "
                 "current diff below, match its bytes exactly, and remove the `WBRE_WIP` marker once it `MATCH`es. "
-                "If it still fails after 6 tries, leave it as WIP untouched."
+                "If it still fails after 10 tries, leave it as WIP untouched."
             )
             if wip and u["symbol"] in wip
             else (
                 f" — ALREADY HAS a `// WBRE_EQUIV {u['symbol']}: ...` body {_loc_hint(u['symbol'])}: read "
                 "its existing body and current diff below, tighten it to exact byte `MATCH`, and remove the `WBRE_EQUIV` "
-                "marker once it `MATCH`es (if it still doesn't `MATCH` after 6 tries, leave it untouched)."
+                "marker once it `MATCH`es (if it still doesn't `MATCH` after 10 tries, leave it untouched)."
                 if equiv and u["symbol"] in equiv
                 else ""
             )
@@ -691,9 +691,9 @@ def build_prompt(
         guide_block = ""
     else:
         rule4 = (
-            "4. **EXACT MATCH ONLY + 6-STRIKE RULE (critical):** New `WBRE_EQUIV` markers are PROHIBITED and "
+            "4. **EXACT MATCH ONLY + 10-STRIKE RULE (critical):** New `WBRE_EQUIV` markers are PROHIBITED and "
             "rejected by `gate.py` — only exact byte `MATCH` is accepted. If a function does not `MATCH` after "
-            "**6** edit-diff iterations, STOP fighting it immediately — revert/remove its body (leave declared-only "
+            "**10** edit-diff iterations, STOP fighting it immediately — revert/remove its body (leave declared-only "
             "if new, or leave its existing `WBRE_EQUIV`/`WBRE_WIP` body untouched) and move to the next function. "
             "Never burn turns writing brute-force scripts or inspecting compiler/tool internals."
         )

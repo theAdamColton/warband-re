@@ -224,7 +224,6 @@ int Item::horse_maneuver() const
     return maneuver;
 }
 
-// WBRE_EQUIV _ZN9Item_kind26get_relevant_char_propertyERiS0_: GCC uses ja instead of jbe for the t-0xc<=3 check (branch inversion), 119 vs 135 bytes
 void Item_kind::get_relevant_char_property(int &a, int &b)
 {
     unsigned t = properties & 0xff;
@@ -255,40 +254,44 @@ void Item_kind::get_relevant_char_property(int &a, int &b)
         b = 0x1a;
         return;
     }
-    if (t - 0xc > 3)
-        return;
-    a = 0;
+    if (__builtin_expect(t - 0xc <= 3, 0))
+        a = 0;
 }
 
-// WBRE_EQUIV _ZN9Item_kind26get_meta_mesh_for_modifierEi: register allocation and instruction ordering differ (161 vs 152 bytes); needed by matching Item::get_meta_mesh
+// Returns the item kind's meta mesh for `modifier`: the first untagged entry is
+// the fallback, an entry carrying the modifier bit wins, and the meta mesh is
+// created and cached (at 0x230) on first use.
 void *Item_kind::get_meta_mesh_for_modifier(int modifier)
 {
-    if (modifier_count <= 0)
-        return 0;
     unsigned long long mask = 1ULL << modifier;
+    int count = modifier_count;
     int best = -1;
-    int i = 0;
-    unsigned long long *p = (unsigned long long *)((char *)this + 0x348);
-    do
+    void *mesh = 0;
+    if (__builtin_expect(count > 0, 1))
     {
-        unsigned long long flags = *p;
-        if ((flags & 0xf000000000000000ULL) == 0)
+        unsigned i = 0;
+        do
         {
-            if (best == -1)
-                best = i;
-            if (mask & flags)
-                best = i;
+            unsigned long long flags = meta_mesh_entries[i].flags;
+            if ((flags & 0xf000000000000000ULL) == 0)
+            {
+                if (best == -1)
+                    best = i;
+                if (mask & flags)
+                    best = i;
+            }
+            i++;
+        } while (i != count);
+        if (best >= 0)
+        {
+            mesh = meta_mesh_ptrs[best];
+            if (mesh == 0)
+            {
+                mesh = rgl_rm.create_meta_mesh_copy(meta_mesh_entries[best].mesh_name, true);
+                meta_mesh_ptrs[best] = mesh;
+            }
         }
-        i++;
-        p = (unsigned long long *)((char *)p + 0xa0);
-    } while (i != modifier_count);
-    if (best < 0)
-        return 0;
-    void *mesh = meta_mesh_ptrs[best];
-    if (mesh)
-        return mesh;
-    mesh = rgl_rm.create_meta_mesh_copy(meta_mesh_entries[best].mesh_name, true);
-    meta_mesh_ptrs[best] = mesh;
+    }
     return mesh;
 }
 

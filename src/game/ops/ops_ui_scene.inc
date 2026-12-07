@@ -69,6 +69,15 @@ if (cur_presentation_container != 0)
               ((Presentation_container *)cur_presentation_container)->add_text_box_simple_object());
 break;
 
+case 1063: // add random xp to player troop
+{
+    vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+    int r = (int)((vc_rand_seed >> 0x10) & 0x7fff) % 15817;
+    cur_game->add_xp_to_troop(cur_game->player_troop,
+                              (int)(((float)r / 15817.0f + 0.5f) * (float)(int)vals[0]));
+    break;
+}
+
 case 1062: // add xp to troop
 {
     int troop_no = (int)vals[1];

@@ -516,6 +516,108 @@ case 1759: // set agent attach offset z
     break;
 }
 
+case 1814: // set mission object size
+{
+    int object_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+    {
+        Mission_object &obj = cur_mission->mission_objects[(unsigned int)vals[0]];
+        float size = (float)vals[1];
+        obj.m_274 = size;
+        obj.m_270 = size;
+    }
+    break;
+}
+
+case 1815: // get mission object size in use
+{
+    int object_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+        set_param(local_variables, (long long)cur_mission->mission_objects[(unsigned int)vals[1]].m_274);
+    break;
+}
+
+case 1816: // get mission object requested size
+{
+    int object_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+        set_param(local_variables, (long long)cur_mission->mission_objects[(unsigned int)vals[1]].m_270);
+    break;
+}
+
+case 1817: // get mission object field_278
+{
+    int object_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+        set_param(local_variables, (long long)cur_mission->mission_objects[(unsigned int)vals[1]].m_278);
+    break;
+}
+
+case 1840: // get mission object field_258
+{
+    int object_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+        set_param(local_variables, (long long)cur_mission->mission_objects[(unsigned int)vals[1]].m_258);
+    break;
+}
+
+case 1841: // get mission object field_25c
+{
+    int object_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+        set_param(local_variables, (long long)cur_mission->mission_objects[(unsigned int)vals[1]].m_25c);
+    break;
+}
+
+case 1828: // store team gap distance for group class
+{
+    int team_no = (int)vals[1];
+    if (((bool (*)(int *))0x9dda65)(&team_no))
+    {
+        int group_class = (int)vals[2];
+        int team = (int)vals[1];
+        set_param(local_variables, (long long)cur_mission->get_gap_distance_from_group_class(team, group_class));
+    }
+    break;
+}
+
+case 1981: // set scene prop meta mesh tableau material
+    if (((bool (*)(int))0x9de4c2)((int)vals[0]) && context == -50)
+    {
+        rglMeta_mesh *meta_mesh = ((rglMeta_mesh * (*)(int))0x9dd5ca)(-50);
+        if (meta_mesh)
+        {
+            int key = (int)vals[1];
+            int tableau_no = (int)vals[0];
+            _ZN12rglMeta_mesh12set_materialEP11rglMaterial(meta_mesh,
+                                                           tableau_manager.get_tableau_material(tableau_no, key));
+        }
+        else
+        {
+            rglMesh *mesh = ((rglMesh * (*)(int))0x9dd649)(-50);
+            if (mesh)
+            {
+                int key = (int)vals[1];
+                int tableau_no = (int)vals[0];
+                mesh->set_material(tableau_manager.get_tableau_material(tableau_no, key));
+            }
+        }
+    }
+    break;
+
+case 1983: // set mesh tableau material
+    if (((bool (*)(int))0x9de4c2)((int)vals[0]) && context == -70)
+    {
+        rglMesh *mesh = ((rglMesh * (*)(int))0x9dd649)(-70);
+        if (mesh)
+        {
+            int key = (int)vals[1];
+            int tableau_no = (int)vals[0];
+            mesh->set_material(tableau_manager.get_tableau_material(tableau_no, key));
+        }
+    }
+    break;
+
 case 1818: // set mission object field_278
 {
     int object_no = (int)vals[0];

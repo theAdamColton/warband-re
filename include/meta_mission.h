@@ -13,6 +13,157 @@ class Meta_mission
   public:
     ~Meta_mission() {}
 
+    // Applies the result flags of a finished meta-mission battle: optionally
+    // selects one side's enemy party (bits 0x10/0x20), folds in the side flags
+    // and difficulty adjustment, and then processes every dead party. The
+    // second parameter is unused by the target.
+    // WBRE_EQUIV _ZN12Meta_mission20apply_mission_resultEii: identical calls, field offsets, guards and values; the target keeps Game::compute_number_advantage, rglHash_vector<Party>::operator[]/is_valid and the discarded count_members(0x110) results as calls while standalone GCC inlines compute_number_advantage (three copies) and folds the empty num_stacks loop, so only codegen differs
+    void apply_mission_result(int flags, int unused)
+    {
+        int entry_f1c = f1c;
+        if (flags & 1)
+            f20 = 1;
+        if (flags & 2)
+            f20 = 1;
+        if (flags & 4)
+            f3c |= 1;
+
+        if (flags & 0x10)
+        {
+            if (f14 != 4)
+                f24 = 0;
+            if (parties[1] >= 0)
+            {
+                if (f14 == 4)
+                {
+                    field_138 = 1;
+                    f144 = 1;
+                    f10 = (f10 & 0xffffffef) | 4;
+                }
+                else
+                {
+                    f10 &= 0xffffffef;
+                    field_138 = 1;
+                    f144 = 1;
+                }
+                int enemies = cur_game->parties[parties[1]].count_members(0x10);
+                if (enemies > 3)
+                    f28 = (enemies > 10) ? 2 + (enemies > 50) : 1;
+                else
+                    f28 = 0;
+                int adv = cur_game->compute_number_advantage(cur_game->main_party, parties[field_138],
+                                                             parties[1 - field_138]);
+                f1c = adv;
+                if (adv > 6)
+                    f1c = 6;
+                else if (adv < -32)
+                    f1c = -32;
+            }
+        }
+        if (flags & 0x20)
+        {
+            if (f14 != 4)
+                f24 = 1;
+            if (parties[0] >= 0)
+            {
+                f10 &= 0xffffffef;
+                field_138 = 0;
+                f144 = 1;
+                int enemies = cur_game->parties[parties[0]].count_members(0x10);
+                if (enemies > 3)
+                    f28 = (enemies > 10) ? 2 + (enemies > 50) : 1;
+                else
+                    f28 = 0;
+                int adv = cur_game->compute_number_advantage(cur_game->main_party, parties[field_138],
+                                                             parties[1 - field_138]);
+                f1c = adv;
+                if (adv > 6)
+                    f1c = 6;
+                else if (adv < -32)
+                    f1c = -32;
+            }
+        }
+
+        if (flags & 0x1000)
+            f10 &= 0xfffffffb;
+        else if (flags & 0x2000)
+            f10 |= 4;
+        if (flags & 0x4000)
+            f10 &= 0xfffffff7;
+        else if (flags & 0x8000)
+            f10 |= 8;
+        if (flags & 0x40)
+        {
+            f10 |= 0xa0;
+            f2c8 = 1;
+        }
+
+        if ((f14 == 3 || f14 == 4) && !(f10 & 0x10))
+        {
+            int n = (flags >> 8) & 0xf;
+            if (n > 8)
+                n = 8 - n;
+            f1c = n + cur_game->compute_number_advantage(cur_game->main_party, parties[field_138],
+                                                         parties[1 - field_138]);
+            cur_game->parties[cur_game->main_party].count_members(0x110);
+            int party_no = parties[field_138];
+            if ((unsigned)party_no < (unsigned)cur_game->parties.end_id &&
+                game_party_is_valid(cur_game->parties, party_no))
+                cur_game->parties[party_no].count_members(0x110);
+            if (f14 == 4)
+            {
+                int party_no2 = parties[1 - field_138];
+                if ((unsigned)party_no2 < (unsigned)cur_game->parties.end_id &&
+                    game_party_is_valid(cur_game->parties, party_no2))
+                    cur_game->parties[party_no2].count_members(0x110);
+            }
+            if (f1c > 6)
+                f1c = 6;
+            f27c = f1c - entry_f1c;
+
+            for (int i = 0; i < cur_game->parties[cur_game->main_party].num_stacks; i++)
+            {
+            }
+
+            int num_members = 0;
+            int num_wounded = 0;
+            int num_prisoners = 0;
+            int num_heroes = 0;
+            cur_game->get_total_counts_in_party_aux(parties[field_138], num_members, num_wounded,
+                                                    num_prisoners, num_heroes);
+            if (f14 == 4)
+            {
+                int num_members2 = 0;
+                int num_wounded2 = 0;
+                int num_prisoners2 = 0;
+                int num_heroes2 = 0;
+                cur_game->get_total_counts_in_party_aux(parties[1 - field_138], num_members2, num_wounded2,
+                                                        num_prisoners2, num_heroes2);
+            }
+            if ((f10 & 0x80) || f2c8)
+            {
+                if ((flags & 0x2000000) || (num_heroes >= 0 && f2c4 <= 0))
+                {
+                    f164 = 0x143;
+                    f18 = 1;
+                    f20 = 1;
+                }
+            }
+        }
+
+        cur_game->process_dead(cur_game->main_party);
+        if (parties[0] >= 0)
+            cur_game->process_dead(parties[0]);
+        if (parties[1] >= 0)
+            cur_game->process_dead(parties[1]);
+        if (f20 && !f21)
+        {
+            f21 = 1;
+            f3c |= 0x200;
+            cur_game->flag_141c4 = 0;
+        }
+    }
+
     // Picks the enemy side of a meta-mission: records the requested side, then
     // ranks the enemy party by how many of its members are still fighting and
     // stores that ranking in f28. The advantage of the two sides' forces is then
@@ -224,13 +375,16 @@ class Meta_mission
     char pad_c[4];  // 0x00c
     int f10;        // 0x010 flags (bit 2: side 1 is the enemy)
     int f14;        // 0x014 mission mode
-    char pad_18[4]; // 0x018
+    int f18;        // 0x018 set with f164 when a side's result is applied
     int f1c;        // 0x01c computed side advantage, clamped to [-20, 6]
-    int f20;        // 0x020
+    char f20;       // 0x020 result-applied flag
+    char f21;       // 0x021 post-result bookkeeping flag
+    char pad_22[2]; // 0x022
     int f24;        // 0x024 side last asked for by the script
     int f28;        // 0x028 strength class of the enemy party (0..3)
-    char pad_2c[0x40 - 0x2c];
-    bool f40; // 0x040 finalized flag
+    char pad_2c[0x3c - 0x2c];
+    unsigned int f3c; // 0x03c flags
+    bool f40;         // 0x040 finalized flag
     char pad_41[0x138 - 0x41];
     int field_138;   // 0x138 current side (0/1)
     char pad_13c[8]; // 0x13c
@@ -238,7 +392,10 @@ class Meta_mission
     char pad_148[0x164 - 0x148];
     unsigned int f164; // 0x164 flags
     int f168;          // 0x168 last reported upgradeable count
-    char pad_16c[0x2c8 - 0x16c];
+    char pad_16c[0x27c - 0x16c];
+    int f27c; // 0x27c advantage delta of the last applied result
+    char pad_280[0x2c4 - 0x280];
+    int f2c4;  // 0x2c4
     bool f2c8; // 0x2c8 second side participates
 };
 

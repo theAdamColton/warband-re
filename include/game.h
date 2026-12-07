@@ -793,7 +793,7 @@ class Game
     // the two sides' effective members, scaled by how large the forces are,
     // then adjusted by each side's leader skill.
     // WBRE_EQUIV _ZN4Game24compute_number_advantageEiii: same counts, clamping and skill adjustment; GCC 5.4 merges the size clamp into branchless SSE min/max and assigns saved registers differently
-    int compute_number_advantage(int party_a, int party_b, int party_c)
+    __attribute__((noinline)) int compute_number_advantage(int party_a, int party_b, int party_c)
     {
         int members = 0;
         int wounded = 0;

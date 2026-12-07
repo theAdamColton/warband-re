@@ -253,6 +253,24 @@ case 2065: // store agent field_91e8 (percent)
     break;
 }
 
+case 2199: // store conversation agent (searched by troop for heroes or when unset)
+{
+    int troop_no = conversation_man.non_utterer_id;
+    int agent_no;
+    if (!(cur_game->troop_kinds[troop_no].flags & 0x10) && conversation_man.field_1c != -1)
+        agent_no = conversation_man.field_1c;
+    else
+    {
+        agent_no = -1;
+        rglStable_vector<Agent> &agents = cur_mission->agents;
+        for (int id = agents.first(); id < agents.num; agents.next(id))
+            if (agents[id].troop_no == troop_no)
+                agent_no = id;
+    }
+    set_param(local_variables, (long long)agent_no);
+    break;
+}
+
 case 2321: // str_store_string_reg processed
     if (check_register_no((int)vals[0]) && check_register_no((int)vals[1]))
         basic_game.m_2cc0[vals[0]] = basic_game.process_text(basic_game.m_2cc0[vals[1]], false);

@@ -131,6 +131,23 @@ case 1062: // add xp to troop
     break;
 }
 
+case 946: // overlay get position
+{
+    int overlay = (int)vals[1];
+    if (((bool (*)(int *))0x9de402)(&overlay) && check_register_no((int)vals[0]))
+    {
+        const char *widget =
+            (const char *)((Presentation_container *)cur_presentation_container)->m_0[(int)vals[1]];
+        float x = *(const float *)(widget + 0x1a4);
+        float y = *(const float *)(widget + 0x1a8);
+        rglVec3 &o = basic_game.position_registers[vals[0]].o;
+        o.x = x;
+        o.z = 0.0f;
+        o.y = y;
+    }
+    break;
+}
+
 case 943: // add listbox object
 if (cur_presentation_container != 0)
     set_param(local_variables, ((int (*)(void *))0x1060160)(cur_presentation_container));
@@ -375,6 +392,17 @@ case 911: // add mesh object
     }
     break;
 }
+
+case 918: // create image button overlay (toggle style: widget field 0x31c = 1)
+    if (cur_presentation_container != 0 && ((bool (*)(int))0x9dddce)((int)vals[1]) &&
+        ((bool (*)(int))0x9dddce)((int)vals[2]))
+    {
+        Presentation_container *pc = (Presentation_container *)cur_presentation_container;
+        int index = pc->add_image_button_object((int)vals[1], (int)vals[2]);
+        *(int *)((char *)pc->m_0[index] + 0x31c) = 1;
+        set_param(local_variables, (long long)index);
+    }
+    break;
 
 case 938: // create image button overlay with tableau material
     if (cur_presentation_container != 0 &&

@@ -118,6 +118,7 @@ class Network_player
 
     bool item_slot_is_picked_up(int const &slot) const;
     void reset_bought_item_ids();
+    int get_value_of_original_items() const;
     void set_active_state(int state);
     void reset();
     ~Network_player();

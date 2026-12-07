@@ -1488,6 +1488,7 @@ struct Server_network
     void reset();
     void broadcast_event_to_players_on_map(MPL_event const &event);
     void reset_table_data_to_default(int const &table, int const &index);
+    void process_team_change_event(int const &player_no, int const &team_no);
 };
 
 // Removes the mission object from the scene (and, when hosting, tells the

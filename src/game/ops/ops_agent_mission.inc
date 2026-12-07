@@ -573,6 +573,20 @@ case 1759: // set agent attach offset z
     break;
 }
 
+case 1812: // scene prop instance entity flag 0x170 is set
+{
+    int object_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+    {
+        const char *entity = (const char *)cur_mission->mission_objects[(unsigned int)vals[1]].entity;
+        if (entity[0x170] != 0)
+            set_param(local_variables, 1);
+        else
+            set_param(local_variables, 0);
+    }
+    break;
+}
+
 case 1814: // set mission object size
 {
     int object_no = (int)vals[0];

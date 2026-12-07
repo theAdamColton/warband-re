@@ -95,6 +95,18 @@ case 55: // set_param constant 9999
     set_param(local_variables, 0x270f);
     break;
 
+case 110: // main party has troop
+{
+    bool found = false;
+    for (long long i = 0;
+         _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)cur_game->main_party).num_stacks > (int)i; i++)
+        if (_ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)cur_game->main_party).stacks[i].troop ==
+            vals[0])
+            found = true;
+    res = found;
+    break;
+}
+
 case 400: // set_param constant 250
     set_param(local_variables, 0xfa);
     break;
@@ -253,6 +265,20 @@ case 477: // set network_manager.m_at_0x2c
     if (basic_game.mode != 0 && (unsigned long long)vals[0] <= 1)
         *(int *)((char *)&network_manager + 0x2c) = (int)vals[0];
     break;
+
+case 484: // set server password (when it is a valid password)
+{
+    if (basic_game.mode == 0)
+        break;
+    int string_no = (int)vals[0];
+    if (((bool (*)(int *, int))0x9de162)(&string_no, param_types[0]))
+    {
+        rglString password = string_manager.get_string((int)vals[0], param_types[0]);
+        if (basic_game.is_valid_password(password))
+            *(rglString *)0x40f3348 = password;
+    }
+    break;
+}
 
 case 486: // set network_manager.m_at_0x18
     if (basic_game.mode != 0)
@@ -877,6 +903,23 @@ case 402: // set_param player's team
     break;
 }
 
+case 403: // player change team (server side)
+{
+    int player_no = (int)vals[0];
+    if (((bool (*)(const int *))0x9de378)(&player_no) && basic_game.mode != 0)
+    {
+        long long team_no = vals[1];
+        if (multiplayer_data.players[vals[0]].team != team_no &&
+            (unsigned long long)team_no <= 3)
+        {
+            int player = (int)vals[0];
+            int team = (int)team_no;
+            ((Server_network *)((char *)&network_manager + 0xf0))->process_team_change_event(player, team);
+        }
+    }
+    break;
+}
+
 case 404: // set_param player's troop
 {
     int player_no = (int)vals[1];
@@ -1233,6 +1276,16 @@ case 422: // player get item id
             set_param(local_variables, (long long)multiplayer_data.players[vals[1]].item_ids[vals[2]]);
     }
     break;
+
+case 460: // store value of the player's original items
+{
+    int player_no = (int)vals[1];
+    if (((bool (*)(const int *))0x9de378)(&player_no) &&
+        ((bool (*)(int *))0x9de5b2)(&multiplayer_data.players[vals[1]].agent_no) &&
+        (unsigned int)(basic_game.mode - 2) <= 1)
+        set_param(local_variables, (long long)multiplayer_data.players[vals[1]].get_value_of_original_items());
+    break;
+}
 
 case 461: // player item slot is picked up
 {

@@ -1019,7 +1019,6 @@ rglVec3 Server_network::get_player_position(const int &player_no) const
     return p.position;
 }
 
-// WBRE_EQUIV _ZN14Server_network23force_kill_player_agentER14Network_player: identical guards, byte store and become_dead args; only local layout/store order differs (arg ints split 0xc/0x10 + 0x1c..0x24 vs contiguous 0x14..0x24, vec3 stored before vs interleaved with the int inits)
 void Server_network::force_kill_player_agent(Network_player &p)
 {
     int agent_no = p.agent_no;
@@ -1028,17 +1027,12 @@ void Server_network::force_kill_player_agent(Network_player &p)
     Agent &agent = cur_mission->agents[agent_no];
     if (!*(int *)((char *)&agent + 0x08) || *(int *)((char *)&agent + 0x34) != 1)
         return;
-    int arg_a = -1;
-    unsigned int arg_b = 0;
-    int arg_c = -10000;
-    int arg_d = -10000;
-    int arg_e = -10000;
     rglVec3 arg_vec;
     arg_vec.x = 0.0f;
     arg_vec.y = 0.0f;
     arg_vec.z = 0.0f;
     *(char *)((char *)&agent + 0x92b0) = 0;
-    agent.become_dead(arg_a, arg_b, arg_c, arg_d, arg_e, -1, arg_vec, -1);
+    agent.become_dead(-1, 0, -10000, -10000, -10000, -1, arg_vec, -1);
 }
 
 float Server_network::get_network_player_priority_multiplier(const int &a, const int &b) const

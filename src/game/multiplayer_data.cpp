@@ -220,22 +220,26 @@ void Multiplayer_data::disconnect_player_later_with_notification(const int &play
     disconnect_player_later(player_idx);
 }
 
-// WBRE_EQUIV _ZNK16Multiplayer_data21get_server_vec3_valueERKiS1_S1_: loads/stores, call order and 16-byte
-// return verified against the disassembly; remaining gap is register allocation (this vs param_1 in
-// rbp/r12, table pointer folded into the index constant) and movsxd scheduling around the ensure call.
 rglVec3 Multiplayer_data::get_server_vec3_value(const int &a, const int &b, const int &c) const
 {
-    network_manager.crit_.enter(true);
+    struct Lock
+    {
+        rglCritical_section &cs_;
+        Lock(rglCritical_section &c) : cs_(c)
+        {
+            c.enter(true);
+        }
+        ~Lock()
+        {
+            cs_.leave(true);
+        }
+    } lock(network_manager.crit_);
     int idx = basic_game.server_table_widths[a] * b + c;
     int size = idx + 1;
     network_manager.ensure_server_table_size(a, size);
     long long ta = a;
-    rglVec3 r;
-    unsigned long long *v = (unsigned long long *)((char const *)tables_[ta * 3] + (long long)idx * 48 + 0xc);
-    *(unsigned long long *)&r.x = v[0];
-    *(unsigned long long *)&r.z = v[1];
-    network_manager.crit_.leave(true);
-    return r;
+    void **tables = (void **)((char *)this + 0xfdb300);
+    return *(rglVec3 *)((char *)tables[ta * 3] + (long long)idx * 48 + 0xc);
 }
 
 // WBRE_EQUIV _ZN16Multiplayer_data16set_server_valueERKiS1_S1_RKfRKb: ucomiss/branch structure, stores

@@ -35,10 +35,6 @@ class Initial_window : public Game_window
         return true;
     }
 
-    // WBRE_EQUIV _ZN14Initial_window5checkEf: identical tick/event chain, global and
-    // window-field stores and active-window ids; the target schedules each inlined
-    // rglWidget_base::get_event store of the masked events word before the shift while
-    // ours shifts first (2 bytes per guard), and only block layout differs.
     void check(float dt)
     {
         m_presentation.tick(dt);
@@ -56,9 +52,9 @@ class Initial_window : public Game_window
 
         if (m_1a8 != 0 && m_1a8->get_event((rglWindow_event)0x10000))
         {
-            int window_id = m_1f8;
-            basic_game.mode = 0;
             Game_window *window = game_screen.window(3);
+            basic_game.mode = 0;
+            int window_id = m_1f8;
             *(int *)((char *)window + 8) = 0;
             *(int *)((char *)window + 0x368) = window_id;
             game_screen.set_active_window(3);
@@ -86,6 +82,7 @@ class Initial_window : public Game_window
         if (m_1c0 != 0 && m_1c0->get_event((rglWindow_event)0x10000))
         {
             Game_window *window = game_screen.window(3);
+            basic_game.mode = 0;
             *(int *)((char *)window + 0x1c) = 4;
             *(int *)((char *)window + 8) = 2;
             *(int *)((char *)window + 0x368) = 0;

@@ -1726,6 +1726,8 @@ struct MPL_event
 struct Network_manager
 {
     unsigned int field_0; // 0x000 1 or less: not hosting/joining a multiplayer session
+    char pad_4[0x2c - 0x4];
+    int use_steam; // 0x02c Steam game server in use
 
     inline ~Network_manager()
     {
@@ -1757,6 +1759,7 @@ struct Network_manager
     void disconnect();
     bool network_thread_active();
     bool start_server();
+    void get_server_info_event(rglString &out);
 };
 
 extern Network_manager network_manager;

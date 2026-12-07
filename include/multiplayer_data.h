@@ -202,14 +202,20 @@ class Multiplayer_data
     char pad_55[0x58 - 0x55];             // 0x055
     rglString str_58;                     // 0x058 server name
     int local_player_slot;                // 0x0f0 index into players[]
-    char pad_f4[0x158 - 0xf4];            // 0x0f4
+    int num_active_players;               // 0x0f4
+    char pad_f8[0x100 - 0xf8];            // 0x0f8
+    int max_num_players;                  // 0x100
+    char pad_104[0x158 - 0x104];          // 0x104
     Network_player players[250];          // 0x158
-    char pad_fdb2a8[0xfdb300 - 0xfdb2a8]; // 0xfdb2a8
+    int map_id;                           // 0xfdb2a8 scene the server runs
+    char pad_fdb2ac[0xfdb2b8 - 0xfdb2ac]; // 0xfdb2ac
+    int map_type_id;                      // 0xfdb2b8 game type
+    char pad_fdb2bc[0xfdb300 - 0xfdb2bc]; // 0xfdb2bc
     Mpd_server_entry server_entries[4];   // 0xfdb300 server value tables
-    rglString str_fdb360;                 // 0xfdb360
+    rglString server_name;                // 0xfdb360
     rglString str_fdb3f8;                 // 0xfdb3f8
     rglString str_fdb490;                 // 0xfdb490
-    rglString str_fdb528;                 // 0xfdb528
+    rglString password;                   // 0xfdb528 server password
     int field_fdb5c0;                     // 0xfdb5c0
     int field_fdb5c4;                     // 0xfdb5c4
     long long last_server_update_msec;    // 0xfdb5c8 (rgl_cur_msec[2] time)
@@ -267,10 +273,10 @@ inline Multiplayer_data::~Multiplayer_data()
         operator delete(owned_fdb658.p);
     if (owned_fdb640.p)
         operator delete(owned_fdb640.p);
-    str_fdb528.~rglString();
+    password.~rglString();
     str_fdb490.~rglString();
     str_fdb3f8.~rglString();
-    str_fdb360.~rglString();
+    server_name.~rglString();
 
     // Server value tables: two descending sweeps of two entries each.
     Mpd_server_entry *e = server_entries + 4;

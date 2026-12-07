@@ -173,7 +173,6 @@ void Network_player::set_active_state(int state)
     }
 }
 
-// WBRE_EQUIV _ZN14Network_player17reset_packet_dataEv: loop back-edge uses `cmp i,size; jb` instead of the original `cmp size,i; ja`, and clear() schedules `mov rbp,begin` after `je` (register/scheduling only)
 void Network_player::reset_packet_data()
 {
     field_f360 = 0;
@@ -183,11 +182,15 @@ void Network_player::reset_packet_data()
     field_f428 = field_f420;
     field_f438 = 0;
     field_f370 = field_f368;
-    for (unsigned long i = 0; packets.unacked.size() > i; i++)
+    int i = 0;
+    while (packets.unacked.size() > (size_t)i)
+    {
         packets.resent.push_back(packets.unacked[i]);
+        ++i;
+    }
     packets.unacked.clear();
-    queue[0].clear();
-    queue[1].clear();
+    for (int q = 0; q < 2; ++q)
+        queue[q].clear();
     field_f548 = 0;
     field_f4e0 = 0x8000000000000001ULL;
     field_f508 = 0;

@@ -275,6 +275,129 @@ class Tableau_manager
         return found;
     }
 
+    // Builds the tableau quad mesh for record `index`, recycling unused
+    // render-target instances across EVERY material first, then looking up (or
+    // creating) the instance of materials[index] whose f_19c equals `key` and
+    // attaching it to the new mesh.
+    // WBRE_EQUIV _ZN15Tableau_manager19create_tableau_meshERKiS1_: identical add_rect/recycle-all-materials/
+    // f_19c lookup/detail-scaled render-target clone/instance append/set_material sequence with the same
+    // values; only codegen differs: the target spills the mesh local and stack temporaries in different frame
+    // slots, keeps r15 = the index argument through the prologue, routes the instance-vector growth through the
+    // shared out-of-line _M_check_len-style helpers, and peels the first lookup iteration.
+    rglMesh *create_tableau_mesh(int const &index, int const &key)
+    {
+        rglMesh *mesh = new rglMesh();
+        Tableau_material &src = materials[index];
+        rglVec3 pos = {src.f_b0, src.f_b4, 0.0f};
+        rglVec3 size = {src.f_b8, src.f_bc, 0.0f};
+        rglVec2 uv0 = {0.0f, 0.0f};
+        rglVec2 uv1 = {1.0f, 1.0f};
+        unsigned int color = 0xffffffff;
+        mesh->add_rect(pos, size, uv0, uv1, color);
+        for (size_t i = 0; i < materials.size(); i++)
+        {
+            Tableau_material &tm = materials[i];
+            int last = (int)(tm.m_170 - tm.m_168) - 1;
+            size_t scan = 0;
+            while (last >= 0)
+            {
+                rglMaterial *inst = tm.m_168[scan];
+                if (inst->f_1a0 > 0)
+                {
+                    scan++;
+                    if (last < (int)scan)
+                        break;
+                    continue;
+                }
+                inst->f_198 = -1;
+                inst->f_19c = -1;
+                rgl_rm.return_render_target_material(inst);
+                rglMaterial *swapped = tm.m_168[last];
+                tm.m_168[scan] = swapped;
+                last--;
+                if (last < (int)scan)
+                    break;
+            }
+            tm.m_170 = tm.m_168 + (last + 1);
+        }
+        Tableau_material &tm = materials[index];
+        rglMaterial *found = 0;
+        for (size_t j = 0; j < (size_t)(tm.m_170 - tm.m_168); j++)
+        {
+            rglMaterial *inst = tm.m_168[j];
+            if (inst->f_19c == key)
+            {
+                found = inst;
+                break;
+            }
+        }
+        if (!found)
+        {
+            int w = tm.f_a0;
+            int h = tm.f_a4;
+            int detail = rgl_config.m_at_0xa8;
+            if (detail > 0x3b)
+            {
+                tm.f_a8 = w;
+                tm.f_ac = h;
+            }
+            else if (detail > 0x18)
+            {
+                tm.f_a8 = (w + (w >> 31)) >> 1;
+                tm.f_ac = (h + (h >> 31)) >> 1;
+            }
+            else
+            {
+                tm.f_a8 = (w < 0 ? w + 3 : w) >> 2;
+                tm.f_ac = (h < 0 ? h + 3 : h) >> 2;
+            }
+            found = rgl_rm.get_free_render_target_material(w, h, (_D3DFORMAT)0x15, 1);
+            found->f_1a0 = 0;
+            found->f_19c = key;
+            found->textures[0]->m_0x10c = 0;
+            rglMaterial *source = tm.source_material;
+            if (source)
+            {
+                found->shader = source->shader;
+                found->m_at_0xb8 = source->m_at_0xb8;
+                found->flags = source->flags | 0x20000000;
+                found->m_name = source->m_name;
+                found->f_150 = source->f_150;
+                found->f_158 = source->f_158;
+                found->f_160 = source->f_160;
+                found->textures[1] = source->textures[1];
+                found->textures[2] = source->textures[2];
+                found->textures[3] = source->textures[3];
+                found->textures[4] = source->textures[4];
+            }
+            rglMaterial **end = tm.m_170;
+            if (end != tm.m_178)
+            {
+                *end = found;
+                tm.m_170 = end + 1;
+            }
+            else
+            {
+                size_t size = tm.m_170 - tm.m_168;
+                if (1 > ((size_t)-1 / sizeof(rglMaterial *)) - size)
+                    throw std::length_error("vector::_M_emplace_back_aux");
+                size_t new_len = size + (size > 1 ? size : 1);
+                rglMaterial **buf = (rglMaterial **)operator new(new_len * sizeof(rglMaterial *));
+                if (size)
+                    memmove(buf, tm.m_168, size * sizeof(rglMaterial *));
+                buf[size] = found;
+                if (tm.m_168)
+                    operator delete(tm.m_168);
+                tm.m_168 = buf;
+                tm.m_170 = buf + size + 1;
+                tm.m_178 = buf + new_len;
+            }
+        }
+        found->f_198 = index;
+        mesh->set_material(found);
+        return mesh;
+    }
+
     std::vector<Tableau_material> materials; // 0x00
     std::vector<rglScene *> scenes;          // 0x18
     int f_30;                                // 0x30

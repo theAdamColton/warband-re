@@ -88,14 +88,15 @@ extern "C" void _ZN12rglMeta_mesh12set_materialEP11rglMaterial(rglMeta_mesh *, r
 extern "C" void _ZN11Custom_data11ensure_sizeERKi(Custom_data *, const int &);                 // 0x1056410
 extern "C" void _ZN5Party16setup_party_iconEv(Party *);                                        // 0xe73050
 extern "C" void _ZN4Game29get_accessible_point_near_posE7rglVec2fRS0_(Game *, rglVec2, float,
-                                                                      rglVec2 &);                // 0x105b130
-extern "C" void _ZN14Network_player8buy_itemERKiS1_(Network_player *, const int &, const int &); // 0x1075a00
-extern "C" void _ZN4Game28collect_attached_parties_auxEiR5Party(Game *, int, Party &);           // 0xe790e0
-bool check_register_no(int reg_no);                                                              // 0x1029b40
-extern int current_operation_no;                                                                 // 0x44df09c
-extern int num_game_postfx_params;                                                               // 0x31144f0
-extern rglPostFX_params *game_postfx_params;                                                     // 0x31144f8
-bool change_selected_postfx(const rglPostFX_params *params);                                     // 0xe2cec0
+                                                                      rglVec2 &);                 // 0x105b130
+extern "C" void _ZN14Network_player8buy_itemERKiS1_(Network_player *, const int &, const int &);  // 0x1075a00
+extern "C" void _ZN4Game33inflict_casualties_to_party_groupEiiP5Party(Game *, int, int, Party *); // 0x105e8f0
+extern "C" void _ZN4Game28collect_attached_parties_auxEiR5Party(Game *, int, Party &);            // 0xe790e0
+bool check_register_no(int reg_no);                                                               // 0x1029b40
+extern int current_operation_no;                                                                  // 0x44df09c
+extern int num_game_postfx_params;                                                                // 0x31144f0
+extern rglPostFX_params *game_postfx_params;                                                      // 0x31144f8
+bool change_selected_postfx(const rglPostFX_params *params);                                      // 0xe2cec0
 void post_message_to_screen(const rglString &text, const int &color);
 
 // Reports a script error the way the interpreter's (stripped) 0x1029770 helper

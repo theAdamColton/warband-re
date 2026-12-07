@@ -598,6 +598,18 @@ case 1679: // clear party and map-entity particle systems
     }
     break;
 
+case 1697: // inflict casualties to party group (optionally into a prisoner party)
+    if (check_party_no((int)vals[0]))
+    {
+        if (vals[2] != cur_game->main_party && check_party_no((int)vals[2]))
+            _ZN4Game33inflict_casualties_to_party_groupEiiP5Party(
+                cur_game, (int)vals[0], (int)vals[1],
+                &_ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[2]));
+        else
+            _ZN4Game33inflict_casualties_to_party_groupEiiP5Party(cur_game, (int)vals[0], (int)vals[1], 0);
+    }
+    break;
+
 case 1698: // distribute party among party group
     if (check_party_no((int)vals[0]) && check_party_no((int)vals[1]))
         ((void (*)(Game *, const Party &, int))0x105eea0)(

@@ -1924,7 +1924,8 @@ class Game
     int field_1446c; // 0x1446c
     int field_14470; // 0x14470
     int field_14474; // 0x14474
-    char pad_14478[0x14488 - 0x14478];
+    int field_14478; // 0x14478 party id for the party window
+    char pad_1447c[0x14488 - 0x1447c];
     int field_14488; // 0x14488 rgl_cur_msec timer type of the campaign clock
     char pad_1448c[0x14490 - 0x1448c];
     long long field_14490; // 0x14490

@@ -10,6 +10,44 @@ case 1020: // enable something (byte @0x40f5b28)
 ((char *)&rgl_full_mode_activated7)[-4] = 1;
 break;
 
+case 1030: // rest for hours (vals[2] == 0: wait in place), interruptible
+    cur_game->field_14454 = (int)vals[1];
+    cur_game->field_14450 = 0;
+    cur_game->field_14448 = (float)vals[0];
+    if (vals[0] > 0)
+    {
+        if (vals[2] != 0)
+        {
+            cur_game->field_1444c = 0;
+            _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)cur_game->main_party).behavior = 0;
+        }
+        else
+        {
+            cur_game->field_1444c = 1;
+            _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)cur_game->main_party).behavior = 8;
+        }
+    }
+    break;
+
+case 1031: // rest for hours, not interruptible
+    cur_game->field_14454 = (int)vals[1];
+    cur_game->field_14450 = 1;
+    cur_game->field_14448 = (float)vals[0];
+    if (vals[0] > 0)
+    {
+        if (vals[2] != 0)
+        {
+            cur_game->field_1444c = 0;
+            _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)cur_game->main_party).behavior = 0;
+        }
+        else
+        {
+            cur_game->field_1444c = 1;
+            _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)cur_game->main_party).behavior = 8;
+        }
+    }
+    break;
+
 case 1064: // add xp as reward
 _ZN4Game16add_xp_as_rewardEi(cur_game, (int)vals[0]);
 break;

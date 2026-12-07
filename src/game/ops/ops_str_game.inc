@@ -567,6 +567,18 @@ case 2040:
     break;
 }
 
+case 2043: // open a window for a party (vals[0] selects the kind)
+    if (check_party_no((int)vals[1]))
+    {
+        cur_game->field_14478 = cur_game->field_141b8;
+        if (vals[1] > 0)
+            cur_game->field_14478 = (int)vals[1];
+        Window_change_info info = {vals[0] != 0 ? 6 : 5, -1};
+        _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_((char *)cur_game + 0x818,
+                                                                             &info);
+    }
+    break;
+
 case 2044:
 {
     Window_change_info info = {9, -1};

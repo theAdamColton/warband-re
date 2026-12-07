@@ -276,6 +276,19 @@ case 1831: // id of the given instance of a scene item kind
 }
 
 
+case 1887: // prop instance entity: call its vtable slot 0xf8
+{
+    int object_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+    {
+        rglEntity *entity = cur_mission->mission_objects[(unsigned int)vals[0]].entity;
+        // Slot 0xf8 lies past the rglEntity vtable; the dynamic class is not yet identified.
+        if (entity != 0)
+            (*(void (**)(rglEntity *))(*(char **)entity + 0xf8))(entity);
+    }
+    break;
+}
+
 case 1891: // replace scene items with scene props
 {
     int item_no = (int)vals[0];

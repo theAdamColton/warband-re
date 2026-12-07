@@ -44,6 +44,11 @@ struct Mpd_event
     char data[0x228];
 };
 
+// The event bitstream as the network side names it (include/network_player.h);
+// only forward-declared here so the queueing method can be named with the
+// original mangled signature.
+struct MPL_event;
+
 // The two lists of outstanding packets. Their destructor releases the packets
 // still owned before the vectors themselves are freed.
 struct Mpd_packet_lists
@@ -120,6 +125,7 @@ class Network_player
     void reset_bought_item_ids();
     void set_active_state(int state);
     void reset();
+    void add_event_to_send(MPL_event const &event);
     ~Network_player();
 
     int status;                                   // 0x00000 (2 = active)

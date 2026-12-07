@@ -911,6 +911,12 @@ class Mission
 
     static bool use_true_random_faces;
 
+    // Paints blood onto the meshes of the agents within reach of `pos` (a
+    // 2.25/3.0625/4.84 radius by the wielded weapon) and, while hosting or
+    // joining, sends the blood-stain event to the players whose agent is still
+    // being created.
+    void add_blood_paint(int const &agent_no, int const &other_agent_no, rglVec3 const &pos,
+                         rglVec3 const &dir, float const &amount, int const &stain_type);
     void add_corpse_to_fade(Agent *agent, bool a, bool b);
     void delete_agent(int agent_no, bool const &broadcast);
     void issue_order_to_group(const int &agent_no, const int &order);

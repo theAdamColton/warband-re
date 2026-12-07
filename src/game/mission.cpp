@@ -75,6 +75,9 @@ struct Network_manager
 
     void get_create_new_missile_event(MPL_event &event, int const &missile_no);
     void get_assign_player_to_agent_event(MPL_event &event, int const &a, int const &b);
+    void get_create_blood_stains_and_particles_event(MPL_event &event, int const &a, int const &b,
+                                                     rglVec3 const &v1, rglVec3 const &v2, rglVec3 const &v3,
+                                                     float const &f, int const &c);
 };
 extern Network_manager network_manager;
 
@@ -2003,4 +2006,206 @@ void Mission::refresh_site_point(int site_point)
     }
     if (sp.tries == 0)
         memcpy(&sp.backup, &sp.frame, sizeof(rglMatrix_frame));
+}
+
+// The parts of the multiplayer record (include/multiplayer_data.h's layout) the
+// blood-stain broadcast reads beyond status and the pending-agent flag.
+struct Blood_stain_player_view
+{
+    char pad_0[0xf310];
+    int pending_load; // 0xf310 nonzero while the player is still loading
+    char pad_f314[0xf4e8 - 0xf314];
+    rglVec3 last_position; // 0xf4e8 last position received from the player
+};
+
+// The status field of an agent (private in Agent); the blood paint only tests it.
+struct Blood_agent_status
+{
+    char pad_0[0x34];
+    int status; // 0x0034 1 while alive
+};
+
+// WBRE_EQUIV _ZN7Mission15add_blood_paintERKiS1_RK7rglVec3S4_RKfS1_: identical guards, offsets, call arguments and branch conditions; the target keeps the blood loop's "first valid id" search as a rotated do-while and jumps straight into the loop from the two camera/player distance tests, while GCC 5.4 materialises the paint decision in a flag and lays the blocks out in source order (0x7ac vs 0x722 bytes)
+void Mission::add_blood_paint(int const &agent_no, int const &other_agent_no, rglVec3 const &pos,
+                              rglVec3 const &dir, float const &amount, int const &stain_type)
+{
+    // 0.4 / 0.7 / 1.0 of the requested amount, by the stain type.
+    float blood = 0.4f;
+    if (stain_type != 2)
+    {
+        blood = 0.7f;
+        if (stain_type != 1)
+            blood = 1.0f;
+    }
+
+    if (basic_game.mode == 1)
+    {
+        if (rgl_config.m_at_0x20 > 1)
+        {
+            Agent &agent = agents[agent_no];
+            agent.add_blood_to_body_meshes(pos, blood * amount);
+            // A mount that is out of range or unpainted still leaves the rider's turn.
+            int other = agent.horse_agent_no;
+            if (other < 0 || other >= agents.num_allocated || !agents[other].valid || !agents[other].input)
+            {
+                other = agent.rider_agent_no;
+                if (other < 0 || other >= agents.num_allocated || !agents[other].valid ||
+                    !agents[other].input)
+                    return;
+            }
+            agents[other].add_blood_to_body_meshes(pos, blood * amount);
+        }
+        else if (rgl_config.m_at_0x20 == 1)
+        {
+            int player = player_agent_no;
+            if (player >= 0 && player < agents.num_allocated)
+            {
+                Agent &agent = agents[player];
+                if (agent.valid && ((Blood_agent_status *)&agent)->status == 1)
+                    agent.add_blood_to_body_meshes(pos, blood * amount);
+            }
+        }
+        return;
+    }
+
+    bool paint = false;
+    if (rgl_config.m_at_0xd4 != 0 && (cur_mission->field_d77c & 1) == 0)
+    {
+        bool near = false;
+        if (rgl_config.m_at_0x20 > 1)
+        {
+            const rglVec3 &cam = cur_mission->camera_position;
+            float dx = pos.x - cam.x;
+            float dy = pos.y - cam.y;
+            float dz = pos.z - cam.z;
+            near = 70.0f > dz * dz + (dy * dy + dx * dx);
+        }
+        if (!near && rgl_config.m_at_0x20 > 0)
+        {
+            int player = player_agent_no;
+            if (player >= 0 && player < agents.num_allocated)
+            {
+                Agent &agent = agents[player];
+                if (agent.valid)
+                {
+                    const rglVec3 &target = cur_mission->agents[cur_mission->player_agent_no].position;
+                    float dx = pos.x - target.x;
+                    float dy = pos.y - target.y;
+                    float dz = pos.z - target.z;
+                    near = 70.0f > dz * dz + (dy * dy + dx * dx);
+                }
+            }
+        }
+        paint = near;
+    }
+
+    if (paint)
+    {
+        float offset_z = pos.z - 1.0f;
+        if (agents.num > 0)
+        {
+            int id = 0;
+            while (id < agents.num && !agents[id].valid)
+                id++;
+            if (id < agents.num)
+            {
+                for (;;)
+                {
+                    Agent &agent = agents[id];
+                    // The paint reaches further when the agent wields an axe or
+                    // polearm, and furthest when it also rides.
+                    Item weapon = agent.get_weapon_item(0);
+                    float radius = 2.25f;
+                    if (weapon.item_id >= 0 && agent.agent_class != 0 &&
+                        (item_kinds[weapon.item_id].properties & 0xff) == 4)
+                    {
+                        radius = 3.0625f;
+                        if (agent.horse_agent_no >= 0)
+                            radius = 4.84f;
+                    }
+                    const rglVec3 &agent_pos = agent.position;
+                    float dx = agent_pos.x - pos.x;
+                    float dy = agent_pos.y - pos.y;
+                    float dz = agent_pos.z - offset_z;
+                    if (radius > dz * dz + (dy * dy + dx * dx))
+                        agent.add_blood_to_body_meshes(pos, blood * amount);
+                    agents.next(id);
+                    if (id >= agents.num)
+                        break;
+                }
+            }
+        }
+    }
+
+    if ((unsigned)(basic_game.mode - 2) <= 1)
+    {
+        // The sweep starts at players[1]: slot 0 is the local player's own record.
+        char *base = (char *)&multiplayer_data.players[1];
+        char *last = base + 249 * 0x103c8;
+        for (; base != last; base += 0x103c8)
+        {
+            Network_player &record = *(Network_player *)base;
+            Blood_stain_player_view &player = *(Blood_stain_player_view *)base;
+            if (record.status != 2 || record.field_f398 != 1 || player.pending_load == 0)
+                continue;
+            float dx = player.last_position.x - pos.x;
+            float dy = player.last_position.y - pos.y;
+            float dz = player.last_position.z - pos.z;
+            if (!(70.0f > dz * dz + (dy * dy + dx * dx)))
+                continue;
+
+            int hit = agent_no;
+            rglVec3 stain_a;
+            stain_a.x = 0.0f;
+            stain_a.y = 0.0f;
+            stain_a.z = 0.0f;
+            int other = other_agent_no;
+            rglVec3 stain_b;
+            stain_b.x = 0.0f;
+            stain_b.y = 0.0f;
+            stain_b.z = 0.0f;
+            if (hit >= 0 && hit < agents.num_allocated)
+            {
+                Agent &agent = agents[hit];
+                if (agent.valid && agent.input)
+                {
+                    const rglVec3 &agent_pos = agent.position;
+                    dx = agent_pos.x - pos.x;
+                    dy = agent_pos.y - pos.y;
+                    dz = agent_pos.z - pos.z;
+                    if (dz * dz + (dy * dy + dx * dx) < 16.0f)
+                    {
+                        stain_a.x = pos.x - agent_pos.x;
+                        stain_a.y = pos.y - agent_pos.y;
+                        stain_a.z = pos.z - agent_pos.z;
+                    }
+                    else
+                        hit = -1;
+                }
+            }
+            if (other >= 0 && other < agents.num_allocated)
+            {
+                Agent &agent = agents[other];
+                if (agent.valid && agent.input)
+                {
+                    const rglVec3 &agent_pos = agent.position;
+                    dx = agent_pos.x - pos.x;
+                    dy = agent_pos.y - pos.y;
+                    dz = agent_pos.z - pos.z;
+                    if (dz * dz + (dy * dy + dx * dx) < 16.0f)
+                    {
+                        stain_b.x = pos.x - agent_pos.x;
+                        stain_b.y = pos.y - agent_pos.y;
+                        stain_b.z = pos.z - agent_pos.z;
+                    }
+                    else
+                        other = -1;
+                }
+            }
+            MPL_event event;
+            network_manager.get_create_blood_stains_and_particles_event(event, hit, other, stain_a, stain_b,
+                                                                        dir, amount, stain_type);
+            record.add_event_to_send(event);
+        }
+    }
 }

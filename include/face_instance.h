@@ -4,16 +4,28 @@
 #ifndef WBRE_FACE_INSTANCE_H
 #define WBRE_FACE_INSTANCE_H
 
+#include <cstddef>
+#include <new>
+#include <vector>
+
 #include "../src/rgl/rgl_entity.h"
 #include "vertex_map_rec_group.h"
 
-// A texture vertex buffer entry; 0x150 bytes.
+// A texture vertex buffer entry; 0x150 bytes. The buffer itself is owned
+// (freed with operator delete) and the entry carries a name.
 struct tex_buf_entry
 {
-    char pad_0[0xb0];
-    void *buf_begin; // 0xb0
-    void *buf_end;   // 0xb8
+    rglString name;           // 0x00
+    char pad_98[0xb0 - 0x98]; // 0x98
+    void *buf_begin;          // 0xb0
+    void *buf_end;            // 0xb8
     char pad_c0[0x150 - 0xc0];
+
+    ~tex_buf_entry()
+    {
+        if (buf_begin)
+            operator delete(buf_begin);
+    }
 };
 
 // One bone/weight influence within a Face_constraint; 8 bytes.
@@ -32,10 +44,115 @@ struct Face_constraint
     float limit;                              // 0x200
 };
 
+// Element of the raw new[] array stored at 0x170: two names and an owned
+// pointer array. 0x148 bytes; the array is freed with delete[].
+struct face_arr_170_item
+{
+    rglString name;  // 0x00
+    rglString name2; // 0x98
+    char pad_130[0x140 - 0x130];
+    void **data; // 0x140
+
+    ~face_arr_170_item()
+    {
+        if (data)
+            operator delete[](data);
+    }
+};
+
+// Element of the raw new[] array stored at 0x178: a single name. 0xb0 bytes.
+struct face_arr_178_item
+{
+    rglString name;           // 0x00
+    char pad_98[0xb0 - 0x98]; // 0x98
+};
+
+// One entry of a face option group: a name and five owned arrays. Allocated
+// with new and freed with operator delete; the arrays are freed with
+// delete[].
+struct face_group_entry
+{
+    rglString name;           // 0x00
+    char pad_98[0xb0 - 0x98]; // 0x98
+    void *fields[5];          // 0xb0..0xd0
+
+    ~face_group_entry()
+    {
+        for (int i = 0; i < 5; ++i)
+            if (fields[i])
+                operator delete[](fields[i]);
+    }
+};
+
+// One face option group (element of the vectors at 0x180/0x198/0x1b0): a name
+// and a list of face_group_entry pointers. 0xb0 bytes; the list buffer is
+// freed with operator delete.
+struct face_group
+{
+    rglString name;                          // 0x00
+    std::vector<face_group_entry *> entries; // 0x98
+};
+
 class Face_instance
 {
   public:
-    ~Face_instance();
+    // WBRE_EQUIV _ZN13Face_instanceD1Ev: identical operation sequence (delete[] the two raw
+    // arrays, destroy+null+clear the three entry lists, then the member vectors/strings in
+    // reverse declaration order); only GCC loop transformations (induction slot, counter base,
+    // branch polarity) and register allocation/scheduling differ.
+    // WBRE_EQUIV _ZN13Face_instanceD2Ev: same body as D1, same codegen-only differences.
+    // noinline: the target's ~Face_generator calls this out of line (a real
+    // call to 0xee5aa0), so the inliner must not inline it into the loop.
+    __attribute__((noinline)) ~Face_instance()
+    {
+        delete[] face_arr_170;
+        delete[] face_arr_178;
+        for (size_t i = 0; i < face_vec_180.size(); ++i)
+        {
+            face_group &g = face_vec_180[i];
+            for (size_t j = 0; j < g.entries.size(); ++j)
+            {
+                face_group_entry *entry = g.entries[j];
+                if (entry != 0)
+                {
+                    delete entry;
+                    g.entries[j] = 0;
+                }
+            }
+            g.entries.clear();
+        }
+        for (size_t i = 0; i < face_vec_198.size(); ++i)
+        {
+            face_group &g = face_vec_198[i];
+            for (size_t j = 0; j < g.entries.size(); ++j)
+            {
+                face_group_entry *entry = g.entries[j];
+                if (entry != 0)
+                {
+                    delete entry;
+                    g.entries[j] = 0;
+                }
+            }
+            g.entries.clear();
+        }
+        for (size_t i = 0; i < face_vec_1b0.size(); ++i)
+        {
+            face_group &g = face_vec_1b0[i];
+            for (size_t j = 0; j < g.entries.size(); ++j)
+            {
+                face_group_entry *entry = g.entries[j];
+                if (entry != 0)
+                {
+                    delete entry;
+                    g.entries[j] = 0;
+                }
+            }
+            g.entries.clear();
+        }
+        // Member destructors run here in reverse declaration order:
+        // textures, str_vec_410, str_vec_3f8, constraints, face_vec_1b0,
+        // face_vec_198, face_vec_180, field_c8, field_00.
+    }
 
     // WBRE_EQUIV _ZN13Face_instance19enforce_constraintsEiPf: register/loop-induction and iteration back-edge layout differ; algorithm identical
     void enforce_constraints(int bone, float *weights)
@@ -106,19 +223,28 @@ class Face_instance
     void apply_deform_vmap_to_meta_mesh_new(rglMeta_mesh *meta, Vertex_map_rec_group const &vmap,
                                             float *weights);
 
-    char pad_0[0x168];
+    rglString field_00; // 0x000 destroyed last
+    char pad_98[0xc8 - 0x98];
+    rglString field_c8; // 0x0c8
+    char pad_160[0x168 - 0x160];
     int num_faces; // 0x168
-    char pad_16c[0x1c8 - 0x16c];
+    char pad_16c[0x170 - 0x16c];
+    face_arr_170_item *face_arr_170;          // 0x170 raw new[] array
+    face_arr_178_item *face_arr_178;          // 0x178 raw new[] array
+    std::vector<face_group> face_vec_180;     // 0x180
+    std::vector<face_group> face_vec_198;     // 0x198
+    std::vector<face_group> face_vec_1b0;     // 0x1b0
     std::vector<Face_constraint> constraints; // 0x1c8
     int n_beard;                              // 0x1e0 number of beard variants
     char pad_1e4[0x3e8 - 0x1e4];
     int n_hair;     // 0x3e8 number of hair variants
     int n_face_tex; // 0x3ec number of face textures
     int n_hair_tex; // 0x3f0 number of hair textures
-    char pad_3f4[0x428 - 0x3f4];
-    tex_buf_entry *textures; // 0x428 base of 0x150-stride texture buffer table
-    char pad_430[0x440 - 0x430];
-    int voices[14]; // 0x440 sound per voice type, -1 if none
+    char pad_3f4[0x3f8 - 0x3f4];
+    std::vector<rglString> str_vec_3f8;  // 0x3f8
+    std::vector<rglString> str_vec_410;  // 0x410
+    std::vector<tex_buf_entry> textures; // 0x428 texture buffer table
+    int voices[14];                      // 0x440 sound per voice type, -1 if none
 };
 
 #endif

@@ -87,9 +87,6 @@ class Mission_object
     Mission_object() : m_178(2), m_180(rgl_cur_msec[2]), m_1a0(2), m_1a8(rgl_cur_msec[2])
     {
         prune_timer_type = 2;
-        m_298 = 0;
-        m_2a0 = 0;
-        m_2a8 = 0;
         m_14 = 0;
         m_18 = -1;
         prune_msec = rgl_cur_msec[2];
@@ -113,11 +110,7 @@ class Mission_object
         m_2b0 = -1;
     }
 
-    virtual ~Mission_object()
-    {
-        if (m_298)
-            operator delete(m_298);
-    }
+    virtual ~Mission_object() {}
 
     int valid; // 0x008 slot in use (rglStable_vector)
     union
@@ -129,49 +122,47 @@ class Mission_object
     int m_14;                 // 0x014
     int m_18;                 // 0x018
     rglMatrix_frame m_1c; // 0x01c current animation frame (o replaced by the attached-agent offset in tick2)
-    char pad_5c[0xdc - 0x5c];    // 0x05c
-    rglMatrix_frame m_dc;        // 0x0dc source animation frame
-    rglMatrix_frame m_11c;       // 0x11c animation start frame
-    rglTrueVec3 m_15c;           // 0x15c
-    char pad_168[0x16c - 0x168]; // 0x168
-    int m_16c;                   // 0x16c animation timer (-1 none)
-    float m_170;                 // 0x170 animation duration
-    int m_174;                   // 0x174
-    int m_178;                   // 0x178 animation timer type
-    char pad_17c[0x180 - 0x17c]; // 0x17c
-    unsigned long m_180;         // 0x180 animation start msec
-    int m_188;                   // 0x188
-    float m_18c;                 // 0x18c animation speed
-    float m_190;                 // 0x190 animation accumulated distance
-    bool m_194;                  // 0x194 animation running
-    char pad_195[0x198 - 0x195]; // 0x195
-    float m_198;                 // 0x198 animation accumulated position
-    float m_19c;                 // 0x19c animation previous position
-    int m_1a0;                   // 0x1a0
-    char pad_1a4[0x1a8 - 0x1a4]; // 0x1a4
-    unsigned long m_1a8;         // 0x1a8
-    char pad_1b0[0x1b4 - 0x1b0]; // 0x1b0
-    int meta_type;               // 0x1b4 mission object type (scene prop = 0)
-    int sub_kind_no;             // 0x1b8 scene prop kind
-    char pad_1bc[0x1c0 - 0x1bc]; // 0x1bc
-    rglString m_1c0;             // 0x1c0
-    int m_258;                   // 0x258
-    int m_25c;                   // 0x25c
-    char pad_260[0x268 - 0x260]; // 0x260
-    rglEntity *entity;           // 0x268 the prop's scene entity
-    float m_270;                 // 0x270 requested size (<=0: use m_274)
-    float m_274;                 // 0x274 size actually in use (100.0 when m_270 <= 0)
-    int m_278;                   // 0x278
-    char pad_27c[0x280 - 0x27c]; // 0x27c
-    bool prune;                  // 0x280 remove once prune_msec is reached
-    char pad_281[0x288 - 0x281]; // 0x281
-    int prune_timer_type;        // 0x288 rgl_cur_msec index
-    long prune_msec;             // 0x290
-    void *m_298;                 // 0x298
-    long m_2a0;                  // 0x2a0
-    long m_2a8;                  // 0x2a8
-    int m_2b0;                   // 0x2b0 sound handle; reset to -1 while the entity exists
-    char pad_2b4[0x2b8 - 0x2b4]; // 0x2b4
+    char pad_5c[0xdc - 0x5c];        // 0x05c
+    rglMatrix_frame m_dc;            // 0x0dc source animation frame
+    rglMatrix_frame m_11c;           // 0x11c animation start frame
+    rglTrueVec3 m_15c;               // 0x15c
+    char pad_168[0x16c - 0x168];     // 0x168
+    int m_16c;                       // 0x16c animation timer (-1 none)
+    float m_170;                     // 0x170 animation duration
+    int m_174;                       // 0x174
+    int m_178;                       // 0x178 animation timer type
+    char pad_17c[0x180 - 0x17c];     // 0x17c
+    unsigned long m_180;             // 0x180 animation start msec
+    int m_188;                       // 0x188
+    float m_18c;                     // 0x18c animation speed
+    float m_190;                     // 0x190 animation accumulated distance
+    bool m_194;                      // 0x194 animation running
+    char pad_195[0x198 - 0x195];     // 0x195
+    float m_198;                     // 0x198 animation accumulated position
+    float m_19c;                     // 0x19c animation previous position
+    int m_1a0;                       // 0x1a0
+    char pad_1a4[0x1a8 - 0x1a4];     // 0x1a4
+    unsigned long m_1a8;             // 0x1a8
+    char pad_1b0[0x1b4 - 0x1b0];     // 0x1b0
+    int meta_type;                   // 0x1b4 mission object type (scene prop = 0)
+    int sub_kind_no;                 // 0x1b8 scene prop kind
+    char pad_1bc[0x1c0 - 0x1bc];     // 0x1bc
+    rglString m_1c0;                 // 0x1c0
+    int m_258;                       // 0x258
+    int m_25c;                       // 0x25c
+    char pad_260[0x268 - 0x260];     // 0x260
+    rglEntity *entity;               // 0x268 the prop's scene entity
+    float m_270;                     // 0x270 requested size (<=0: use m_274)
+    float m_274;                     // 0x274 size actually in use (100.0 when m_270 <= 0)
+    int m_278;                       // 0x278
+    char pad_27c[0x280 - 0x27c];     // 0x27c
+    bool prune;                      // 0x280 remove once prune_msec is reached
+    char pad_281[0x288 - 0x281];     // 0x281
+    int prune_timer_type;            // 0x288 rgl_cur_msec index
+    long prune_msec;                 // 0x290
+    std::vector<long long> attached; // 0x298 attached buffer (vector begin/finish/end); deep-copied
+    int m_2b0;                       // 0x2b0 sound handle; reset to -1 while the entity exists
+    char pad_2b4[0x2b8 - 0x2b4];     // 0x2b4
 };
 
 // Orders given to one group (troop class) of a team; 0x10c0 bytes.
@@ -1048,6 +1039,52 @@ class Mission
             *(float *)&ps->m_0x100 = water_level + 0.06f;
             ((rglStrategic_entity *)agent.input)->add_particle_system(ps);
             agent.particle_system_970 = ps;
+        }
+    }
+
+    // WBRE_EQUIV _ZN7Mission29copy_mission_objects_to_sceneEv: GCC 5.4 speculatively devirtualizes the per-element destructor in entries.clear() (a vtable[0] compare plus an inlined fast path that calls operator delete / ~rglString directly) while the target emits a bare indirect call per element; the two-pass traversal, push_back growth via _M_emplace_back_aux, deep copy and m_18 update are identical, with the same external calls and memory writes
+    // Copies every mission object (m_14 == 0) into the site's scene-entry
+    // vector, recording each new index back into the object's m_18. Objects
+    // that already referenced a scene entry first have the entry's kind/name
+    // synced back into them.
+    void copy_mission_objects_to_scene()
+    {
+        Site &site = cur_game->sites[scene_no];
+        // The binary keeps these as std::vector<Mission_object> at Site+0x3d0
+        // (game.h declares the member std::vector<Site_entry>; identical 0x2b8
+        // element layout and vector representation).
+        std::vector<Mission_object> &entries =
+            *reinterpret_cast<std::vector<Mission_object> *>(&site.scene_entries);
+
+        int i = mission_objects.first();
+        while (i < mission_objects.num)
+        {
+            Mission_object &obj = mission_objects[i];
+            if (obj.m_14 == 0 && obj.m_18 > -1)
+            {
+                Mission_object &entry = entries[obj.m_18];
+                obj.sub_kind_no = entry.sub_kind_no;
+                obj.m_1c0 = entry.m_1c0;
+            }
+            i++;
+            while (i < mission_objects.num && !mission_objects[i].valid)
+                i++;
+        }
+
+        entries.clear();
+
+        i = mission_objects.first();
+        while (i < mission_objects.num)
+        {
+            Mission_object &obj = mission_objects[i];
+            if (obj.m_14 == 0)
+            {
+                entries.push_back(obj);
+                obj.m_18 = (int)entries.size() - 1;
+            }
+            i++;
+            while (i < mission_objects.num && !mission_objects[i].valid)
+                i++;
         }
     }
 

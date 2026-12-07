@@ -154,6 +154,22 @@ case 2099: // set agent field_91ec (percent)
     break;
 }
 
+case 2067: // store agent speed multiplier (percent)
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)(int)(100.0f * cur_mission->agents[(unsigned int)vals[1]].speed_multiplier));
+    break;
+}
+
+case 2068: // store agent field_91f8 (percent)
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)(int)(100.0f * cur_mission->agents[(unsigned int)vals[1]].field_91f8));
+    break;
+}
+
 case 2065: // store agent field_91e8 (percent)
 {
     int agent_no = (int)vals[1];
@@ -161,6 +177,11 @@ case 2065: // store agent field_91e8 (percent)
         set_param(local_variables, (long long)(int)(100.0f * cur_mission->agents[(unsigned int)vals[1]].field_91e8));
     break;
 }
+
+case 2321: // str_store_string_reg processed
+    if (check_register_no((int)vals[0]) && check_register_no((int)vals[1]))
+        basic_game.m_2cc0[vals[0]] = basic_game.process_text(basic_game.m_2cc0[vals[1]], false);
+    break;
 
 case 2375:
     *(long long *)((char *)cur_mission + 0xcd58) = rgl_cur_msec[*(int *)((char *)cur_mission + 0xcd50)];

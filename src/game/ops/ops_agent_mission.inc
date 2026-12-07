@@ -774,6 +774,14 @@ case 1804: // store agent item slot item id
     break;
 }
 
+case 1881: // scene prop play sound
+{
+    int object_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de64d)(&object_no) && ((bool (*)(int))0x9ddab1)((int)vals[1]))
+        cur_mission->mission_objects[(unsigned int)vals[0]].make_sound(true, (int)vals[1], (int)vals[2]);
+    break;
+}
+
 case 1818: // set mission object field_278
 {
     int object_no = (int)vals[0];

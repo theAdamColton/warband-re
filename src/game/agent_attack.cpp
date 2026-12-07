@@ -837,10 +837,33 @@ void Agent::get_attack_action(const int &hand, const int &dir, int &ready_action
         break;
     }
 }
+// WBRE_EQUIV _ZNK5Agent15get_weapon_itemEi: only the inlined get_weapon_item_ref address form differs ((slot + 0x134) * 8 + 4 vs +0x9a0)
+// The item in a hand; for a slot in alternate mode, the item's alternative
+// kind (the next item kind). item_id is -1 when the hand is empty.
+__attribute__((noinline)) Item Agent::get_weapon_item(int hand) const
+{
+    Item item;
+    item.item_id = -1;
+    int slot = wielded[hand];
+    if (slot >= 0 && item_slot[slot].item_id >= 0 && (hand == 0 || field_a10 == 0))
+    {
+        item.item_id = item_slot[slot].item_id;
+        item.cur_ammo = item_slot[slot].cur_ammo;
+        if (alternate_mode[slot] && (item_kinds[item.item_id].properties & 0x20000000))
+            item.item_id++;
+    }
+    return item;
+}
+int Agent::get_weapon_item_props(int hand) const
+{
+    Item item = get_weapon_item(hand);
+    if (item.item_id < 0)
+        return 0;
+    return (int)item_kinds[item.item_id].properties;
+}
 // Ready/release actions for defending in the direction given by dir_flags
 // (0x10000 up, 0x2000 right, 0x4000 left, else down): shield block with a
 // shield, a parry by the weapon's parry capability, else a bare-hand block.
-// WBRE_EQUIV _ZNK5Agent17get_defend_actionERKiRiS2_: order of the capability load and block layout differ (same size, 662 bytes)
 void Agent::get_defend_action(const int &dir_flags, int &ready_action, int &release_action) const
 {
     ready_action = -1;

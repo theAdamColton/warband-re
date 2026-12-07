@@ -232,24 +232,6 @@ const Item *Agent::get_weapon_item_ref(int hand)
 {
     return static_cast<const Agent *>(this)->get_weapon_item_ref(hand);
 }
-// WBRE_EQUIV _ZNK5Agent15get_weapon_itemEi: only the inlined get_weapon_item_ref address form differs ((slot + 0x134) * 8 + 4 vs +0x9a0)
-// The item in a hand; for a slot in alternate mode, the item's alternative
-// kind (the next item kind). item_id is -1 when the hand is empty.
-Item Agent::get_weapon_item(int hand) const
-{
-    Item item;
-    item.item_id = -1;
-    const Item *ref = get_weapon_item_ref(hand);
-    if (ref)
-    {
-        item.item_id = ref->item_id;
-        item.cur_ammo = ref->cur_ammo;
-        if (item.item_id >= 0 && alternate_mode[wielded[hand]] &&
-            (item_kinds[item.item_id].properties & 0x20000000))
-            item.item_id++;
-    }
-    return item;
-}
 // WBRE_EQUIV _ZN5Agent14get_total_ammoEv: loop pointer should be based at cur_ammo, and a zero (not n) reaches the sum when max_ammo is 0, 212 vs 207 bytes
 // Ammo left in the ranged-ammo slots (types 5, 6, 10, 18).
 int Agent::get_total_ammo()
@@ -270,13 +252,6 @@ int Agent::get_total_ammo()
 int Agent::get_wielded_item(const int &hand) const
 {
     return wielded[hand];
-}
-int Agent::get_weapon_item_props(int hand) const
-{
-    Item item = get_weapon_item(hand);
-    if (item.item_id < 0)
-        return 0;
-    return (int)item_kinds[item.item_id].properties;
 }
 // WBRE_EQUIV _ZN5Agent8set_ammoERKiS1_: same totals and refills; the inlined max_ammo/refill/max_hitpoints copies are laid out differently from the original
 // Refills or empties the weapon slots holding the given ammo item until the

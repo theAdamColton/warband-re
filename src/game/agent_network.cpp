@@ -126,14 +126,15 @@ struct Network_manager
 };
 extern Network_manager network_manager;
 
-// WBRE_EQUIV _ZN5Agent20is_updated_by_serverERKi: the two return-true paths are not merged
 // Whether the server owns this agent's state in the given network mode.
 // Whether this agent was updated by the server this tick: horses and horses'
 // riders are always updated (their positions come from the server), while
 // other human agents are only updated in modes 0 and 2.
 bool Agent::is_updated_by_server(const int &mode)
 {
-    if ((mode == 0 && horse_agent_no > 0) || mode == 2)
+    if (mode == 0)
+        return horse_agent_no > 0 ? type == 1 : true;
+    if (mode == 2)
         return type == 1;
     return true;
 }

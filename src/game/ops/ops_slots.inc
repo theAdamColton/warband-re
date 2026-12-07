@@ -458,6 +458,62 @@ case 528: // player get slot
     break;
 }
 
+case 500: // troop set slot
+    if (((bool (*)(int))0x9de0ec)((int)vals[0]))
+    {
+        long long slot = vals[1];
+        if ((unsigned long long)slot <= 0xfffff)
+        {
+            Custom_data *slots = (Custom_data *)((char *)cur_game->troop_kinds + vals[0] * 0x1070 + 0x1058);
+            int size = (int)slot + 1;
+            _ZN11Custom_data11ensure_sizeERKi(slots, size);
+            slots->data[slot] = vals[2];
+        }
+    }
+    break;
+
+case 501: // party set slot
+    if (check_party_no((int)vals[0]))
+    {
+        long long slot = vals[1];
+        if ((unsigned long long)slot <= 0xfffff)
+        {
+            Custom_data *slots = (Custom_data *)((char *)&_ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]) + 0x53d8);
+            int size = (int)slot + 1;
+            _ZN11Custom_data11ensure_sizeERKi(slots, size);
+            slots->data[slot] = vals[2];
+        }
+    }
+    break;
+
+case 502: // faction set slot
+    if (((bool (*)(int))0x9de076)((int)vals[0]))
+    {
+        long long slot = vals[1];
+        if ((unsigned long long)slot <= 0xfffff)
+        {
+            Custom_data *slots = (Custom_data *)(cur_game->field_141f8 + vals[0] * 0xd48 + 0x368);
+            int size = (int)slot + 1;
+            _ZN11Custom_data11ensure_sizeERKi(slots, size);
+            slots->data[slot] = vals[2];
+        }
+    }
+    break;
+
+case 503: // scene set slot
+    if (((bool (*)(int))0x9ddb9c)((int)vals[0]))
+    {
+        long long slot = vals[1];
+        if ((unsigned long long)slot <= 0xfffff)
+        {
+            Custom_data *slots = (Custom_data *)((char *)cur_game->sites + vals[0] * 0x8328 + 0x8278);
+            int size = (int)slot + 1;
+            _ZN11Custom_data11ensure_sizeERKi(slots, size);
+            slots->data[slot] = vals[2];
+        }
+    }
+    break;
+
 case 504: // party template set slot
     if (((bool (*)(int))0x9ddeac)((int)vals[0]))
     {

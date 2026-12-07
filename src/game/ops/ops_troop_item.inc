@@ -919,6 +919,47 @@ case 1644: // set party timestamp to N hours ago
     }
     break;
 
+case 1652: // store party stack troop
+    if (check_party_no((int)vals[1]) && vals[2] >= 0 &&
+        vals[2] < _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1]).num_stacks)
+        set_param(local_variables,
+                  (long long)_ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1])
+                      .stacks[vals[2]].troop);
+    break;
+
+case 1653: // store party stack size
+    if (check_party_no((int)vals[1]) && vals[2] >= 0 &&
+        vals[2] < _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1]).num_stacks)
+        set_param(local_variables,
+                  (long long)_ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1])
+                      .stacks[vals[2]].cur);
+    break;
+
+case 1654: // store party stack wounded count
+    if (check_party_no((int)vals[1]) && vals[2] >= 0 &&
+        vals[2] < _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1]).num_stacks)
+        set_param(local_variables,
+                  (long long)_ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1])
+                      .stacks[vals[2]].cap);
+    break;
+
+case 1667: // set map event field_108 of the party's event
+    if (check_party_no((int)vals[0]) &&
+        _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).visibility >= 0)
+    {
+        unsigned int event_no =
+            (unsigned int)_ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).visibility;
+        *(float *)((char *)(cur_game->events[event_no >> 4] + (event_no & 0xf)) + 0x108) = (float)vals[1];
+    }
+    break;
+
+case 1670: // party add experience to stack
+    if (check_party_no((int)vals[0]) && vals[1] >= 0 &&
+        vals[1] < _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).num_stacks && vals[2] > 0)
+        _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0])
+            .add_experience_to_stack((int)vals[1], (int)vals[2]);
+    break;
+
 case 1655: // store party stack instance no
     if (check_party_no((int)vals[1]) && (unsigned long long)vals[2] <= 0x1f)
     {

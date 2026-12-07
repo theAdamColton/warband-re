@@ -130,8 +130,10 @@ class rglScene_widget : public rglWidget_base
   private:
     char pad_314[0x318 - 0x314];
     rglScene *m_scene;           // 0x318
+  public:                        // Map_window::set_context_menu reads the render context directly
     rglRender_context m_context; // 0x320
-    bool m_at_0x640;             // 0x640
+  private:
+    bool m_at_0x640; // 0x640
 };
 
 #endif

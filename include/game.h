@@ -1927,7 +1927,11 @@ class Game
     float field_144bc;     // 0x144bc time stamp of the last update_average_difficulty_rating
     rglString field_144c0; // 0x144c0
     int field_14558;       // 0x14558
-    char pad_1455c[0x164a0 - 0x1455c];
+    char pad_1455c[0x145bc - 0x1455c];
+    int cm_menu_count;        // 0x145bc number of active campaign-map context-menu entries
+    int cm_mouseover;         // 0x145c0 hovered context-menu entry index (-1: none)
+    rglString cm_strings[50]; // 0x145c8..0x16378 context-menu entry strings
+    char pad_16378[0x164a0 - 0x16378];
     rglMatrix_frame spawn_frame; // 0x164a0 frame Mission::spawn_troop places the new agent in
     char pad_164e0[0x164e8 - 0x164e0];
     int member_seeds[32][32]; // 0x164e8 random appearance seed per party-stack member

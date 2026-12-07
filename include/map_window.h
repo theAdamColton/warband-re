@@ -9,12 +9,24 @@
 #include "game.h"
 #include "game_window.h"
 #include "language_manager.h"
+#include "module_ini_options.h"
 #include "rgl_math.h"
 #include "rgl_window_manager.h"
 #include "../src/rgl/rgl_io.h"
 #include "../src/rgl/rgl_renderer.h"
+#include "../src/rgl/rgl_scene_widget.h"
 #include "../src/rgl/rgl_text_box.h"
 #include "widget_create.h"
+
+extern Module_ini_options module_ini_options;
+
+// The binary's context-menu state lives in the .bss run just before
+// average_sb_check_interval (0x19dcd48): old_cm_mouseover_index at 0x19dcd34
+// and old_cm_game_object_id at 0x19dcd38. Reaching them through the anchor
+// keeps the references on the binary's own objects.
+extern int average_sb_check_interval[]; // 0x19dcd48
+#define CM_MOUSEOVER_INDEX average_sb_check_interval[-5]
+#define CM_GAME_OBJECT_ID average_sb_check_interval[-4]
 
 // Party reference by id without the end_id check (callers that already bound
 // id by end_id); mirrors the target's inlined hash lookup, which resolves a
@@ -134,6 +146,152 @@ class Map_window : public Game_window
         stream >> f_464;
     }
 
+    // Rebuilds the campaign-map context menu for party `no`: updates the
+    // binary's remembered menu state, deletes the pending context-mesh, then
+    // (when the menu state allows) draws the party's name line coloured by its
+    // stance towards the player party plus one line per menu entry, and
+    // reprojects the party position into rgl_window_manager.m_4e88/m_4e8c when
+    // the selected object changed. The two default-constructed rglStrings are
+    // the target's own unused locals; they are kept so the ctor/dtor calls
+    // stay.
+    // WBRE_EQUIV _ZN10Map_window16set_context_menuEi: identical state updates,
+    // menu draws, projection math (the same rot_s/rot_f/rot_u viewport form as
+    // rglScene_widget::get_screen_pos_from_world_pos) and bbox clamps; GCC 5.4
+    // spills `no`/old_cm_game_object_id to stack slots, keeps fewer callee-
+    // saved registers and lays the shared store blocks out differently, so only
+    // codegen differs.
+    void set_context_menu(int no)
+    {
+        rglString unused_str_1;
+        rglString unused_str_2;
+        int old_cm_game_object_id = CM_GAME_OBJECT_ID; // read before the update below
+        Game *game = cur_game;
+        if (cm_state != 0)
+        {
+            CM_MOUSEOVER_INDEX = game->cm_mouseover;
+            CM_GAME_OBJECT_ID = no;
+            cm_fade = 0.0f;
+        }
+        else
+        {
+            if (old_cm_game_object_id == no && game->cm_mouseover == CM_MOUSEOVER_INDEX && cm_fade < 1.0f)
+                return;
+            CM_MOUSEOVER_INDEX = game->cm_mouseover;
+            CM_GAME_OBJECT_ID = no;
+            cm_fade = 0.0f;
+        }
+        if (rgl_window_manager.m_c78)
+            delete rgl_window_manager.m_c78;
+        rgl_window_manager.m_c78 = 0;
+        rgl_window_manager.m_4e94 = 0.0f;
+        if (cm_state < 0)
+            return;
+        Party &party = game->parties[no];
+        float px = party.map_pos_x;
+        float py = party.map_pos_y;
+        float pz = party.map_pos_z;
+        int state = cm_state;
+        if (state == 0)
+        {
+            unsigned int color;
+            if (!module_ini_options.m_174)
+            {
+                int main_party_id = game->main_party;
+                if (no == main_party_id)
+                    color = game->get_color_from_stance(1.0f, 1);
+                else
+                {
+                    int faction = game->parties[no].f214;
+                    int main_faction = game->parties[main_party_id].f214;
+                    float relation = *(float *)(game->field_141f8 + (long)faction * 0xd48 +
+                                                (long)main_faction * 4 + 0x140);
+                    color = game->get_color_from_stance(relation, 1);
+                }
+            }
+            else
+            {
+                int faction = game->parties[no].f214;
+                color = *(unsigned int *)(game->field_141f8 + (long)faction * 0xd48 + 0x13c);
+            }
+            const rglString *text;
+            if (module_ini_options.m_1ec)
+                text = &party.str_b0;
+            else if (party.f_a8)
+                text = &party.str_10;
+            else
+            {
+                const rglString *found = language_manager.get_data_text(party.str_b0);
+                text = found ? found : &party.str_10;
+            }
+            rgl_window_manager.add_context_menu_mesh_line(*text, 0.021f, color);
+            for (int i = 0; i < game->cm_menu_count; i++)
+            {
+                unsigned int entry_color = (i == game->cm_mouseover) ? 0xffff0000u : 0xffffffffu;
+                rgl_window_manager.add_context_menu_mesh_line(game->cm_strings[i], 0.015f, entry_color);
+            }
+        }
+        else if (state == 1)
+        {
+            for (int i = 0; i < game->cm_menu_count; i++)
+            {
+                unsigned int entry_color = (i == game->cm_mouseover) ? 0xffff0000u : 0xffffffffu;
+                rgl_window_manager.add_context_menu_mesh_line(game->cm_strings[i], 0.015f, entry_color);
+            }
+        }
+        if (no != old_cm_game_object_id)
+        {
+            rglScene_widget *widget = m_scene_widget;
+            const rglRender_context &c = widget->m_context;
+            float dx = px - c.m_camera_pos.x;
+            float dy = py - c.m_camera_pos.y;
+            float dz = pz - c.m_camera_pos.z;
+            float a = c.m_proj.rot_s.y * dy + c.m_proj.rot_s.x * dx;
+            a += c.m_proj.rot_s.z * dz;
+            float b = c.m_proj.rot_f.y * dy + c.m_proj.rot_f.x * dx;
+            b += c.m_proj.rot_f.z * dz;
+            if (c.m_perspective)
+            {
+                float u = c.m_proj.rot_u.y * dy + c.m_proj.rot_u.x * dx;
+                u += c.m_proj.rot_u.z * dz;
+                if (u > 0.0f)
+                {
+                    a = -1.0f;
+                    b = -1.0f;
+                }
+                else
+                {
+                    float scale = -c.m_1d0;
+                    a = (a * scale) / u;
+                    b = (b * scale) / u;
+                }
+            }
+            rgl_window_manager.m_4e88 =
+                (a - c.m_viewport[0]) * widget->layout_size.x / (c.m_viewport[1] - c.m_viewport[0]) +
+                widget->position.x;
+            rgl_window_manager.m_4e8c =
+                (b - c.m_viewport[3]) * widget->layout_size.y / (c.m_viewport[2] - c.m_viewport[3]) +
+                widget->position.y;
+            if (rgl_window_manager.m_4e88 > 0.95f)
+                rgl_window_manager.m_4e88 = 0.95f;
+            else if (rgl_window_manager.m_4e88 < 0.05f)
+                rgl_window_manager.m_4e88 = 0.05f;
+            if (rgl_window_manager.m_c78)
+            {
+                rglVec3 min;
+                rglVec3 max;
+                rgl_window_manager.m_c78->compute_bounding_box(min, max, false);
+                if (rgl_window_manager.m_4e88 + min.x < 0.011f)
+                    rgl_window_manager.m_4e88 = 0.011f - min.x;
+                else if (rgl_window_manager.m_4e88 + max.x > 0.989f)
+                    rgl_window_manager.m_4e88 = 0.989f - max.x;
+                if (rgl_window_manager.m_4e8c + min.y < 0.061f)
+                    rgl_window_manager.m_4e8c = 0.061f - min.y;
+                else if (rgl_window_manager.m_4e8c + max.y > 0.739f)
+                    rgl_window_manager.m_4e8c = 0.739f - max.y;
+            }
+        }
+    }
+
     // WBRE_EQUIV _ZN10Map_window17open_chat_textboxEv: same creation/configuration/focus sequence,
     // calls and stores; the target keeps the early set_text slot in r12 (so it pushes an extra
     // callee-saved register and uses a 0x168 frame), while our GCC reuses r14 for both the early
@@ -179,7 +337,8 @@ class Map_window : public Game_window
 
   private:
     rglContainer_widget *m_container; // 0x150
-    char pad_158[0x1c8 - 0x158];      // 0x158
+    rglScene_widget *m_scene_widget;  // 0x158 the campaign-map scene widget
+    char pad_160[0x1c8 - 0x160];      // 0x160
     rglText_box_simple *m_text_box;   // 0x1c8
     rglWidget_base *m_chat_widget;    // 0x1d0
     rglString string_1d8;             // 0x1d8
@@ -191,6 +350,10 @@ class Map_window : public Game_window
     float f_45c;                      // 0x45c
     float f_460;                      // 0x460
     float f_464;                      // 0x464
+    char pad_468[0x47c - 0x468];
+    float cm_fade; // 0x47c context-menu fade timer
+    char pad_480[0x484 - 0x480];
+    int cm_state; // 0x484 context-menu state (0: none, 1: redraw entries, 2: mesh only)
 };
 
 #endif

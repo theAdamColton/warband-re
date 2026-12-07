@@ -398,7 +398,7 @@ struct Track
 {
     rglVec3 pos;  // 0x00 map position of the track
     float radius; // 0x10 track radius
-    int f14;      // 0x14
+    float f14;    // 0x14 hours the track has been followed (rounded to int by describe_track)
     int flags;    // 0x18 track flags (member count, party kind, random bits)
     char pad_1c[0x5c - 0x1c];
 };
@@ -1276,7 +1276,7 @@ class Game
     // Blends the stance value (0 = neutral, positive = aggressive, negative =
     // cautious) into a colour, dimmed and tinted green when `dim` is set.
     // WBRE_EQUIV _ZN4Game21get_color_from_stanceEfi: identical blend formulas, operands and order; the target keeps the rglVec3 in a stack slot (reloading it for each component and storing the 1.0 defaults up front) while GCC 5.4 keeps it in xmm registers and drops the dead default stores - pure codegen difference.
-    unsigned int get_color_from_stance(float stance, int dim)
+    __attribute__((noinline)) unsigned int get_color_from_stance(float stance, int dim)
     {
         rglVec3 col;
         col.x = 1.0f;

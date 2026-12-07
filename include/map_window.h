@@ -10,6 +10,7 @@
 #include "game_window.h"
 #include "language_manager.h"
 #include "module_ini_options.h"
+#include "game_party_template.h"
 #include "party.h"
 #include "rgl_math.h"
 #include "rgl_window_manager.h"
@@ -153,6 +154,118 @@ class Map_window : public Game_window
     virtual bool full_screen()
     {
         return true;
+    }
+    // The campaign-map tooltip of track `no`: the player's tracking skill (0x10)
+    // picks a rounding step, then a title line (battleground / track), the
+    // "hours" line and the "size" line are drawn (the size line gains a "+" when
+    // the count is the 0xff sentinel). Skills above 3 also name the faction
+    // template that owns the track, but only once every seven template ids.
+    // WBRE_EQUIV _ZN10Map_window14describe_trackEi: identical skill/track reads, the same
+    // round-step clamps, key lookups, draw calls and template colour selection;
+    // GCC 5.4 keeps cur_game in r13 across the calls (the target reloads it twice),
+    // hoists the flags test and lays the shared key/draw blocks out differently,
+    // so only codegen differs.
+    void describe_track(int no)
+    {
+        Game *game = cur_game;
+        int skill = game->parties[game->main_party].get_skill_level(0x10);
+        Track &info = game->tracks[no];
+        if (info.flags & 0x10000000)
+            rgl_window_manager.add_overlay_mesh_line(language_manager.get_text(rglString("ui_battleground")),
+                                                     0.02f, 0xfff0e0d0u, true);
+        else
+            rgl_window_manager.add_overlay_mesh_line(language_manager.get_text(rglString("ui_tracks")), 0.02f,
+                                                     0xfff0e0d0u, true);
+        if (skill > 1)
+        {
+            char buf[512];
+            int hours = (int)info.f14;
+            int step = (2 - skill) * 2;
+            int round = hours / 3 + step;
+            if (round < 1)
+                round = 1;
+            else if (round > 10)
+                round = 10;
+            int lo = (hours / round) * round;
+            int hi = lo + round - 1;
+            if (lo < 1)
+                lo = 1;
+            else if (lo > 0x20)
+                lo = 0x20;
+            if (hi < 1)
+                hi = 1;
+            else if (hi > 0x20)
+                hi = 0x20;
+            if (lo != hi)
+                rgl_snprintf(buf, sizeof buf,
+                             language_manager.get_text(rglString("ui_between_hours")).char_p(), lo, hi);
+            else if (lo > 1)
+                rgl_snprintf(buf, sizeof buf, language_manager.get_text(rglString("ui_n_hours")).char_p(),
+                             lo);
+            else
+                rgl_snprintf(buf, sizeof buf, language_manager.get_text(rglString("ui_1_hour")).char_p());
+            {
+                rglString text(buf);
+                rgl_window_manager.add_overlay_mesh_line(text, 0.025f, 0xfff0f0f0u, true);
+            }
+
+            int size = info.flags & 0xff;
+            int round2 = size / 3 + step;
+            if (round2 < 1)
+                round2 = 1;
+            else if (round2 > 10)
+                round2 = 10;
+            int lo2 = (size / round2) * round2;
+            int hi2 = lo2 + round2 - 1;
+            if (lo2 < 1)
+                lo2 = 1;
+            if (hi2 < 1)
+                hi2 = 1;
+            if (info.flags & 0x10000000)
+                rgl_snprintf(buf, sizeof buf, language_manager.get_text(rglString("ui_combatants")).char_p(),
+                             size);
+            else if (lo2 != hi2)
+                rgl_snprintf(buf, sizeof buf,
+                             language_manager.get_text(rglString("ui_party_size_between")).char_p(), lo2,
+                             hi2);
+            else
+                rgl_snprintf(buf, sizeof buf, language_manager.get_text(rglString("ui_party_size")).char_p(),
+                             size);
+            {
+                rglString text(buf);
+                if (size == 0xff)
+                    text.append('+');
+                rgl_window_manager.add_overlay_mesh_line(text, 0.025f, 0xfff0f0f0u, true);
+            }
+        }
+        if (skill > 3 && !(info.flags & 0x10000000))
+        {
+            int n = (info.flags >> 8) & 0xff;
+            if (n != 0 && n != 0xff)
+            {
+                if (skill <= 9 && n % 7 >= skill - 3)
+                    return;
+                Party_template_data &tmpl = party_templates[n];
+                char *row = game->field_141f8 + (long)tmpl.f13c * 0xd48;
+                const rglString *name;
+                unsigned int color;
+                if (module_ini_options.m_174)
+                {
+                    name = language_manager.get_data_text(tmpl.data_name);
+                    if (!name)
+                        name = &tmpl.data_name;
+                    color = *(unsigned int *)(row + 0x13c);
+                }
+                else
+                {
+                    color = game->get_color_from_stance(*(float *)(row + 0x140), 1);
+                    name = language_manager.get_data_text(tmpl.data_name);
+                    if (!name)
+                        name = &tmpl.data_name;
+                }
+                rgl_window_manager.add_overlay_mesh_line(*name, 0.025f, color, true);
+            }
+        }
     }
     // WBRE_EQUIV _ZN10Map_window13mouse_visibleEv: same tests; GCC inverts the
     // m_4ea1 branch and keeps the float compare cold, giving 56 vs 67 bytes

@@ -814,7 +814,6 @@ void Network_manager::stop_network_and_server_search()
     g_net_flag = 0;
 }
 
-// WBRE_EQUIV _ZN15Network_manager19start_server_searchERKi: identical logic and calls; GCC 5.4 schedules the constant stack-size load (mov esi) before the connected store instead of after
 void Network_manager::start_server_search(int const &port)
 {
     if (!mbnet_started)
@@ -825,8 +824,8 @@ void Network_manager::start_server_search(int const &port)
     host_ = mbnet_host_create(0);
     if (host_ != 0)
     {
-        void *arg = reinterpret_cast<void *>(static_cast<long long>(port));
         connected = true;
+        void *arg = reinterpret_cast<void *>(static_cast<long long>(port));
         multiplayer_data.field_54 = 1;
         thread_ = rgl_begin_thread(communicate_as_server_search, 0x40000, arg);
     }

@@ -239,6 +239,18 @@ struct rglSkeleton_model_data
 
 // Minimal rglSkeleton: the bone array and the frames-valid flag.
 class rglMesh;
+// The animation spec an Anim_rec samples through; the game code only ever
+// passes its address to rglSkeleton::get_object_bone_frame_in_anim, so its
+// layout is not needed here.
+struct rglAnim_spec;
+
+// One bone-animation record of an action's animation block: the rglAnim_spec
+// it is sampled through sits at 0x18.
+struct Anim_rec
+{
+    char data[0x18];
+};
+
 struct rglSkeleton_anim_channel;
 struct rglSkeleton
 {
@@ -267,6 +279,9 @@ struct rglSkeleton
     int field_a4; // 0xa4 zero: frames come from setup_frames_dynamic
 
     rglQuat get_global_quat(int const &anim_channel, int const &bone);
+    // Bone frame of an animation record's spec at a point in time; the body
+    // lives in another TU (rgl skeleton code).
+    rglMatrix_frame get_object_bone_frame_in_anim(rglAnim_spec const *spec, int const &bone, float const &dt);
     void setup_frames();
     void setup_frames_dynamic();
     void reloc_meta_mesh_to_bone(int const &bone, rglMeta_mesh *mesh, rglMatrix_frame const &frame);
@@ -409,6 +424,10 @@ class Agent
     void get_straight_velocity(rglVec2 &v) const;
     rglVec2 get_ideal_speed_human() const;
     void compute_body_rotation(float dt);
+    // Rotation that carries the animation's bone orientation onto the current
+    // pose, as a scalar the anim-difference helpers combine (defined in
+    // src/game/agent_anim.cpp).
+    float get_bone_rotation_to_pose(int const &bone, Anim_rec const &anim, float const &dt);
     void handle_body_rotation_horseback(const float &dt);
     int get_hand_mode() const;
     void get_attack_action_melee(int hand, int dir, int &ready_action, int &release_action) const;

@@ -114,10 +114,12 @@ class rglSlider_widget : public rglWidget_base
         }
     }
 
-    // WBRE_EQUIV _ZN16rglSlider_widget14focus_releasedEv: instruction scheduling only (vptr load hoisted before the global store); semantics identical
     void focus_released() override
     {
-        rgl_window_manager.m_18 = nullptr;
+        // Storing through a reference to the focus slot keeps the vptr load of the
+        // speculative add_event call after the global store, as in the target.
+        rglWidget_base *&focus = rgl_window_manager.m_18;
+        focus = nullptr;
         f_31c = 0;
         add_event((rglWindow_event)0x10000);
     }

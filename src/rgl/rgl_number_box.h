@@ -5,6 +5,7 @@
 #define WBRE_RGL_NUMBER_BOX_H
 
 #include "rgl_container_widget.h"
+#include "rgl_text_box.h"
 
 class rglNumber_box : public rglContainer_widget
 {
@@ -21,17 +22,14 @@ class rglNumber_box : public rglContainer_widget
         m_widget->set_value_i(v);
     }
 
-    // WBRE_EQUIV _ZN13rglNumber_box11get_value_iEv: target speculatively devirtualizes
-    // m_widget->get_value_i() (vtable[0x90] guard + inlined base body); our GCC 5.4 emits a
-    // plain indirect call (same as rgl_composite_body.h); identical logic otherwise
+    // The target speculatively devirtualizes m_widget->get_value_i() and get_event()
+    // (vtable-slot guard against the inherited rglWidget_base body), so m_widget is typed
+    // as a class that only overrides set_value_i.
     virtual int get_value_i()
     {
         return m_widget->get_value_i();
     }
 
-    // WBRE_EQUIV _ZN13rglNumber_box9get_eventE15rglWindow_event: target speculatively
-    // devirtualizes m_widget->get_event() (vtable[0xb8] guard + inlined base body); our
-    // GCC 5.4 emits a plain indirect call; identical logic otherwise
     virtual bool get_event(rglWindow_event e)
     {
         return m_widget->get_event(e);
@@ -39,7 +37,7 @@ class rglNumber_box : public rglContainer_widget
     virtual bool handle_event(rglWindow_event e);
 
     char pad_3cc[0x3d0 - 0x3cc];
-    rglWidget_base *m_widget;      // 0x3d0
+    rglText_box *m_widget;         // 0x3d0
     rglWidget_base *m_button_up;   // 0x3d8
     rglWidget_base *m_button_down; // 0x3e0
     bool m_pressed;                // 0x3e8

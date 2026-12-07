@@ -73,9 +73,6 @@ class Selection_window : public Game_window
         m_1a0 = rgl_window_manager.m_mouse_visible;
     }
 
-    // WBRE_EQUIV _ZN16Selection_window5checkEf: target speculatively devirtualizes
-    // w->get_event() (vtable[0xb8] guard + inlined base body) and schedules the store of
-    // the masked events word before the shift; ours shifts first. Identical logic.
     virtual void check(float dt)
     {
         int n = m_19c;

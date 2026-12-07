@@ -217,8 +217,9 @@ class rglWidget_base
     virtual bool get_event(rglWindow_event e)
     {
         unsigned int ev = events;
+        bool got = (ev & (unsigned int)e) != 0;
         events = ev & ~((unsigned int)e);
-        return (ev & (unsigned int)e) != 0;
+        return got;
     }
     virtual void add_event(rglWindow_event e)
     {

@@ -254,20 +254,11 @@ rglString TurkceEkler::eklehal_e(const rglString &s)
     return kaynastirma(s, harf) + harf;
 }
 
-// WBRE_EQUIV _ZN11TurkceEkler18ekle_iyelik3_tekilERK9rglString: GCC reuses the (already destroyed) `harf` stack slot for the "s" temporary here, so the frame is 0x148 instead of 0x1e8; the calls, their order and the returned string are identical.
 rglString TurkceEkler::ekle_iyelik3_tekil(const rglString &s)
 {
     rglString sesli = iyelikEkiSeslisiStr(s);
-    bool unlu;
-    {
-        rglString harf = sonHarf(s);
-        unlu = harfUnlu(harf);
-    }
-    if (unlu)
-    {
-        rglString t = "s";
-        return sesli + t;
-    }
+    if (harfUnlu(sonHarf(s)))
+        return rglString("s") + sesli;
     return sesli;
 }
 

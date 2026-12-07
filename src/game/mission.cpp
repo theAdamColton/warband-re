@@ -2206,3 +2206,124 @@ void Mission::add_blood_paint(int const &agent_no, int const &other_agent_no, rg
         }
     }
 }
+
+// Builds the four border wall quads around the mission bounds (each 2*half
+// wide, from 50 below ground to 100 above) and adds them to the scene as
+// physics bodies, one per side, rotated -90/90/180/0 degrees about up.
+// WBRE_EQUIV _ZN7Mission20create_havok_bordersEv: identical structure (same
+// quad layout writes, same devirtualised-inlined box_min_/box_max_ scans with
+// the shared num_edges>0 assert, same four rotate_about_up calls with the same
+// angles, same per-wall o = rot_s*dx + rot_f*dy accumulation order, same
+// flags/set_frame/add_body loop); differs only in codegen: the target unrolls
+// the identity-frame init while GCC keeps a loop, the box-scan loops swap
+// register roles (endianness of min/max registers and the shared vs duplicated
+// end pointer), and the wall blocks schedule the mulss/addss chain differently
+// (the target keeps every coefficient in a separate register).
+void Mission::create_havok_borders()
+{
+    float span_x = bounds_max_x - bounds_min_x;
+    float span_y = bounds_max_y - bounds_min_y;
+    float size = span_x < span_y ? span_y : span_x;
+    float half = size * 0.5f;
+    float neg_half = -half;
+
+    rglBody_part *borders[4];
+    for (int i = 0; i < 4; i++)
+    {
+        rglQuad *quad = new rglQuad;
+        quad->vertices[0].x = neg_half;
+        quad->vertices[0].y = 0.0f;
+        quad->vertices[0].z = -50.0f;
+        quad->vertices[1].x = half;
+        quad->vertices[1].y = 0.0f;
+        quad->vertices[1].z = -50.0f;
+        quad->vertices[2].x = half;
+        quad->vertices[2].y = 0.0f;
+        quad->vertices[2].z = 100.0f;
+        quad->vertices[3].x = neg_half;
+        quad->vertices[3].y = 0.0f;
+        quad->vertices[3].z = 100.0f;
+        quad->vertex_count = 4;
+        quad->refresh_edge_normals();
+        // The target devirtualises and inlines refresh_min_max()'s box_min_()/
+        // box_max__() calls here, assert included (a virtual dispatch would
+        // skip the assert under the fuzzer's synthetic vtable); the ternaries
+        // reproduce the target's fused minss/maxss semantics.
+        if (!(quad->vertex_count > 0))
+            __assert_fail("num_edges > 0", "/home/taleworlds/Develop/MBExp/Program/src/../../rgl/rglBody.h",
+                          733, "virtual rglVec3 rglQuad::box_min_()");
+        rglVec3 mn = quad->world_vertices[0];
+        for (int i = 1; i < quad->vertex_count; i++)
+        {
+            const rglVec3 &v = quad->world_vertices[i];
+            mn.x = (mn.x < v.x) ? mn.x : v.x;
+            mn.y = (mn.y < v.y) ? mn.y : v.y;
+            mn.z = (mn.z < v.z) ? mn.z : v.z;
+        }
+        quad->m_box_min = mn;
+        if (!(quad->vertex_count > 0))
+            __assert_fail("num_edges > 0", "/home/taleworlds/Develop/MBExp/Program/src/../../rgl/rglBody.h",
+                          742, "virtual rglVec3 rglQuad::box_max_()");
+        rglVec3 mx = quad->world_vertices[0];
+        for (int i = 1; i < quad->vertex_count; i++)
+        {
+            const rglVec3 &v = quad->world_vertices[i];
+            mx.x = (mx.x > v.x) ? mx.x : v.x;
+            mx.y = (mx.y > v.y) ? mx.y : v.y;
+            mx.z = (mx.z > v.z) ? mx.z : v.z;
+        }
+        quad->m_box_max = mx;
+        borders[i] = quad;
+    }
+
+    rglMatrix_frame frames[4];
+    for (int i = 0; i < 4; i++)
+        frames[i].identity();
+
+    float neg_pi_over_2 = -1.5707964f;
+    frames[0].rotate_about_up(neg_pi_over_2);
+
+    float two_half = half + half;
+    {
+        float dx = -half - bounds_min_x;
+        float dy = bounds_min_x + two_half;
+        frames[0].o.x = (frames[0].rot_s.x * dx + frames[0].o.x) + frames[0].rot_f.x * dy;
+        frames[0].o.y = frames[0].rot_f.y * dy + (frames[0].rot_s.y * dx + frames[0].o.y);
+        frames[0].o.z = frames[0].rot_f.z * dy + (frames[0].rot_s.z * dx + frames[0].o.z);
+    }
+
+    float pi_over_2 = 1.5707964f;
+    frames[1].rotate_about_up(pi_over_2);
+    {
+        float dx = half + bounds_min_x;
+        float dy = -bounds_min_x;
+        frames[1].o.x = (frames[1].rot_s.x * dx + frames[1].o.x) + frames[1].rot_f.x * dy;
+        frames[1].o.y = frames[1].rot_f.y * dy + (frames[1].rot_s.y * dx + frames[1].o.y);
+        frames[1].o.z = frames[1].rot_f.z * dy + (frames[1].rot_s.z * dx + frames[1].o.z);
+    }
+
+    float pi = 3.1415927f;
+    frames[2].rotate_about_up(pi);
+    {
+        float dx = -half - bounds_min_x;
+        float dy = -bounds_min_x;
+        frames[2].o.x = (frames[2].rot_s.x * dx + frames[2].o.x) + frames[2].rot_f.x * dy;
+        frames[2].o.y = frames[2].rot_f.y * dy + (frames[2].rot_s.y * dx + frames[2].o.y);
+        frames[2].o.z = frames[2].rot_f.z * dy + (frames[2].rot_s.z * dx + frames[2].o.z);
+    }
+    {
+        float dx = half + bounds_min_x;
+        float dy = bounds_min_x + two_half;
+        frames[3].o.x = (frames[3].rot_s.x * dx + frames[3].o.x) + frames[3].rot_f.x * dy;
+        frames[3].o.y = frames[3].rot_f.y * dy + (frames[3].rot_s.y * dx + frames[3].o.y);
+        frames[3].o.z = frames[3].rot_f.z * dy + (frames[3].rot_s.z * dx + frames[3].o.z);
+    }
+
+    for (int i = 0; i < 4; i++)
+    {
+        rglBody_part *part = borders[i];
+        part->flags = 0x1000c;
+        part->set_frame(frames[i]);
+        scene->add_body(part, frames[i], false);
+    }
+}

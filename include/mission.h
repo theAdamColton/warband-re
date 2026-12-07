@@ -1094,6 +1094,9 @@ class Mission
     }
 
     void create_ai_mesh();
+    // Builds the four invisible border wall quads around the mission bounds
+    // and adds them to the scene as physics bodies.
+    void create_havok_borders();
     // Builds the editor's marker entities (the AI-mesh visualisation entity
     // and the water-level quad marking the edited entity) and shows the mouse.
     void enter_edit_mode();

@@ -36,18 +36,15 @@ class Request
     static void SendString(int fd, const rglString &str);
     static int SendHTTP(const rglString &url, const unsigned char *data, int size, HTTPRequest *result,
                         bool https);
-    static bool ValidHostChar(char c);
+    static int ValidHostChar(char c);
 };
 
-// WBRE_EQUIV _ZN7Request13ValidHostCharEc: same branches; target zero-extends the result
-// byte into edx before the epilogue, we materialise it in eax after it
-bool Request::ValidHostChar(char c)
+int Request::ValidHostChar(char c)
 {
-    if (isalpha(c))
-        return true;
-    if ((unsigned int)(c - '0') <= 9)
-        return true;
-    return (unsigned char)(c - '-') <= 1 || c == ':';
+    bool valid = true;
+    if (!isalpha(c) && (unsigned int)(c - '0') > 9)
+        valid = (unsigned char)(c - '-') <= 1 || c == ':';
+    return valid;
 }
 
 int Request::GetHostAddress(const char *name)

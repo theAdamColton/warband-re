@@ -124,28 +124,26 @@ struct rglBone
         }
     }
 
-    // WBRE_EQUIV _ZN7rglBone9add_lightEP8rglLight: identical blocks, but the target keeps the
-    // delete-light block out of line at the function end with the opposite branch polarities
-    // (block placement is a compiler layout choice)
     virtual void add_light(rglLight *light)
     {
         rglMesh *mesh;
         if (meshes_1f0.size() != 0)
             mesh = meshes_1f0[0];
-        else if (meta_meshes.size() == 0)
-        {
-            delete light;
-            return;
-        }
-        else
+        else if (meta_meshes.size() != 0)
         {
             std::vector<rglMesh *> &meshes = meta_meshes[0]->lods[0].meshes;
-            if (meshes.size() == 0)
+            if (meshes.size() != 0)
+                mesh = meshes[0];
+            else
             {
                 delete light;
                 return;
             }
-            mesh = meshes[0];
+        }
+        else
+        {
+            delete light;
+            return;
         }
         rglLight *old = mesh->f_250;
         if (old)

@@ -688,7 +688,7 @@ void Server_network::update_server_game_state(const rglStable_vector<Agent> &age
 // the player's unacked packets; for each confirmed packet apply its table
 // entries to the player queues, drop the events it acknowledged, then move
 // the packet onto the resent list.
-// WBRE_EQUIV _ZN14Server_network33update_server_confirmed_sent_dataER14Network_playerPKjRKi: identical merge scan, span guards, unconditional queue-cell max store (cmov form), entry loop, event search/erase (inverse-product counts), path-dependent unacked reloads and memmove-erase/push_back; codegen differs (frame layout, entry-loop bound rotation, 16-byte table copy as movdqu/movups vs 2x8B, register allocation and scheduling; 854 vs 797 bytes)
+// WBRE_WIP _ZN14Server_network33update_server_confirmed_sent_dataER14Network_playerPKjRKi: identical merge scan, span guards, unconditional queue-cell max store (cmov form), entry loop, event search/erase (inverse-product counts), path-dependent unacked reloads and memmove-erase/push_back; codegen differs (frame layout, entry-loop bound rotation, 16-byte table copy as movdqu/movups vs 2x8B, register allocation and scheduling; 854 vs 797 bytes) [demoted seed=0x718c7547ab9a2e33: run #61 (m8:0x3010f330=ptr): memory write differs at 0x48008624: target=c400000004000000 vs ours=ffffffff04000000]
 void Server_network::update_server_confirmed_sent_data(Network_player &player, const unsigned int *ids,
                                                        const int &count)
 {

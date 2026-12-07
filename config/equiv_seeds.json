@@ -68,7 +68,8 @@
   ],
   "_ZN14Server_network33update_server_confirmed_sent_dataER14Network_playerPKjRKi": [
     "0x95c9d2446659ce51@80",
-    "0xb4e684dcce5fb7ab@76"
+    "0xb4e684dcce5fb7ab@76",
+    "0x718c7547ab9a2e33@61"
   ],
   "_ZN14rglTerrain_map25check_point_can_see_pointERK7rglVec3S2_": [
     "0x6a64cb41bddbf6e7@9"

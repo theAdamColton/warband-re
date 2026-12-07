@@ -81,8 +81,6 @@ class Group_window : public Game_window
         m_268 = rgl_window_manager.m_mouse_visible;
     }
 
-    // WBRE_EQUIV _ZN12Group_window10reactivateEv: target carries a -fstack-protector canary
-    // (frame) that ours lacks; the 9 set_text calls and the char_p/operator= tail are identical
     void reactivate()
     {
         m_198->m_children[0]->set_text(cur_game->party_groups[8]);

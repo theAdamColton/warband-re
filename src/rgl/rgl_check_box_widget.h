@@ -32,12 +32,10 @@ class rglCheck_box_widget : public rglContainer_widget
         m_button->field_318 = value_i != 0;
     }
 
-    // WBRE_EQUIV _ZN19rglCheck_box_widget8set_textERK9rglString: target carries a -fstack-protector
-    // canary (frame) that ours lacks; identical logic otherwise
-    virtual double set_text(const rglString &text)
+    __attribute__((stack_protect)) virtual rglVec2 set_text(const rglString &text)
     {
         clear_all();
-        double result = rglWidget_base::set_text(text);
+        rglVec2 result = rglWidget_base::set_text(text);
         create_controls();
         return result;
     }

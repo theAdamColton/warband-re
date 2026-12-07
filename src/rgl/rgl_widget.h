@@ -348,7 +348,7 @@ class rglWidget_base
         m_font = font;
         update_text();
     }
-    virtual double set_text(const rglString &text);
+    virtual rglVec2 set_text(const rglString &text);
     virtual void _vpad45() {}
     virtual float get_text_width() const
     {

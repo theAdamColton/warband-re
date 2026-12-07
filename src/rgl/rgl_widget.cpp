@@ -32,7 +32,7 @@ extern bool rgl_need_to_reset_device;
 // offset is computed before set_size (neither update_child nor any set_size override touches text_size), the
 // update_text result stays packed as one qword instead of two float slots and GCC 5.4 schedules the set_size
 // temp and canary check differently (573 vs 621 bytes)
-double rglWidget_base::set_text(const rglString &s)
+rglVec2 rglWidget_base::set_text(const rglString &s)
 {
     if (f_2dc & 2)
     {
@@ -64,9 +64,7 @@ double rglWidget_base::set_text(const rglString &s)
     mesh_flags[6] = true;
     if (f_2dc & 0x10000)
         meshes[6]->set_material(rgl_rm.get_ui_font_outline_material());
-    double out;
-    memcpy(&out, &result, sizeof(out));
-    return out;
+    return result;
 }
 
 void rglWidget_base::add_tooltip(const rglString &text)

@@ -126,10 +126,12 @@ class rglText_box : public rglButton_base
         rglWidget_base::render(ctx, time, a, b);
     }
 
-    // WBRE_EQUIV _ZN11rglText_box14focus_releasedEv: same focus state reset and speculative add_event call; GCC loads the vtable pointer before the m_18 store and leaves the add_event target relocation unresolved, changing instruction selection only
     virtual void focus_released()
     {
-        rgl_window_manager.m_18 = nullptr;
+        // Storing through a reference keeps the vptr load of the speculative
+        // add_event call after the global store, as in the target.
+        rglWidget_base *&focus = rgl_window_manager.m_18;
+        focus = nullptr;
         has_focus = false;
         rgl_window_manager.m_4ea4 = false;
         add_event((rglWindow_event)0x10000);

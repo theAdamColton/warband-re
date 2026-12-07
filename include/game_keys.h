@@ -219,6 +219,190 @@ class Game_keys
             stream.f_151 = false;
         }
     }
+    // Localised name of control `control` for the controls window.
+    rglString get_control_description(int control)
+    {
+        rglString result("unknown");
+        char buf[0x108];
+        switch (control)
+        {
+        case 0:
+            result = language_manager.get_text(rglString("ui_move_forward"));
+            break;
+        case 1:
+            result = language_manager.get_text(rglString("ui_move_backward"));
+            break;
+        case 2:
+            result = language_manager.get_text(rglString("ui_move_left"));
+            break;
+        case 3:
+            result = language_manager.get_text(rglString("ui_move_right"));
+            break;
+        case 4:
+            result = language_manager.get_text(rglString("ui_action"));
+            break;
+        case 5:
+            result = language_manager.get_text(rglString("ui_jump"));
+            break;
+        case 49:
+            result = language_manager.get_text(rglString("ui_crouch"));
+            break;
+        case 6:
+            result = language_manager.get_text(rglString("ui_attack"));
+            break;
+        case 8:
+            result = language_manager.get_text(rglString("ui_kick"));
+            break;
+        case 7:
+            result = language_manager.get_text(rglString("ui_defend"));
+            break;
+        case 9:
+            result = language_manager.get_text(rglString("ui_use_ranged_weapon_as_melee"));
+            break;
+        case 10:
+            result = language_manager.get_text(rglString("ui_equip_weapon_1"));
+            break;
+        case 11:
+            result = language_manager.get_text(rglString("ui_equip_weapon_2"));
+            break;
+        case 12:
+            result = language_manager.get_text(rglString("ui_equip_weapon_3"));
+            break;
+        case 13:
+            result = language_manager.get_text(rglString("ui_equip_weapon_4"));
+            break;
+        case 14:
+            result = language_manager.get_text(rglString("ui_equip_next_weapon"));
+            break;
+        case 15:
+            result = language_manager.get_text(rglString("ui_equip_next_shield"));
+            break;
+        case 16:
+            result = language_manager.get_text(rglString("ui_drop_weapon"));
+            break;
+        case 17:
+            result = language_manager.get_text(rglString("ui_sheath_weapon"));
+            break;
+        case 18:
+            result = language_manager.get_text(rglString("ui_leave_location_retreat"));
+            break;
+        case 19:
+            result = language_manager.get_text(rglString("ui_zoom"));
+            break;
+        case 20:
+            result = language_manager.get_text(rglString("ui_view_outfit"));
+            break;
+        case 21:
+            result = language_manager.get_text(rglString("ui_toggle_first_person_view"));
+            break;
+        case 43:
+            result = language_manager.get_text(rglString("ui_character_window"));
+            break;
+        case 44:
+            result = language_manager.get_text(rglString("ui_inventory_window"));
+            break;
+        case 45:
+            result = language_manager.get_text(rglString("ui_party_window"));
+            break;
+        case 46:
+            result = language_manager.get_text(rglString("ui_quests_window"));
+            break;
+        case 47:
+            result = language_manager.get_text(rglString("ui_game_log_window"));
+            break;
+        case 22:
+            result = language_manager.get_text(rglString("ui_view_orders"));
+            break;
+        case 23:
+            result = language_manager.get_text(rglString("ui_order_1"));
+            break;
+        case 24:
+            result = language_manager.get_text(rglString("ui_order_2"));
+            break;
+        case 25:
+            result = language_manager.get_text(rglString("ui_order_3"));
+            break;
+        case 26:
+            result = language_manager.get_text(rglString("ui_order_4"));
+            break;
+        case 27:
+            result = language_manager.get_text(rglString("ui_order_5"));
+            break;
+        case 28:
+            result = language_manager.get_text(rglString("ui_order_6"));
+            break;
+        case 50:
+            result = language_manager.get_text(rglString("ui_order_7"));
+            break;
+        case 51:
+            result = language_manager.get_text(rglString("ui_order_8"));
+            break;
+        case 29:
+            result = language_manager.get_text(rglString("ui_everyone_control"));
+            break;
+        case 30:
+            rgl_snprintf(buf, 0x100, language_manager.get_text(rglString("ui_group_value_control")).char_p(),
+                         1);
+            result = buf;
+            break;
+        case 31:
+            rgl_snprintf(buf, 0x100, language_manager.get_text(rglString("ui_group_value_control")).char_p(),
+                         2);
+            result = buf;
+            break;
+        case 32:
+            rgl_snprintf(buf, 0x100, language_manager.get_text(rglString("ui_group_value_control")).char_p(),
+                         3);
+            result = buf;
+            break;
+        case 33:
+            rgl_snprintf(buf, 0x100, language_manager.get_text(rglString("ui_group_value_control")).char_p(),
+                         4);
+            result = buf;
+            break;
+        case 34:
+            rgl_snprintf(buf, 0x100, language_manager.get_text(rglString("ui_group_value_control")).char_p(),
+                         5);
+            result = buf;
+            break;
+        case 35:
+            rgl_snprintf(buf, 0x100, language_manager.get_text(rglString("ui_group_value_control")).char_p(),
+                         6);
+            result = buf;
+            break;
+        case 36:
+            rgl_snprintf(buf, 0x100, language_manager.get_text(rglString("ui_group_value_control")).char_p(),
+                         7);
+            result = buf;
+            break;
+        case 37:
+            rgl_snprintf(buf, 0x100, language_manager.get_text(rglString("ui_group_value_control")).char_p(),
+                         8);
+            result = buf;
+            break;
+        case 38:
+            rgl_snprintf(buf, 0x100, language_manager.get_text(rglString("ui_group_value_control")).char_p(),
+                         9);
+            result = buf;
+            break;
+        case 40:
+            result = language_manager.get_text(rglString("ui_everyone_around_control"));
+            break;
+        case 39:
+            result = language_manager.get_text(rglString("ui_others_control"));
+            break;
+        case 41:
+            result = language_manager.get_text(rglString("ui_multiplayer_message_all"));
+            break;
+        case 42:
+            result = language_manager.get_text(rglString("ui_multiplayer_message_team"));
+            break;
+        case 48:
+            result = language_manager.get_text(rglString("ui_quick_save"));
+            break;
+        }
+        return result;
+    }
 };
 
 extern Game_keys game_keys;

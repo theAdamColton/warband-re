@@ -101,16 +101,14 @@ void Network_player::reset_bought_item_ids()
     }
 }
 
-// WBRE_EQUIV _ZN14Network_player46find_packet_size_and_average_dt_to_send_packetEv: identical logic and blends; register allocation/scheduling differ and the 300 clamp uses `cmp eax,300; jle` vs the target's `cmp eax,299; jle` (same outcome: size 300 lands in either arm) (codegen only)
 void Network_player::find_packet_size_and_average_dt_to_send_packet()
 {
     const float three_hundred = 300.0f;
     float packets_per_sec = (float)field_f53c;
     float buffered = (float)field_f544;
-    float denom = packets_per_sec * 0.25f;
     float alt = packets_per_sec * 0.125f + three_hundred;
-    if (alt > denom)
-        denom = alt;
+    float denom = packets_per_sec * 0.25f;
+    denom = alt < denom ? denom : alt;
     float dt = 1.0f / (buffered / denom);
     if (dt < 0.03333334f)
         dt = 0.03333334f;
@@ -121,16 +119,16 @@ void Network_player::find_packet_size_and_average_dt_to_send_packet()
     if (other > size)
         size = other;
     float fsize;
-    if (size > 300)
+    if (size < 300)
+    {
+        size = 300;
+        fsize = three_hundred;
+    }
+    else
     {
         if (size > 1350)
             size = 1350;
         fsize = (float)size;
-    }
-    else
-    {
-        size = 300;
-        fsize = three_hundred;
     }
     float val = dt;
     if (buffered < fsize / dt)

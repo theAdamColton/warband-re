@@ -225,6 +225,7 @@ class Item
     }
 
     // global (out-of-line) methods
+    rglMeta_mesh *create_item_meta_mesh(float scale, int troop) const;
     int accuracy() const;
     void assign_item_kind(int kind);
     void set_modifier(int modifier);

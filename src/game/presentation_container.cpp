@@ -6,7 +6,10 @@
 #include "../rgl/rgl_image_button_widget.h"
 #include "../rgl/rgl_game_button_widget.h"
 #include "../rgl/rgl_image_widget.h"
+#include "../rgl/rgl_mesh_translate.h"
 #include "../rgl/rgl_scrollable_widget.h"
+#include "../../include/game.h"
+#include "../../include/item.h"
 
 extern template void std::vector<rglWidget_base *>::emplace_back<rglWidget_base *>(rglWidget_base *&&);
 
@@ -192,6 +195,70 @@ int Presentation_container::add_in_game_button_object(rglString const &text)
     widget->set_size(rglVec2{0x1.b2ca58p-3f, 0x1.47ae14p-5f});
     widget->set_text(text);
     widget->size = rglVec2{0x1.53ae14p+2f, 1.0f};
+
+    rglContainer_widget *container = m_40 < 0 ? m_38 : ((rglScrollable_widget *)m_0[m_40])->f_830;
+    typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);
+    add_child_fn add_child = ((add_child_fn *)(*(void ***)container))[0x1e8 / sizeof(void *)];
+    add_child(container, widget);
+
+    std::vector<rglWidget_base *> &objects = *reinterpret_cast<std::vector<rglWidget_base *> *>(this);
+    rglWidget_base *object = widget;
+    objects.emplace_back(std::move(object));
+    return (int)objects.size() - 1;
+}
+
+// WBRE_EQUIV _ZN22Presentation_container28add_mesh_object_with_item_idEi: identical operations -- widget
+// construction, set_position/set_text_flags, create_item_meta_mesh(0.088, player_troop), the per-part
+// translate_vertices((0, 0, -(float)i)) (ensure-local copy, vertex/deform-record/bounds shift, f_2cc),
+// the 1/2/3/4/7/9 mesh-slot mapping with the devirtualised set_raw_mesh, the mesh_flags store and
+// o.z += 2.0, meshes[i] = 0, the guarded-then-reverse meta-mesh release, calculate_size_from_meshes,
+// the f_198 clear, add_child and emplace_back; only codegen differs: GCC hoists the loop-invariant
+// mesh-vector size test out of the part loop and derives the deform-record block end from its count
+// cookie while the target's inlined translate_vertices walks the record offsets and reloads the
+// deform handle, and the two release loops use different cursors/spill slots.
+int Presentation_container::add_mesh_object_with_item_id(int item_id)
+{
+    rglImage_widget *widget = new rglImage_widget();
+    rglVec2 position = {0.0f, 0.0f};
+    widget->set_position(position);
+
+    unsigned int text_flags = (m_1c & 0x8000) ? 0x200 : 0x300;
+    widget->set_text_flags(text_flags);
+
+    {
+        Item item;
+        item.item_id = item_id;
+        item.cur_ammo = 0;
+
+        rglMeta_mesh *meta = item.create_item_meta_mesh(0.088f, cur_game->player_troop);
+        if (meta != 0)
+        {
+            std::vector<rglMesh *> &meshes = meta->lods[0].meshes;
+            for (int i = 0; i < meshes.size() && i < 6; i++)
+            {
+                rglMesh *mesh = meshes[i];
+
+                rglTrueVec3 offset;
+                offset.x = 0.0f;
+                offset.y = 0.0f;
+                offset.z = -(float)i;
+                mesh->translate_vertices(offset);
+
+                int kind = i + 1;
+                if (i > 3)
+                    kind += (i != 4) ? 3 : 2;
+                widget->set_raw_mesh((rglWidget_mesh_kind)kind, mesh);
+                widget->mesh_flags[kind] = true;
+                mesh->f_278.o.z += 2.0f;
+                meshes[i] = 0;
+            }
+
+            item_kind_release_meta_mesh(meta);
+        }
+    }
+
+    widget->calculate_size_from_meshes();
+    *(bool *)((char *)widget + 0x198) = false;
 
     rglContainer_widget *container = m_40 < 0 ? m_38 : ((rglScrollable_widget *)m_0[m_40])->f_830;
     typedef void (*add_child_fn)(rglContainer_widget *, rglWidget_base *);

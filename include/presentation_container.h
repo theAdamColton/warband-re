@@ -195,6 +195,7 @@ class Presentation_container
     int add_combo_label_object();
     int add_text_box_simple_object();
     int add_mesh_object(int mesh_id);
+    int add_mesh_object_with_item_id(int item_id);
     int add_image_button_object(int mesh_id, int highlight_mesh_id);
     int add_in_game_button_object(rglString const &text);
 

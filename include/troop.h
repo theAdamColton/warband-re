@@ -100,6 +100,191 @@ class Troop
         return (skill_levels[skill / 8] >> (skill % 8 * 4)) & 0xf;
     }
 
+    // Pick the best item for equipment slot `slot` out of the inventory. Defined
+    // elsewhere in the binary; only declared here.
+    bool equip_slot(int seed, int slot, unsigned long long must, unsigned long long mustnot, int type,
+                    int type2, int type3, bool cheapest);
+
+    // Fill the ten equipment slots: everything currently equipped goes back into
+    // the inventory, then each slot is filled with the best matching item.
+    // WBRE_EQUIV _ZN5Troop11equip_slotsEiibb: same sequence of equip_slot calls,
+    // guards and flag updates; only the loop rotation, register allocation and
+    // the unequip/add loop shape differ (the target indexes inv by element, GCC
+    // walks a pointer and peels its first iteration)
+    void equip_slots(int seed, int unused, bool civilian, bool no_helmet)
+    {
+        if (flags & 0x20)
+            return;
+
+        Item *p = equip;
+        Item *end = equip + 10;
+        while (p != end)
+        {
+            if (p->item_id >= 0)
+            {
+                int count = inv_count();
+                int i = 0;
+                while (i < count)
+                {
+                    if (inv[i].item_id == -1)
+                    {
+                        inv[i] = *p;
+                        p->item_id = -1;
+                        break;
+                    }
+                    ++i;
+                }
+            }
+            ++p;
+        }
+
+        unsigned long long must = 0;
+        unsigned long long mustnot = 0;
+        if ((flags & 0x10) && civilian)
+            must = 0x20000000;
+        if ((flags & 0x10) && no_helmet)
+            mustnot = 0x80000000;
+
+        equip_slot(seed, 4, must, mustnot, -1, -1, -1, (flags >> 0x16) & 1);
+        equip_slot(seed, 5, must, mustnot, -1, -1, -1, (flags >> 0x15) & 1);
+        equip_slot(seed, 6, must, mustnot, -1, -1, -1, (flags >> 0x14) & 1);
+        equip_slot(seed, 7, must, mustnot, -1, -1, -1, (flags >> 0x17) & 1);
+        equip_slot(seed, 8, 0, mustnot, -1, -1, -1, (flags >> 0x18) & 1);
+
+        bool ranged = false; // a bow is carried: arrows may follow
+        bool crossbow_r = false;
+        bool gun = false;
+        bool has_arrows = false;
+        bool has_bolts = false;
+        bool has_bullets = false;
+        bool has_shield = false;
+        bool pole_arm = false;
+        bool melee = false;
+        bool shield_ok = false;
+
+        for (int i = 0; i < 4; ++i)
+        {
+            bool r = false;
+            if (i == 0)
+            {
+                r = equip_slot(seed, 0, 0, mustnot, 0x10, 0x11, -1, (flags >> 0x1a) & 1);
+                if (!r)
+                    r = equip_slot(seed, 0, 0, mustnot, 8, 9, 10, (flags >> 0x1a) & 1);
+                if (r)
+                {
+                    unsigned char type = (unsigned char)item_kinds[equip[0].item_id].properties;
+                    if (type == 8)
+                        ranged = true;
+                    else if (type == 9)
+                        crossbow_r = true;
+                    else if (type == 10)
+                        shield_ok = true;
+                    else if ((unsigned int)(type - 0x10) <= 1u)
+                        gun = true;
+                    continue;
+                }
+            }
+            if (ranged && !has_arrows)
+            {
+                r = equip_slot(seed, i, 0, mustnot, 5, -1, -1, true);
+                if (r)
+                    has_arrows = true;
+            }
+            if (r)
+                continue;
+            if (crossbow_r && !has_bolts)
+            {
+                r = equip_slot(seed, i, 0, mustnot, 6, -1, -1, true);
+                if (r)
+                    has_bolts = true;
+            }
+            if (r)
+                continue;
+            if (gun && !has_bullets)
+            {
+                r = equip_slot(seed, i, 0, mustnot, 0x12, -1, -1, true);
+                if (r)
+                    has_bullets = true;
+            }
+            if (r)
+                continue;
+            if (!r && shield_ok && !has_shield)
+            {
+                r = equip_slot(seed, i, 0, mustnot, 7, -1, -1, (flags >> 0x19) & 1);
+                if (r)
+                    has_shield = true;
+            }
+            if (r)
+                continue;
+            if (!r && !pole_arm)
+            {
+                r = equip_slot(seed, i, 0, mustnot, 4, -1, -1, (flags >> 0x1b) & 1);
+                if (r)
+                {
+                    pole_arm = true;
+                    if (!(item_kinds[equip[i].item_id].properties & 0x200000))
+                        shield_ok = true;
+                }
+            }
+            if (r)
+                continue;
+            if (!r && !melee)
+            {
+                r = equip_slot(seed, i, 0, mustnot, 2, 3, -1, true);
+                if (r)
+                {
+                    melee = true;
+                    if (!(item_kinds[equip[i].item_id].properties & 0x200000))
+                        shield_ok = true;
+                }
+                else if (!pole_arm)
+                {
+                    r = equip_slot(seed, i, 0, mustnot, 4, -1, -1, true);
+                    if (r)
+                    {
+                        pole_arm = true;
+                        if (!(item_kinds[equip[i].item_id].properties & 0x200000))
+                            shield_ok = true;
+                    }
+                }
+            }
+            if (!r)
+            {
+                r = equip_slot(seed, i, 0, mustnot, 10, -1, -1, false);
+                if (r)
+                    shield_ok = true;
+                else
+                {
+                    r = equip_slot(seed, i, 0, mustnot, 2, 3, -1, false);
+                    if (r)
+                    {
+                        if (!(item_kinds[equip[i].item_id].properties & 0x200000))
+                            shield_ok = true;
+                    }
+                    else
+                    {
+                        if (ranged)
+                            r = equip_slot(seed, i, 0, mustnot, 5, -1, -1, false);
+                        if (!r && crossbow_r)
+                            r = equip_slot(seed, i, 0, mustnot, 6, -1, -1, false);
+                        if (!r && gun)
+                            r = equip_slot(seed, i, 0, mustnot, 0x12, -1, -1, false);
+                    }
+                }
+            }
+            if ((flags & 0x10) && !r)
+            {
+                r = equip_slot(seed, i, 0, mustnot, 10, -1, -1, true);
+                if (!r)
+                {
+                    r = equip_slot(seed, i, 0, mustnot, 2, 3, 4, true);
+                    if (r && !(item_kinds[equip[i].item_id].properties & 0x200000))
+                        shield_ok = true;
+                }
+            }
+        }
+    }
+
     int inv_count() const
     {
         if (!(flags & 0x10))
@@ -329,8 +514,9 @@ class Troop
     unsigned long long face_keys[4]; // 0x600 packed face code
     char pad_620[0x680 - 0x620];
     rglString f_680[16];
-    char pad_1000[0x1058 - 0x1000];
-    void *f_1058;
+    char pad_1000[0x1008 - 0x1000];
+    Item equip[10]; // 0x1008 the ten equipment slots
+    void *f_1058;   // 0x1058
 };
 
 inline const rglString *Troop::get_plural_name() const

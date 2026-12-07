@@ -744,3 +744,72 @@ case 1772: // store agent default class
         set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].get_default_class());
     break;
 }
+
+case 1773: // store agent class
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].get_class());
+    break;
+}
+
+case 1784: // store team hold-fire order for group class
+{
+    int team_no = (int)vals[1];
+    if (((bool (*)(int *))0x9dda65)(&team_no))
+    {
+        int group_class = (int)vals[2];
+        int team = (int)vals[1];
+        set_param(local_variables, (long long)cur_mission->get_hold_fire_order_from_group_class(team, group_class));
+    }
+    break;
+}
+
+case 1785: // store team movement order for group class
+{
+    int team_no = (int)vals[1];
+    if (((bool (*)(int *))0x9dda65)(&team_no))
+    {
+        int group_class = (int)vals[2];
+        int team = (int)vals[1];
+        set_param(local_variables, (long long)cur_mission->get_order_from_group_class(team, group_class));
+    }
+    break;
+}
+
+case 1786: // store team riding order for group class
+{
+    int team_no = (int)vals[1];
+    if (((bool (*)(int *))0x9dda65)(&team_no))
+    {
+        int group_class = (int)vals[2];
+        int team = (int)vals[1];
+        set_param(local_variables, (long long)cur_mission->get_riding_order_from_group_class(team, group_class));
+    }
+    break;
+}
+
+case 1787: // store team blunt-weapons order for group class
+{
+    int team_no = (int)vals[1];
+    if (((bool (*)(int *))0x9dda65)(&team_no))
+    {
+        int group_class = (int)vals[2];
+        int team = (int)vals[1];
+        set_param(local_variables, (long long)cur_mission->get_use_only_blunt_weapons_order_from_group_class(team, group_class));
+    }
+    break;
+}
+
+case 1802: // agent clear relation overrides
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+    {
+        Agent &agent = cur_mission->agents[(unsigned int)vals[0]];
+        agent.has_relation_overrides = false;
+        agent.relation_agents.clear();
+        agent.relations.clear();
+    }
+    break;
+}

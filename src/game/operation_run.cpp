@@ -90,6 +90,7 @@ extern "C" void _ZN5Party16setup_party_iconEv(Party *);                         
 extern "C" void _ZN4Game29get_accessible_point_near_posE7rglVec2fRS0_(Game *, rglVec2, float,
                                                                       rglVec2 &);                // 0x105b130
 extern "C" void _ZN14Network_player8buy_itemERKiS1_(Network_player *, const int &, const int &); // 0x1075a00
+extern "C" void _ZN4Game28collect_attached_parties_auxEiR5Party(Game *, int, Party &);           // 0xe790e0
 bool check_register_no(int reg_no);                                                              // 0x1029b40
 extern int current_operation_no;                                                                 // 0x44df09c
 extern int num_game_postfx_params;                                                               // 0x31144f0

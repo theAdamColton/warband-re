@@ -960,6 +960,64 @@ case 1670: // party add experience to stack
             .add_experience_to_stack((int)vals[1], (int)vals[2]);
     break;
 
+case 1501: // troop set name
+    if (((bool (*)(int))0x9de0ec)((int)vals[0]))
+    {
+        int string_no = (int)vals[1];
+        if (((bool (*)(int *, int))0x9de162)(&string_no, param_types[1]))
+        {
+            cur_game->troop_kinds[vals[0]].set_name(
+                basic_game.process_text(string_manager.get_string((int)vals[1], param_types[1]), false));
+        }
+    }
+    break;
+
+case 1502: // troop set plural name
+    if (((bool (*)(int))0x9de0ec)((int)vals[0]))
+    {
+        int string_no = (int)vals[1];
+        if (((bool (*)(int *, int))0x9de162)(&string_no, param_types[1]))
+        {
+            cur_game->troop_kinds[vals[0]].set_plural_name(
+                basic_game.process_text(string_manager.get_string((int)vals[1], param_types[1]), false));
+        }
+    }
+    break;
+
+case 1605: // party set name
+    if (check_party_no((int)vals[0]))
+    {
+        int string_no = (int)vals[1];
+        if (((bool (*)(int *, int))0x9de162)(&string_no, param_types[1]))
+        {
+            _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).str_170 =
+                basic_game.process_text(string_manager.get_string((int)vals[1], param_types[1]), false);
+        }
+    }
+    break;
+
+case 1640: // party set AI target position behaviour field
+    if (check_party_no((int)vals[0]))
+    {
+        if (_ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).behavior == 8 ||
+            _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).behavior == 7)
+            _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).behavior = 0;
+        _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).f2c4 = (int)vals[1];
+        _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).f2c0 = 0;
+    }
+    break;
+
+case 1662: // party rebuild stacks from attached parties of another party
+    if (check_party_no((int)vals[0]) && check_party_no((int)vals[1]))
+    {
+        Party &party = _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1]);
+        party.stacks.resize(32);
+        party.num_stacks = 0;
+        _ZN4Game28collect_attached_parties_auxEiR5Party(cur_game, (int)vals[0], party);
+        party.sort_heroes();
+    }
+    break;
+
 case 1655: // store party stack instance no
     if (check_party_no((int)vals[1]) && (unsigned long long)vals[2] <= 0x1f)
     {

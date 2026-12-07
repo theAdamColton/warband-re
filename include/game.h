@@ -71,6 +71,19 @@ struct Troop_kind
         return (skill_levels[skill / 8] >> (skill % 8 * 4)) & 0xf;
     }
 
+    // Renaming marks the troop as renamed (byte 0) so the save keeps the new names.
+    void set_name(const rglString &name)
+    {
+        *(rglString *)(pad_0 + 0x8) = name;
+        pad_0[0] = 1;
+    }
+
+    void set_plural_name(const rglString &name)
+    {
+        *(rglString *)(pad_0 + 0xa0) = name;
+        pad_0[0] = 1;
+    }
+
     int inv_count() const
     {
         if (!(flags & 0x10))

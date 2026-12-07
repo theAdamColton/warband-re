@@ -298,25 +298,34 @@ void Multiplayer_data::set_server_value(const int &a, const int &b, const int &c
     }
 }
 
-// WBRE_EQUIV _ZN16Multiplayer_data16set_server_valueERKiS1_S1_S1_RKb: register allocation, prologue scheduling,
-// missing unwind cleanup path, table pointer reload pattern for counter write.
 void Multiplayer_data::set_server_value(const int &a, const int &b, const int &c, const int &val,
                                         const bool &force)
 {
-    network_manager.crit_.enter(true);
+    struct Lock
+    {
+        rglCritical_section &cs_;
+        Lock(rglCritical_section &c) : cs_(c)
+        {
+            c.enter(true);
+        }
+        ~Lock()
+        {
+            cs_.leave(true);
+        }
+    } lock(network_manager.crit_);
     int idx = basic_game.server_table_widths[a] * b + c;
     int size = idx + 1;
     network_manager.ensure_server_table_size(a, size);
     long long ta = a;
-    int *slot = (int *)((char *)tables_[ta * 3] + (long long)idx * 48);
+    void **tables = (void **)((char *)this + 0xfdb300);
+    int *slot = (int *)((char *)tables[ta * 3] + (long long)idx * 48);
     if (*slot != val || force)
     {
         *slot = val;
         long long ta2 = a;
-        *(int *)((char *)tables_[ta2 * 3] + (long long)idx * 48 + 0x2c) =
+        *(int *)((char *)((void **)((char *)this + 0xfdb300))[ta2 * 3] + (long long)idx * 48 + 0x2c) =
             *(int *)((char *)this + 0xfdb5c0) + 1;
     }
-    network_manager.crit_.leave(true);
 }
 
 // WBRE_EQUIV _ZN16Multiplayer_data16set_server_valueERKiS1_S1_RKjRKb: size and all blocks (incl. unwind

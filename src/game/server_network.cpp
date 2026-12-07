@@ -1074,7 +1074,7 @@ bool Server_network::can_view_team_message(const int &sender, const int &receive
 // Builds "[*]<team label>* [<name>] <message>" for a team message, shows it
 // in the sender's own killfeed when they may view it, and queues the server
 // event for every other player who may view it (hosting servers only).
-// WBRE_EQUIV _ZN14Server_network31process_send_message_team_eventERKiRK9rglString: identical guards, inlined label lookups (hash/scan/STR NOT FOUND twice), appends, killfeed colour/flag and 1..249 receiver loop; only codegen differs (temporaries in different stack slots, receiver loop rotated around the can_view call, 1615 vs 1644 bytes)
+// WBRE_WIP _ZN14Server_network31process_send_message_team_eventERKiRK9rglString: identical guards, inlined label lookups (hash/scan/STR NOT FOUND twice), appends, killfeed colour/flag and 1..249 receiver loop; only codegen differs (temporaries in different stack slots, receiver loop rotated around the can_view call, 1615 vs 1644 bytes) [demoted seed=0x60764722bbdd9001: run #13 (small): call #6 before calls differs: target=_ZN9rglString6appendERKS_((('stack', ????????????????), 0)) vs our]
 void Server_network::process_send_message_team_event(const int &sender_no, const rglString &message)
 {
     rglString msg("");

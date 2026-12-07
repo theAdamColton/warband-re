@@ -63,6 +63,9 @@
   "_ZN14Server_network23process_drop_item_eventERKi": [
     "0xa9baaaa758a2f7b8@42"
   ],
+  "_ZN14Server_network31process_send_message_team_eventERKiRK9rglString": [
+    "0x60764722bbdd9001@13"
+  ],
   "_ZN14Server_network33update_server_confirmed_sent_dataER14Network_playerPKjRKi": [
     "0x95c9d2446659ce51@80",
     "0xb4e684dcce5fb7ab@76"

@@ -14,14 +14,9 @@ struct Module_ini_options_rgl
 };
 extern Module_ini_options_rgl module_ini_options;
 
-// WBRE_EQUIV _Z16read_config_filev: codegen-only diff: GCC schedules the saved-
-// FILE* mov before the first null-check branch instead of after it (5 bytes at
-// +0x18); semantics identical.
 void read_config_file()
 {
     FILE *f = basic_game.open_personal_common_file("rgl_config.txt", "r");
-    if (!f)
-        f = basic_game._open_local_application_file("rgl_config.txt", "r");
     if (f)
     {
         rgl_config.read(f);
@@ -29,11 +24,20 @@ void read_config_file()
     }
     else
     {
-        rgl_config.m_at_0xf4 = 0;
-        rgl_config.m_at_0xf8 = 0;
-        f = basic_game.open_personal_common_file("rgl_config.txt", "w");
-        rgl_config.write(f);
-        fclose(f);
+        f = basic_game._open_local_application_file("rgl_config.txt", "r");
+        if (f)
+        {
+            rgl_config.read(f);
+            fclose(f);
+        }
+        else
+        {
+            rgl_config.m_at_0xf4 = 0;
+            rgl_config.m_at_0xf8 = 0;
+            f = basic_game.open_personal_common_file("rgl_config.txt", "w");
+            rgl_config.write(f);
+            fclose(f);
+        }
     }
     if (module_ini_options.m_at_0x1d8)
     {

@@ -300,30 +300,36 @@ bool Item_kind::is_auto_refilled() const
     return 0;
 }
 
-// WBRE_EQUIV _ZN9Item_kind26has_meta_mesh_for_modifierEi: identical guard/loop/cmovs; target places the cold `return 0` block right after the epilogue (unaligned) while GCC 5.4 aligns it to +0x60 (8-byte nop pad, 99 vs 91 bytes), and the loop-exit cmp operand order differs
 bool Item_kind::has_meta_mesh_for_modifier(int modifier)
 {
     unsigned long long mask = 1ULL << modifier;
     int count = modifier_count;
-    if (count <= 0)
-        return 0;
     int best = -1;
-    int i = 0;
-    unsigned long long *p = (unsigned long long *)((char *)this + 0x348);
-    do
+    unsigned i = 0;
+    int r;
+    if (__builtin_expect(count > 0, 1))
     {
-        unsigned long long flags = *p;
-        if ((flags & 0xf000000000000000ULL) == 0)
+        unsigned long long *p = (unsigned long long *)((char *)this + 0x348);
+        do
         {
-            if (best == -1)
-                best = i;
-            if (mask & flags)
-                best = i;
-        }
-        i++;
-        p = (unsigned long long *)((char *)p + 0xa0);
-    } while (count != i);
-    return (~best) >> 31;
+            unsigned long long flags = *p;
+            if ((flags & 0xf000000000000000ULL) == 0)
+            {
+                if (best == -1)
+                    best = i;
+                if (mask & flags)
+                    best = i;
+            }
+            i++;
+            p = (unsigned long long *)((char *)p + 0xa0);
+        } while (i != count);
+        r = (~best) >> 31;
+    }
+    else
+    {
+        r = 0;
+    }
+    return r;
 }
 
 // WBRE_EQUIV _ZN9Item_kind24get_meshes_for_modifier_Ei: identical selection loop, warning/push-back path, meta-mesh creation and vector copy (same reload-after-alloc memmove shape); only codegen differs (target keeps best/count/entry-ptr in rbx/r8/rdx and lays the cold blocks out differently, 486 vs 485 bytes)

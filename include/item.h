@@ -46,8 +46,8 @@ struct Item_kind
     rglString key;               // 0x000
     rglString untranslated_name; // 0x098
     rglString name;              // 0x130 (0x98 bytes, ends 0x1c8)
-    char pad_1c8[0x208 - 0x1c8];
-    int field_208; // 0x208
+    int factions[16];            // 0x1c8 factions allowed to use the item
+    int num_factions;            // 0x208
     char pad_20c[0x210 - 0x20c];
     Item_kind_mesh_list field_210; // 0x210 (0x18 bytes)
     float field_228;               // 0x228
@@ -122,7 +122,7 @@ inline Item_kind::Item_kind()
     field_d00 = 1.0f;
     field_d08 = 1.0f;
     field_d04 = 100;
-    field_208 = 0;
+    num_factions = 0;
     __builtin_memset(meta_mesh_ptrs, 0, sizeof(meta_mesh_ptrs));
 }
 

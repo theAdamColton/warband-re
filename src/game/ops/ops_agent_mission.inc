@@ -782,6 +782,82 @@ case 1881: // scene prop play sound
     break;
 }
 
+case 1726: // store agent wielded item in hand
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && (unsigned long long)vals[2] <= 1)
+        set_param(local_variables,
+                  (long long)cur_mission->agents[(unsigned int)vals[1]].get_weapon_item((int)vals[2]).item_id);
+    break;
+}
+
+case 1731: // copy agent frame_900c to position register
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && check_register_no((int)vals[0]))
+        basic_game.position_registers[vals[0]] = cur_mission->agents[(unsigned int)vals[1]].frame_900c;
+    break;
+}
+
+case 1780: // entry point get position
+    if (check_register_no((int)vals[0]) && (unsigned long long)vals[1] <= 0x7f && cur_mission != 0)
+    {
+        rglMatrix_frame &frame = *(rglMatrix_frame *)((char *)cur_mission + vals[1] * 0x138 + 0xad0);
+        if (-100.0f > frame.o.z)
+            frame.o.z = 0.0f;
+        basic_game.position_registers[vals[0]] = frame;
+    }
+    break;
+
+case 1781: // entry point set position
+    if (check_register_no((int)vals[1]) && (unsigned long long)vals[0] <= 0x7f && cur_mission != 0)
+    {
+        rglMatrix_frame &frame = *(rglMatrix_frame *)((char *)cur_mission + vals[0] * 0x138 + 0xad0);
+        frame = basic_game.position_registers[vals[1]];
+        if (-100.0f > frame.o.z)
+            frame.o.z = 0.0f;
+    }
+    break;
+
+case 1819: // prune scene prop instance after seconds
+{
+    int object_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de64d)(&object_no) && vals[1] >= 0)
+    {
+        Mission_object &obj = cur_mission->mission_objects[(unsigned int)vals[0]];
+        if (obj.prune)
+        {
+            float secs = (float)vals[1];
+            obj.prune_after_secs(secs);
+        }
+    }
+    break;
+}
+
+case 1862: // store scene prop animation running
+{
+    int object_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de64d)(&object_no) && cur_mission != 0)
+    {
+        if (cur_mission->mission_objects[(unsigned int)vals[1]].m_16c >= 0)
+            set_param(local_variables, 1);
+        else
+            set_param(local_variables, 0);
+    }
+    break;
+}
+
+case 1977: // store agent item slot remaining ammo
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && (unsigned long long)vals[2] <= 7)
+    {
+        Item &item = cur_mission->agents[(unsigned int)vals[1]].item_slot[vals[2]];
+        set_param(local_variables, (long long)(item.max_ammo() - item.b0));
+    }
+    break;
+}
+
 case 1818: // set mission object field_278
 {
     int object_no = (int)vals[0];

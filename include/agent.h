@@ -1080,7 +1080,9 @@ class Agent
     char pad_8c7d[0x8c80 - 0x8c7d];
     Agent_cache_record ai_cache[16]; // 0x8c80 nearby agents, nearest first
     int num_ai_cache;                // 0x9000
-    char pad_9004[0x9050 - 0x9004];  // 0x9004
+    char pad_9004[0x900c - 0x9004];  // 0x9004
+    rglMatrix_frame frame_900c;      // 0x900c script-readable frame (agent_get_... position)
+    char pad_904c[0x9050 - 0x904c];  // 0x904c
     int preferred_weapon_slot;       // 0x9050 weapon slot kept when the rating ties to it (-1 none)
     char pad_9054[0x9060 - 0x9054];  // 0x9054
     float field_9060;                // 0x9060 script-set (value / 3.6)

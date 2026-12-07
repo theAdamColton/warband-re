@@ -238,6 +238,34 @@ case 2713: // store item missile length (fixed point)
     }
     break;
 
+case 2726: // item has faction
+    if (((bool (*)(int))0x9de007)((int)vals[0]) && ((bool (*)(int))0x9de076)((int)vals[1]))
+    {
+        const Item_kind &kind = item_kinds[vals[0]];
+        int n = kind.num_factions;
+        if (n != 0)
+        {
+            int faction_no = (int)vals[1];
+            res = false;
+            for (int i = 0; i < n; i++)
+                if (kind.factions[i] == faction_no)
+                {
+                    res = true;
+                    break;
+                }
+        }
+    }
+    break;
+
+case 2750: // str_store troop face keys
+    if (check_register_no((int)vals[0]) && ((bool (*)(int))0x9de0ec)((int)vals[1]))
+    {
+        const Troop_kind &troop = cur_game->troop_kinds[vals[1]];
+        const unsigned long long *keys = vals[2] != 0 ? troop.face_keys_2 : troop.face_keys;
+        basic_game.m_2cc0[vals[0]] = ((rglString(*)(const void *))0x9de21a)(keys);
+    }
+    break;
+
 case 2747: // str_store player field_f2f0 as string
 {
     if (check_register_no((int)vals[0]))

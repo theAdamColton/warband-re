@@ -923,6 +923,19 @@ case 150: // player has item
     break;
 }
 
+case 427: // set mission scene prop slot (-1 clears)
+    if ((unsigned long long)vals[0] <= 0x13)
+    {
+        if (vals[1] != -1)
+        {
+            int object_no = (int)vals[1];
+            if (!((bool (*)(int *))0x9de64d)(&object_no))
+                break;
+        }
+        ((int *)((char *)cur_mission + 0x44c))[vals[0]] = (int)vals[1];
+    }
+    break;
+
 case 457: // set map info faction (attacker or defender)
     if (basic_game.mode != 0 && (unsigned long long)vals[0] <= 1 &&
         ((bool (*)(int))0x9de076)((int)vals[1]))

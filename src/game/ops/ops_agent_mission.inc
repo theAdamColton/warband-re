@@ -944,6 +944,20 @@ case 1977: // store agent item slot remaining ammo
     break;
 }
 
+case 1813: // set scene prop entity flag 0x170
+{
+    int object_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+    {
+        char *entity = (char *)cur_mission->mission_objects[(unsigned int)vals[0]].entity;
+        if (vals[1] != 0)
+            entity[0x170] = 1;
+        else
+            entity[0x170] = 0;
+    }
+    break;
+}
+
 case 1818: // set mission object field_278
 {
     int object_no = (int)vals[0];

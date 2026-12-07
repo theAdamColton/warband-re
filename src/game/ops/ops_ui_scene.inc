@@ -338,6 +338,22 @@ case 911: // add mesh object
     break;
 }
 
+case 938: // create image button overlay with tableau material
+    if (cur_presentation_container != 0 &&
+        (vals[1] == -1 || ((bool (*)(int))0x9dddce)((int)vals[1])) &&
+        ((bool (*)(int))0x9de4c2)((int)vals[2]))
+        set_param(local_variables, (long long)((Presentation_container *)cur_presentation_container)
+                                       ->add_image_button_object_with_tableau_material((int)vals[1], (int)vals[2], (int)vals[3]));
+    break;
+
+case 939: // create mesh overlay with tableau material
+    if (cur_presentation_container != 0 &&
+        (vals[1] == -1 || ((bool (*)(int))0x9dddce)((int)vals[1])) &&
+        ((bool (*)(int))0x9de4c2)((int)vals[2]))
+        set_param(local_variables, (long long)((Presentation_container *)cur_presentation_container)
+                                       ->add_mesh_object_with_tableau_material((int)vals[1], (int)vals[2], (int)vals[3]));
+    break;
+
 case 900: // queue presentation window change
 {
     int presentation_no = (int)vals[0];

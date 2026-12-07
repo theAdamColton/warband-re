@@ -588,6 +588,25 @@ case 509: // team set slot
     }
     break;
 
+case 529: // team get slot
+{
+    long long value = 0;
+    if ((unsigned long long)vals[1] <= 7)
+    {
+        unsigned long long slot = (unsigned long long)vals[2];
+        if (slot <= 0xfffff)
+        {
+            const char *team = (const char *)cur_mission + vals[1] * 0x40 + 0xc660;
+            const long long *begin = *(const long long *const *)(team + 0x10);
+            const long long *end = *(const long long *const *)(team + 0x18);
+            if (slot < (unsigned long long)(end - begin))
+                value = begin[slot];
+        }
+    }
+    set_param(local_variables, value);
+    break;
+}
+
 case 549: // team slot eq
 {
     res = false;

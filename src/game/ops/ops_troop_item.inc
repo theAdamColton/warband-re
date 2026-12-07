@@ -9,6 +9,14 @@ case 1627: // get accessible point near position
             *(rglVec2 *)&basic_game.position_registers[vals[0]].o);
     break;
 
+case 1629: // get random point near position
+    res = false;
+    if (check_register_no((int)vals[0]) && check_register_no((int)vals[1]) && vals[2] >= 0)
+        res = cur_game->get_random_point_near_pos(*(rglVec2 *)&basic_game.position_registers[vals[1]].o,
+                                                        (float)vals[2],
+                                                        *(rglVec2 *)&basic_game.position_registers[vals[0]].o, true);
+    break;
+
 case 1630: // count troops (members and prisoners) of a kind in party
     if (check_party_no((int)vals[1]) && ((bool (*)(int))0x9de0ec)((int)vals[2]))
     {
@@ -744,6 +752,18 @@ case 1615: // remove troops from party
             cur_game->remove_troops_from_party((int)vals[0], (int)vals[1], (int)vals[2], false, false);
     break;
 
+case 1638: // store party f340 (percent, rounded)
+    if (check_party_no((int)vals[1]))
+    {
+        float value = 100.0f * cur_game->parties[(unsigned int)vals[1]].f340;
+        float floored = floorf(value);
+        int rounded = (int)floored;
+        if (!(value - floored <= 0.5f))
+            ++rounded;
+        set_param(local_variables, (long long)rounded);
+    }
+    break;
+
 case 1639: // set party f340 (percentage, 0..100)
     if (check_party_no((int)vals[0]))
     {
@@ -754,6 +774,30 @@ case 1639: // set party f340 (percentage, 0..100)
         if (value < 0)
             value = 0;
         party.f340 = (float)value / 100.0f;
+    }
+    break;
+
+case 1646: // store party f344 (percent, rounded)
+    if (check_party_no((int)vals[1]))
+    {
+        float value = 100.0f * cur_game->parties[(unsigned int)vals[1]].f344;
+        float floored = floorf(value);
+        int rounded = (int)floored;
+        if (!(value - floored <= 0.5f))
+            ++rounded;
+        set_param(local_variables, (long long)rounded);
+    }
+    break;
+
+case 1671: // store party f224 (percent, rounded)
+    if (check_party_no((int)vals[1]))
+    {
+        float value = 100.0f * cur_game->parties[(unsigned int)vals[1]].f224;
+        float floored = floorf(value);
+        int rounded = (int)floored;
+        if (!(value - floored <= 0.5f))
+            ++rounded;
+        set_param(local_variables, (long long)rounded);
     }
     break;
 

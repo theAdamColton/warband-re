@@ -559,7 +559,7 @@ class Game
     static rglBody_part *find_quad_at_point(rglVec2 const *pos);
     // Random point within radius of pos (out), searched up to 50000 times;
     // defined inline in game_height.h. Returns the region-flags outcome.
-    int get_random_point_near_pos(rglVec2 pos, float radius, rglVec2 &out, bool flag);
+    bool get_random_point_near_pos(rglVec2 pos, float radius, rglVec2 &out, bool flag);
 
     // Detaches a party from its current attachment, then re-attaches it to
     // one of the special parties (main/first/second) or sets its flag.

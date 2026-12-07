@@ -106,7 +106,7 @@ static inline __attribute__((noinline)) rglQuad *find_ground_quad_at(const rglVe
 // gate outcome (0/1) is the return value; 0 when no candidate passed within
 // the attempt budget.
 // WBRE_EQUIV _ZN4Game25get_random_point_near_posE7rglVec2fRS0_b: identical random sequence (vc_rand_seed LCG, two draws per try), radius test, out update, cached-quad winding reuse, grid re-query (noinline helper, as the target's static sub_10294e0), terrain gate and the 50000-try budget; GCC 5.4 assigns the parameters/locals to different registers (r15/r12/r13 vs r13/rbp/r14), lays the blocks out differently and spills the float state through the frame in the sqrtf-NaN and helper-call paths -- codegen only.
-inline int Game::get_random_point_near_pos(rglVec2 pos, float radius, rglVec2 &out, bool flag)
+inline bool Game::get_random_point_near_pos(rglVec2 pos, float radius, rglVec2 &out, bool flag)
 {
     out = pos;
     rglQuad *quad = 0;

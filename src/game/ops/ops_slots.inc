@@ -473,6 +473,20 @@ case 504: // party template set slot
     }
     break;
 
+case 506: // quest set slot
+    if (((bool (*)(int))0x9ddf1b)((int)vals[0]))
+    {
+        long long slot = vals[1];
+        if ((unsigned long long)slot <= 0xfffff)
+        {
+            Custom_data *slots = (Custom_data *)((char *)cur_game->quests + vals[0] * 0xda0 + 0xd88);
+            int size = (int)slot + 1;
+            _ZN11Custom_data11ensure_sizeERKi(slots, size);
+            slots->data[slot] = vals[2];
+        }
+    }
+    break;
+
 case 507: // item kind set slot
     if (((bool (*)(int))0x9de007)((int)vals[0]))
     {

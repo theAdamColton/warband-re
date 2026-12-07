@@ -35,6 +35,18 @@ case 2075:
     *(long long *)0x40f6360 = vals[0];
     break;
 
+case 2126: // store_pow (fixed point, rounded)
+{
+    float fpm = (float)basic_game.fixed_point_multiplier;
+    float value = powf((float)vals[1] / fpm, (float)vals[2] / fpm) * (float)basic_game.fixed_point_multiplier;
+    float floored = floorf(value);
+    long long rounded = (long long)floored;
+    if (!(value - floored <= 0.5f))
+        ++rounded;
+    set_param(local_variables, rounded);
+    break;
+}
+
 case 2124:
     if (vals[0] > 0)
         *(int *)0x40f6368 = (int)vals[0];
@@ -1316,6 +1328,38 @@ case 2097: // agent uses alternate crossbow stance?
                   (long long)cur_mission->agents[(unsigned int)vals[1]].alt_crossbow_stance);
     break;
 }
+
+case 2322: // str_store_troop_name
+    if (check_register_no((int)vals[0]) && ((bool (*)(int))0x9de0ec)((int)vals[1]))
+    {
+        // Troop layout: bool use_stored_name @0x0, rglString name @0x8, rglString id @0x1d0.
+        const char *troop = (const char *)&cur_game->troop_kinds[(int)vals[1]];
+        const rglString *name = (const rglString *)(troop + 0x8);
+        if (!*(const bool *)troop)
+        {
+            const rglString *translated = language_manager.get_data_text(*(const rglString *)(troop + 0x1d0));
+            if (translated)
+                name = translated;
+        }
+        basic_game.m_2cc0[(int)vals[0]] = *name;
+    }
+    break;
+
+case 2335: // str_store_faction_name
+    if (check_register_no((int)vals[0]) && ((bool (*)(int))0x9de076)((int)vals[1]))
+    {
+        // Faction layout: rglString name @0x0, bool use_stored_name @0x98, rglString id @0xa0.
+        const char *faction = cur_game->field_141f8 + vals[1] * 0xd48;
+        const rglString *name = (const rglString *)faction;
+        if (!*(const bool *)(faction + 0x98))
+        {
+            const rglString *translated = language_manager.get_data_text(*(const rglString *)(faction + 0xa0));
+            if (translated)
+                name = translated;
+        }
+        basic_game.m_2cc0[vals[0]] = *name;
+    }
+    break;
 
 case 2323: // str_store_troop_name_plural
     if (check_register_no((int)vals[0]) && ((bool (*)(int))0x9de0ec)((int)vals[1]))

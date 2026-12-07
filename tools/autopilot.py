@@ -1160,6 +1160,12 @@ def main(argv: list[str] | None = None) -> int:
             continue
 
         b_t0 = time.time()
+        prompt_arg = prompt
+        prompt_file: Path | None = None
+        if len(prompt.encode("utf-8", errors="replace")) > 96_000:
+            prompt_file = a.session_dir / f"prompt_{branch}.md"
+            prompt_file.write_text(prompt)
+            prompt_arg = f"@{prompt_file}"
         pi_cmd = [
             "pi",
             "-p",
@@ -1170,7 +1176,7 @@ def main(argv: list[str] | None = None) -> int:
             a.thinking,
             "--session-dir",
             str(a.session_dir),
-            prompt,
+            prompt_arg,
         ]
         timed_out = False
         pi_rc = -1
@@ -1190,16 +1196,61 @@ def main(argv: list[str] | None = None) -> int:
         except subprocess.TimeoutExpired:
             timed_out = True
             pi_tail = [f"TIMEOUT after {a.timeout}s"]
+        finally:
+            if prompt_file is not None:
+                prompt_file.unlink(missing_ok=True)
 
         dur = time.time() - b_t0
+        out_lo = pi_full_out.lower()
         truncated = (pi_rc != 0) and any(
-            k in pi_full_out.lower() for k in ("output token limit", "response was truncated")
+            k in out_lo for k in ("output token limit", "response was truncated")
         )
         log(f"  pi finished in {dur:.0f}s (rc={pi_rc}, timeout={timed_out}): {' | '.join(pi_tail)[:180]}")
 
+        # Detect provider/credit/auth/transient API failures: never burn `skipped` entries on them.
+        dirty_now = sh(["git", "status", "--porcelain", "--", "src", "include"]).stdout.strip()
+        if pi_rc != 0 and not timed_out and not truncated and not dirty_now:
+            credit_err = any(
+                k in out_lo
+                for k in (
+                    "402:",
+                    '"code":402',
+                    "more credits",
+                    "available credits",
+                    "insufficient credits",
+                    "401:",
+                    "unauthorized",
+                    "invalid api key",
+                )
+            )
+            transient_err = credit_err or dur < 5.0 or any(
+                k in out_lo
+                for k in (
+                    "429:",
+                    "rate limit",
+                    "too many requests",
+                    "502:",
+                    "503:",
+                    "504:",
+                    "overloaded",
+                    "econnreset",
+                    "connection refused",
+                    "etimedout",
+                )
+            )
+            if transient_err:
+                for lp in lease_paths:
+                    release_lease(lp)
+                wait_s = 300 if credit_err else 60
+                kind = "credit/auth error" if credit_err else "transient API/startup error"
+                log(f"  {kind} — NOT skipping {area}/{cls}; sleeping {wait_s}s before retry...")
+                if a.once:
+                    return 1
+                time.sleep(wait_s)
+                continue
+
         # Inspect current tree & gate status
         # Only check mergeq early if pi already committed & pushed with a clean tree
-        dirty_now = sh(["git", "status", "--porcelain", "--", "src", "include"]).stdout.strip()
         pre_st, pre_msg = ("", "") if dirty_now else wait_for_mergeq(branch, timeout_s=3)
         merged = False
         added = 0

@@ -1018,6 +1018,114 @@ case 1662: // party rebuild stacks from attached parties of another party
     }
     break;
 
+case 1617: // party clear (the main party keeps the player stack)
+    if (check_party_no((int)vals[0]))
+    {
+        Party &party = _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]);
+        party.stacks.resize(32);
+        party.num_stacks = 0;
+        if (vals[0] == cur_game->main_party)
+        {
+            Party &main_party = _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]);
+            main_party.stacks.resize(32);
+            main_party.num_stacks = 1;
+        }
+    }
+    break;
+
+case 1633: // party get free companions capacity
+    if (check_party_no((int)vals[1]))
+    {
+        int limit = _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1]).get_limit_companion_members();
+        Party &party = _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1]);
+        int count = 0;
+        for (int i = 0; i < party.num_stacks; i++)
+        {
+            if (party.stacks[i].flags & 1)
+                break;
+            count += party.stacks[i].cur;
+        }
+        int free = limit - count;
+        if (free < 0)
+            free = 0;
+        set_param(local_variables, (long long)free);
+    }
+    break;
+
+case 1634: // party get free prisoners capacity
+    if (check_party_no((int)vals[1]))
+    {
+        int limit = _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1]).get_limit_prisoner_members();
+        Party &party = _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1]);
+        int count = 0;
+        for (int i = 0; i < party.num_stacks; i++)
+            if (party.stacks[i].flags & 1)
+                count += party.stacks[i].cur;
+        set_param(local_variables, (long long)(limit - count));
+    }
+    break;
+
+case 1656: // store prisoner stack troop
+    if (check_party_no((int)vals[1]))
+    {
+        Party &party = _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1]);
+        int num_stacks = party.num_stacks;
+        int i;
+        for (i = 0; i < num_stacks; i++)
+            if (party.stacks[i].flags & 1)
+                break;
+        int stack_no = i + (int)vals[2];
+        if (stack_no >= 0 && stack_no < _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1]).num_stacks)
+            set_param(local_variables, (long long)_ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1]).stacks[stack_no].troop);
+    }
+    break;
+
+case 1657: // store prisoner stack size
+    if (check_party_no((int)vals[1]))
+    {
+        Party &party = _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1]);
+        int num_stacks = party.num_stacks;
+        int i;
+        for (i = 0; i < num_stacks; i++)
+            if (party.stacks[i].flags & 1)
+                break;
+        int stack_no = i + (int)vals[2];
+        if (stack_no >= 0 && stack_no < _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1]).num_stacks)
+            set_param(local_variables, (long long)_ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1]).stacks[stack_no].cur);
+    }
+    break;
+
+case 1658: // store prisoner stack instance no
+    if (check_party_no((int)vals[1]))
+    {
+        Party &party = _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1]);
+        int num_stacks = party.num_stacks;
+        int i;
+        for (i = 0; i < num_stacks; i++)
+            if (party.stacks[i].flags & 1)
+                break;
+        int stack_no = i + (int)vals[2];
+        if (stack_no >= 0 && stack_no < _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1]).num_stacks)
+        {
+            if (vals[1] == cur_game->main_party && stack_no <= 0x1f)
+                set_param(local_variables, (long long)cur_game->member_seeds[stack_no][0]);
+            else
+                set_param(local_variables,
+                          (long long)_ZN4Game27get_instance_no_by_party_idEiiii(cur_game, (int)vals[1], stack_no, 0, 0));
+        }
+    }
+    break;
+
+case 1669: // party set name (marks it renamed)
+    if (check_party_no((int)vals[0]))
+    {
+        int string_no = (int)vals[1];
+        if (((bool (*)(int *, int))0x9de162)(&string_no, param_types[1]))
+            _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).set_name(
+                basic_game.process_text(string_manager.get_string((int)vals[1], param_types[1]), false));
+    }
+    break;
+
 case 1655: // store party stack instance no
     if (check_party_no((int)vals[1]) && (unsigned long long)vals[2] <= 0x1f)
     {

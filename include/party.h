@@ -65,6 +65,12 @@ class Party : public rglGame_object
     int troop_get_upgrade_xp(int troop) const;
     void add_experience_to_stack(int stack_no, int xp);
     int get_limit_prisoner_members() const;
+    // Renaming marks the party as renamed (0xa8).
+    void set_name(const rglString &name)
+    {
+        str_10 = name;
+        f_a8 = 1;
+    }
     int get_limit_companion_members() const;
     void replace_stacks_with_shifting_down(int from, int to);
     void sort_heroes();

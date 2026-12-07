@@ -60,6 +60,14 @@ case 702: // get trigger object position
         basic_game.position_registers[vals[0]] = cur_game->spawn_frame;
     break;
 
+case 707: // position can see position (scene line of sight)
+    if (cur_mission != 0 && cur_mission->scene != 0 && check_register_no((int)vals[0]) &&
+        check_register_no((int)vals[1]))
+        res = cur_mission->scene->check_point_can_see_point(basic_game.position_registers[vals[0]].o,
+                                                            basic_game.position_registers[vals[1]].o,
+                                                            100000.0f, 0) != 0;
+    break;
+
 case 710: // get distance between positions
     if (check_register_no((int)vals[1]) && check_register_no((int)vals[2]))
     {

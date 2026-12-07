@@ -782,6 +782,20 @@ case 1881: // scene prop play sound
     break;
 }
 
+case 1729: // agent has item equipped
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && ((bool (*)(int))0x9de007)((int)vals[1]))
+    {
+        Agent &agent = cur_mission->agents[(unsigned int)vals[0]];
+        res = false;
+        for (int i = 0; i < 10; i++)
+            if (agent.item_slot[i].item_id == vals[1])
+                res = true;
+    }
+    break;
+}
+
 case 1726: // store agent wielded item in hand
 {
     int agent_no = (int)vals[1];

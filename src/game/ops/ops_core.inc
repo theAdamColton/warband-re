@@ -887,6 +887,32 @@ case 404: // set_param player's troop
     break;
 }
 
+case 108: // terminate the party's map event
+    if (check_party_no((int)vals[0]) &&
+        _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).visibility >= 0)
+    {
+        // Party+0x230 holds the index of the map event the party is attached to here.
+        unsigned int event_no =
+            (unsigned int)_ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).visibility;
+        (cur_game->events[event_no >> 4] + (event_no & 0xf))->terminate();
+    }
+    break;
+
+case 470: // set map info (alternative slot): mission template, scene, word
+    if (((bool (*)(int))0x9ddb9c)((int)vals[1]) && ((bool (*)(int))0x9ddb2d)((int)vals[0]))
+    {
+        *(char *)0x40f30f0 = 1;
+        *(int *)0x40f30d4 = (int)vals[2];
+        *(int *)0x40f30dc = (int)vals[1];
+        *(int *)0x40f30e4 = (int)vals[0];
+        if ((unsigned int)(basic_game.mode - 2) <= 1)
+        {
+            vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+            *(int *)0x40f30e0 = (int)((vc_rand_seed >> 0x10) & 0x7fff);
+        }
+    }
+    break;
+
 case 457: // set map info faction (attacker or defender)
     if (basic_game.mode != 0 && (unsigned long long)vals[0] <= 1 &&
         ((bool (*)(int))0x9de076)((int)vals[1]))

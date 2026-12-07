@@ -357,7 +357,7 @@ class Mission
     rglStable_vector<Missile> missiles; // 0x0060
     char pad_98[0xd0 - 0x98];           // 0x0098
     int player_agent_no;                // 0x00d0
-    char pad_d4[0xd8 - 0xd4];           // 0x00d4
+    int field_d4;                       // 0x00d4 set to -1 when a new party encounter starts
     Item item_slots[96];                // 0x00d8 backup copies of agent items
     Item extra_item_slots[10];          // 0x03d8 backup copies of agent items
     char pad_428[0x4c0 - 0x428];        // 0x0428
@@ -369,48 +369,67 @@ class Mission
     char pad_c84c[0xc858 - 0xc84c];     // 0xc84c
     int mission_template_no;            // 0xc858
     int scene_no;                       // 0xc85c index into cur_game->sites
-    char pad_c860[0xc864 - 0xc860];     // 0xc860
+    int field_c860;                     // 0xc860 third int of start_new_party_encounter_mission
     bool battle_started;                // 0xc864 set by setup_battle_scene
-    char pad_c865[0xcc70 - 0xc865];     // 0xc865
+    int attached_parties[2][128];       // 0xc868/0xca68 party ids attached to each side
+    int attached_counts[2];             // 0xcc68/0xcc6c running count in each list
     int field_cc70;                     // 0xcc70 reinforcement team state read by add_reinforcements
     int field_cc74;                     // 0xcc74 the second team state add_reinforcements reads
     char pad_cc78[0xcc88 - 0xcc78];     // 0xcc78
     Mission_team_count team_counts[8];  // 0xcc88
-    char pad_cd48[0xd774 - 0xcd48];     // 0xcd48
-    int field_d774;                     // 0xd774
-    char pad_d778[0xd77c - 0xd778];     // 0xd778
-    unsigned int field_d77c;            // 0xd77c bit 0: the player stands with a weapon
-    float field_d780;                   // 0xd780
-    float field_d784;                   // 0xd784
-    float field_d788;                   // 0xd788
-    float field_d78c;                   // 0xd78c
-    float bounds_min_x;                 // 0xd790 scene walkable area
-    float bounds_min_y;                 // 0xd794
-    float bounds_max_x;                 // 0xd798
-    float bounds_max_y;                 // 0xd79c
-    float water_level;                  // 0xd7a0
-    char pad_d7a4[0xd7a9 - 0xd7a4];     // 0xd7a4
-    bool no_agent_sounds;               // 0xd7a9 agents make no step sounds
-    char pad_d7aa[0xd7ec - 0xd7aa];     // 0xd7aa
-    char field_d7ec[0x10];              // 0xd7ec copy of the player agent's position (qwords at +0/+8)
-    char pad_d7fc[0xd848 - 0xd7fc];     // 0xd7fc
-    rglEntity *edit_cursor;             // 0xd848 map-editor selection cursor entity
-    char pad_d850[0xd860 - 0xd850];     // 0xd850
-    rglEntity *edit_sel_marker;         // 0xd860 map-editor selection marker entity
-    char pad_d868[0xd870 - 0xd868];     // 0xd868
-    rglEntity *edit_object;             // 0xd870 map-editor object entity
-    char pad_d878[0xd8cc - 0xd878];     // 0xd878
-    int weather_mode;                   // 0xd8cc 1: agents move 10% slower
+    char pad_cd48[0xcda8 - 0xcd48];     // 0xcd48
+    unsigned char field_cda8;           // 0xcda8 cleared when a new party encounter starts
+    char pad_cda9[0xceb0 - 0xcda9];     // 0xcda9
+    void *field_ceb0_ptrs[3]; // 0xceb0 vector-shaped triple (start/finish/end), cleared on mission start
+    char pad_cec8[0xd774 - 0xcec8]; // 0xcec8
+    int field_d774;                 // 0xd774
+    char pad_d778[0xd77c - 0xd778]; // 0xd778
+    unsigned int field_d77c;        // 0xd77c bit 0: the player stands with a weapon
+    float field_d780;               // 0xd780
+    float field_d784;               // 0xd784
+    float field_d788;               // 0xd788
+    float field_d78c;               // 0xd78c
+    float bounds_min_x;             // 0xd790 scene walkable area
+    float bounds_min_y;             // 0xd794
+    float bounds_max_x;             // 0xd798
+    float bounds_max_y;             // 0xd79c
+    float water_level;              // 0xd7a0
+    char pad_d7a4[4];               // 0xd7a4
+    unsigned char field_d7a8;       // 0xd7a8 cleared when a new party encounter starts
+    bool no_agent_sounds;           // 0xd7a9 agents make no step sounds
+    char pad_d7aa[0xd7ec - 0xd7aa]; // 0xd7aa
+    char field_d7ec[0x10];          // 0xd7ec copy of the player agent's position (qwords at +0/+8)
+    char pad_d7fc[0xd848 - 0xd7fc]; // 0xd7fc
+    rglEntity *edit_cursor;         // 0xd848 map-editor selection cursor entity
+    char pad_d850[0xd860 - 0xd850]; // 0xd850
+    rglEntity *edit_sel_marker;     // 0xd860 map-editor selection marker entity
+    char pad_d868[0xd870 - 0xd868]; // 0xd868
+    rglEntity *edit_object;         // 0xd870 map-editor object entity
+    char pad_d878[0xd8cc - 0xd878]; // 0xd878
+    int weather_mode;               // 0xd8cc 1: agents move 10% slower
     int field_d8d0;    // 0xd8d0 ground kind; 4: snow (the hoof dust switches to its snow variant)
     int skybox_no;     // 0xd8d4
     float skybox_fade; // 0xd8d8 sun-flare fade divisor (150 / this)
-    char pad_d8dc[0xd91c - 0xd8dc];                          // 0xd8dc
-    rglVec3 camera_position;                                 // 0xd91c camera target
-    char pad_d92c[0xd930 - 0xd92c];                          // 0xd92c
-    unsigned char announce_reinforcements;                   // 0xd930 set when the next wave is friendly
-    unsigned char announce_enemies;                          // 0xd931 set when the next wave is hostile
-    char pad_d932[0xd938 - 0xd932];                          // 0xd932
-    std::vector<rglStrategic_entity *> fade_corpses;         // 0xd938 corpses waiting to fade out
+    char pad_d8dc[0xd8e8 - 0xd8dc];                  // 0xd8dc
+    int field_d8e8;                                  // 0xd8e8 set to -1 when a new party encounter starts
+    float field_d8ec;                                // 0xd8ec set to 1.0 when a new party encounter starts
+    float field_d8f0;                                // 0xd8f0
+    float field_d8f4;                                // 0xd8f4
+    char pad_d8f8[4];                                // 0xd8f8
+    float field_d8fc;                                // 0xd8fc
+    float field_d900;                                // 0xd900 set to 1.0 when a new party encounter starts
+    float field_d904;                                // 0xd904
+    char pad_d908[4];                                // 0xd908
+    float field_d90c;                                // 0xd90c
+    float field_d910;                                // 0xd910
+    float field_d914;                                // 0xd914 set to 1.0 when a new party encounter starts
+    char pad_d918[4];                                // 0xd918
+    rglVec3 camera_position;                         // 0xd91c camera target
+    char pad_d92c[0xd930 - 0xd92c];                  // 0xd92c
+    unsigned char announce_reinforcements;           // 0xd930 set when the next wave is friendly
+    unsigned char announce_enemies;                  // 0xd931 set when the next wave is hostile
+    char pad_d932[0xd938 - 0xd932];                  // 0xd932
+    std::vector<rglStrategic_entity *> fade_corpses; // 0xd938 corpses waiting to fade out
     rglStable_vector<Fading_out_entity> fading_out_entities; // 0xd950 fade-out slots
     char pad_d988[0xd98c - 0xd988];                          // 0xd988
     int fading_out_counter;                                  // 0xd98c handed out by add_new

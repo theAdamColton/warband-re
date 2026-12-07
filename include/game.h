@@ -517,8 +517,8 @@ class Game
     }
     // Collects party_no and, recursively, every party attached to it into
     // out (at most 128 entries); count is the running index in out.
-    // WBRE_EQUIV _ZN4Game28get_all_attached_parties_auxEiPiRi: identical bound/validity checks, stores and recursion over attached_parties; the target keeps rglHash_vector<Party>::is_valid and operator[] as calls while standalone GCC inlines both (and the probe's modulo) into the body, so only codegen differs
-    void get_all_attached_parties_aux(int party_no, int *out, int &count)
+    // WBRE_EQUIV _ZN4Game28get_all_attached_parties_auxEiPiRi: identical bound/validity checks, stores and recursion over attached_parties; the target keeps rglHash_vector<Party>::is_valid and operator[] as calls while standalone GCC inlines both (and the probe's modulo) into the body, so only codegen differs. noinline keeps every call site (e.g. Mission::start_new_party_encounter_mission) a real call like the target's.
+    __attribute__((noinline)) void get_all_attached_parties_aux(int party_no, int *out, int &count)
     {
         if ((unsigned)party_no >= (unsigned)parties.end_id)
             return;
@@ -1904,11 +1904,14 @@ class Game
     int field_1445c;   // 0x1445c
     int field_14460;   // 0x14460
     int field_14464;   // 0x14464
-    char pad_14468[0x1446c - 0x14468];
-    int field_1446c; // 0x1446c
-    int field_14470; // 0x14470
-    int field_14474; // 0x14474
-    char pad_14478[0x14488 - 0x14478];
+    int field_14468;   // 0x14468 set to -1 when a new party encounter mission starts
+    int field_1446c;   // 0x1446c
+    int field_14470;   // 0x14470
+    int field_14474;   // 0x14474
+    char pad_14478[0x14484 - 0x14478];
+    unsigned char field_14484; // 0x14484 cleared when a new party encounter mission starts
+    unsigned char field_14485; // 0x14485 cleared when a new party encounter mission starts
+    char pad_14486[0x14488 - 0x14486];
     int field_14488; // 0x14488 rgl_cur_msec timer type of the campaign clock
     char pad_1448c[0x14490 - 0x1448c];
     long long field_14490; // 0x14490

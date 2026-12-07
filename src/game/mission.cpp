@@ -1481,7 +1481,7 @@ void Mission::create_ai_mesh()
 // the water-level quad marking the edited entity) and shows the mouse.
 // The three AI meshes share one material: the binary stores it with the mesh's
 // own setter (refcount + face-data-id update) rather than a bare field write.
-// WBRE_EQUIV _ZN7Mission15enter_edit_modeEv: identical add_entity/set_radius/new rglMesh/get_material/meshes.push_back/compute_radius/build_*/add_vertex/add_face_corner/add_face sequence, the ±1000/water_level vertex constants, the 0x663333ff corner colour and the f_2cc/f_2ec/f_170 stores; only codegen differs -- GCC keeps the two rglString temporaries in rbp with the mesh pointers spilled around each push_back and gives the function a 0xe8 frame against the target's 0xd8, and inlines the vector push_back fast path the target calls out of line
+// WBRE_WIP _ZN7Mission15enter_edit_modeEv: identical add_entity/set_radius/new rglMesh/get_material/meshes.push_back/compute_radius/build_*/add_vertex/add_face_corner/add_face sequence, the ±1000/water_level vertex constants, the 0x663333ff corner colour and the f_2cc/f_2ec/f_170 stores; only codegen differs -- GCC keeps the two rglString temporaries in rbp with the mesh pointers spilled around each push_back and gives the function a 0xe8 frame against the target's 0xd8, and inlines the vector push_back fast path the target calls out of line [demoted seed=0xcab0ae81a9c656b0: run #49 (cret#1=ptr): call #5 before fault differs: target=_ZN9rglStringD1Ev((('stack', ????????????????),)) vs ours=<no]
 void Mission::enter_edit_mode()
 {
     if (!edit_marker_entity)

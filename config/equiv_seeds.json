@@ -269,7 +269,8 @@
     "0xe992ad6f89bda04a@1"
   ],
   "_ZN7Mission15enter_edit_modeEv": [
-    "0x8c6891044ede58@53"
+    "0x8c6891044ede58@53",
+    "0xcab0ae81a9c656b0@49"
   ],
   "_ZN7Mission21get_mission_cam_colorEv": [
     "0x73083fd4d6d3c7d3@9"

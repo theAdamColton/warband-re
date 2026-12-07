@@ -1,5 +1,7 @@
 // Network_common: out-of-line (global) bit-width calculation helpers.
 
+#include <algorithm>
+
 #include "../../include/network_common.h"
 #include "../../include/client_network.h"
 #include "../../include/network_buffer.h"
@@ -39,9 +41,6 @@ int Network_common::get_num_bits_required_for_signed_amount(unsigned int amount)
     return previous + 2;
 }
 
-// WBRE_EQUIV _ZN14Network_common38get_minimum_event_first_sent_packet_noERKi: the minimum-update
-// is the same conditional move with reversed compare operands (`cmp ecx,eax; cmovl` vs `cmp
-// eax,ecx; cmovg`); everything else is byte-identical.
 int Network_common::get_minimum_event_first_sent_packet_no(int const &player_no)
 {
     // Multiplayer_data::field_fdb5c0 (multiplayer_data.h clashes with network_player.h): the binary's own field
@@ -51,8 +50,8 @@ int Network_common::get_minimum_event_first_sent_packet_no(int const &player_no)
     for (size_t i = 0; i < events.size(); i++)
     {
         int packet_no = events[i].first_sent_packet_no;
-        if (packet_no != 0 && packet_no < minimum)
-            minimum = packet_no;
+        if (packet_no != 0)
+            minimum = std::min(minimum, packet_no);
     }
     return minimum;
 }

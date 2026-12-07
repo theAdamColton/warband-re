@@ -10,10 +10,6 @@
 class Map_icon
 {
   public:
-    // WBRE_EQUIV _ZN8Map_iconD1Ev: identical trigger-array teardown + ~rglString(mesh) + tail
-    // ~rglString(name); only codegen differs (GCC keeps `this` in rbp vs the target's r12 and
-    // schedules the loop-entry compare/move differently; 121 vs 125 bytes).
-    // WBRE_EQUIV _ZN8Map_iconD2Ev: same body as D1 (alias in the target).
     ~Map_icon() {}
 
     rglString name;               // 0x000 (0x98 bytes)

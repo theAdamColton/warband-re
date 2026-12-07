@@ -1218,23 +1218,20 @@ void Mission::set_hold_fire(const int &team_no, const int &group_class, const in
     }
 }
 
-// WBRE_EQUIV _ZNK7Mission34check_defend_dir_blocks_attack_dirERKiS1_: register allocation differs (ecx/eax vs target eax/edx), block order differs
 bool Mission::check_defend_dir_blocks_attack_dir(const int &defend_dir, const int &attack_dir) const
 {
     if (defend_dir == 5)
         return true;
-    if (attack_dir == 2)
+    if (attack_dir == 2 && defend_dir == 1)
+        return true;
+    if (attack_dir == 1 && defend_dir == 2)
+        return true;
+    if (attack_dir == 3)
     {
-        if (defend_dir == 1)
+        if (defend_dir == 3)
             return true;
+        return (defend_dir | attack_dir) == 0;
     }
-    else if (attack_dir == 1)
-    {
-        if (defend_dir == 2)
-            return true;
-    }
-    else if (attack_dir == 3)
-        return defend_dir == 3;
     return (defend_dir | attack_dir) == 0;
 }
 

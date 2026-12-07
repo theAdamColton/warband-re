@@ -6,6 +6,9 @@
 #include "../../include/game.h"
 #include "../../include/game_script.h"
 #include "../../include/item.h"
+#include "../../include/language_manager_text.h"
+#include "../../include/rgl_window_manager.h"
+#include "../rgl/rgl_snprintf.h"
 #define WBRE_NO_MISSION_DELETE_OBJECT_DEF
 #include "../../include/mission.h"
 #include "../../include/mission_template.h"
@@ -603,5 +606,71 @@ void Agent::drop_item_aux(const int &slot, const float &force)
     {
         int empty = -1;
         set_wielded_item(1, empty);
+    }
+}
+
+// WBRE_EQUIV _ZN5Agent9drop_itemERKiS1_: same reads, calls and order (the player message, the type dispatch, the same-slot guard and the contained-item sweep); only codegen differs (GCC hoists the max_ammo load and floorf rounding above the type dispatch, grows the frame to 0x4a8 and rotates the dispatch: 1940 vs 1807 bytes)
+// Item kinds that hold other kinds: 8 carries 5, 9 carries 6 and 0x10/0x11
+// carry 0x12.
+void Agent::drop_item(const int &slot, const int &count)
+{
+    Item &item = item_slot[slot];
+    if (no == cur_mission->player_agent_no)
+    {
+        char name[0x100];
+        item.get_name(name);
+        char line[0x200];
+        {
+            rglString id("ui_dropping");
+            rgl_snprintf(line, 0x200, language_manager.get_text(id).char_p(), name);
+        }
+        rglString text(line);
+        int color = -1;
+        bool flag = false;
+        rgl_window_manager.post_message_line(text, color, flag);
+    }
+
+    int type = item_kinds[item.item_id].properties & 0xff;
+    bool holds_other_kinds = type == 8 || type == 9 || type == 0x10 || type == 0x11;
+    if (type == 2 || type == 3 || type == 4 || holds_other_kinds)
+        drop_item_aux(slot, 0.0f);
+    else if (type == 7 && (unsigned short)item.cur_ammo > 1)
+        drop_item_aux(slot, 0.0f);
+    else if ((item.cur_ammo & 0xff) < item.max_ammo())
+        drop_item_aux(slot, 0.0f);
+
+    if (!holds_other_kinds || count == type)
+        return;
+    for (int i = 0; i < 4; i++)
+    {
+        if (i == slot)
+            continue;
+        int other = item_slot[i].item_id;
+        if (other < 0)
+            continue;
+        if ((item_kinds[other].properties & 0xff) == type)
+            return;
+    }
+    for (int i = 0; i < 4; i++)
+    {
+        int other = item_slot[i].item_id;
+        if (other < 0)
+            continue;
+        int other_type = item_kinds[other].properties & 0xff;
+        if (type == 8)
+        {
+            if (other_type == 5)
+                drop_item_aux(i, 1.0f);
+        }
+        else if (type == 9)
+        {
+            if (other_type == 6)
+                drop_item_aux(i, 1.0f);
+        }
+        else if ((unsigned int)(type - 0x10) <= 1)
+        {
+            if (other_type == 0x12)
+                drop_item_aux(i, 1.0f);
+        }
     }
 }

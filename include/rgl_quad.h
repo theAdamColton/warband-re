@@ -172,16 +172,18 @@ class rglQuad : public rglBody_part
         }
         refresh_min_max();
     }
-    // WBRE_EQUIV _ZN7rglQuad10scale_bodyERK7rglVec3: identical semantics and math; GCC emits a
-    // 9-byte loop-alignment nop the target lacks (its loop starts unaligned) and schedules the
-    // face-normal negation sequentially instead of loading all three components first, +8 bytes
     virtual void scale_body(const rglVec3 &s)
     {
-        for (int i = 0; i < vertex_count; i++)
+        int i = 0;
+        if (i < vertex_count)
         {
-            vertices[i].x *= s.x;
-            vertices[i].y *= s.y;
-            vertices[i].z *= s.z;
+            do
+            {
+                vertices[i].x *= s.x;
+                vertices[i].y *= s.y;
+                vertices[i].z *= s.z;
+                i++;
+            } while (__builtin_expect(i < vertex_count, 0));
         }
         // A mirrored transform (an odd number of negative scale components)
         // flips the face normal; fix the vertex winding to match.
@@ -192,9 +194,13 @@ class rglQuad : public rglBody_part
             mirrored++;
         if (mirrored == 1 || mirrored == 3)
         {
-            vertices[4].z = -vertices[4].z;
-            vertices[4].y = -vertices[4].y;
-            vertices[4].x = -vertices[4].x;
+            rglVec3 n;
+            n.x = -vertices[4].x;
+            n.z = -vertices[4].z;
+            n.y = -vertices[4].y;
+            vertices[4].x = n.x;
+            vertices[4].y = n.y;
+            vertices[4].z = n.z;
             if (vertex_count == 3)
             {
                 rglVec3 tmp = vertices[0];

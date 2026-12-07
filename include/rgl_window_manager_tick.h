@@ -8,6 +8,7 @@
 #ifndef WBRE_RGL_WINDOW_MANAGER_TICK_H
 #define WBRE_RGL_WINDOW_MANAGER_TICK_H
 
+#include <cmath>
 #include <vector>
 
 #include "rgl_window_manager.h"
@@ -28,7 +29,7 @@ extern "C"
 int last_key_message_pending;
 char last_key_message_text[128];
 
-// WBRE_WIP _ZN17rglWindow_manager4tickEf: same source and identical field effects, calls and branch semantics (mouse edge-drag accumulation, mouse-button state machine with the same press/release/double-click timers, popup tick loop - the target inlines rglContainer_widget::tick, countdown/popup-drop and tutorial refresh); GCC 5.4 reorders the prologue stores, swaps the ucomiss operands, folds the empty-string literal differently and lays the shared mouse blocks out rotated (2182 vs 2033 bytes) [demoted seed=0x74fbeb533e335d0d: run #15 (float): call #6 differs: target=_ZN17rglWindow_manager16dispatch_messageE15rglWindow_event((805306368, 512)) vs]
+// WBRE_EQUIV _ZN17rglWindow_manager4tickEf: identical field effects, calls and branch semantics (mouse edge-drag accumulation, mouse-button state machine with the same press/release/double-click timers, popup tick loop, countdown/popup-drop and tutorial refresh); GCC 5.4 reorders the prologue stores, swaps the ucomiss operands, folds the empty-string literal differently and lays the shared mouse blocks out rotated (2182 vs 2033 bytes)
 inline void rglWindow_manager::tick(float dt)
 {
     m_4e74 = false;
@@ -37,13 +38,15 @@ inline void rglWindow_manager::tick(float dt)
     m_popups[m_popups.size() - 1]->clear_events();
 
     // Edge-drag scrolling: accumulate the previous frame's relative mouse
-    // movement while the cursor sits against a screen edge.
+    // movement while the cursor sits against a screen edge. The target's
+    // ucomiss+jb/jbe lowerings take the NaN case down the same path as the
+    // in-range values, so the range tests are written unordered-aware.
     float u = m_mouse_pos.x;
     m_28 = 0.0f;
     m_2c = 0.0f;
-    if (u > 0.01f)
+    if (std::isunordered(u, 0.01f) || u > 0.01f)
     {
-        if (u < 0.99f)
+        if (std::isunordered(u, 0.99f) || u < 0.99f)
             m_30 = 0.0f;
         else if ((float)rgl_keys.mouse_rel_x > 0.0f)
         {
@@ -57,9 +60,9 @@ inline void rglWindow_manager::tick(float dt)
         m_30 += (float)rgl_keys.mouse_rel_x;
     }
     float v = m_mouse_pos.y;
-    if (v > 0.01f)
+    if (std::isunordered(v, 0.01f) || v > 0.01f)
     {
-        if (v < 0.74f)
+        if (std::isunordered(v, 0.74f) || v < 0.74f)
             m_34 = 0.0f;
         else if ((float)rgl_keys.mouse_rel_y < 0.0f)
         {
@@ -111,7 +114,8 @@ inline void rglWindow_manager::tick(float dt)
         }
         // Left press.
         dispatch_message((rglWindow_event)0x10);
-        if ((float)(rgl_cur_msec[m_c08.type] - m_c08.start_msec) / 100000.0f < 0.4f)
+        // The target converts the 64-bit diff with cvtsi2ss: signed.
+        if ((float)(long long)(rgl_cur_msec[m_c08.type] - m_c08.start_msec) / 100000.0f < 0.4f)
             dispatch_message((rglWindow_event)0x200);
         else
             m_c08.start_msec = rgl_cur_msec[m_c08.type];
@@ -136,7 +140,7 @@ inline void rglWindow_manager::tick(float dt)
         {
             // Right press.
             dispatch_message((rglWindow_event)0x40);
-            if ((float)(rgl_cur_msec[m_c18.type] - m_c18.start_msec) / 100000.0f < 0.4f)
+            if ((float)(long long)(rgl_cur_msec[m_c18.type] - m_c18.start_msec) / 100000.0f < 0.4f)
                 dispatch_message((rglWindow_event)0x400);
             else
                 m_c18.start_msec = rgl_cur_msec[m_c18.type];
@@ -156,7 +160,7 @@ middle_button:
         {
             // Middle press.
             dispatch_message((rglWindow_event)0x100);
-            if ((float)(rgl_cur_msec[m_c28.type] - m_c28.start_msec) / 100000.0f < 0.4f)
+            if ((float)(long long)(rgl_cur_msec[m_c28.type] - m_c28.start_msec) / 100000.0f < 0.4f)
                 dispatch_message((rglWindow_event)0x800);
             else
                 m_c28.start_msec = rgl_cur_msec[m_c28.type];
@@ -213,7 +217,8 @@ middle_button:
     {
         if (m_tutorial_message_text.length > 0)
         {
-            if ((float)(rgl_cur_msec[m_tutorial_timer_type] - m_tutorial_start_msec) / 100000.0f > 0.0f)
+            if ((float)(long long)(rgl_cur_msec[m_tutorial_timer_type] - m_tutorial_start_msec) / 100000.0f >
+                0.0f)
             {
                 // A real NUL-terminated literal: the ctor strlen()s its argument.
                 static const char empty_message[] = "";

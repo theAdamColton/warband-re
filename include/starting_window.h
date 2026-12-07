@@ -15,8 +15,13 @@
 #include "../src/rgl/rgl_renderer.h"
 #include "../src/rgl/rgl_resource_manager.h"
 #include "../src/rgl/rgl_widget.h"
+#include "language_manager.h"
+#include "module_ini_options.h"
+#include "rgl_sound_manager.h"
 
 #include <math.h>
+#include <stdio.h>
+#include <string.h>
 
 // Out-of-line in the original TU: declared here (and widget_create.h /
 // widget_create_free.h deliberately not included) so activate() keeps the real
@@ -34,6 +39,14 @@ rglWidget_base *widget_create_image(rglContainer_widget *parent, rglString const
 
 extern void application_load_game_variables(bool);
 extern rglIni_file game_variables_ini;
+extern rglIni_file module_info_ini;
+extern rglString mod_dir;
+extern Module_ini_options module_ini_options;
+
+// Out of line in the original TU (module.ini processing, src/game/process_ini_file.cpp).
+void process_ini_file(int const &, int);
+void restore_common_data();
+void restore_module_data();
 
 extern "C" unsigned int SDL_GetTicks();
 extern int rgl_dont_supress_initial_warnings;
@@ -71,7 +84,130 @@ class Starting_window : public Game_window
   public:
     ~Starting_window() {}
 
-    bool do_load();
+    // WBRE_EQUIV _ZN15Starting_window7do_loadEv: identical statement order, calls, field offsets and
+    // branches for all eight steps plus the default; only codegen differs: GCC 5.4 inlines
+    // rglIni_file::read, rglIO_Input_text_file_stream::try_open and rglIO_text_stream::operator>>(int&)
+    // (0x2528 stack frame, jump-table switch) while the target calls them out of line in a 0x3d8 frame
+    // with a comparison chain.
+    bool do_load()
+    {
+        switch (m_208)
+        {
+        case 0:
+            f_218 = 0;
+            m_170 = language_manager.get_text(rglString("ui_loading_module_info_file"));
+            m_208 += 1;
+            break;
+        case 1:
+        {
+            application_load_game_variables(true);
+            rglString path(mod_dir);
+            path.append(rglString("module.ini"));
+            char buffer[256];
+            strcpy(buffer, path.char_p());
+            _IO_FILE *file = fcaseopen(buffer, "r");
+            if (file == 0)
+            {
+                rgl_error("Unable to find module info file");
+            }
+            else
+            {
+                module_info_ini.count = 0;
+                module_info_ini.read(file);
+                f_214 = module_info_ini.count + 5;
+                fclose(file);
+            }
+            m_170 = language_manager.get_text(rglString("ui_processing_ini_file"));
+            m_208 += 1;
+            m_20c = -1;
+            break;
+        }
+        case 2:
+        {
+            if (m_20c == -1)
+            {
+                m_20c = 0;
+                m_210 = module_info_ini.count;
+            }
+            process_ini_file(m_8, m_20c);
+            m_20c += 1;
+            if (m_20c < m_210)
+                break;
+            rgl_window_manager.build_matte_mesh();
+            rglMesh &mesh = rgl_window_manager.m_context_menu_mesh;
+            mesh.clear();
+            mesh.add_rectangle(rglVec3{0.0f, 0.0f, 0.0f}, rglVec2{0.1f, 1.0f}, rglVec2{0.0f, 0.0f},
+                               rglVec2{0.1f, 1.0f}, 0xff000000u);
+            mesh.compute_corner_normals();
+            m_170 = language_manager.get_text(rglString("ui_loading_music"));
+            m_208 += 1;
+            break;
+        }
+        case 3:
+            if (rgl_config.m_at_0xe4 == 0 && rgl_config.m_at_0xe8 == 0)
+            {
+                rgl_log << "Loading Music...\n";
+                rglIO_Input_text_file_stream music;
+                rglString name(mod_dir);
+                name.append(rglString("music.txt"));
+                if (music.try_open(name.char_p()))
+                {
+                    int count;
+                    music >> count;
+                    for (int i = 0; i < count; ++i)
+                        rgl_sound_manager.read_track(music, mod_dir);
+                    music.f_150 = true;
+                }
+                else
+                {
+                    rgl_error("Unable to find module music file");
+                }
+            }
+            m_170 = language_manager.get_text(rglString("ui_loading_textures"));
+            m_208 += 1;
+            m_20c = -1;
+            break;
+        case 4:
+            if (m_20c == -1)
+            {
+                rgl_log << "Loading Textures...\n";
+                m_20c = 0;
+                // rgl_rm's texture list vector (0x478): (end - begin) / 8, byte-wise.
+                char *rm = (char *)&rgl_rm;
+                long long tex_end = *(long long *)(rm + 0x480);
+                long long tex_begin = *(long long *)(rm + 0x478);
+                m_210 = (int)((tex_end - tex_begin) >> 3);
+            }
+            rgl_rm.init_resources(module_ini_options.m_9c, mod_dir, m_20c);
+            m_20c += 1;
+            if (m_20c < m_210)
+                break;
+            rgl_log << "Finished Loading Textures...\n";
+            m_170 = language_manager.get_text(rglString("ui_loading_data"));
+            m_208 += 1;
+            m_20c = -1;
+            m_210 = 1;
+            rgl_log << "L8 Format is " << (rgl_HLSL_mode != 0 ? "supported\n" : "unsupported\n");
+            break;
+        case 5:
+            restore_common_data();
+            m_170 = language_manager.get_text(rglString("ui_loading_setting_data"));
+            m_208 += 1;
+            break;
+        case 6:
+            restore_module_data();
+            m_170 = language_manager.get_text(rglString("ui_finished"));
+            m_208 += 1;
+            break;
+        case 7:
+            m_208 = 8;
+            break;
+        default:
+            m_170 = "";
+            return true;
+        }
+        return false;
+    }
 
     void check(float dt)
     {

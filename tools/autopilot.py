@@ -81,20 +81,24 @@ def _lease_path(lease_dir: Path, area: str, cls: str) -> Path:
     return lease_dir / f"{key}.lock"
 
 
-def active_leased_classes(lease_dir: Path, worker: str) -> set[str]:
-    """Return `f"{area}:{cls}"` keys currently leased by other workers, pruning expired locks."""
+def active_leases(lease_dir: Path, worker: str) -> tuple[set[str], set[str]]:
+    """Return `(leased_classes, leased_syms)` held by other workers, pruning expired locks."""
     if not lease_dir.is_dir():
-        return set()
+        return set(), set()
     now = time.time()
-    taken: set[str] = set()
+    taken_cls: set[str] = set()
+    taken_syms: set[str] = set()
     for p in lease_dir.glob("*.lock"):
         try:
             info = json.loads(p.read_text())
             if info.get("expires", 0) <= now:
                 p.unlink(missing_ok=True)
                 continue
-            if info.get("worker") != worker and info.get("key"):
-                taken.add(info["key"])
+            if info.get("worker") != worker:
+                if info.get("key"):
+                    taken_cls.add(info["key"])
+                for s in info.get("syms") or ():
+                    taken_syms.add(s)
         except (OSError, json.JSONDecodeError):
             # Prune corrupt/stale files older than LEASE_TTL
             try:
@@ -102,14 +106,31 @@ def active_leased_classes(lease_dir: Path, worker: str) -> set[str]:
                     p.unlink(missing_ok=True)
             except OSError:
                 pass
-    return taken
+    return taken_cls, taken_syms
 
 
-def acquire_lease(lease_dir: Path, area: str, cls: str, worker: str, ttl: int = LEASE_TTL) -> Path | None:
+def active_leased_classes(lease_dir: Path, worker: str) -> set[str]:
+    """Return `f"{area}:{cls}"` keys currently leased by other workers, pruning expired locks."""
+    return active_leases(lease_dir, worker)[0]
+
+
+def acquire_lease(
+    lease_dir: Path,
+    area: str,
+    cls: str,
+    worker: str,
+    ttl: int = LEASE_TTL,
+    syms: list[str] | None = None,
+) -> Path | None:
     """Atomically claim a class lease lockfile; returns path on success or None if already taken."""
     lease_dir.mkdir(parents=True, exist_ok=True)
     p = _lease_path(lease_dir, area, cls)
-    payload = json.dumps({"worker": worker, "key": f"{area}:{cls}", "expires": time.time() + ttl}) + "\n"
+    payload = (
+        json.dumps(
+            {"worker": worker, "key": f"{area}:{cls}", "syms": list(syms or ()), "expires": time.time() + ttl}
+        )
+        + "\n"
+    )
     for _ in range(2):
         try:
             fd = os.open(str(p), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
@@ -129,6 +150,29 @@ def acquire_lease(lease_dir: Path, area: str, cls: str, worker: str, ttl: int = 
         except OSError:
             return None
     return None
+
+
+def acquire_func_lease(
+    lease_dir: Path,
+    area: str,
+    cls: str,
+    worker: str,
+    syms: list[str],
+    ttl: int = LEASE_TTL,
+) -> Path | None:
+    """Write a per-worker function-level lease when sharing a busy class across workers."""
+    lease_dir.mkdir(parents=True, exist_ok=True)
+    key = re.sub(r"[^A-Za-z0-9._-]+", "_", f"fn__{worker}__{area}__{cls}")[:120]
+    p = lease_dir / f"{key}.lock"
+    payload = (
+        json.dumps({"worker": worker, "key": f"{area}:{cls}", "syms": list(syms), "expires": time.time() + ttl})
+        + "\n"
+    )
+    try:
+        p.write_text(payload)
+        return p
+    except OSError:
+        return None
 
 
 def release_lease(path: Path | None) -> None:
@@ -376,12 +420,14 @@ def pick_batch(
     batch_size: int | None,
     slot: tuple[int, int] | None,
     leased: set[str] | None = None,
+    leased_syms: set[str] | None = None,
     prefer_existing: bool = True,
     allow_equiv: bool = False,
 ) -> tuple[int, str, str, list[dict], list[str]] | None:
     """Return (tier_max_size, area, cls, funcs, existing_files) or None if queue is empty."""
     retries = trunc_retries or {}
     taken = leased or set()
+    taken_syms = leased_syms or set()
     # Accumulate skips across all tiers so a function skipped at a lower tier is not
     # re-attempted on every higher tier until the user passes --reset-skips.
     all_skipped = {sym for syms in skipped_by_tier.values() for sym in syms}
@@ -389,7 +435,7 @@ def pick_batch(
         pend = [
             u
             for u in inspect_fn.pending_functions(units, matched, wip, areas=areas, max_size=max_sz)
-            if u["size"] >= min_size and u["symbol"] not in all_skipped
+            if u["size"] >= min_size and u["symbol"] not in all_skipped and u["symbol"] not in taken_syms
         ]
         if not pend:
             continue
@@ -981,24 +1027,56 @@ def main(argv: list[str] | None = None) -> int:
             added_this_run += newly_merged
             save_state(a.state, st)
 
-        leased = active_leased_classes(lease_dir, worker) if not a.dry_run else set()
-        choice = pick_batch(
-            insp.units,
-            done_syms | in_flight_syms,
-            set() if a.include_wip else base_wip,
+        leased_cls, leased_syms = active_leases(lease_dir, worker) if not a.dry_run else (set(), set())
+        pick_kw = dict(
             areas=areas,
             tiers=tiers,
             min_size=a.min_size,
             skipped_by_tier=st["skipped"],
             trunc_retries=st["trunc_retries"],
             batch_size=a.batch_size,
-            slot=slot,
-            leased=leased,
+            leased_syms=leased_syms,
             allow_equiv=a.allow_equiv,
         )
-        if choice is None and leased:
-            # All remaining classes are currently leased by other workers; wait briefly and re-check.
-            log(f"all remaining classes are leased by other workers ({len(leased)} active); sleeping 15s...")
+        shared_cls = False
+        # 1) Own slot, unleased class; 2) steal unleased class from any slot;
+        # 3) share a busy class at function granularity (excluding leased_syms).
+        choice = pick_batch(
+            insp.units,
+            done_syms | in_flight_syms,
+            set() if a.include_wip else base_wip,
+            slot=slot,
+            leased=leased_cls,
+            **pick_kw,
+        )
+        if choice is None and slot is not None:
+            choice = pick_batch(
+                insp.units,
+                done_syms | in_flight_syms,
+                set() if a.include_wip else base_wip,
+                slot=None,
+                leased=leased_cls,
+                **pick_kw,
+            )
+        if choice is None and leased_cls:
+            choice = pick_batch(
+                insp.units,
+                done_syms | in_flight_syms,
+                set() if a.include_wip else base_wip,
+                slot=None,
+                leased=None,
+                **pick_kw,
+            )
+            shared_cls = choice is not None
+        if choice is None and st["skipped"]:
+            n_sk = sum(len(v) for v in st["skipped"].values())
+            log(f"all tiers drained; clearing {n_sk} skipped function(s) for a fresh pass")
+            st["skipped"] = {}
+            save_state(a.state, st)
+            continue
+        if choice is None and (leased_syms or leased_cls):
+            # Literally every remaining function is currently being worked on by another worker.
+            log(f"all remaining functions are leased by other workers ({len(leased_syms)} funcs); sleeping 15s...")
             if a.once or a.dry_run:
                 return 0
             time.sleep(15)
@@ -1011,21 +1089,28 @@ def main(argv: list[str] | None = None) -> int:
 
         tier, area, cls, funcs, existing_files = choice
         lease_paths: list[Path] = []
-        if not a.dry_run and cls != "<free>":
-            # Claim lease for each class in the batch; if another worker raced us, retry next tick.
-            cls_names = cls.split("+")
-            raced = False
-            for cn in cls_names:
-                lp = acquire_lease(lease_dir, area, cn, worker)
-                if lp is None:
-                    raced = True
-                    break
-                lease_paths.append(lp)
-            if raced:
-                for lp in lease_paths:
-                    release_lease(lp)
-                time.sleep(1)
-                continue
+        batch_syms = [u["symbol"] for u in funcs]
+        if not a.dry_run:
+            if shared_cls or cls == "<free>":
+                lp = acquire_func_lease(lease_dir, area, cls, worker, batch_syms)
+                if lp is not None:
+                    lease_paths.append(lp)
+            else:
+                # Claim class lease; if another worker raced us, fall back to a function-level lease
+                # only if no unleased class exists, otherwise re-pick on the next tick.
+                cls_names = cls.split("+")
+                raced = False
+                for cn in cls_names:
+                    lp = acquire_lease(lease_dir, area, cn, worker, syms=batch_syms)
+                    if lp is None:
+                        raced = True
+                        break
+                    lease_paths.append(lp)
+                if raced:
+                    for lp in lease_paths:
+                        release_lease(lp)
+                    time.sleep(1)
+                    continue
         sizes = [u["size"] for u in funcs]
         log(
             f"batch #{st['stats']['batches'] + 1} [master {head}, {len(base_funcs)} MATCH]: "

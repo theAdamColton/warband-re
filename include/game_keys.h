@@ -87,6 +87,114 @@ class Game_keys
         }
     }
 
+    // WBRE_EQUIV _ZN9Game_keys13load_controlsEv: same open/read/parse sequence (fcaseopen "rb", rgl_file_size + m_b.read_file, fclose, the 52-binding count check and the per-binding stream >> pairs) and the same default table at the same key offsets; codegen only - the target keeps the default block inlined at both failure sites (633B of duplicated stores plus its landing pads) while GCC 5.4 tail-merges them into one, and the base/derived vtable stores land in a different order
+    void load_controls()
+    {
+        rglInput_binary_file_stream stream;
+        char path[0x104];
+        rgl_snprintf(path, sizeof path, "controls.dat");
+        int size = sizeof path;
+        basic_game._fill_local_application_filename(path, size);
+        stream.m_a = path;
+        stream.m_file = fcaseopen(path, "rb");
+        if (stream.m_file == nullptr)
+            stream.f_150 = true;
+        else
+        {
+            stream.f_150 = false;
+            stream.m_b.read_file(stream.m_file, rgl_file_size(stream.m_file));
+            fclose(stream.m_file);
+        }
+        bool failed = stream.f_150;
+        if (!failed)
+        {
+            int count = 0;
+            stream >> count;
+            if (count == 52)
+            {
+                for (int i = 0; i < 52; i++)
+                    for (int j = 0; j < 2; j++)
+                        stream >> keys[i][j];
+            }
+            else
+                failed = true;
+        }
+        if (failed)
+        {
+            for (int i = 0; i < 52; i++)
+            {
+                keys[i][0] = -1;
+                keys[i][1] = -1;
+            }
+            keys[0][0] = 0x11;
+            keys[1][0] = 0x1f;
+            keys[2][0] = 0x1e;
+            keys[3][0] = 0x20;
+            keys[4][0] = 0x21;
+            keys[5][0] = 0x39;
+            keys[49][0] = 0x2c;
+            keys[6][0] = 0xe0;
+            keys[7][0] = 0xe1;
+            keys[8][0] = 0x12;
+            keys[9][0] = 0x2d;
+            keys[10][0] = 0x4f;
+            keys[11][0] = 0x50;
+            keys[12][0] = 0x51;
+            keys[13][0] = 0x4b;
+            keys[14][0] = 0xee;
+            keys[15][0] = 0xef;
+            keys[16][0] = 0x22;
+            keys[17][0] = 0x2b;
+            keys[18][0] = 0x0f;
+            keys[19][0] = 0x2a;
+            keys[20][0] = 0x29;
+            keys[21][0] = 0x13;
+            keys[22][0] = 0x0e;
+            keys[23][0] = 0x3b;
+            keys[24][0] = 0x3c;
+            keys[25][0] = 0x3d;
+            keys[26][0] = 0x3e;
+            keys[27][0] = 0x3f;
+            keys[28][0] = 0x40;
+            keys[50][0] = 0x41;
+            keys[51][0] = 0x42;
+            keys[29][0] = 0x0b;
+            keys[30][0] = 0x02;
+            keys[31][0] = 0x03;
+            keys[32][0] = 0x04;
+            keys[33][0] = 0x05;
+            keys[34][0] = 0x06;
+            keys[35][0] = 0x07;
+            keys[36][0] = 0x08;
+            keys[37][0] = 0x09;
+            keys[38][0] = 0x0a;
+            keys[39][0] = 0x0d;
+            keys[40][0] = 0x0c;
+            keys[41][0] = 0x14;
+            keys[42][0] = 0x15;
+            keys[43][0] = 0x2e;
+            keys[44][0] = 0x17;
+            keys[45][0] = 0x19;
+            keys[46][0] = 0x10;
+            keys[47][0] = 0x26;
+            keys[48][0] = 0x58;
+            keys[6][1] = 0xfd;
+            keys[7][1] = 0xfc;
+            keys[4][1] = 0xf3;
+            keys[8][1] = 0xf2;
+            keys[5][1] = 0xf0;
+            keys[18][1] = 0xf9;
+            keys[16][1] = 0xf1;
+            keys[9][1] = 0xf5;
+            keys[14][1] = 0xfa;
+            keys[15][1] = 0xfb;
+            keys[21][1] = 0xff;
+            keys[19][1] = 0xfe;
+            keys[46][1] = 0xf4;
+        }
+        stream.f_150 = true;
+    }
+
     // WBRE_EQUIV _ZNK9Game_keys13save_controlsEv: identical calls, buffer contents and flush/close/error handling; GCC moves the inlined flush's fwrite block after the destructor cleanup and differs in branch layout/register allocation only
     void save_controls() const
     {

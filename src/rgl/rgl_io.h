@@ -331,18 +331,20 @@ class rglIO_Input_binary_file_stream : public rglIO_binary_stream
 class rglInput_binary_file_stream_no_cache : public rglIO_Input_binary_file_stream
 {
   public:
-    // WBRE_EQUIV _ZN36rglInput_binary_file_stream_no_cache8try_openEPKc: missing 2-byte xor eax,eax in failure path epilogue
     virtual unsigned char try_open(const char *filename)
     {
         m_a = filename;
         m_file = fcaseopen(filename, "rb");
-        if (m_file == nullptr)
+        if (m_file != nullptr)
+        {
+            f_150 = false;
+            return true;
+        }
+        else
         {
             f_150 = true;
-            return 0;
         }
-        f_150 = false;
-        return 1;
+        return false;
     }
 
     virtual int open(const char *filename)

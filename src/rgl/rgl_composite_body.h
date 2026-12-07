@@ -8,6 +8,7 @@
 #include "rgl_body_part.h"
 #include "rgl_io.h"
 #include "rgl_string.h"
+#include "rgl_capsule.h"
 
 class rglIO_Stream;
 class rglScene_map;
@@ -95,23 +96,22 @@ class rglComposite_body : public rglBody_part
         }
         refresh_min_max();
     }
-    // WBRE_EQUIV _ZN17rglComposite_body8box_min_Ev: target spills the 3 float accumulators to stack across the virtual call (loop bottom-tested); GCC 5.4 keeps them in xmm registers here
     virtual rglVec3 box_min_()
     {
-        rglVec3 result;
-        result.x = 1000000.0f;
-        result.y = 1000000.0f;
-        result.z = 1000000.0f;
+        float mx = 1000000.0f;
+        float mz = 1000000.0f;
+        float my = 1000000.0f;
         for (int i = 0; i < part_count_; ++i)
         {
             rglVec3 *b = parts_[i]->box_min();
-            if (b->x < result.x)
-                result.x = b->x;
-            if (b->y < result.y)
-                result.y = b->y;
-            if (b->z < result.z)
-                result.z = b->z;
+            mx = (mx < b->x) ? mx : b->x;
+            my = (my < b->y) ? my : b->y;
+            mz = (mz < b->z) ? mz : b->z;
         }
+        rglVec3 result;
+        result.x = mx;
+        result.y = my;
+        result.z = mz;
         return result;
     }
     // WBRE_EQUIV _ZN17rglComposite_body8box_max_Ev: target spills the 3 float accumulators to stack across the virtual call (loop bottom-tested); GCC 5.4 keeps them in xmm registers here

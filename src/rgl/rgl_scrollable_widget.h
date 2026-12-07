@@ -493,33 +493,30 @@ class rglScrollbar_widget : public rglWidget_base
         meshes[0]->sorting_key_valid = false;
     }
 
-    // WBRE_EQUIV _ZN19rglScrollbar_widget14focus_obtainedEv: same logic/calls; GCC schedules the tail's divss/mulss/addss chain and the axis-scaled loads differently (ours 294B vs 279B)
     void focus_obtained() override
     {
-        if (rgl_window_manager.m_18 != nullptr)
+        if (rgl_window_manager.m_18)
         {
-            if (rgl_window_manager.m_18 != this)
-                rgl_window_manager.m_18->focus_released();
+            if (rgl_window_manager.m_18 == this)
+                return;
+            rgl_window_manager.m_18->focus_released();
         }
-        if (rgl_window_manager.m_18 != this)
+        if (rgl_window_manager.m_18 == this)
+            return;
+        unsigned int axis = f_6a8;
+        float mouse = rgl_window_manager.m_mouse_pos.v[axis];
+        if (axis == 0 && rgl_window_manager.m_4ea0 &&
+            (__builtin_expect(rgl_window_manager.m_4ea1, 1) ||
+             __builtin_expect(rgl_window_manager.m_feb8 <= 0.5f, 1)))
         {
-            unsigned int axis = f_6a8;
-            float mouse = ((float *)&rgl_window_manager.m_mouse_pos)[axis];
-            if (axis == 0 && rgl_window_manager.m_4ea0 &&
-                (rgl_window_manager.m_4ea1 || rgl_window_manager.m_feb8 <= 0.5f))
-            {
-                float ratio = (float)rgl_window_manager.m_c38 /
-                              ((float)rgl_window_manager.m_client_height / rgl_window_manager.m_c00);
-                if (ratio < 1.0f)
-                    ratio = 1.0f;
-                mouse = (mouse - 0.5f) * ratio + 0.5f;
-            }
-            f_6b4 = 1;
-            rgl_window_manager.m_18 = this;
-            float dim = ((float *)&layout_size)[axis];
-            float val = (value_f - f_308) / (f_30c - f_308) * (dim - f_6ac) + ((float *)&position)[axis];
-            f_6b8 = mouse - val;
+            float ratio = (float)rgl_window_manager.m_c38 /
+                          ((float)rgl_window_manager.m_client_height / rgl_window_manager.m_c00);
+            mouse = (mouse - 0.5f) * (ratio < 1.0f ? 1.0f : ratio) + 0.5f;
         }
+        f_6b4 = 1;
+        rgl_window_manager.m_18 = this;
+        f_6b8 =
+            mouse - ((value_f - f_308) / (f_30c - f_308) * (layout_size.v[axis] - f_6ac) + position.v[axis]);
     }
 
   public:

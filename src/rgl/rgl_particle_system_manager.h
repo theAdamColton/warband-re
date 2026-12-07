@@ -291,7 +291,146 @@ class Particle_system_manager
         return ps;
     }
 
-    void fill_particle_system_instance(rglParticle_system *, int, const rglVec3 &);
+    // Re-initialises an existing particle system for definition `tag`
+    // positioned at `pos` (the caller already holds the instance).
+    // WBRE_EQUIV _ZN23Particle_system_manager29fill_particle_system_instanceEP18rglParticle_systemiRK7rglVec3: identical guards, ~90 default-field stores in the same order, the same span>>2 * 0x8f5c28f5c28f5c29 m_data_end check, mesh/material and emitter-parameter copies and the identity frame at pos; only codegen differs (the target inverts the span test to jne with an out-of-line store block and jumps back, keeps the entry's defl load earlier, and interleaves the qword emitter copies and pos stores differently)
+    __attribute__((noinline)) void fill_particle_system_instance(rglParticle_system *ps, int tag,
+                                                                 const rglVec3 &pos)
+    {
+        if (tag < 0 || tag >= num_systems)
+            return;
+        Particle_system_entry &e = systems[tag];
+        if (e.m_138 == 0)
+            return;
+        ps->m_mesh = 0;
+        ps->m_entity = 0;
+        ps->m_0x104 = 0;
+        ps->f_0x198 = 0.0f;
+        ps->f_0x19c = 0.0f;
+        ps->f_0x1a0 = 1.0f;
+        ps->f_0x1a8 = 1.0f;
+        ps->f_0x1ac = 0.0f;
+        ps->m_0x1b0 = 0;
+        ps->m_0x1b4 = 0;
+        ps->m_0x1b8 = 0;
+        ps->m_0x100 = 0;
+        ps->m_148.x = 1.0f;
+        ps->m_148.y = 0.0f;
+        ps->m_148.z = 0.0f;
+        ps->m_158.x = 0.0f;
+        ps->m_158.y = 1.0f;
+        ps->m_158.z = 0.0f;
+        ps->m_168.x = 0.0f;
+        ps->m_168.y = 0.0f;
+        ps->m_168.z = 1.0f;
+        ps->m_178.x = 0.0f;
+        ps->m_178.y = 0.0f;
+        ps->m_178.z = 0.0f;
+        ps->m_108.x = 1.0f;
+        ps->m_108.y = 0.0f;
+        ps->m_108.z = 0.0f;
+        ps->m_118.x = 0.0f;
+        ps->m_118.y = 1.0f;
+        ps->m_118.z = 0.0f;
+        ps->m_128.x = 0.0f;
+        ps->m_128.y = 0.0f;
+        ps->m_128.z = 1.0f;
+        ps->m_138.x = 0.0f;
+        ps->m_138.y = 0.0f;
+        ps->m_138.z = 0.0f;
+        ps->f_0x188 = 0.0f;
+        ps->f_0x18c = 0.0f;
+        ps->f_0x190 = 0.0f;
+        ps->m_flags = 1;
+        ps->f_0xb8 = 1.0f;
+        ps->f_0xbc = 0.0f;
+        ps->f_0xc0 = 0.0f;
+        ps->m_u.x = 0.0f;
+        ps->m_u.y = 0.0f;
+        ps->m_u.z = 1.0f;
+        ps->f_0x8c = 0.5f;
+        ps->f_0x90 = 0.5f;
+        ps->f_0x3c = 0.0f;
+        ps->f_0x40 = 1.0f;
+        ps->f_0x44 = 1.0f;
+        ps->f_0x48 = 0.0f;
+        ps->f_0x4c = 0.0f;
+        ps->f_0x50 = 1.0f;
+        ps->f_0x54 = 1.0f;
+        ps->f_0x58 = 1.0f;
+        ps->f_0x5c = 0.0f;
+        ps->f_0x60 = 1.0f;
+        ps->f_0x64 = 1.0f;
+        ps->f_0x68 = 1.0f;
+        ps->f_0x6c = 0.0f;
+        ps->f_0x70 = 1.0f;
+        ps->f_0x74 = 1.0f;
+        ps->f_0x78 = 1.0f;
+        ps->f_0x7c = 0.0f;
+        ps->f_0x80 = 1.0f;
+        ps->f_0x84 = 1.0f;
+        ps->f_0x88 = 1.0f;
+        ps->f_0xd8 = 0.0f;
+        ps->f_0xdc = 0.0f;
+        ps->f_0xe0 = -9.8f;
+        ps->f_0xe8 = 1.0f;
+        ps->f_0x94 = 1.0f;
+        ps->f_0x98 = 1.0f;
+        ps->f_0x9c = 0.0f;
+        ps->f_0xa0 = 1.0f;
+        ps->f_0xa4 = 0.0f;
+        ps->f_0xa8 = 0.0f;
+        ps->f_0xac = 1.0f;
+        ps->f_0xb0 = 0.0f;
+        ps->f_0x34 = 0.0f;
+        ps->f_0x30 = 1.0f;
+        ps->f_0x38 = 0.5f;
+        ps->m_at_0x10 = 0;
+        ps->m_tag = -1;
+        ps->f_0x1c0 = 0;
+        ps->f_0x1c4 = 0;
+        ps->f_0x1c8 = 0;
+        ps->f_ec = 1.0f;
+        ps->f_f0 = 1.0f;
+        ps->f_f4 = 1.0f;
+        long long span = (long long)ps->m_data_end - (long long)ps->m_data;
+        if ((unsigned long long)((span >> 2) * 0x8f5c28f5c28f5c29LL) != 0)
+            ps->m_data_end = ps->m_data;
+        ps->m_tag = tag;
+        rglMesh *mesh = (rglMesh *)e.m_138;
+        ps->m_at_0x10 = mesh;
+        if (mesh)
+            ps->m_entity = mesh->material;
+        ps->f_0x1ac = e.f_140;
+        ps->f_0xb4 = e.f_14c[0];
+        ps->f_0x38 = e.f_14c[1];
+        ps->f_0xe8 = e.f_14c[2];
+        ps->f_0x30 = e.f_14c[3];
+        ps->f_0x34 = e.f_14c[4];
+        // The 20 emitter parameters (0x160..0x1af) land on the
+        // system's 0x3c..0x8b floats as one 80-byte block.
+        memcpy(&ps->f_0x3c, &e.f_14c[5], 80);
+        int defl = e.m_98;
+        ps->m_flags = defl & ~1;
+        rglMatrix_frame frame;
+        frame.identity();
+        frame.o = pos;
+        *reinterpret_cast<rglMatrix_frame *>(&ps->m_148) = frame;
+        *reinterpret_cast<float *>(&ps->f_0x1c4) = e.f_1d4;
+        *reinterpret_cast<float *>(&ps->f_0x1c8) = e.f_1d8;
+        // 0x1b0..0x1bf and 0x1c0..0x1cf copy over as 16-byte blocks
+        // (each carrying the entry's 4 pad bytes into the system's
+        // 0x194 and 0x1a4).
+        memcpy(&ps->f_0x188, &e.f_14c[25], 16);
+        memcpy(&ps->f_0x198, &e.f_1c0, 16);
+        ps->f_0x1a8 = e.f_1d0;
+        if (defl & 2)
+        {
+            // 0.0047237873f: the target's exact 0x3b9aca00 pair.
+            *reinterpret_cast<float *>(&ps->m_0x1b4) = 0.004723787307739258f;
+            *reinterpret_cast<float *>(&ps->m_0x1b0) = 0.004723787307739258f;
+        }
+    }
 };
 
 extern Particle_system_manager psys_manager;

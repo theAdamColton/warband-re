@@ -10,15 +10,13 @@
 
 #include "rgl_window_manager.h"
 #include "../src/rgl/rgl_popup.h"
+#include "../src/rgl/rgl_simple_button.h"
 #include "../src/rgl/rgl_widget.h"
 
-// WBRE_EQUIV _ZN17rglWindow_manager16dispatch_messageE15rglWindow_event: GCC -O2
-// speculatively devirtualizes the focused widget's get_type() to rglWidget_base::get_type
-// (the only override visible in this standalone TU) and short-circuits slot==&base::get_type
-// to the popup path, because the base returns 0 != 15; the target TU saw the full widget
-// hierarchy and kept the plain call [vtable+0x1d8]. Identical logic: the base-slot
-// short-circuit reaches the same popup the target's call yields (0 != 15), and every other
-// slot - including a null one - goes through the vtable exactly as the target does.
+// The focused widget's get_type() must stay a plain virtual call ([vtable+0x1d8]):
+// with only rglWidget_base's own override visible here GCC -O2 devirtualizes it
+// and short-circuits the type test, so one subclass that overrides get_type
+// (rglSimple_button) is included to keep the call indirect, as in the target.
 inline void rglWindow_manager::dispatch_message(rglWindow_event event)
 {
     if (m_18)
@@ -45,8 +43,9 @@ inline void rglWindow_manager::dispatch_message(rglWindow_event event)
 popup:
     // The message log entry point forwards anything the focused widget did
     // not swallow to the topmost popup.
-    if (!m_popups.empty())
-        m_popups[m_popups.size() - 1]->handle_event(event);
+    if (m_popups.begin() == m_popups.end())
+        return;
+    m_popups[m_popups.size() - 1]->handle_event(event);
     return;
 popup_unchecked:
     m_popups[m_popups.size() - 1]->handle_event(event);

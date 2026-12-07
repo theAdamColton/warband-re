@@ -763,21 +763,23 @@ class rglEntity
     {
         return &m_radius;
     }
-    // WBRE_EQUIV _ZN9rglEntity10set_radiusERKfb: same six stores in the same order; the
-    // original hoists the 0xfc load above the first pair of stores, which shifts the SSE
-    // register/schedule (2 bytes longer), semantics identical.
+    // The six bound updates are grouped adds-then-subs over hoisted centre
+    // components so GCC schedules the value copies the way the target does.
     virtual void set_radius(const float &r, bool update_bounds)
     {
         float value = r;
         m_radius = value;
         if (update_bounds)
         {
-            f_e4.x = f_f4.x + value;
-            f_d4.x = f_f4.x - value;
-            f_e4.y = f_f4.y + value;
-            f_d4.y = f_f4.y - value;
-            f_e4.z = f_f4.z + value;
-            f_d4.z = f_f4.z - value;
+            float ax = f_f4.x;
+            float ay = f_f4.y;
+            float az = f_f4.z;
+            f_e4.x = value + ax;
+            f_e4.y = value + ay;
+            f_e4.z = value + az;
+            f_d4.x = ax - value;
+            f_d4.y = ay - value;
+            f_d4.z = az - value;
         }
     }
     virtual void tick(float)

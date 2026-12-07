@@ -1531,7 +1531,6 @@ class Game
     }
 
     // Picks a random troop from the upgrade chain of the given troop.
-    // WBRE_EQUIV _ZN4Game16get_random_troopEib: target keeps the random value in eax and the pick in edx with cmovg ecx,edx; GCC 5.4 here accumulates the LCG in edx and flips the cmov operands (pure register-allocation diff)
     int get_random_troop(int troop_no, bool unused)
     {
         int troops[34];
@@ -1544,7 +1543,13 @@ class Game
             upgrade = troop_kinds[upgrade].upgrade_troop;
         }
         int max = troop_kinds[player_troop].level / 3 + 1;
-        int pick = max > 1 ? vc_rand() % max + 1 : 1;
+        int r = 0;
+        if (max > 1)
+        {
+            vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+            r = (int)((vc_rand_seed >> 16) & 0x7fff) % max;
+        }
+        int pick = r + 1;
         if (count > pick)
             count = pick;
         return troops[count];

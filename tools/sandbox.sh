@@ -119,7 +119,9 @@ start() {
         done
         docker rm -f "$(ctr "$name")" >/dev/null 2>&1 || true
         docker run -d --name "$(ctr "$name")" --hostname "sb-$name" --network host --init \
-            -e SANDBOX="$name" -e WBRE_AGENT_CMD="$(agent_cmd "$agent" "$@")" \
+            --cpus="${WBRE_CPUS:-3}" \
+            -e SANDBOX="$name" -e WBRE_JOBS="${WBRE_JOBS:-2}" \
+            -e WBRE_AGENT_CMD="$(agent_cmd "$agent" "$@")" \
             -e WBRE_DATA=/upstream/build -e WBRE_PATHS_GAME_DIR="$gd" \
             "${ref_env[@]}" "${m[@]}" "$IMAGE" >/dev/null
         for _ in $(seq 50); do

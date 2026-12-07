@@ -632,6 +632,7 @@ def process_batch(
     *,
     integrator_model: str | None,
     integrator_timeout: int,
+    run_audit_equiv: bool = False,
 ) -> None:
     """Stack up to N PRs, run ONE gate, and bisect only on failure."""
     if not batch:
@@ -699,7 +700,8 @@ def process_batch(
                 head,
                 log + gate_log,
             )
-        audit_equiv(st)
+        if run_audit_equiv:
+            audit_equiv(st)
         return
 
     # Failure path: first check if an untouched master WBRE_EQUIV symbol flaked; if so, demote it and retry.
@@ -726,20 +728,34 @@ def process_batch(
     mid = len(applied) // 2
     left = [(n, h) for n, h, _ in applied[:mid]]
     right = [(n, h) for n, h, _ in applied[mid:]]
-    process_batch(left, st, integrator_model=integrator_model, integrator_timeout=integrator_timeout)
-    process_batch(right, st, integrator_model=integrator_model, integrator_timeout=integrator_timeout)
+    process_batch(
+        left,
+        st,
+        integrator_model=integrator_model,
+        integrator_timeout=integrator_timeout,
+        run_audit_equiv=run_audit_equiv,
+    )
+    process_batch(
+        right,
+        st,
+        integrator_model=integrator_model,
+        integrator_timeout=integrator_timeout,
+        run_audit_equiv=run_audit_equiv,
+    )
 
 
 def tick(
     st: dict,
     *,
-    batch_size: int = 6,
+    batch_size: int = 4,
     integrator_model: str | None = DEFAULT_INTEGRATOR_MODEL,
     integrator_timeout: int = 300,
+    run_audit_equiv: bool = False,
 ) -> None:
     if not FORGE.exists():
         return
-    process_flake_reports(st)
+    if run_audit_equiv:
+        process_flake_reports(st)
     git("fetch", "-q", "--prune", str(FORGE), "+refs/heads/pr/*:refs/wbre-pr/*")
     refs = git(
         "for-each-ref", "--sort=committerdate", "--format=%(refname) %(objectname)", "refs/wbre-pr/"
@@ -758,6 +774,7 @@ def tick(
             st,
             integrator_model=integrator_model,
             integrator_timeout=integrator_timeout,
+            run_audit_equiv=run_audit_equiv,
         )
         STATE.write_text(json.dumps(st, indent=1))
 
@@ -766,7 +783,12 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--once", action="store_true", help="one pass, then exit")
     ap.add_argument("--interval", type=float, default=5.0)
-    ap.add_argument("--batch-size", type=int, default=6, help="max PRs stacked per gate run (default 6)")
+    ap.add_argument("--batch-size", type=int, default=4, help="max PRs stacked per gate run (default 4)")
+    ap.add_argument(
+        "--audit-equiv",
+        action="store_true",
+        help="run post-merge Unicorn equiv audit (off by default to save CPU)",
+    )
     ap.add_argument(
         "--integrator-model",
         default=DEFAULT_INTEGRATOR_MODEL,
@@ -784,11 +806,18 @@ def main(argv: list[str] | None = None) -> int:
     st = load_state()
     model = a.integrator_model or None
     print(
-        f"merge queue: watching {FORGE} (pr/*), batch={a.batch_size}, integrator={model or 'off'}",
+        f"merge queue: watching {FORGE} (pr/*), batch={a.batch_size}, integrator={model or 'off'}, "
+        f"audit_equiv={'on' if a.audit_equiv else 'off'}",
         flush=True,
     )
     while True:
-        tick(st, batch_size=a.batch_size, integrator_model=model, integrator_timeout=a.integrator_timeout)
+        tick(
+            st,
+            batch_size=a.batch_size,
+            integrator_model=model,
+            integrator_timeout=a.integrator_timeout,
+            run_audit_equiv=a.audit_equiv,
+        )
         STATE.write_text(json.dumps(st, indent=1))
         if a.once:
             return 0

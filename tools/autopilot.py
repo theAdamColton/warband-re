@@ -522,9 +522,15 @@ def build_prompt(
     fn_list = "\n".join(
         f"  {i + 1}. `{u.get('demangled') or u['symbol']}` ({u['size']}B, {u.get('binding')}, {u['addr']})"
         + (
-            f" — ALREADY HAS a `// WBRE_WIP {u['symbol']}: ...` body (`rg -n {u['symbol']} src include`): read its "
-            "reason, fix the real semantic difference it describes (or confirm it is codegen-only), then flip the "
-            "marker to `WBRE_EQUIV`/remove it once the gate passes. If it still fails, leave it as WIP untouched."
+            (
+                f" — ALREADY HAS a `// WBRE_WIP {u['symbol']}: ...` body (`rg -n {u['symbol']} src include`): read its "
+                "reason, fix the real semantic difference it describes (or confirm it is codegen-only), then flip the "
+                "marker to `WBRE_EQUIV`/remove it once the gate passes. If it still fails, leave it as WIP untouched."
+                if allow_equiv
+                else f" — ALREADY HAS a `// WBRE_WIP {u['symbol']}: ...` body (`rg -n {u['symbol']} src include`): read its "
+                "reason, match its bytes exactly, and remove the `WBRE_WIP` marker once it `MATCH`es. "
+                "If it still fails after 3 tries, leave it as WIP untouched."
+            )
             if wip and u["symbol"] in wip
             else ""
         )
@@ -553,9 +559,11 @@ def build_prompt(
         ckpt_label = "`MATCH` or `EQUIV`"
     else:
         rule4 = (
-            "4. **3-STRIKE RULE (critical):** If a function does not `MATCH` after **3** edit-gate iterations, "
-            "STOP fighting it immediately — remove its body (leave declared-only if needed) and move to the next "
-            "function. Never burn turns writing brute-force scripts or inspecting compiler internals."
+            "4. **EXACT MATCH ONLY + 3-STRIKE RULE (critical):** New `WBRE_EQUIV` markers are PROHIBITED and "
+            "rejected by `gate.py` — only exact byte `MATCH` is accepted. If a function does not `MATCH` after "
+            "**3** edit-gate iterations, STOP fighting it immediately — remove its body (leave declared-only if "
+            "needed) and move to the next function. Never burn turns writing brute-force scripts or inspecting "
+            "compiler internals."
         )
         ckpt_label = "`MATCH`"
     return f"""You are a fast, focused decompilation worker on branch `{branch}` (already created from latest `master`).

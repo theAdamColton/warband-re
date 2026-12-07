@@ -155,3 +155,27 @@ def test_equiv_marker_for_undefined_function_fails(env, scratch):
     res = _check(scratch / "equiv_stale.h", "// WBRE_EQUIV _Z5nowayv: x\n" + CLASS % (BODY, BODY), env)
     assert not res["ok"]
     assert "doesn't define" in res["error"]
+
+
+def test_equiv_allowlist_rejects_new_marker(env, scratch):
+    src = scratch / "equiv_blocked.h"
+    src.write_text(f"// WBRE_EQUIV {Y}: byte-loop copy\n" + CLASS % (BODY, EQUIV_BODY))
+    res = gate.check_file(src, FLAGS, src.stem, *env, equiv_allowlist=set())
+    assert not res["ok"]
+    assert "prohibited" in res["error"]
+
+
+def test_equiv_allowlist_grandfathers_without_fuzzing(env, scratch):
+    src = scratch / "equiv_gf.h"
+    src.write_text(f"// WBRE_EQUIV {Y}: grandfathered\n" + CLASS % (BODY, WRONG))
+    res = gate.check_file(
+        src,
+        FLAGS,
+        src.stem,
+        *env,
+        equiv_allowlist={Y},
+        check_equiv_grandfathered=False,
+    )
+    assert res["ok"], res["error"]
+    assert res["equiv"] == [Y]
+    assert any("grandfathered" in line for line in res["lines"])

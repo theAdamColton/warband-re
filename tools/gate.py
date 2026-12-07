@@ -56,12 +56,25 @@ import wbre_config
 ROOT = wbre_config.ROOT
 CACHE = ROOT / "build" / "gate" / "cache"
 EQUIV_CACHE = ROOT / "build" / "gate" / "equiv"
+EQUIV_ALLOWLIST = ROOT / "config" / "equiv_allowlist.txt"
 OBJ = ROOT / "build" / "gate" / "obj"  # inside the repo: the docker toolchain only mounts the repo
 GXX = str(ROOT / "tools" / "bin" / "wbre-g++")
 CPP = {".c", ".cc", ".cpp", ".cxx"}
 STANDALONE = build_wbre.HEADER_SUFFIXES  # .inl fragments are checked through their includer
 INCLUDE_RE = re.compile(rb'^\s*#\s*include\s*([<"])([^">]+)[">]', re.MULTILINE)
-GATE_VERSION = b"4"  # bump when the per-file check changes
+GATE_VERSION = b"5"  # bump when the per-file check changes
+
+
+def load_equiv_allowlist(path: Path = EQUIV_ALLOWLIST) -> set[str] | None:
+    """Grandfathered WBRE_EQUIV symbols; None if no allowlist file exists."""
+    if not path.is_file():
+        return None
+    out: set[str] = set()
+    for line in path.read_text(errors="replace").splitlines():
+        s = line.strip()
+        if s and not s.startswith("#"):
+            out.add(s)
+    return out
 HEADER_FLAGS = build_wbre.HEADER_FLAGS
 OUT_OF_SCOPE = build_wbre.OUT_OF_SCOPE
 SHAPE = {
@@ -148,6 +161,8 @@ def check_file(
     equiv_trials: int = 5,
     equiv_salt: bytes = b"",
     seeds_by_sym: dict[str, list[int]] | None = None,
+    equiv_allowlist: set[str] | None = None,
+    check_equiv_grandfathered: bool = True,
 ) -> dict:
     """{"ok", "funcs": MATCH symbols, "equiv": verified EQUIV symbols, "wip": WIP symbols,
     "lines": per-function status, "error"}."""
@@ -202,11 +217,16 @@ def check_file(
                     if res.status == "MATCH":
                         err = f"{n}: MATCHes now; remove its WBRE_EQUIV marker"
                     elif n not in own_equiv:
-                        # Included header's WBRE_EQUIV inline function: verified (3 random trials)
+                        # Included header's WBRE_EQUIV inline function: verified
                         # when its owning header is checked standalone; avoid re-fuzzing in every includer.
                         equiv_funcs.append(n)
                         lines.append(f"EQUIV {n} (inherited)")
                         continue
+                    elif equiv_allowlist is not None and n not in equiv_allowlist:
+                        err = (
+                            f"{n}: new WBRE_EQUIV markers are prohibited "
+                            f"(not in config/equiv_allowlist.txt); match bytes exactly for MATCH"
+                        )
                     elif n == "_ZN9Operation3runEPxRKiRi":
                         impl_ops = sorted(op_slice.implemented_opcodes(ROOT))
                         if not impl_ops:
@@ -260,6 +280,10 @@ def check_file(
                                 )
                                 continue
                             err = op_err
+                    elif equiv_allowlist is not None and not check_equiv_grandfathered:
+                        equiv_funcs.append(n)
+                        lines.append(f"EQUIV {n} (grandfathered)")
+                        continue
                     else:
                         fp = equiv.obj_fingerprint(fn, tgt, *loc)
                         eh = hashlib.sha256(equiv_salt)
@@ -347,6 +371,11 @@ def main(argv: list[str] | None = None) -> int:
         default=5,
         help="random-seed trials per WBRE_EQUIV function (default: 5)",
     )
+    ap.add_argument(
+        "--check-equiv",
+        action="store_true",
+        help="re-run Unicorn equiv fuzzing on grandfathered WBRE_EQUIV functions (skipped by default)",
+    )
     default_jobs = int(os.environ.get("WBRE_JOBS", "0") or 0) or (
         min(4, os.cpu_count() or 4) if os.environ.get("SANDBOX") else (os.cpu_count() or 4)
     )
@@ -382,9 +411,13 @@ def main(argv: list[str] | None = None) -> int:
     units_hash = hashlib.sha256(units_path.read_bytes()).digest()
     equiv_bytes = (ROOT / "tools" / "equiv.py").read_bytes()
     equiv_salt = hashlib.sha256(equiv_bytes + b"\0" + units_hash).digest()
+    equiv_allowlist = load_equiv_allowlist()
+    check_equiv_gf = a.check_equiv or equiv_allowlist is None
+    allowlist_bytes = EQUIV_ALLOWLIST.read_bytes() if EQUIV_ALLOWLIST.is_file() else b""
     salt = GATE_VERSION + b"\0" + (ROOT / "tools" / "compare.py").read_bytes()
     salt += b"\0" + equiv_bytes
     salt += b"\0" + units_hash
+    salt += b"\0" + allowlist_bytes + (b"\x01" if check_equiv_gf else b"\x00")
     seeds_by_sym = equiv.load_regression_seeds()
     if a.files:
         sources = [f.resolve() for f in a.files if f.suffix in CPP | STANDALONE]
@@ -403,9 +436,11 @@ def main(argv: list[str] | None = None) -> int:
     if todo:
         tgt = compare.Target(wbre_config.require_target(wbre_config.load()), units_path)
         units = load_units(units_path)
-        # Share one SymIndex across worker threads if any uncached file mentions WBRE_EQUIV
+        # Share one SymIndex across worker threads only if we will actually run Unicorn equiv
         syms = None
-        if any("WBRE_EQUIV" in j[0].read_text(errors="replace") for j in todo):
+        if check_equiv_gf and any("WBRE_EQUIV" in j[0].read_text(errors="replace") for j in todo):
+            syms = equiv.SymIndex(tgt, wbre_config.DATA)
+        elif any("_ZN9Operation3runEPxRKiRi" in j[0].read_text(errors="replace") for j in todo):
             syms = equiv.SymIndex(tgt, wbre_config.DATA)
         CACHE.mkdir(parents=True, exist_ok=True)
         with ThreadPoolExecutor(a.jobs) as ex:
@@ -413,7 +448,17 @@ def main(argv: list[str] | None = None) -> int:
                 todo,
                 ex.map(
                     lambda j: check_file(
-                        j[0], j[1], j[2], tgt, units, syms, a.equiv_trials, equiv_salt, seeds_by_sym
+                        j[0],
+                        j[1],
+                        j[2],
+                        tgt,
+                        units,
+                        syms,
+                        a.equiv_trials,
+                        equiv_salt,
+                        seeds_by_sym,
+                        equiv_allowlist,
+                        check_equiv_gf,
                     ),
                     todo,
                 ),

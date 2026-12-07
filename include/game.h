@@ -271,6 +271,7 @@ struct Site : public rglSimple_game_object
 
     // Releases the loaded scene objects and resets the two scene streams.
     void unload_scene_objects();
+    void load_scene_objects(int const &, bool const &);
 
     virtual ~Site() {}
 

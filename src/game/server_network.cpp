@@ -192,6 +192,8 @@ class Server_network
     void reset();
     void add_auth_code(const int &code);
     bool is_auth_code_valid(const int &code);
+    bool check_map_info_validity(const unsigned long long &map_crc, const unsigned long long &map_crc2,
+                                 const unsigned int &a, const int &b, const int &c, const int &d);
     void add_player_to_ban_list(const unsigned long long &player_id, const int &player_no,
                                 const rglString &reason, const bool &permanent, const int &duration);
     void broadcast_event_to_players_on_map(const MPL_event &event);
@@ -286,6 +288,60 @@ bool Server_network::is_auth_code_valid(const int &code)
             return false;
     }
     return true;
+}
+
+// The server keeps two map-info slots in anonymous .bss words (the binary is
+// ET_EXEC, so address them directly): the primary slot (0x40f30c8) holds the
+// scene index, a word and the map type id; the flag at 0x40f30f0 selects the
+// alternative slot (0x40f30dc) a client can download into, which carries the
+// scene index, two words and the two faction ids. A client's map-info packet
+// (map_crc, map_crc2 and the four words) is valid when it matches the
+// selected slot.
+// WBRE_EQUIV _ZN14Server_network23check_map_info_validityERKyS1_RKjRKiS5_S5_: GCC 5.4 codegen
+//   only: the target reaches the anonymous map-info words rip-relative, ours with absolute
+//   addressing (ET_EXEC, so runtime-equivalent); the target keeps the param_2/param_3 pointers
+//   in r13/r14 and spills the param_1 value, ours keeps the param_1 pointer in r14 and spills
+//   the parameter pointers; the target re-derives the site pointer inside each compare block,
+//   ours reuses rbp; the final &&-chain compiles to sete al there vs a jne chain + mov eax,1
+//   here. Same slot selection, checksum computation (identical inlined get_file_string +
+//   StringCrc32), load_scene_objects(0, false) temporaries, compare order and return value.
+bool Server_network::check_map_info_validity(const unsigned long long &map_crc,
+                                             const unsigned long long &map_crc2, const unsigned int &a,
+                                             const int &b, const int &c, const int &d)
+{
+    Site *site;
+    if (*(char *)0x40f30f0)
+    {
+        site = &cur_game->sites[*(int *)0x40f30dc];
+        if (!site->scene_checksum)
+        {
+            rglString s = site->get_file_string();
+            CCrc32Static::StringCrc32(s.char_p(), *reinterpret_cast<unsigned int *>(&site->scene_checksum));
+        }
+        if (site->scene_checksum != map_crc)
+            return false;
+        if (!site->scene_objects_loaded)
+            site->load_scene_objects(0, false);
+        if (map_crc2 != *(unsigned long long *)((char *)site + 0x20))
+            return false;
+        return a == *(int *)0x40f30e0 && b == *(int *)0x40f30e4 && c == *(int *)0x40f30e8 &&
+               d == *(int *)0x40f30ec;
+    }
+    site = &cur_game->sites[*(int *)0x40f30c8];
+    if (!site->scene_checksum)
+    {
+        rglString s = site->get_file_string();
+        CCrc32Static::StringCrc32(s.char_p(), *reinterpret_cast<unsigned int *>(&site->scene_checksum));
+    }
+    if (site->scene_checksum != map_crc)
+        return false;
+    if (!site->scene_objects_loaded)
+        site->load_scene_objects(0, false);
+    if (map_crc2 != *(unsigned long long *)((char *)site + 0x20))
+        return false;
+    return a == *(int *)0x40f30cc && b == *(int *)0x40f30d8 &&
+           c == *(int *)((char *)&multiplayer_data + 0x114) &&
+           d == *(int *)((char *)&multiplayer_data + 0x128);
 }
 
 void Server_network::add_player_to_ban_list(const unsigned long long &player_id, const int &player_no,

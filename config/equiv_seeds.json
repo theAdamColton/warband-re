@@ -89,6 +89,9 @@
   "_ZN16Inventory_window11update_goldEi": [
     "0x9e42bd446a91e98@9"
   ],
+  "_ZN16Inventory_window17update_armor_infoEPP14rglWidget_basei": [
+    "0x577af4cfe937b853@39"
+  ],
   "_ZN16Multiplayer_data15activate_playerERKyPKhRKiS5_S5_RKxRK9rglStringRKjS5_Pyjj": [
     "0x7e7f5195ee8c9048@240"
   ],

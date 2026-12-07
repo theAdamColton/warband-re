@@ -206,7 +206,7 @@ class Inventory_window : public Game_window
     // Refresh the four armour/encumbrance labels (widgets[0..3]) for the eight
     // equipment slots of troop troop_no: head/body/leg armour sums plus the
     // encumbrance total (ammo-consumed weight scaled by the remaining fraction).
-    // WBRE_EQUIV _ZN16Inventory_window17update_armor_infoEPP14rglWidget_basei: identical guards, head/leg armor-kind switches and clamps, body_armor/max_ammo calls, encumbrance scaling and the four label updates; only codegen differs: GCC if-converts the clamps (cmovns), rotates the loop, inlines max_ammo (target calls it out of line) and lays out the switch tables/landing pads differently (1490 vs 1508 bytes)
+    // WBRE_WIP _ZN16Inventory_window17update_armor_infoEPP14rglWidget_basei: identical guards, head/leg armor-kind switches and clamps, body_armor/max_ammo calls, encumbrance scaling and the four label updates; only codegen differs: GCC if-converts the clamps (cmovns), rotates the loop, inlines max_ammo (target calls it out of line) and lays out the switch tables/landing pads differently (1490 vs 1508 bytes) [demoted seed=0x577af4cfe937b853: run #39 (float): stop mismatch: target=fault:0xcec vs ours=fault:0xcb0]
     void update_armor_info(rglWidget_base **widgets, int troop_no)
     {
         int head = 0;

@@ -68,6 +68,23 @@ struct Control_stream_element
     char data[0x30];
 };
 
+// The bone part of an animation record block (an Anim_rec's +0x18): the record
+// array itself plus the frame range it covers.
+struct Anim_rec_bone
+{
+    char pad_0[0x8];
+    void *records; // 0x08 one record per skeleton bone
+    int start;     // 0x10 first frame
+    int end;       // 0x14 one past the last frame
+};
+
+// One animation record of an action: the bone block it was built for.
+struct Anim_rec
+{
+    char pad_0[0x18];
+    Anim_rec_bone bone; // 0x18
+};
+
 // Skeleton bone (0x248 bytes): its frame relative to its parent bone at
 // 0x48 and relative to the skeleton at 0x88.
 class rglMeta_mesh;
@@ -372,6 +389,7 @@ class Agent
     virtual ~Agent() {}
     void _rgl_construct_obj() {}
 
+    float get_bone_rotation_to_pose(int const &bone, Anim_rec const &rec, float const &time);
     int get_currently_being_used_item_id() const;
     const Item *get_weapon_item_ref(int hand) const;
     const Item *get_weapon_item_ref(int hand);

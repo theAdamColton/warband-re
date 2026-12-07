@@ -932,7 +932,6 @@ void Mission::update_player_control_records()
 
 static const int order_map[8] = {2, 0, 1, 11, 14, 0, 0, 0};
 
-// WBRE_EQUIV _ZN7Mission31add_new_player_animation_recordEiRKiS1_: identical logic; the this+0x59d00 pointer load is scheduled into r10 before the % 0x400's cdq in the target but ours defers it to rdx after the cdq (179 vs 170 bytes)
 // Appends the player's animation state to the record ring, dropping the oldest
 // entries once it is full. The ring holds 0x400 slots; start/count track the
 // oldest live entry and how many are in use.
@@ -953,15 +952,17 @@ void Mission::add_new_player_animation_record(int action, const int &a, const in
     }
     if (player_agent_no >= 0)
     {
-        int start = anim_record_start;
         int va = a;
         int vb = b;
         Agent *p = anim_record_agent;
-        Player_animation_record &r = player_animation_records[(start + count) % 0x400];
-        r.agent = p;
-        r.field_8 = va;
-        r.field_c = action;
-        r.field_10 = vb;
+        int idx = (count + anim_record_start) % 0x400;
+        Player_animation_record *r = player_animation_records + idx;
+        Player_animation_record rec;
+        rec.agent = p;
+        rec.field_8 = va;
+        rec.field_c = action;
+        rec.field_10 = vb;
+        *r = rec;
         anim_record_count = count + 1;
     }
 }
@@ -1458,14 +1459,15 @@ void Mission::add_troop_or_horse_to_cur_tableau(int troop_no, int kind_no, rglMa
     }
 }
 
-// WBRE_EQUIV _ZN7Mission14create_ai_meshEv: target moves the LOD clamp block out of line (jne to +0x90) and inverts the mask test (je); identical clamp arithmetic, calls and offsets
 void Mission::create_ai_mesh()
 {
     if ((cur_game->sites[scene_no].flags & 0x100) == 0)
         return;
-    int lod = 3;
     unsigned int mask = ((unsigned int)_rgl_two_to_the_power_table[2] - 1) & terrain_gen.key_14;
-    if (mask != 0)
+    int lod;
+    if (mask == 0)
+        lod = 3;
+    else
         lod = 3 - ((mask - 1) < 3);
     ai_mesh.build_from_terrain_map(scene->m_terrain_map, lod);
     ai_mesh.build_face_mesh(*ai_mesh_face);

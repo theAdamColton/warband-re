@@ -1292,7 +1292,7 @@ def main(argv: list[str] | None = None) -> int:
             for u in funcs
             if u["symbol"] not in submitted_syms
             and u["symbol"] not in base_funcs
-            and u["symbol"] not in base_equiv
+            and (not a.allow_equiv or u["symbol"] not in base_equiv)
             and (a.include_wip or u["symbol"] not in base_wip)
         ]
         # Don't permanently skip untouched functions when a timed-out batch still shipped

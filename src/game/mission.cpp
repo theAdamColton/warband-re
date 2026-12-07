@@ -2040,31 +2040,28 @@ void Mission::add_blood_paint(int const &agent_no, int const &other_agent_no, rg
 
     if (basic_game.mode == 1)
     {
-        if (rgl_config.m_at_0x20 > 1)
+        if (rgl_config.m_at_0x20 <= 1)
         {
-            Agent &agent = agents[agent_no];
-            agent.add_blood_to_body_meshes(pos, blood * amount);
-            // A mount that is out of range or unpainted still leaves the rider's turn.
-            int other = agent.horse_agent_no;
-            if (other < 0 || other >= agents.num_allocated || !agents[other].valid || !agents[other].input)
-            {
-                other = agent.rider_agent_no;
-                if (other < 0 || other >= agents.num_allocated || !agents[other].valid ||
-                    !agents[other].input)
-                    return;
-            }
-            agents[other].add_blood_to_body_meshes(pos, blood * amount);
-        }
-        else if (rgl_config.m_at_0x20 == 1)
-        {
+            if (rgl_config.m_at_0x20 != 1)
+                return;
             int player = player_agent_no;
-            if (player >= 0 && player < agents.num_allocated)
-            {
-                Agent &agent = agents[player];
-                if (agent.valid && ((Blood_agent_status *)&agent)->status == 1)
-                    agent.add_blood_to_body_meshes(pos, blood * amount);
-            }
+            if (player < 0 || player >= agents.num_allocated)
+                return;
+            Agent &player_agent = agents[player];
+            if (!player_agent.valid || ((Blood_agent_status *)&player_agent)->status != 1)
+                return;
         }
+        Agent &agent = agents[agent_no];
+        agent.add_blood_to_body_meshes(pos, blood * amount);
+        // A mount that is out of range or unpainted still leaves the rider's turn.
+        int other = agent.horse_agent_no;
+        if (other < 0 || other >= agents.num_allocated || !agents[other].valid || !agents[other].input)
+        {
+            other = agent.rider_agent_no;
+            if (other < 0 || other >= agents.num_allocated || !agents[other].valid || !agents[other].input)
+                return;
+        }
+        agents[other].add_blood_to_body_meshes(pos, blood * amount);
         return;
     }
 

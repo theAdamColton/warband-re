@@ -56,27 +56,35 @@ class Tableau_manager
         }
     }
 
-    // WBRE_EQUIV _ZN15Tableau_manager24tableau_add_tableau_meshEiiRK15rglMatrix_frameRK7rglVec3: identical add_entity/new/add_rect/get_tableau_material/set_material/scale_vertices/
-    // emplace_back/compute_radius/frame-copy sequence with the same values; only GCC's stack-slot
-    // assignment (it keeps the mesh local in memory from creation instead of spilling it at the
-    // push) and instruction scheduling differ.
+    // Builds a tableau quad for record `material`, textured with the record's
+    // UV rect and the render-target material for `value`, scales it unless the
+    // scale is already ~1 on every axis, and appends it to the last scene entity.
     void tableau_add_tableau_mesh(int material, int value, const rglMatrix_frame &frame, const rglVec3 &scale)
     {
         rglEntity *entity = scenes[scenes.size() - 1]->add_entity(9);
         rglMesh *mesh = new rglMesh();
         Tableau_material &mat = materials[material];
-        rglVec2 uv1 = {1.0f, 1.0f};
-        rglVec2 uv0 = {0.0f, 0.0f};
-        rglVec3 size = {mat.f_b8, mat.f_bc, 0.0f};
-        rglVec3 pos = {mat.f_b0, mat.f_b4, 0.0f};
-        unsigned int color = 0xffffffff;
-        mesh->add_rect(pos, size, uv0, uv1, color);
+        {
+            unsigned int color = 0xffffffff;
+            rglVec2 uv1 = {1.0f, 1.0f};
+            rglVec2 uv0 = {0.0f, 0.0f};
+            rglVec3 size;
+            size.z = 0.0f;
+            size.x = mat.f_b8;
+            size.y = mat.f_bc;
+            rglVec3 pos;
+            pos.z = 0.0f;
+            pos.x = mat.f_b0;
+            pos.y = mat.f_b4;
+            mesh->add_rect(pos, size, uv0, uv1, color);
+        }
         mesh->set_material(get_tableau_material(material, value));
         if (!(scale.x >= 0.9999899864196777f && scale.x < 1.0000100135803223f &&
               scale.y >= 0.9999899864196777f && scale.y < 1.0000100135803223f &&
               scale.z >= 0.9999899864196777f && scale.z < 1.0000100135803223f))
             mesh->scale_vertices(scale, false, 1.0f);
-        entity->meshes.emplace_back(static_cast<rglMesh *const &>(mesh));
+        rglMesh *const append = mesh;
+        entity->meshes.emplace_back(append);
         entity->compute_radius();
         entity->initial_frame = frame;
     }
@@ -139,7 +147,7 @@ class Tableau_manager
             mesh->f_394.c.z *= alpha;
             mesh->f_394.r *= alpha;
         }
-        entity->meshes.emplace_back(static_cast<rglMesh *const &>(mesh));
+        entity->meshes.push_back(mesh);
         entity->compute_radius();
         entity->initial_frame = frame;
     }

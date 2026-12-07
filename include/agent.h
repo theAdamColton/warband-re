@@ -50,7 +50,8 @@ struct Agent_action_slot
     float progress;           // 0x1c
     char pad_20[0x24 - 0x20]; // 0x20
     float speed;              // 0x24
-    char pad_28[0x30 - 0x28]; // 0x28
+    float progress_28;        // 0x28 set by agent_set_animation_progress
+    char pad_2c[0x30 - 0x2c]; // 0x2c
 };
 
 // Two levels of pointers under the agent's input pointer (0xa38): the inner
@@ -1083,7 +1084,7 @@ class Agent
     int preferred_weapon_slot;       // 0x9050 weapon slot kept when the rating ties to it (-1 none)
     char pad_9054[0x9060 - 0x9054];  // 0x9054
     float field_9060;                // 0x9060 script-set (value / 3.6)
-    char pad_9064[0x9068 - 0x9064];  // 0x9064
+    float field_9064;                // 0x9064 seconds (set from ms by script)
     bool weapon_mode_dirty;          // 0x9068 re-run auto_select_weapon_mode on the next AI state change
     char pad_9069[0x9070 - 0x9069];
     int field_9070;   // 0x9070 attack/defend input state (-2: held, <0: none, 0..3: index)

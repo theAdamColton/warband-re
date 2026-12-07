@@ -296,6 +296,52 @@ case 548: // player slot eq
     break;
 }
 
+case 504: // party template set slot
+    if (((bool (*)(int))0x9ddeac)((int)vals[0]))
+    {
+        long long slot = vals[1];
+        if ((unsigned long long)slot <= 0xfffff)
+        {
+            extern char *party_templates;
+            Custom_data *slots = (Custom_data *)(party_templates + vals[0] * 0x1c8 + 0x1b0);
+            int size = (int)slot + 1;
+            _ZN11Custom_data11ensure_sizeERKi(slots, size);
+            slots->data[slot] = vals[2];
+        }
+    }
+    break;
+
+case 507: // item kind set slot
+    if (((bool (*)(int))0x9de007)((int)vals[0]))
+    {
+        long long slot = vals[1];
+        if ((unsigned long long)slot <= 0xfffff)
+        {
+            Custom_data *slots = (Custom_data *)((char *)item_kinds + vals[0] * 0xd28 + 0x210);
+            int size = (int)slot + 1;
+            _ZN11Custom_data11ensure_sizeERKi(slots, size);
+            slots->data[slot] = vals[2];
+        }
+    }
+    break;
+
+case 508: // player set slot
+{
+    int player_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de378)(&player_no))
+    {
+        long long slot = vals[1];
+        if ((unsigned long long)slot <= 0xfffff)
+        {
+            Custom_data *slots = (Custom_data *)((char *)&multiplayer_data.players[vals[0]] + 0xf3f0);
+            int size = (int)slot + 1;
+            _ZN11Custom_data11ensure_sizeERKi(slots, size);
+            slots->data[slot] = vals[2];
+        }
+    }
+    break;
+}
+
 case 509: // team set slot
     if ((unsigned long long)vals[0] <= 7)
     {

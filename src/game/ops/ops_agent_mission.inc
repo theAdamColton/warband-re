@@ -709,6 +709,71 @@ case 1866: // stop mission object animation
     break;
 }
 
+case 1743: // set agent animation progress (fixed point)
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+    {
+        Agent &agent = cur_mission->agents[(unsigned int)vals[0]];
+        int fpm = basic_game.fixed_point_multiplier;
+        agent.action_slot[0].progress_28 = (float)(vals[1] % fpm) / (float)fpm;
+    }
+    break;
+}
+
+case 1745: // set agent attack/defend input state
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && (unsigned long long)(vals[1] + 2) <= 5 &&
+        (unsigned long long)vals[2] <= 1)
+    {
+        Agent &agent = cur_mission->agents[(unsigned int)vals[0]];
+        agent.field_9070 = (int)vals[1];
+        agent.field_9074 = (int)vals[2];
+    }
+    break;
+}
+
+case 1753: // set AI agent field_9064 (milliseconds)
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && vals[1] >= 0)
+    {
+        Agent &agent = cur_mission->agents[(unsigned int)vals[0]];
+        if (agent.controller == 1)
+            agent.field_9064 = (float)vals[1] / 1000.0f;
+    }
+    break;
+}
+
+case 1768: // store agent action slot state
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && (unsigned long long)vals[2] <= 1)
+        set_param(local_variables,
+                  (long long)cur_mission->agents[(unsigned int)vals[1]].action_slot[vals[2]].state);
+    break;
+}
+
+case 1770: // store agent team (clamped to 7)
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+    {
+        unsigned int team = cur_mission->agents[(unsigned int)vals[1]].team;
+        set_param(local_variables, team < 8 ? (long long)(int)team : 7);
+    }
+    break;
+}
+
+case 1804: // store agent item slot item id
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && (unsigned long long)vals[2] <= 7)
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].item_slot[vals[2]].item_id);
+    break;
+}
+
 case 1818: // set mission object field_278
 {
     int object_no = (int)vals[0];

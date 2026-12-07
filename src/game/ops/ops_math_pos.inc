@@ -148,6 +148,58 @@ case 724: // rotate position register about forward axis
     }
     break;
 
+case 728: // get position register z
+    if (check_register_no((int)vals[1]))
+    {
+        float value = (float)basic_game.fixed_point_multiplier *
+                      basic_game.position_registers[vals[1]].o.z;
+        float floored = floorf(value);
+        long long rounded = (long long)floored;
+        if (!(value - floored <= 0.5f))
+            ++rounded;
+        set_param(local_variables, rounded);
+    }
+    break;
+
+case 735: // get position register side axis x (scale x)
+    if (check_register_no((int)vals[1]))
+    {
+        float value = (float)basic_game.fixed_point_multiplier *
+                      basic_game.position_registers[vals[1]].rot_s.x;
+        float floored = floorf(value);
+        long long rounded = (long long)floored;
+        if (!(value - floored <= 0.5f))
+            ++rounded;
+        set_param(local_variables, rounded);
+    }
+    break;
+
+case 736: // get position register forward axis y (scale y)
+    if (check_register_no((int)vals[1]))
+    {
+        float value = (float)basic_game.fixed_point_multiplier *
+                      basic_game.position_registers[vals[1]].rot_f.y;
+        float floored = floorf(value);
+        long long rounded = (long long)floored;
+        if (!(value - floored <= 0.5f))
+            ++rounded;
+        set_param(local_variables, rounded);
+    }
+    break;
+
+case 737: // get position register up axis z (scale z)
+    if (check_register_no((int)vals[1]))
+    {
+        float value = (float)basic_game.fixed_point_multiplier *
+                      basic_game.position_registers[vals[1]].rot_u.z;
+        float floored = floorf(value);
+        long long rounded = (long long)floored;
+        if (!(value - floored <= 0.5f))
+            ++rounded;
+        set_param(local_variables, rounded);
+    }
+    break;
+
 case 729: // set position register x
     if (check_register_no((int)vals[0]))
         basic_game.position_registers[vals[0]].o.x =

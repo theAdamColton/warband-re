@@ -2,6 +2,22 @@
 // Add `case <opcode>:` blocks here; test with:
 //   uv run tools/gate.py --fix src/game/ops/ops_troop_item.inc
 
+case 1627: // get accessible point near position
+    if (check_register_no((int)vals[0]) && check_register_no((int)vals[1]) && vals[2] >= 0)
+        _ZN4Game29get_accessible_point_near_posE7rglVec2fRS0_(
+            cur_game, *(rglVec2 *)&basic_game.position_registers[vals[1]].o, (float)vals[2],
+            *(rglVec2 *)&basic_game.position_registers[vals[0]].o);
+    break;
+
+case 1630: // count troops (members and prisoners) of a kind in party
+    if (check_party_no((int)vals[1]) && ((bool (*)(int))0x9de0ec)((int)vals[2]))
+    {
+        int members = cur_game->count_troops_in_party((int)vals[2], (int)vals[1], false);
+        set_param(local_variables,
+                  (long long)(members + cur_game->count_troops_in_party((int)vals[2], (int)vals[1], true)));
+    }
+    break;
+
 case 1613: // party force add members
     if (check_party_no((int)vals[0]) && ((bool (*)(int))0x9de0ec)((int)vals[1]) && vals[2] > 0)
     {

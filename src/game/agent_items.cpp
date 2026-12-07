@@ -220,10 +220,10 @@ void Agent::refill_ammo(int)
         }
     }
 }
-// WBRE_EQUIV _ZNK5Agent19get_weapon_item_refEi: GCC shares the slot address as (slot + 0x134) * 8 + 4 and if-converts the off-hand test (target: two leas at +0x9a4, no cmov)
 // The item slot held in a hand, or null when the hand is empty (or it is
 // the off hand and field_a10 disables it).
-const Item *Agent::get_weapon_item_ref(int hand) const
+// WBRE_EQUIV _ZNK5Agent19get_weapon_item_refEi: GCC shares the slot address as (slot + 0x134) * 8 + 4 and if-converts the off-hand test (target: two leas at +0x9a4, no cmov)
+__attribute__((noinline)) const Item *Agent::get_weapon_item_ref(int hand) const
 {
     int slot = wielded[hand];
     const Item *item = 0;
@@ -236,7 +236,6 @@ const Item *Agent::get_weapon_item_ref(int hand) const
     }
     return item;
 }
-// WBRE_EQUIV _ZN5Agent19get_weapon_item_refEi: GCC inlines the const overload here (the target tail-jumps to it)
 const Item *Agent::get_weapon_item_ref(int hand)
 {
     return static_cast<const Agent *>(this)->get_weapon_item_ref(hand);

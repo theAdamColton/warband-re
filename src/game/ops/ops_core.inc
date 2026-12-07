@@ -1121,6 +1121,31 @@ case 130: // party is engaged with behavior target (behavior 8)
     }
     break;
 
+case 421: // player set agent
+{
+    int player_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de378)(&player_no))
+    {
+        int agent_no = (int)vals[1];
+        if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        {
+            int agent = (int)vals[1];
+            int player = (int)vals[0];
+            cur_mission->assign_player_to_agent(player, agent);
+        }
+    }
+    break;
+}
+
+case 422: // player get item id
+    if ((unsigned int)(basic_game.mode - 2) <= 1)
+    {
+        int player_no = (int)vals[1];
+        if (((bool (*)(int *))0x9de378)(&player_no) && (unsigned long long)vals[2] <= 8)
+            set_param(local_variables, (long long)multiplayer_data.players[vals[1]].item_ids[vals[2]]);
+    }
+    break;
+
 case 461: // player item slot is picked up
 {
     int player_no = (int)vals[0];

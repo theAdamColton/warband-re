@@ -1121,7 +1121,9 @@ class Agent
     char pad_9144[4];                   // 0x9144
     Blow last_blow;                     // 0x9148
     unsigned char field_91d0;           // 0x91d0
-    char pad_91d1[0x91f4 - 0x91d1];     // 0x91d1
+    char pad_91d1[0x91ec - 0x91d1];     // 0x91d1
+    float field_91ec;                   // 0x91ec
+    char pad_91f0[0x91f4 - 0x91f0];     // 0x91f0
     float speed_multiplier;             // 0x91f4
     float field_91f8;                   // 0x91f8
     float field_91fc;                   // 0x91fc movement modifier sent to clients

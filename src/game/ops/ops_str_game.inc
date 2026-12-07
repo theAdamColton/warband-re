@@ -107,6 +107,53 @@ case 2155:
     set_param(local_variables, 0xa);
     break;
 
+case 2370: // store mission timer a in seconds (rounded)
+{
+    float value = (float)(long long)(rgl_cur_msec[*(int *)((char *)cur_mission + 0xcd50)] -
+                                     *(long long *)((char *)cur_mission + 0xcd58)) /
+                  100000.0f;
+    float floored = floorf(value);
+    long long rounded = (long long)floored;
+    if (!(value - floored <= 0.5f))
+        ++rounded;
+    set_param(local_variables, rounded);
+    break;
+}
+
+case 2371: // store mission timer b in seconds (rounded)
+{
+    float value = (float)(long long)(rgl_cur_msec[*(int *)((char *)cur_mission + 0xcd60)] -
+                                     *(long long *)((char *)cur_mission + 0xcd68)) /
+                  100000.0f;
+    float floored = floorf(value);
+    long long rounded = (long long)floored;
+    if (!(value - floored <= 0.5f))
+        ++rounded;
+    set_param(local_variables, rounded);
+    break;
+}
+
+case 2372: // store mission timer c in seconds (rounded)
+{
+    float value = (float)(long long)(rgl_cur_msec[*(int *)((char *)cur_mission + 0xcd70)] -
+                                     *(long long *)((char *)cur_mission + 0xcd78)) /
+                  100000.0f;
+    float floored = floorf(value);
+    long long rounded = (long long)floored;
+    if (!(value - floored <= 0.5f))
+        ++rounded;
+    set_param(local_variables, rounded);
+    break;
+}
+
+case 2099: // set agent field_91ec (percent)
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && vals[1] >= 0)
+        cur_mission->agents[(unsigned int)vals[0]].field_91ec = (float)vals[1] * 0.01f;
+    break;
+}
+
 case 2375:
     *(long long *)((char *)cur_mission + 0xcd58) = rgl_cur_msec[*(int *)((char *)cur_mission + 0xcd50)];
     break;

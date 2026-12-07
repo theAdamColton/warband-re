@@ -14,8 +14,7 @@ extern unsigned int directx_thread_id;
 extern int rgl_dont_supress_initial_warnings;
 void post_message_to_screen(const rglString &text, const int &color);
 
-// WBRE_EQUIV _Z9rgl_errorPKcz: 7 bytes off; inlined rgl_log.flush() open/fwrite path laid out inline instead of
-// out-of-line (block-order only, same instructions)
+// Inlines rglIO_Output_text_file_stream::flush() (its error flag is unused here).
 void rgl_error(const char *fmt, ...)
 {
     char buf[512];
@@ -25,7 +24,15 @@ void rgl_error(const char *fmt, ...)
     va_end(ap);
     rgl_log << "ERROR:";
     rgl_log << buf;
-    rgl_log.flush();
+    if (rgl_log.discard)
+        rgl_log.m_b.clear();
+    else if (rgl_log.open && rgl_log.m_flushed_length < rgl_log.m_b.length)
+    {
+        fwrite(rgl_log.m_b.char_p() + rgl_log.m_flushed_length, 1,
+               rgl_log.m_b.length - rgl_log.m_flushed_length, rgl_log.m_file);
+        rgl_log.m_flushed_length = rgl_log.m_b.length;
+        fflush(rgl_log.m_file);
+    }
     if (rgl_get_thread_id() == main_thread_id)
         rgl_window_manager.set_mouse_visible(true);
     printf("Error: %s\n", buf);

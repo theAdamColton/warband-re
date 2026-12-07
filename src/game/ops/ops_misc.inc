@@ -227,6 +227,57 @@ case 2711: // item accuracy
     break;
 }
 
+case 2713: // store item missile length (fixed point)
+    if (((bool (*)(int))0x9de007)((int)vals[1]))
+    {
+        float length = 1.0f;
+        int missile_len = item_kinds[vals[1]].missile_len;
+        if (missile_len)
+            length = (float)missile_len * 0.01f;
+        set_param(local_variables, (long long)(length * (float)basic_game.fixed_point_multiplier));
+    }
+    break;
+
+case 2726: // item has faction
+    if (((bool (*)(int))0x9de007)((int)vals[0]) && ((bool (*)(int))0x9de076)((int)vals[1]))
+    {
+        const Item_kind &kind = item_kinds[vals[0]];
+        int n = kind.num_factions;
+        if (n != 0)
+        {
+            int faction_no = (int)vals[1];
+            res = false;
+            for (int i = 0; i < n; i++)
+                if (kind.factions[i] == faction_no)
+                {
+                    res = true;
+                    break;
+                }
+        }
+    }
+    break;
+
+case 2750: // str_store troop face keys
+    if (check_register_no((int)vals[0]) && ((bool (*)(int))0x9de0ec)((int)vals[1]))
+    {
+        const Troop_kind &troop = cur_game->troop_kinds[vals[1]];
+        const unsigned long long *keys = vals[2] != 0 ? troop.face_keys_2 : troop.face_keys;
+        basic_game.m_2cc0[vals[0]] = ((rglString(*)(const void *))0x9de21a)(keys);
+    }
+    break;
+
+case 2747: // str_store player field_f2f0 as string
+{
+    if (check_register_no((int)vals[0]))
+    {
+        int player_no = (int)vals[1];
+        if (((bool (*)(int *))0x9de378)(&player_no))
+            basic_game.m_2cc0[vals[0]] = ((rglString(*)(const void *))0x9de21a)(
+                (char *)&multiplayer_data.players[vals[1]] + 0xf2f0);
+    }
+    break;
+}
+
 case 2714: // item horse speed (alt)
 {
     int item_no = (int)vals[1];
@@ -361,3 +412,17 @@ case 2700: // item weight
     }
     break;
 }
+
+case 2670: // store agent AI cache count
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].num_ai_cache);
+    break;
+}
+
+case 2712: // store item horse speed (fixed point)
+    if (((bool (*)(int))0x9de007)((int)vals[1]))
+        set_param(local_variables, (long long)((float)basic_game.fixed_point_multiplier *
+                                               ((float)item_kinds[vals[1]].horse_speed * 0.01f)));
+    break;

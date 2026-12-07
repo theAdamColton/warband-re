@@ -72,6 +72,22 @@ case 1985: // set current tableau scene field_550
     break;
 }
 
+case 1987: // set current tableau scene vector at field_554 (fixed point)
+{
+    char *begin = *(char **)0x40f3ef8;
+    char *end = *(char **)0x40f3f00;
+    long long count = (end - begin) >> 3;
+    if (count != 0)
+    {
+        char *scene = *(char **)(begin + (count - 1) * 8);
+        float fpm = (float)basic_game.fixed_point_multiplier;
+        *(float *)(scene + 0x55c) = (float)vals[2] / fpm;
+        *(float *)(scene + 0x558) = (float)vals[1] / fpm;
+        *(float *)(scene + 0x554) = (float)vals[0] / fpm;
+    }
+    break;
+}
+
 case 1997: // set current tableau scene field_3f8
 {
     char *begin = *(char **)0x40f3ef8;
@@ -89,6 +105,34 @@ case 1998: // clear current tableau scene field_3fc
     long long count = (end - begin) >> 3;
     if (count != 0)
         *(int *)(*(void **)(begin + (count - 1) * 8) + 0x3fc) = 0;
+    break;
+}
+
+case 1723: // store agent field 0x92b4 (0x92b8 when vals[2] is set)
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+    {
+        Agent &agent = cur_mission->agents[(unsigned int)vals[1]];
+        if (vals[2] != 0)
+            set_param(local_variables, (long long)agent.field_92b8);
+        else
+            set_param(local_variables, (long long)agent.field_92b4);
+    }
+    break;
+}
+
+case 1853: // store scene prop kind of a prop instance (fails when unset)
+{
+    int object_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+    {
+        int kind = cur_mission->mission_objects[(unsigned int)vals[1]].sub_kind_no;
+        if (kind >= 0)
+            set_param(local_variables, (long long)kind);
+        else
+            res = false;
+    }
     break;
 }
 
@@ -259,6 +303,19 @@ case 1831: // id of the given instance of a scene item kind
     break;
 }
 
+
+case 1887: // prop instance entity: call its vtable slot 0xf8
+{
+    int object_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+    {
+        rglEntity *entity = cur_mission->mission_objects[(unsigned int)vals[0]].entity;
+        // Slot 0xf8 lies past the rglEntity vtable; the dynamic class is not yet identified.
+        if (entity != 0)
+            (*(void (**)(rglEntity *))(*(char **)entity + 0xf8))(entity);
+    }
+    break;
+}
 
 case 1891: // replace scene items with scene props
 {
@@ -516,6 +573,446 @@ case 1759: // set agent attach offset z
     break;
 }
 
+case 1812: // scene prop instance entity flag 0x170 is set
+{
+    int object_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+    {
+        const char *entity = (const char *)cur_mission->mission_objects[(unsigned int)vals[1]].entity;
+        if (entity[0x170] != 0)
+            set_param(local_variables, 1);
+        else
+            set_param(local_variables, 0);
+    }
+    break;
+}
+
+case 1814: // set mission object size
+{
+    int object_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+    {
+        Mission_object &obj = cur_mission->mission_objects[(unsigned int)vals[0]];
+        float size = (float)vals[1];
+        obj.m_274 = size;
+        obj.m_270 = size;
+    }
+    break;
+}
+
+case 1815: // get mission object size in use
+{
+    int object_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+        set_param(local_variables, (long long)cur_mission->mission_objects[(unsigned int)vals[1]].m_274);
+    break;
+}
+
+case 1816: // get mission object requested size
+{
+    int object_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+        set_param(local_variables, (long long)cur_mission->mission_objects[(unsigned int)vals[1]].m_270);
+    break;
+}
+
+case 1817: // get mission object field_278
+{
+    int object_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+        set_param(local_variables, (long long)cur_mission->mission_objects[(unsigned int)vals[1]].m_278);
+    break;
+}
+
+case 1840: // get mission object field_258
+{
+    int object_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+        set_param(local_variables, (long long)cur_mission->mission_objects[(unsigned int)vals[1]].m_258);
+    break;
+}
+
+case 1841: // get mission object field_25c
+{
+    int object_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+        set_param(local_variables, (long long)cur_mission->mission_objects[(unsigned int)vals[1]].m_25c);
+    break;
+}
+
+case 1828: // store team gap distance for group class
+{
+    int team_no = (int)vals[1];
+    if (((bool (*)(int *))0x9dda65)(&team_no))
+    {
+        int group_class = (int)vals[2];
+        int team = (int)vals[1];
+        set_param(local_variables, (long long)cur_mission->get_gap_distance_from_group_class(team, group_class));
+    }
+    break;
+}
+
+case 1981: // set scene prop meta mesh tableau material
+    if (((bool (*)(int))0x9de4c2)((int)vals[0]) && context == -50)
+    {
+        rglMeta_mesh *meta_mesh = ((rglMeta_mesh * (*)(int))0x9dd5ca)(-50);
+        if (meta_mesh)
+        {
+            int key = (int)vals[1];
+            int tableau_no = (int)vals[0];
+            _ZN12rglMeta_mesh12set_materialEP11rglMaterial(meta_mesh,
+                                                           tableau_manager.get_tableau_material(tableau_no, key));
+        }
+        else
+        {
+            rglMesh *mesh = ((rglMesh * (*)(int))0x9dd649)(-50);
+            if (mesh)
+            {
+                int key = (int)vals[1];
+                int tableau_no = (int)vals[0];
+                mesh->set_material(tableau_manager.get_tableau_material(tableau_no, key));
+            }
+        }
+    }
+    break;
+
+case 1982: // set prop mesh tableau material
+    if (((bool (*)(int))0x9de4c2)((int)vals[0]) && context == -40)
+    {
+        rglMesh *mesh = ((rglMesh * (*)(int))0x9dd649)(-40);
+        if (mesh)
+        {
+            int key = (int)vals[1];
+            int tableau_no = (int)vals[0];
+            mesh->set_material(tableau_manager.get_tableau_material(tableau_no, key));
+        }
+        else
+        {
+            rglMeta_mesh *meta_mesh = ((rglMeta_mesh * (*)(int))0x9dd5ca)(-40);
+            if (meta_mesh)
+            {
+                int key = (int)vals[1];
+                int tableau_no = (int)vals[0];
+                _ZN12rglMeta_mesh12set_materialEP11rglMaterial(meta_mesh,
+                                                               tableau_manager.get_tableau_material(tableau_no, key));
+            }
+        }
+    }
+    break;
+
+case 1983: // set mesh tableau material
+    if (((bool (*)(int))0x9de4c2)((int)vals[0]) && context == -70)
+    {
+        rglMesh *mesh = ((rglMesh * (*)(int))0x9dd649)(-70);
+        if (mesh)
+        {
+            int key = (int)vals[1];
+            int tableau_no = (int)vals[0];
+            mesh->set_material(tableau_manager.get_tableau_material(tableau_no, key));
+        }
+    }
+    break;
+
+case 1734: // set agent field_a34 (percent)
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && vals[1] >= 0)
+        cur_mission->agents[(unsigned int)vals[0]].field_a34 = (float)vals[1] * 0.01f;
+    break;
+}
+
+case 1801: // scene prop has agent on it
+{
+    int object_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+    {
+        int agent_no = (int)vals[1];
+        if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        {
+            int agent = (int)vals[1];
+            int object = (int)vals[0];
+            res = cur_mission->check_scene_prop_instance_has_agent_on_it(object, agent);
+        }
+    }
+    break;
+}
+
+case 1820: // set mission object size in use, growing the requested size
+{
+    int object_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+    {
+        Mission_object &obj = cur_mission->mission_objects[(unsigned int)vals[0]];
+        float size = (float)vals[1];
+        obj.m_274 = size;
+        if (size > obj.m_270)
+            obj.m_270 = size;
+    }
+    break;
+}
+
+case 1866: // stop mission object animation
+{
+    int object_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de64d)(&object_no) && cur_mission != 0)
+    {
+        Mission_object &obj = cur_mission->mission_objects[(unsigned int)vals[0]];
+        obj.m_198 = 0;
+        obj.m_190 = 0;
+        obj.m_19c = 0;
+    }
+    break;
+}
+
+case 1743: // set agent animation progress (fixed point)
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+    {
+        Agent &agent = cur_mission->agents[(unsigned int)vals[0]];
+        int fpm = basic_game.fixed_point_multiplier;
+        agent.action_slot[0].progress_28 = (float)(vals[1] % fpm) / (float)fpm;
+    }
+    break;
+}
+
+case 1745: // set agent attack/defend input state
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && (unsigned long long)(vals[1] + 2) <= 5 &&
+        (unsigned long long)vals[2] <= 1)
+    {
+        Agent &agent = cur_mission->agents[(unsigned int)vals[0]];
+        agent.field_9070 = (int)vals[1];
+        agent.field_9074 = (int)vals[2];
+    }
+    break;
+}
+
+case 1753: // set AI agent field_9064 (milliseconds)
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && vals[1] >= 0)
+    {
+        Agent &agent = cur_mission->agents[(unsigned int)vals[0]];
+        if (agent.controller == 1)
+            agent.field_9064 = (float)vals[1] / 1000.0f;
+    }
+    break;
+}
+
+case 1768: // store agent action slot state
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && (unsigned long long)vals[2] <= 1)
+        set_param(local_variables,
+                  (long long)cur_mission->agents[(unsigned int)vals[1]].action_slot[vals[2]].state);
+    break;
+}
+
+case 1770: // store agent team (clamped to 7)
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+    {
+        unsigned int team = cur_mission->agents[(unsigned int)vals[1]].team;
+        set_param(local_variables, team < 8 ? (long long)(int)team : 7);
+    }
+    break;
+}
+
+case 1804: // store agent item slot item id
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && (unsigned long long)vals[2] <= 7)
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].item_slot[vals[2]].item_id);
+    break;
+}
+
+case 1881: // scene prop play sound
+{
+    int object_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de64d)(&object_no) && ((bool (*)(int))0x9ddab1)((int)vals[1]))
+        cur_mission->mission_objects[(unsigned int)vals[0]].make_sound(true, (int)vals[1], (int)vals[2]);
+    break;
+}
+
+case 1729: // agent has item equipped
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && ((bool (*)(int))0x9de007)((int)vals[1]))
+    {
+        Agent &agent = cur_mission->agents[(unsigned int)vals[0]];
+        res = false;
+        for (int i = 0; i < 10; i++)
+            if (agent.item_slot[i].item_id == vals[1])
+                res = true;
+    }
+    break;
+}
+
+case 1706: // agent is ally of the player agent
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+    {
+        int player_no = cur_mission->player_agent_no;
+        if (cur_mission->agents.is_valid(player_no))
+            res = cur_mission->agents[(unsigned int)player_no].is_friend(
+                cur_mission->agents[(unsigned int)vals[0]]);
+    }
+    break;
+}
+
+case 1720: // store agent hit points (percent, or raw when vals[2] == 1)
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+    {
+        Agent &agent = cur_mission->agents[(unsigned int)vals[1]];
+        if (vals[2] == 1)
+            set_param(local_variables, (long long)agent.hit_points_f);
+        else
+            set_param(local_variables, (long long)(100.0f * agent.hit_points_f / agent.hit_points_base));
+    }
+    break;
+}
+
+case 1750: // agent play voice sound
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && ((bool (*)(int))0x9ddab1)((int)vals[1]))
+    {
+        bool flag = true;
+        int sound_no = (int)vals[1];
+        cur_mission->agents[(unsigned int)vals[0]].make_voice_sound(flag, sound_no, true);
+    }
+    break;
+}
+
+case 1794: // team get order position of a division
+{
+    int team_no = (int)vals[1];
+    if (((bool (*)(int *))0x9dda65)(&team_no) && check_register_no((int)vals[0]))
+    {
+        int division = (int)vals[2];
+        if (division > 8)
+            division = 0;
+        basic_game.position_registers[vals[0]].o = cur_mission->teams[vals[1]].groups[division].position;
+    }
+    break;
+}
+
+case 1825: // store agent weapon slot remaining ammo
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && (unsigned long long)vals[2] <= 3)
+    {
+        Item &item = cur_mission->agents[(unsigned int)vals[1]].item_slot[vals[2]];
+        set_param(local_variables, (long long)(item.max_ammo() - item.b0));
+    }
+    break;
+}
+
+case 1851: // prop instance get starting position
+    if (check_register_no((int)vals[0]))
+    {
+        int object_no = (int)vals[1];
+        if (((bool (*)(int *))0x9de64d)(&object_no))
+            basic_game.position_registers[vals[0]] = cur_mission->mission_objects[(unsigned int)vals[1]].m_9c;
+    }
+    break;
+
+case 1726: // store agent wielded item in hand
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && (unsigned long long)vals[2] <= 1)
+        set_param(local_variables,
+                  (long long)cur_mission->agents[(unsigned int)vals[1]].get_weapon_item((int)vals[2]).item_id);
+    break;
+}
+
+case 1731: // copy agent frame_900c to position register
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && check_register_no((int)vals[0]))
+        basic_game.position_registers[vals[0]] = cur_mission->agents[(unsigned int)vals[1]].frame_900c;
+    break;
+}
+
+case 1780: // entry point get position
+    if (check_register_no((int)vals[0]) && (unsigned long long)vals[1] <= 0x7f && cur_mission != 0)
+    {
+        rglMatrix_frame &frame = *(rglMatrix_frame *)((char *)cur_mission + vals[1] * 0x138 + 0xad0);
+        if (-100.0f > frame.o.z)
+            frame.o.z = 0.0f;
+        basic_game.position_registers[vals[0]] = frame;
+    }
+    break;
+
+case 1781: // entry point set position
+    if (check_register_no((int)vals[1]) && (unsigned long long)vals[0] <= 0x7f && cur_mission != 0)
+    {
+        rglMatrix_frame &frame = *(rglMatrix_frame *)((char *)cur_mission + vals[0] * 0x138 + 0xad0);
+        frame = basic_game.position_registers[vals[1]];
+        if (-100.0f > frame.o.z)
+            frame.o.z = 0.0f;
+    }
+    break;
+
+case 1819: // prune scene prop instance after seconds
+{
+    int object_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de64d)(&object_no) && vals[1] >= 0)
+    {
+        Mission_object &obj = cur_mission->mission_objects[(unsigned int)vals[0]];
+        if (obj.prune)
+        {
+            float secs = (float)vals[1];
+            obj.prune_after_secs(secs);
+        }
+    }
+    break;
+}
+
+case 1862: // store scene prop animation running
+{
+    int object_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de64d)(&object_no) && cur_mission != 0)
+    {
+        if (cur_mission->mission_objects[(unsigned int)vals[1]].m_16c >= 0)
+            set_param(local_variables, 1);
+        else
+            set_param(local_variables, 0);
+    }
+    break;
+}
+
+case 1977: // store agent item slot remaining ammo
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && (unsigned long long)vals[2] <= 7)
+    {
+        Item &item = cur_mission->agents[(unsigned int)vals[1]].item_slot[vals[2]];
+        set_param(local_variables, (long long)(item.max_ammo() - item.b0));
+    }
+    break;
+}
+
+case 1813: // set scene prop entity flag 0x170
+{
+    int object_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+    {
+        char *entity = (char *)cur_mission->mission_objects[(unsigned int)vals[0]].entity;
+        if (vals[1] != 0)
+            entity[0x170] = 1;
+        else
+            entity[0x170] = 0;
+    }
+    break;
+}
+
 case 1818: // set mission object field_278
 {
     int object_no = (int)vals[0];
@@ -533,3 +1030,299 @@ case 1797: // set weather mode and fade
             *(int *)((char *)cur_mission + 0xd8c4) = 3;
     }
     break;
+
+case 1704: // agent field_2c is zero?
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        res = *(int *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x2c) == 0;
+    break;
+}
+
+case 1752: // agent stop running away
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        cur_mission->agents[(unsigned int)vals[0]].stop_running_away();
+    break;
+}
+
+case 1809: // set agent float field_9440
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        *(float *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x9440) = (float)vals[1];
+    break;
+}
+
+case 1714: // store agent field_120
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)*(int *)((char *)&cur_mission->agents[(unsigned int)vals[1]] + 0x120));
+    break;
+}
+
+case 1715: // store agent field_124
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)*(int *)((char *)&cur_mission->agents[(unsigned int)vals[1]] + 0x124));
+    break;
+}
+
+case 1716: // store agent field_978
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)*(int *)((char *)&cur_mission->agents[(unsigned int)vals[1]] + 0x978));
+    break;
+}
+
+case 1911: // set the current mission template and reset its entries to the module values
+{
+    cur_game->field_14474 = (int)vals[0];
+    Mission_template &mt = mission_templates[vals[0]];
+    Mission_entry *entries = (Mission_entry *)mt.entries;
+    for (int i = 0; i < mt.num_entries; i++)
+    {
+        Mission_entry &entry = entries[i];
+        entry.field_8 = entry.default_field_8;
+        entry.field_24 = entry.default_field_24;
+        for (int j = 0; j < 10; j++)
+            entry.items[j] = entry.default_items[j];
+    }
+    break;
+}
+
+case 1940: // set mission template entry field_8
+    if (((bool (*)(int))0x9ddb2d)((int)vals[0]) && vals[1] >= 0 &&
+        vals[1] < mission_templates[vals[0]].num_entries)
+        ((Mission_entry *)mission_templates[vals[0]].entries)[vals[1]].field_8 = (int)vals[2];
+    break;
+
+case 1941: // clear mission template entry field_24
+    if (((bool (*)(int))0x9ddb2d)((int)vals[0]) && vals[1] >= 0 &&
+        vals[1] < mission_templates[vals[0]].num_entries)
+        ((Mission_entry *)mission_templates[vals[0]].entries)[vals[1]].field_24 = 0;
+    break;
+
+case 1717: // store agent mission entry no
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].mission_entry_no);
+    break;
+}
+
+case 1718: // store agent troop id
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].troop_no);
+    break;
+}
+
+case 1719: // store agent item id
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].item.item_id);
+    break;
+}
+
+case 1724: // store agent player no
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].player_no);
+    break;
+}
+
+case 1736: // set agent field_9060
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        cur_mission->agents[(unsigned int)vals[0]].field_9060 = (float)vals[1] / 3.6f;
+    break;
+}
+
+case 1738: // store agent ai state
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].ai_state);
+    break;
+}
+
+case 1739: // store agent field_8bd0
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].field_8bd0);
+    break;
+}
+
+case 1756: // store agent attached object
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].attached_object);
+    break;
+}
+
+case 1761: // store number of enemies following agent
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables,
+                  (long long)cur_mission->agents[(unsigned int)vals[1]].get_number_of_enemies_following());
+    break;
+}
+
+case 1763: // store agent class
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].agent_class);
+    break;
+}
+
+case 1764: // store agent field_90a0
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].field_90a0);
+    break;
+}
+
+case 1765: // store agent client group no
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].group_no_client);
+    break;
+}
+
+case 1783: // set agent special class
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+    {
+        int cls = (int)vals[1];
+        cur_mission->agents[(unsigned int)vals[0]].set_special_class(cls);
+    }
+    break;
+}
+
+case 1796: // set team relation (symmetric)
+    if ((unsigned long long)vals[0] <= 7 && (unsigned long long)vals[1] <= 7 &&
+        (unsigned long long)(vals[2] + 1) <= 2)
+    {
+        cur_mission->team_relations[vals[0]][vals[1]] = (int)vals[2];
+        cur_mission->team_relations[vals[1]][vals[0]] = (int)vals[2];
+    }
+    break;
+
+case 1806: // agent is AI with alarm set?
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+    {
+        Agent &agent = cur_mission->agents[(unsigned int)vals[0]];
+        res = agent.controller == 1 && (agent.alarm_flags & 1) != 0;
+    }
+    break;
+}
+
+case 1988: // set current tableau scene camera frame from position register
+    if (check_register_no((int)vals[0]))
+    {
+        char *begin = *(char **)0x40f3ef8;
+        char *end = *(char **)0x40f3f00;
+        long long count = (end - begin) >> 3;
+        if (count != 0)
+        {
+            char *scene = *(char **)(begin + (count - 1) * 8);
+            *(rglMatrix_frame *)(scene + 0x4f0) = basic_game.position_registers[vals[0]];
+            ((rglCamera *)(scene + 0x428))->compute_clip_planes();
+        }
+    }
+    break;
+
+case 1772: // store agent default class
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].get_default_class());
+    break;
+}
+
+case 1773: // store agent class
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].get_class());
+    break;
+}
+
+case 1784: // store team hold-fire order for group class
+{
+    int team_no = (int)vals[1];
+    if (((bool (*)(int *))0x9dda65)(&team_no))
+    {
+        int group_class = (int)vals[2];
+        int team = (int)vals[1];
+        set_param(local_variables, (long long)cur_mission->get_hold_fire_order_from_group_class(team, group_class));
+    }
+    break;
+}
+
+case 1785: // store team movement order for group class
+{
+    int team_no = (int)vals[1];
+    if (((bool (*)(int *))0x9dda65)(&team_no))
+    {
+        int group_class = (int)vals[2];
+        int team = (int)vals[1];
+        set_param(local_variables, (long long)cur_mission->get_order_from_group_class(team, group_class));
+    }
+    break;
+}
+
+case 1786: // store team riding order for group class
+{
+    int team_no = (int)vals[1];
+    if (((bool (*)(int *))0x9dda65)(&team_no))
+    {
+        int group_class = (int)vals[2];
+        int team = (int)vals[1];
+        set_param(local_variables, (long long)cur_mission->get_riding_order_from_group_class(team, group_class));
+    }
+    break;
+}
+
+case 1787: // store team blunt-weapons order for group class
+{
+    int team_no = (int)vals[1];
+    if (((bool (*)(int *))0x9dda65)(&team_no))
+    {
+        int group_class = (int)vals[2];
+        int team = (int)vals[1];
+        set_param(local_variables, (long long)cur_mission->get_use_only_blunt_weapons_order_from_group_class(team, group_class));
+    }
+    break;
+}
+
+case 1802: // agent clear relation overrides
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+    {
+        Agent &agent = cur_mission->agents[(unsigned int)vals[0]];
+        agent.has_relation_overrides = false;
+        agent.relation_agents.clear();
+        agent.relations.clear();
+    }
+    break;
+}

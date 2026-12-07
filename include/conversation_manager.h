@@ -75,6 +75,7 @@ class Conversation_manager
     }
 
   private:
+    friend class Operation;
     int num_sentences;                     // 0x00
     char pad_4[4];                         // 0x04
     Conversation_sentence *sentences;      // 0x08

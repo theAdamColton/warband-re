@@ -71,6 +71,19 @@ struct Troop_kind
         return (skill_levels[skill / 8] >> (skill % 8 * 4)) & 0xf;
     }
 
+    // Renaming marks the troop as renamed (byte 0) so the save keeps the new names.
+    void set_name(const rglString &name)
+    {
+        *(rglString *)(pad_0 + 0x8) = name;
+        pad_0[0] = 1;
+    }
+
+    void set_plural_name(const rglString &name)
+    {
+        *(rglString *)(pad_0 + 0xa0) = name;
+        pad_0[0] = 1;
+    }
+
     int inv_count() const
     {
         if (!(flags & 0x10))
@@ -112,13 +125,13 @@ struct Troop_kind
     unsigned long long flags;    // 0x268 troop flags (0x10 hero)
     unsigned long long flags_hi; // 0x270 (only the 0x10 bit is read; 0x278 must stay zero in codegen)
     char pad_278[0x284 - 0x278];
-    int f_284;         // 0x284 faction index
-    int upgrade_troop; // 0x288 nonzero: the troop can upgrade
-    char pad_28c[0x290 - 0x28c];
-    int strength; // 0x290
-    int agility;  // 0x294
-    int f298;     // 0x298
-    int f29c;     // 0x29c
+    int f_284;           // 0x284 faction index
+    int upgrade_troop;   // 0x288 nonzero: the troop can upgrade
+    int upgrade_troop_2; // 0x28c second upgrade path
+    int strength;        // 0x290
+    int agility;         // 0x294
+    int f298;            // 0x298
+    int f29c;            // 0x29c
     union
     {
         unsigned int skill_levels[6];   // 0x2a0 4-bit skill levels, eight per word
@@ -134,7 +147,10 @@ struct Troop_kind
     int troop_class;   // 0x2ec default group class
     Item inv[96];      // 0x2f0..0x5f0 the troop's inventory items
     unsigned int gold; // 0x5f0
-    char pad_5f4[0x1008 - 0x5f4];
+    char pad_5f4[0x600 - 0x5f4];
+    unsigned long long face_keys[4];   // 0x600 packed face code
+    unsigned long long face_keys_2[4]; // 0x620 second packed face code
+    char pad_640[0x1008 - 0x640];
     Item f_1008[10]; // 0x1008..0x1058 the ten equipment slots
     char pad_1058[0x1070 - 0x1058];
 };
@@ -557,7 +573,7 @@ class Game
     static rglBody_part *find_quad_at_point(rglVec2 const *pos);
     // Random point within radius of pos (out), searched up to 50000 times;
     // defined inline in game_height.h. Returns the region-flags outcome.
-    int get_random_point_near_pos(rglVec2 pos, float radius, rglVec2 &out, bool flag);
+    bool get_random_point_near_pos(rglVec2 pos, float radius, rglVec2 &out, bool flag);
 
     // Detaches a party from its current attachment, then re-attaches it to
     // one of the special parties (main/first/second) or sets its flag.
@@ -1909,7 +1925,8 @@ class Game
     int field_1446c;   // 0x1446c
     int field_14470;   // 0x14470
     int field_14474;   // 0x14474
-    char pad_14478[0x14484 - 0x14478];
+    int field_14478;   // 0x14478 party id for the party window
+    char pad_1447c[0x14484 - 0x1447c];
     unsigned char field_14484; // 0x14484 cleared when a new party encounter mission starts
     unsigned char field_14485; // 0x14485 cleared when a new party encounter mission starts
     char pad_14486[0x14488 - 0x14486];

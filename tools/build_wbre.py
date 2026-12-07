@@ -248,7 +248,9 @@ def _obj_summary_one(args: tuple[Path, bool]) -> tuple[Path, dict]:
                         if stype == "STT_FUNC" and s["st_size"] > 0:
                             defined_funcs[s.name] = s["st_size"]
                     if stype == "STT_FUNC":
-                        funcs.setdefault(shndx, []).append((s["st_value"], s["st_value"] + s["st_size"], s.name))
+                        funcs.setdefault(shndx, []).append(
+                            (s["st_value"], s["st_value"] + s["st_size"], s.name)
+                        )
             for sec in ef.iter_sections():
                 if not isinstance(sec, RelocationSection) or not sec.name.startswith(".rela.text"):
                     continue
@@ -383,9 +385,7 @@ def resolve_internal_symbols(
                     obj_hits.setdefault(sym.name, set()).add((kind, ea - k))
         finally:
             of.f.close()
-        hits_cache.write_text(
-            json.dumps({s: sorted([k, a] for k, a in v) for s, v in obj_hits.items()})
-        )
+        hits_cache.write_text(json.dumps({s: sorted([k, a] for k, a in v) for s, v in obj_hits.items()}))
         for sym_name, pairs in obj_hits.items():
             hits.setdefault(sym_name, set()).update(pairs)
 

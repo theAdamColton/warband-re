@@ -300,6 +300,9 @@ case 1130: // set processed string register
         basic_game.process_text(string_manager.get_string((int)vals[0], param_types[0]), false);
     break;
 
+case 58:   // no-op (jumps straight to the epilogue)
+case 473:  // no-op (jumps straight to the epilogue)
+case 1004: // no-op (jumps straight to the epilogue)
 case 1104: // no-op (jumps straight to the epilogue)
     break;
 

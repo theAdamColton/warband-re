@@ -65,6 +65,12 @@ class Party : public rglGame_object
     int troop_get_upgrade_xp(int troop) const;
     void add_experience_to_stack(int stack_no, int xp);
     int get_limit_prisoner_members() const;
+    // Renaming marks the party as renamed (0xa8).
+    void set_name(const rglString &name)
+    {
+        str_10 = name;
+        f_a8 = 1;
+    }
     int get_limit_companion_members() const;
     void replace_stacks_with_shifting_down(int from, int to);
     void sort_heroes();
@@ -418,7 +424,10 @@ class Party : public rglGame_object
     char f5428;                        // 0x5428
     char pad_5429[0x5470 - 0x5429];    // 0x5429..0x5470
     rglString str_array[16];           // 0x5470 (16 * 0x98 = 0x980, ends at 0x5DF0)
-    char pad_5df0[0x5e08 - 0x5df0];
+    char pad_5df0[0x5df8 - 0x5df0];
+    int f5df8; // 0x5df8 rgl_cur_msec timer type of f5e00
+    char pad_5dfc[0x5e00 - 0x5dfc];
+    unsigned long f5e00;            // 0x5e00 timestamp (script-set via opcode 1644)
     int f5e08;                      // 0x5e08 int& for get_path_bwn_faces
     char pad_5e0c[0x5e10 - 0x5e0c]; // end at 0x5e10
 };

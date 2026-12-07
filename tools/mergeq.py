@@ -735,7 +735,7 @@ def tick(
     *,
     batch_size: int = 6,
     integrator_model: str | None = DEFAULT_INTEGRATOR_MODEL,
-    integrator_timeout: int = 90,
+    integrator_timeout: int = 300,
 ) -> None:
     if not FORGE.exists():
         return
@@ -775,8 +775,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--integrator-timeout",
         type=int,
-        default=90,
-        help="seconds allowed for 1-shot conflict resolution (default 90)",
+        default=300,
+        help="seconds allowed for 1-shot conflict resolution (default 300)",
     )
     a = ap.parse_args(argv)
     Q.mkdir(parents=True, exist_ok=True)

@@ -35,6 +35,18 @@ case 2075:
     *(long long *)0x40f6360 = vals[0];
     break;
 
+case 2126: // store_pow (fixed point, rounded)
+{
+    float fpm = (float)basic_game.fixed_point_multiplier;
+    float value = powf((float)vals[1] / fpm, (float)vals[2] / fpm) * (float)basic_game.fixed_point_multiplier;
+    float floored = floorf(value);
+    long long rounded = (long long)floored;
+    if (!(value - floored <= 0.5f))
+        ++rounded;
+    set_param(local_variables, rounded);
+    break;
+}
+
 case 2124:
     if (vals[0] > 0)
         *(int *)0x40f6368 = (int)vals[0];
@@ -105,6 +117,163 @@ case 2154:
 
 case 2155:
     set_param(local_variables, 0xa);
+    break;
+
+case 2365: // store mission timer a in milliseconds (rounded)
+{
+    float value = (float)(long long)(rgl_cur_msec[*(int *)((char *)cur_mission + 0xcd50)] -
+                                     *(long long *)((char *)cur_mission + 0xcd58)) /
+                  100000.0f * 1000.0f;
+    float floored = floorf(value);
+    long long rounded = (long long)floored;
+    if (!(value - floored <= 0.5f))
+        ++rounded;
+    set_param(local_variables, rounded);
+    break;
+}
+
+case 2366: // store mission timer b in milliseconds (rounded)
+{
+    float value = (float)(long long)(rgl_cur_msec[*(int *)((char *)cur_mission + 0xcd60)] -
+                                     *(long long *)((char *)cur_mission + 0xcd68)) /
+                  100000.0f * 1000.0f;
+    float floored = floorf(value);
+    long long rounded = (long long)floored;
+    if (!(value - floored <= 0.5f))
+        ++rounded;
+    set_param(local_variables, rounded);
+    break;
+}
+
+case 2367: // store mission timer c in milliseconds (rounded)
+{
+    float value = (float)(long long)(rgl_cur_msec[*(int *)((char *)cur_mission + 0xcd70)] -
+                                     *(long long *)((char *)cur_mission + 0xcd78)) /
+                  100000.0f * 1000.0f;
+    float floored = floorf(value);
+    long long rounded = (long long)floored;
+    if (!(value - floored <= 0.5f))
+        ++rounded;
+    set_param(local_variables, rounded);
+    break;
+}
+
+case 2370: // store mission timer a in seconds (rounded)
+{
+    float value = (float)(long long)(rgl_cur_msec[*(int *)((char *)cur_mission + 0xcd50)] -
+                                     *(long long *)((char *)cur_mission + 0xcd58)) /
+                  100000.0f;
+    float floored = floorf(value);
+    long long rounded = (long long)floored;
+    if (!(value - floored <= 0.5f))
+        ++rounded;
+    set_param(local_variables, rounded);
+    break;
+}
+
+case 2371: // store mission timer b in seconds (rounded)
+{
+    float value = (float)(long long)(rgl_cur_msec[*(int *)((char *)cur_mission + 0xcd60)] -
+                                     *(long long *)((char *)cur_mission + 0xcd68)) /
+                  100000.0f;
+    float floored = floorf(value);
+    long long rounded = (long long)floored;
+    if (!(value - floored <= 0.5f))
+        ++rounded;
+    set_param(local_variables, rounded);
+    break;
+}
+
+case 2372: // store mission timer c in seconds (rounded)
+{
+    float value = (float)(long long)(rgl_cur_msec[*(int *)((char *)cur_mission + 0xcd70)] -
+                                     *(long long *)((char *)cur_mission + 0xcd78)) /
+                  100000.0f;
+    float floored = floorf(value);
+    long long rounded = (long long)floored;
+    if (!(value - floored <= 0.5f))
+        ++rounded;
+    set_param(local_variables, rounded);
+    break;
+}
+
+case 2099: // set agent field_91ec (percent)
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && vals[1] >= 0)
+        cur_mission->agents[(unsigned int)vals[0]].field_91ec = (float)vals[1] * 0.01f;
+    break;
+}
+
+case 2067: // store agent speed multiplier (percent)
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)(int)(100.0f * cur_mission->agents[(unsigned int)vals[1]].speed_multiplier));
+    break;
+}
+
+case 2069: // store agent field_91fc (percent)
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)(int)(100.0f * cur_mission->agents[(unsigned int)vals[1]].field_91fc));
+    break;
+}
+
+case 2068: // store agent field_91f8 (percent)
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)(int)(100.0f * cur_mission->agents[(unsigned int)vals[1]].field_91f8));
+    break;
+}
+
+case 2066: // store agent field_91f0 (percent)
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)(int)(100.0f * cur_mission->agents[(unsigned int)vals[1]].field_91f0));
+    break;
+}
+
+case 2091: // set agent field_91e8 (percent)
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && vals[1] >= 0)
+        cur_mission->agents[(unsigned int)vals[0]].field_91e8 = (float)vals[1] * 0.01f;
+    break;
+}
+
+case 2065: // store agent field_91e8 (percent)
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)(int)(100.0f * cur_mission->agents[(unsigned int)vals[1]].field_91e8));
+    break;
+}
+
+case 2199: // store conversation agent (searched by troop for heroes or when unset)
+{
+    int troop_no = conversation_man.non_utterer_id;
+    int agent_no;
+    if (!(cur_game->troop_kinds[troop_no].flags & 0x10) && conversation_man.field_1c != -1)
+        agent_no = conversation_man.field_1c;
+    else
+    {
+        agent_no = -1;
+        rglStable_vector<Agent> &agents = cur_mission->agents;
+        for (int id = agents.first(); id < agents.num; agents.next(id))
+            if (agents[id].troop_no == troop_no)
+                agent_no = id;
+    }
+    set_param(local_variables, (long long)agent_no);
+    break;
+}
+
+case 2321: // str_store_string_reg processed
+    if (check_register_no((int)vals[0]) && check_register_no((int)vals[1]))
+        basic_game.m_2cc0[vals[0]] = basic_game.process_text(basic_game.m_2cc0[vals[1]], false);
     break;
 
 case 2375:
@@ -252,6 +421,42 @@ case 2122:
     set_param(local_variables, vals[1] * vals[2]);
     break;
 
+case 2127: // store sin of an angle in degrees (fixed point, rounded)
+{
+    float fpm = (float)basic_game.fixed_point_multiplier;
+    float value = sinf((float)vals[1] * 0.017453292f / fpm) * fpm;
+    float floored = floorf(value);
+    long long rounded = (long long)floored;
+    if (!(value - floored <= 0.5f))
+        ++rounded;
+    set_param(local_variables, rounded);
+    break;
+}
+
+case 2128: // store cos of an angle in degrees (fixed point, rounded)
+{
+    float fpm = (float)basic_game.fixed_point_multiplier;
+    float value = cosf((float)vals[1] * 0.017453292f / fpm) * fpm;
+    float floored = floorf(value);
+    long long rounded = (long long)floored;
+    if (!(value - floored <= 0.5f))
+        ++rounded;
+    set_param(local_variables, rounded);
+    break;
+}
+
+case 2129: // store tan of an angle in degrees (fixed point, rounded)
+{
+    float fpm = (float)basic_game.fixed_point_multiplier;
+    float value = tanf((float)vals[1] * 0.017453292f / fpm) * fpm;
+    float floored = floorf(value);
+    long long rounded = (long long)floored;
+    if (!(value - floored <= 0.5f))
+        ++rounded;
+    set_param(local_variables, rounded);
+    break;
+}
+
 case 2130:
     set_param(local_variables, (long long)*(const int *)0x40f6368 * vals[0]);
     break;
@@ -379,6 +584,18 @@ case 2040:
                                                                          &info);
     break;
 }
+
+case 2043: // open a window for a party (vals[0] selects the kind)
+    if (check_party_no((int)vals[1]))
+    {
+        cur_game->field_14478 = cur_game->field_141b8;
+        if (vals[1] > 0)
+            cur_game->field_14478 = (int)vals[1];
+        Window_change_info info = {vals[0] != 0 ? 6 : 5, -1};
+        _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_((char *)cur_game + 0x818,
+                                                                             &info);
+    }
+    break;
 
 case 2044:
 {
@@ -1036,5 +1253,278 @@ case 2172: // store_attribute_level
         set_param(local_variables,
                   (long long)*(const int *)((const char *)&cur_game->troop_kinds[vals[1]].strength +
                                             vals[2] * 4));
+    break;
+}
+
+case 2176: // store troop proficiency
+    if (((bool (*)(int))0x9de0ec)((int)vals[1]) && (unsigned long long)vals[2] <= 6)
+        set_param(local_variables, (long long)(int)cur_game->troop_kinds[vals[1]].f2b8[(int)vals[2]]);
+    break;
+
+case 2326: // str_store_item_name_plural
+    if (check_register_no((int)vals[0]) && ((bool (*)(int))0x9de007)((int)vals[1]))
+        basic_game.m_2cc0[vals[0]] = *item_kinds[vals[1]].get_plural_name();
+    break;
+
+case 2009: // mission_cam_animate_to_screen_color
+    if (cur_mission)
+    {
+        cur_mission->cam_color_source = cur_mission->get_mission_cam_color();
+        cur_mission->cam_color_target = (unsigned int)vals[0];
+        cur_mission->cam_color_start_msec = rgl_cur_msec[cur_mission->cam_color_timer_type];
+        cur_mission->cam_color_duration = (float)vals[1] * 0.001f;
+    }
+    break;
+
+case 2060: // change_screen_return_to menu
+    if (((bool (*)(int))0x9dde3d)((int)vals[0]))
+    {
+        int menu_no = (int)vals[0];
+        *(int *)((char *)cur_game + 0x14464) = menu_no;
+        *(int *)0x40f5b24 = menu_no;
+        *(int *)0x40f3ec0 = menu_no;
+        Window_change_info info = {0x12, -1};
+        _ZNSt6vectorI18Window_change_infoSaIS0_EE12emplace_backIIS0_EEEvDpOT_((char *)cur_game + 0x818, &info);
+    }
+    break;
+
+case 2136: // store_random_in_range
+{
+    int n = (int)vals[2] - (int)vals[1];
+    int r = 0;
+    if (n > 1)
+    {
+        vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+        r = (int)((vc_rand_seed >> 0x10) & 0x7fff) % n;
+    }
+    set_param(local_variables, (long long)r + vals[1]);
+    break;
+}
+
+case 2156: // store party size (sum of stack counts)
+{
+    Party &party = cur_game->parties[(unsigned int)vals[1]];
+    int total = 0;
+    for (int i = 0; i < party.num_stacks; i++)
+        total += party.stacks[i].cur;
+    set_param(local_variables, (long long)total);
+    break;
+}
+
+case 2355: // str_encode_url
+    if (check_register_no((int)vals[0]))
+    {
+        bool keep_query = false;
+        basic_game.m_2cc0[vals[0]] = basic_game.m_2cc0[vals[0]].get_url_encoded(keep_query);
+    }
+    break;
+
+case 2271: // store current hour of day
+    set_param(local_variables,
+              (long long)((int)((float)(long)(rgl_cur_msec[cur_game->field_14488] - cur_game->field_14490) /
+                                100000.0f) %
+                          24));
+    break;
+
+case 2080: // store agent field_b4c
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].field_b4c);
+    break;
+}
+
+case 2081: // store agent follow target
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].follow_agent_no);
+    break;
+}
+
+case 2082: // store agent field_ad0
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].field_ad0);
+    break;
+}
+
+case 2097: // agent uses alternate crossbow stance?
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables,
+                  (long long)cur_mission->agents[(unsigned int)vals[1]].alt_crossbow_stance);
+    break;
+}
+
+case 2322: // str_store_troop_name
+    if (check_register_no((int)vals[0]) && ((bool (*)(int))0x9de0ec)((int)vals[1]))
+    {
+        // Troop layout: bool use_stored_name @0x0, rglString name @0x8, rglString id @0x1d0.
+        const char *troop = (const char *)&cur_game->troop_kinds[(int)vals[1]];
+        const rglString *name = (const rglString *)(troop + 0x8);
+        if (!*(const bool *)troop)
+        {
+            const rglString *translated = language_manager.get_data_text(*(const rglString *)(troop + 0x1d0));
+            if (translated)
+                name = translated;
+        }
+        basic_game.m_2cc0[(int)vals[0]] = *name;
+    }
+    break;
+
+case 2335: // str_store_faction_name
+    if (check_register_no((int)vals[0]) && ((bool (*)(int))0x9de076)((int)vals[1]))
+    {
+        // Faction layout: rglString name @0x0, bool use_stored_name @0x98, rglString id @0xa0.
+        const char *faction = cur_game->field_141f8 + vals[1] * 0xd48;
+        const rglString *name = (const rglString *)faction;
+        if (!*(const bool *)(faction + 0x98))
+        {
+            const rglString *translated = language_manager.get_data_text(*(const rglString *)(faction + 0xa0));
+            if (translated)
+                name = translated;
+        }
+        basic_game.m_2cc0[vals[0]] = *name;
+    }
+    break;
+
+case 2323: // str_store_troop_name_plural
+    if (check_register_no((int)vals[0]) && ((bool (*)(int))0x9de0ec)((int)vals[1]))
+        basic_game.m_2cc0[vals[0]] = *((const Troop *)&cur_game->troop_kinds[vals[1]])->get_plural_name();
+    break;
+
+case 2324: // str_store_troop_name_by_count
+    if (check_register_no((int)vals[0]) && ((bool (*)(int))0x9de0ec)((int)vals[1]))
+    {
+        if (vals[2] > 1)
+            basic_game.m_2cc0[vals[0]] = *((const Troop *)&cur_game->troop_kinds[vals[1]])->get_plural_name();
+        else
+        {
+            const char *troop = (const char *)&cur_game->troop_kinds[vals[1]];
+            const rglString *name = (const rglString *)(troop + 0x8);
+            if (!*(const bool *)troop)
+            {
+                const rglString *translated = language_manager.get_data_text(*(const rglString *)(troop + 0x1d0));
+                if (translated)
+                    name = translated;
+            }
+            basic_game.m_2cc0[vals[0]] = *name;
+        }
+    }
+    break;
+
+case 2325: // str_store_item_name
+    if (check_register_no((int)vals[0]) && ((bool (*)(int))0x9de007)((int)vals[1]))
+    {
+        Item_kind &kind = item_kinds[vals[1]];
+        const rglString *name = language_manager.get_data_text(kind.name);
+        if (!name)
+            name = &kind.untranslated_name;
+        basic_game.m_2cc0[vals[0]] = *name;
+    }
+    break;
+
+case 2330: // str_store_party_name
+    if (check_register_no((int)vals[0]) && check_party_no((int)vals[1]))
+    {
+        Party &party = _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1]);
+        const rglString *name = &party.str_b0;
+        if (!*(bool *)0x448f9cc)
+            name = ((const rglString *(*)(Party *))0x9de7f2)(&party); // translated party name
+        basic_game.m_2cc0[vals[0]] = *name;
+    }
+    break;
+
+case 2346: // str_store_party_group_name
+    if (check_register_no((int)vals[0]) && (unsigned long long)vals[1] <= 8)
+    {
+        char buf[1024];
+        rgl_snprintf(buf, sizeof buf, cur_game->party_groups[vals[1]].char_p());
+        basic_game.m_2cc0[vals[0]] = buf;
+    }
+    break;
+
+case 2327: // str_store_item_name_by_count
+    if (check_register_no((int)vals[0]) && ((bool (*)(int))0x9de007)((int)vals[1]))
+    {
+        if (vals[2] > 1)
+            basic_game.m_2cc0[vals[0]] = *item_kinds[vals[1]].get_plural_name();
+        else
+        {
+            Item_kind &kind = item_kinds[vals[1]];
+            const rglString *name = language_manager.get_data_text(kind.name);
+            if (!name)
+                name = &kind.untranslated_name;
+            basic_game.m_2cc0[vals[0]] = *name;
+        }
+    }
+    break;
+
+case 2350: // str_store_player_username
+    if (check_register_no((int)vals[0]))
+    {
+        int player_no = (int)vals[1];
+        if (((bool (*)(int *))0x9de378)(&player_no))
+            basic_game.m_2cc0[vals[0]] = multiplayer_data.players[vals[1]].string_f1b8;
+    }
+    break;
+
+case 2143: // store atan2 (fixed point, degrees)
+{
+    float fpm = (float)basic_game.fixed_point_multiplier;
+    float y = (float)vals[1] / fpm;
+    float x = (float)vals[2] / fpm;
+    set_param(local_variables,
+              (long long)(atan2f(y, x) * 57.2957763671875f * (float)basic_game.fixed_point_multiplier));
+    break;
+}
+
+case 2096: // set agent input flag
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+    {
+        Agent_input_subobj *input = cur_mission->agents[(unsigned int)vals[0]].input;
+        if (input)
+            input->field_170 = vals[1] != 0;
+    }
+    break;
+}
+
+case 2240: // store active quest of conversation partner
+{
+    int found = -1;
+    int num_quests = *(int *)((char *)cur_game + 0x14220);
+    for (int i = 0; i < num_quests; i++)
+    {
+        Quest &quest = cur_game->quests[i];
+        if ((quest.m_398 & 0x100) && (quest.m_2f8 & 2) && quest.m_d74 == conversation_man.non_utterer_id)
+            found = i;
+    }
+    set_param(local_variables, (long long)found);
+    break;
+}
+
+case 2388: // setup troop overlay at position register
+    if (((bool (*)(int))0x9de0ec)((int)vals[0]) && check_register_no((int)vals[1]) && vals[2] >= 0)
+        cur_game->setup_slot_troop_overlay(*(const Troop *)&cur_game->troop_kinds[vals[0]],
+                                           *(const rglVec2 *)&basic_game.position_registers[vals[1]].o,
+                                           (int)vals[2]);
+    break;
+
+case 2157: // store party size of leading regular stacks
+{
+    Party &party = cur_game->parties[(unsigned int)vals[1]];
+    int total = 0;
+    for (int i = 0; i < party.num_stacks; i++)
+    {
+        if (party.stacks[i].flags & 1)
+            break;
+        total += party.stacks[i].cur;
+    }
+    set_param(local_variables, (long long)total);
     break;
 }

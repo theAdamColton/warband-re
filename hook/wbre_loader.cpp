@@ -28,7 +28,7 @@
 
 extern "C"
 {
-void *wbre_orig_operation_run = 0;
+    void *wbre_orig_operation_run = 0;
 }
 
 namespace

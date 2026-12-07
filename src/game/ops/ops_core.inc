@@ -95,6 +95,18 @@ case 55: // set_param constant 9999
     set_param(local_variables, 0x270f);
     break;
 
+case 110: // main party has troop
+{
+    bool found = false;
+    for (long long i = 0;
+         _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)cur_game->main_party).num_stacks > (int)i; i++)
+        if (_ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)cur_game->main_party).stacks[i].troop ==
+            vals[0])
+            found = true;
+    res = found;
+    break;
+}
+
 case 400: // set_param constant 250
     set_param(local_variables, 0xfa);
     break;
@@ -253,6 +265,20 @@ case 477: // set network_manager.m_at_0x2c
     if (basic_game.mode != 0 && (unsigned long long)vals[0] <= 1)
         *(int *)((char *)&network_manager + 0x2c) = (int)vals[0];
     break;
+
+case 484: // set server password (when it is a valid password)
+{
+    if (basic_game.mode == 0)
+        break;
+    int string_no = (int)vals[0];
+    if (((bool (*)(int *, int))0x9de162)(&string_no, param_types[0]))
+    {
+        rglString password = string_manager.get_string((int)vals[0], param_types[0]);
+        if (basic_game.is_valid_password(password))
+            *(rglString *)0x40f3348 = password;
+    }
+    break;
+}
 
 case 486: // set network_manager.m_at_0x18
     if (basic_game.mode != 0)
@@ -770,6 +796,19 @@ case 488: // set the server settings value in network_manager.f0
     }
     break;
 
+case 410: // player buy item
+{
+    int player_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de378)(&player_no) && (unsigned long long)vals[1] <= 8 &&
+        ((bool (*)(int))0x9de007)((int)vals[2]))
+    {
+        int item_no = (int)vals[2];
+        int slot = (int)vals[1];
+        _ZN14Network_player8buy_itemERKiS1_(&multiplayer_data.players[vals[0]], slot, item_no);
+    }
+    break;
+}
+
 case 411: // set_param local player's team
     if (basic_game.mode != 0 && multiplayer_data.local_player_slot >= 0)
         set_param(local_variables,
@@ -864,6 +903,23 @@ case 402: // set_param player's team
     break;
 }
 
+case 403: // player change team (server side)
+{
+    int player_no = (int)vals[0];
+    if (((bool (*)(const int *))0x9de378)(&player_no) && basic_game.mode != 0)
+    {
+        long long team_no = vals[1];
+        if (multiplayer_data.players[vals[0]].team != team_no &&
+            (unsigned long long)team_no <= 3)
+        {
+            int player = (int)vals[0];
+            int team = (int)team_no;
+            ((Server_network *)((char *)&network_manager + 0xf0))->process_team_change_event(player, team);
+        }
+    }
+    break;
+}
+
 case 404: // set_param player's troop
 {
     int player_no = (int)vals[1];
@@ -873,6 +929,69 @@ case 404: // set_param player's troop
                                       (long long)vals[1] * 0x103c8 + 0xf390));
     break;
 }
+
+case 106: // main party has room for vals[0] more prisoners
+    if (vals[0] > 0)
+    {
+        long long limit =
+            _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)cur_game->main_party).get_limit_prisoner_members();
+        Party &party = _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)cur_game->main_party);
+        int count = 0;
+        for (int i = 0; i < party.num_stacks; i++)
+            if (party.stacks[i].flags & 1)
+                count += party.stacks[i].cur;
+        res = limit >= count + vals[0];
+    }
+    break;
+
+case 108: // terminate the party's map event
+    if (check_party_no((int)vals[0]) &&
+        _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).visibility >= 0)
+    {
+        // Party+0x230 holds the index of the map event the party is attached to here.
+        unsigned int event_no =
+            (unsigned int)_ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).visibility;
+        (cur_game->events[event_no >> 4] + (event_no & 0xf))->terminate();
+    }
+    break;
+
+case 470: // set map info (alternative slot): mission template, scene, word
+    if (((bool (*)(int))0x9ddb9c)((int)vals[1]) && ((bool (*)(int))0x9ddb2d)((int)vals[0]))
+    {
+        *(char *)0x40f30f0 = 1;
+        *(int *)0x40f30d4 = (int)vals[2];
+        *(int *)0x40f30dc = (int)vals[1];
+        *(int *)0x40f30e4 = (int)vals[0];
+        if ((unsigned int)(basic_game.mode - 2) <= 1)
+        {
+            vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+            *(int *)0x40f30e0 = (int)((vc_rand_seed >> 0x10) & 0x7fff);
+        }
+    }
+    break;
+
+case 150: // player has item
+{
+    Troop_kind &troop = cur_game->troop_kinds[cur_game->player_troop];
+    res = false;
+    for (int i = 0; i < troop.inv_count(); i++)
+        if (troop.inv[i].item_id == vals[0])
+            res = true;
+    break;
+}
+
+case 427: // set mission scene prop slot (-1 clears)
+    if ((unsigned long long)vals[0] <= 0x13)
+    {
+        if (vals[1] != -1)
+        {
+            int object_no = (int)vals[1];
+            if (!((bool (*)(int *))0x9de64d)(&object_no))
+                break;
+        }
+        ((int *)((char *)cur_mission + 0x44c))[vals[0]] = (int)vals[1];
+    }
+    break;
 
 case 457: // set map info faction (attacker or defender)
     if (basic_game.mode != 0 && (unsigned long long)vals[0] <= 1 &&
@@ -1066,6 +1185,18 @@ case 72: // game_key_is_down
     break;
 }
 
+case 73: // game_key_clicked
+    if ((unsigned long long)vals[0] > 0x33)
+        break;
+    if (cur_game != 0 && cur_game->m_19630 != 0)
+    {
+        res = false;
+        break;
+    }
+    if (!game_keys.clicked((int)vals[0]))
+        res = false;
+    break;
+
 case 413: // set local player's selected troop
 {
     if (basic_game.mode == 0)
@@ -1108,6 +1239,74 @@ case 65: // set string register from a game key's control assignment
                 language_manager.get_text(rglString("ui_no_key_assigned"));
         else
             basic_game.m_2cc0[reg_no] = rgl_keys.get_key_description(game_keys.keys[control][0]);
+    }
+    break;
+}
+
+case 130: // party is engaged with behavior target (behavior 8)
+    if (check_party_no((int)vals[0]))
+    {
+        if (cur_game->parties[(unsigned int)vals[0]].behavior != 8 ||
+            (long long)cur_game->parties[(unsigned int)vals[0]].behavior_target != vals[1])
+            res = false;
+    }
+    break;
+
+case 421: // player set agent
+{
+    int player_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de378)(&player_no))
+    {
+        int agent_no = (int)vals[1];
+        if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        {
+            int agent = (int)vals[1];
+            int player = (int)vals[0];
+            cur_mission->assign_player_to_agent(player, agent);
+        }
+    }
+    break;
+}
+
+case 422: // player get item id
+    if ((unsigned int)(basic_game.mode - 2) <= 1)
+    {
+        int player_no = (int)vals[1];
+        if (((bool (*)(int *))0x9de378)(&player_no) && (unsigned long long)vals[2] <= 8)
+            set_param(local_variables, (long long)multiplayer_data.players[vals[1]].item_ids[vals[2]]);
+    }
+    break;
+
+case 460: // store value of the player's original items
+{
+    int player_no = (int)vals[1];
+    if (((bool (*)(const int *))0x9de378)(&player_no) &&
+        ((bool (*)(int *))0x9de5b2)(&multiplayer_data.players[vals[1]].agent_no) &&
+        (unsigned int)(basic_game.mode - 2) <= 1)
+        set_param(local_variables, (long long)multiplayer_data.players[vals[1]].get_value_of_original_items());
+    break;
+}
+
+case 461: // player item slot is picked up
+{
+    int player_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de378)(&player_no) && (unsigned long long)vals[1] <= 9 &&
+        (basic_game.mode == 2 || basic_game.mode == 3))
+    {
+        int slot = (int)vals[1];
+        res = multiplayer_data.players[vals[0]].item_slot_is_picked_up(slot);
+    }
+    break;
+}
+
+case 465: // kick player
+{
+    int player_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de378)(&player_no) && multiplayer_data.players[vals[0]].field_f1b0 <= 2 &&
+        vals[0] != 0 && (basic_game.mode == 2 || basic_game.mode == 3))
+    {
+        int kick_no = (int)vals[0];
+        _ZN16Multiplayer_data35kick_player_later_with_notificationERKi(&multiplayer_data, kick_no);
     }
     break;
 }

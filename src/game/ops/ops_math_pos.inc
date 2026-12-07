@@ -60,6 +60,14 @@ case 702: // get trigger object position
         basic_game.position_registers[vals[0]] = cur_game->spawn_frame;
     break;
 
+case 707: // position can see position (scene line of sight)
+    if (cur_mission != 0 && cur_mission->scene != 0 && check_register_no((int)vals[0]) &&
+        check_register_no((int)vals[1]))
+        res = cur_mission->scene->check_point_can_see_point(basic_game.position_registers[vals[0]].o,
+                                                            basic_game.position_registers[vals[1]].o,
+                                                            100000.0f, 0) != 0;
+    break;
+
 case 710: // get distance between positions
     if (check_register_no((int)vals[1]) && check_register_no((int)vals[2]))
     {
@@ -148,6 +156,58 @@ case 724: // rotate position register about forward axis
     }
     break;
 
+case 728: // get position register z
+    if (check_register_no((int)vals[1]))
+    {
+        float value = (float)basic_game.fixed_point_multiplier *
+                      basic_game.position_registers[vals[1]].o.z;
+        float floored = floorf(value);
+        long long rounded = (long long)floored;
+        if (!(value - floored <= 0.5f))
+            ++rounded;
+        set_param(local_variables, rounded);
+    }
+    break;
+
+case 735: // get position register side axis x (scale x)
+    if (check_register_no((int)vals[1]))
+    {
+        float value = (float)basic_game.fixed_point_multiplier *
+                      basic_game.position_registers[vals[1]].rot_s.x;
+        float floored = floorf(value);
+        long long rounded = (long long)floored;
+        if (!(value - floored <= 0.5f))
+            ++rounded;
+        set_param(local_variables, rounded);
+    }
+    break;
+
+case 736: // get position register forward axis y (scale y)
+    if (check_register_no((int)vals[1]))
+    {
+        float value = (float)basic_game.fixed_point_multiplier *
+                      basic_game.position_registers[vals[1]].rot_f.y;
+        float floored = floorf(value);
+        long long rounded = (long long)floored;
+        if (!(value - floored <= 0.5f))
+            ++rounded;
+        set_param(local_variables, rounded);
+    }
+    break;
+
+case 737: // get position register up axis z (scale z)
+    if (check_register_no((int)vals[1]))
+    {
+        float value = (float)basic_game.fixed_point_multiplier *
+                      basic_game.position_registers[vals[1]].rot_u.z;
+        float floored = floorf(value);
+        long long rounded = (long long)floored;
+        if (!(value - floored <= 0.5f))
+            ++rounded;
+        set_param(local_variables, rounded);
+    }
+    break;
+
 case 729: // set position register x
     if (check_register_no((int)vals[0]))
         basic_game.position_registers[vals[0]].o.x =
@@ -182,6 +242,19 @@ case 746: // set position register scale z
     if (check_register_no((int)vals[0]))
         basic_game.position_registers[vals[0]].rot_u.z =
             (float)vals[1] / (float)basic_game.fixed_point_multiplier;
+    break;
+
+case 741: // normalize position register origin, store its former length (fixed point)
+    if (check_register_no((int)vals[1]))
+    {
+        float length = basic_game.position_registers[vals[1]].o.normalize();
+        float value = (float)basic_game.fixed_point_multiplier * length;
+        float floored = floorf(value);
+        long long rounded = (long long)floored;
+        if (!(value - floored <= 0.5f))
+            ++rounded;
+        set_param(local_variables, rounded);
+    }
     break;
 
 case 738: // rotate position register about side axis (fixed point)

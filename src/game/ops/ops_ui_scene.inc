@@ -10,6 +10,44 @@ case 1020: // enable something (byte @0x40f5b28)
 ((char *)&rgl_full_mode_activated7)[-4] = 1;
 break;
 
+case 1030: // rest for hours (vals[2] == 0: wait in place), interruptible
+    cur_game->field_14454 = (int)vals[1];
+    cur_game->field_14450 = 0;
+    cur_game->field_14448 = (float)vals[0];
+    if (vals[0] > 0)
+    {
+        if (vals[2] != 0)
+        {
+            cur_game->field_1444c = 0;
+            _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)cur_game->main_party).behavior = 0;
+        }
+        else
+        {
+            cur_game->field_1444c = 1;
+            _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)cur_game->main_party).behavior = 8;
+        }
+    }
+    break;
+
+case 1031: // rest for hours, not interruptible
+    cur_game->field_14454 = (int)vals[1];
+    cur_game->field_14450 = 1;
+    cur_game->field_14448 = (float)vals[0];
+    if (vals[0] > 0)
+    {
+        if (vals[2] != 0)
+        {
+            cur_game->field_1444c = 0;
+            _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)cur_game->main_party).behavior = 0;
+        }
+        else
+        {
+            cur_game->field_1444c = 1;
+            _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)cur_game->main_party).behavior = 8;
+        }
+    }
+    break;
+
 case 1064: // add xp as reward
 _ZN4Game16add_xp_as_rewardEi(cur_game, (int)vals[0]);
 break;
@@ -69,6 +107,15 @@ if (cur_presentation_container != 0)
               ((Presentation_container *)cur_presentation_container)->add_text_box_simple_object());
 break;
 
+case 1063: // add random xp to player troop
+{
+    vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+    int r = (int)((vc_rand_seed >> 0x10) & 0x7fff) % 15817;
+    cur_game->add_xp_to_troop(cur_game->player_troop,
+                              (int)(((float)r / 15817.0f + 0.5f) * (float)(int)vals[0]));
+    break;
+}
+
 case 1062: // add xp to troop
 {
     int troop_no = (int)vals[1];
@@ -80,6 +127,23 @@ case 1062: // add xp to troop
         rgl_snprintf(buf, sizeof buf, "SCRIPT ERROR ON OPCODE %d: Invalid Troop ID: %d", current_opcode,
                      troop_no);
         report_script_error(buf);
+    }
+    break;
+}
+
+case 946: // overlay get position
+{
+    int overlay = (int)vals[1];
+    if (((bool (*)(int *))0x9de402)(&overlay) && check_register_no((int)vals[0]))
+    {
+        const char *widget =
+            (const char *)((Presentation_container *)cur_presentation_container)->m_0[(int)vals[1]];
+        float x = *(const float *)(widget + 0x1a4);
+        float y = *(const float *)(widget + 0x1a8);
+        rglVec3 &o = basic_game.position_registers[vals[0]].o;
+        o.x = x;
+        o.z = 0.0f;
+        o.y = y;
     }
     break;
 }
@@ -328,6 +392,33 @@ case 911: // add mesh object
     }
     break;
 }
+
+case 918: // create image button overlay (toggle style: widget field 0x31c = 1)
+    if (cur_presentation_container != 0 && ((bool (*)(int))0x9dddce)((int)vals[1]) &&
+        ((bool (*)(int))0x9dddce)((int)vals[2]))
+    {
+        Presentation_container *pc = (Presentation_container *)cur_presentation_container;
+        int index = pc->add_image_button_object((int)vals[1], (int)vals[2]);
+        *(int *)((char *)pc->m_0[index] + 0x31c) = 1;
+        set_param(local_variables, (long long)index);
+    }
+    break;
+
+case 938: // create image button overlay with tableau material
+    if (cur_presentation_container != 0 &&
+        (vals[1] == -1 || ((bool (*)(int))0x9dddce)((int)vals[1])) &&
+        ((bool (*)(int))0x9de4c2)((int)vals[2]))
+        set_param(local_variables, (long long)((Presentation_container *)cur_presentation_container)
+                                       ->add_image_button_object_with_tableau_material((int)vals[1], (int)vals[2], (int)vals[3]));
+    break;
+
+case 939: // create mesh overlay with tableau material
+    if (cur_presentation_container != 0 &&
+        (vals[1] == -1 || ((bool (*)(int))0x9dddce)((int)vals[1])) &&
+        ((bool (*)(int))0x9de4c2)((int)vals[2]))
+        set_param(local_variables, (long long)((Presentation_container *)cur_presentation_container)
+                                       ->add_mesh_object_with_tableau_material((int)vals[1], (int)vals[2], (int)vals[3]));
+    break;
 
 case 900: // queue presentation window change
 {

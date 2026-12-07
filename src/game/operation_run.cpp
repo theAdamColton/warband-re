@@ -20,20 +20,25 @@
 #include "../../include/string_manager.h"
 
 #include "../../include/conversation_manager.h"
+#include "../../include/face_generator.h"
 #include "../rgl/rgl_keys.h"
 #include "../rgl/rgl_gl_common.h"
 #include "../rgl/rgl_postfx_params.h"
 
-extern int script_error_flag;                                                       // 0x44df094
-extern int num_script_errors;                                                       // 0x44df098
-extern int rgl_full_mode_activated;                                                 // 0x19dccf0
-extern int rgl_full_mode_activated7;                                                // 0x40f5b2c
-extern "C" void _ZN4Game16add_xp_as_rewardEi(Game *, int);                          // 0x105d1d0
-extern "C" int _ZN4Game16get_random_troopEib(Game *, int, bool);                    // 0x105a850
-extern "C" int _ZN4Game29count_item_instances_on_troopEiib(Game *, int, int, bool); // 0x1059310
-extern "C" int _ZN4Game21count_troops_in_partyEiib(Game *, int, int, bool);         // 0x105d300
-extern "C" void _ZN7Mission18add_reinforcementsEii(Mission *, int, int);            // 0x105c6f0
-extern Conversation_manager conversation_man;                                       // 0x2106560
+extern int script_error_flag;                                                          // 0x44df094
+extern int num_script_errors;                                                          // 0x44df098
+extern int rgl_full_mode_activated;                                                    // 0x19dccf0
+extern int rgl_full_mode_activated7;                                                   // 0x40f5b2c
+extern "C" void _ZN4Game16add_xp_as_rewardEi(Game *, int);                             // 0x105d1d0
+extern "C" int _ZN4Game16get_random_troopEib(Game *, int, bool);                       // 0x105a850
+extern "C" int _ZN4Game29count_item_instances_on_troopEiib(Game *, int, int, bool);    // 0x1059310
+extern "C" int _ZN4Game21count_troops_in_partyEiib(Game *, int, int, bool);            // 0x105d300
+extern "C" int _ZN4Game27get_instance_no_by_party_idEiiii(Game *, int, int, int, int); // 0x105b6b0
+extern "C" void _ZN4Game22remove_gold_from_troopEii(Game *, int, int);                 // 0xeebdf0
+extern "C" void _ZN16Multiplayer_data35kick_player_later_with_notificationERKi(void *,
+                                                                               const int &); // 0xe8bc30
+extern "C" void _ZN7Mission18add_reinforcementsEii(Mission *, int, int);                     // 0x105c6f0
+extern Conversation_manager conversation_man;                                                // 0x2106560
 extern "C" void _ZN15Network_manager25get_module_client_messageER9MPL_eventRKj(Network_manager *, MPL_event &,
                                                                                const unsigned int &);
 extern "C" void _ZN15Network_manager21get_module_client_intER9MPL_eventRKjRKi(Network_manager *, MPL_event &,
@@ -73,17 +78,25 @@ extern "C" rglIO_text_stream &_ZN17rglIO_text_streamlsEPKc(rglIO_text_stream *, 
 extern "C" void _ZN4Game12remove_partyEi(Game *, int);
 extern "C" void _ZN4Game10fail_questEi(Game *, int);
 extern "C" void _ZN4Game14conclude_questEi(Game *, int);
-extern "C" void _ZN4Game15start_encounterEii(Game *, int, int);                           // 0xe7baf0
-extern "C" void _ZN4Game22ensure_inventory_spaceEii(Game *, int, int);                    // 0x105b810
-extern "C" void _ZN4Game24add_merchandise_to_troopEiiii(Game *, int, int, int, int);      // 0x10615f0
-extern "C" void _ZN4Game21party_upgrade_with_xpEifi(Game *, int, float, int);             // 0x105e410
-bool check_party_no(int party_no);                                                        // 0x1029c20
-extern "C" Party &_ZN14rglHash_vectorI5PartyEixEj(rglHash_vector<Party> *, unsigned int); // 0xe77c40
-bool check_register_no(int reg_no);                                                       // 0x1029b40
-extern int current_operation_no;                                                          // 0x44df09c
-extern int num_game_postfx_params;                                                        // 0x31144f0
-extern rglPostFX_params *game_postfx_params;                                              // 0x31144f8
-bool change_selected_postfx(const rglPostFX_params *params);                              // 0xe2cec0
+extern "C" void _ZN4Game15start_encounterEii(Game *, int, int);                                // 0xe7baf0
+extern "C" void _ZN4Game22ensure_inventory_spaceEii(Game *, int, int);                         // 0x105b810
+extern "C" void _ZN4Game24add_merchandise_to_troopEiiii(Game *, int, int, int, int);           // 0x10615f0
+extern "C" void _ZN4Game21party_upgrade_with_xpEifi(Game *, int, float, int);                  // 0x105e410
+bool check_party_no(int party_no);                                                             // 0x1029c20
+extern "C" Party &_ZN14rglHash_vectorI5PartyEixEj(rglHash_vector<Party> *, unsigned int);      // 0xe77c40
+extern "C" void _ZN12rglMeta_mesh12set_materialEP11rglMaterial(rglMeta_mesh *, rglMaterial *); // 0x1055eb0
+extern "C" void _ZN11Custom_data11ensure_sizeERKi(Custom_data *, const int &);                 // 0x1056410
+extern "C" void _ZN5Party16setup_party_iconEv(Party *);                                        // 0xe73050
+extern "C" void _ZN4Game29get_accessible_point_near_posE7rglVec2fRS0_(Game *, rglVec2, float,
+                                                                      rglVec2 &);                 // 0x105b130
+extern "C" void _ZN14Network_player8buy_itemERKiS1_(Network_player *, const int &, const int &);  // 0x1075a00
+extern "C" void _ZN4Game33inflict_casualties_to_party_groupEiiP5Party(Game *, int, int, Party *); // 0x105e8f0
+extern "C" void _ZN4Game28collect_attached_parties_auxEiR5Party(Game *, int, Party &);            // 0xe790e0
+bool check_register_no(int reg_no);                                                               // 0x1029b40
+extern int current_operation_no;                                                                  // 0x44df09c
+extern int num_game_postfx_params;                                                                // 0x31144f0
+extern rglPostFX_params *game_postfx_params;                                                      // 0x31144f8
+bool change_selected_postfx(const rglPostFX_params *params);                                      // 0xe2cec0
 void post_message_to_screen(const rglString &text, const int &color);
 
 // Reports a script error the way the interpreter's (stripped) 0x1029770 helper

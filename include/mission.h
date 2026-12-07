@@ -122,7 +122,8 @@ class Mission_object
     int m_14;                 // 0x014
     int m_18;                 // 0x018
     rglMatrix_frame m_1c; // 0x01c current animation frame (o replaced by the attached-agent offset in tick2)
-    char pad_5c[0xdc - 0x5c];        // 0x05c
+    char pad_5c[0x9c - 0x5c];        // 0x05c
+    rglMatrix_frame m_9c;            // 0x09c frame read by prop_instance_get_starting_position
     rglMatrix_frame m_dc;            // 0x0dc source animation frame
     rglMatrix_frame m_11c;           // 0x11c animation start frame
     rglTrueVec3 m_15c;               // 0x15c
@@ -274,7 +275,11 @@ struct Mission_entry
     int spawned;              // 0x1c spawns done
     int field_20;             // 0x20 add_agent argument
     int field_24;             // 0x24 add_agent argument
-    char pad_28[0x84 - 0x28]; // 0x28 add_agent int* argument
+    int items[10];            // 0x28 add_agent int* argument (override items)
+    int default_field_8;      // 0x50 module value of field_8 (restored by opcode 1911)
+    int default_field_24;     // 0x54 module value of field_24
+    int default_items[10];    // 0x58 module value of items
+    char pad_80[0x84 - 0x80]; // 0x80
 };
 
 // One spawn-frame slot of the mission (Mission+0xb10, indexed by
@@ -1166,7 +1171,7 @@ class Mission
                             (const Site_point_frame *)((const char *)this + 0xb10) + entry.site_point;
                         int id = add_agent(reinterpret_cast<rglMatrix_frame const &>(*frame),
                                            entry.site_point, troop, o1, o2, o4, o5, o6, face, entry.field_8,
-                                           entry.field_20, entry.field_24, (int *)(entry.pad_28), -1, -1);
+                                           entry.field_20, entry.field_24, entry.items, -1, -1);
                         if (id >= 0)
                             agents[id].mission_entry_no = i;
                         entry.remaining--;
@@ -1760,6 +1765,7 @@ struct Server_network
     void reset();
     void broadcast_event_to_players_on_map(MPL_event const &event);
     void reset_table_data_to_default(int const &table, int const &index);
+    void process_team_change_event(int const &player_no, int const &team_no);
 };
 
 // Removes the mission object from the scene (and, when hosting, tells the

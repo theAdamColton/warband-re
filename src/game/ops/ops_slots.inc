@@ -274,6 +274,72 @@ case 546: // quest slot eq
     break;
 }
 
+case 545: // agent slot eq
+{
+    res = false;
+    int obj_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&obj_no))
+    {
+        unsigned long long slot = (unsigned long long)vals[1];
+        if (slot <= 0xfffff)
+        {
+            const char *obj = (const char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x108;
+            const long long *begin = *(const long long *const *)obj;
+            const long long *end = *(const long long *const *)(obj + 8);
+            int index = (int)vals[1];
+            long long value = 0;
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+            res = value == vals[2];
+        }
+    }
+    break;
+}
+
+case 550: // scene prop slot eq
+{
+    res = false;
+    int obj_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de64d)(&obj_no))
+    {
+        unsigned long long slot = (unsigned long long)vals[1];
+        if (slot <= 0xfffff)
+        {
+            const char *obj = (const char *)&cur_mission->mission_objects[(unsigned int)vals[0]] + 0x298;
+            const long long *begin = *(const long long *const *)obj;
+            const long long *end = *(const long long *const *)(obj + 8);
+            int index = (int)vals[1];
+            long long value = 0;
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+            res = value == vals[2];
+        }
+    }
+    break;
+}
+
+case 565: // agent slot ge
+{
+    res = false;
+    int obj_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&obj_no))
+    {
+        unsigned long long slot = (unsigned long long)vals[1];
+        if (slot <= 0xfffff)
+        {
+            const char *obj = (const char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x108;
+            const long long *begin = *(const long long *const *)obj;
+            const long long *end = *(const long long *const *)(obj + 8);
+            int index = (int)vals[1];
+            long long value = 0;
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+            res = value >= vals[2];
+        }
+    }
+    break;
+}
+
 case 548: // player slot eq
 {
     int player_no = (int)vals[0];
@@ -293,6 +359,317 @@ case 548: // player slot eq
             res = value == vals[2];
         }
     }
+    break;
+}
+
+case 520: // troop get slot
+{
+    long long value = 0;
+    if (((bool (*)(int))0x9de0ec)((int)vals[1]))
+    {
+        unsigned long long slot = (unsigned long long)vals[2];
+        if (slot <= 0xfffff)
+        {
+            const char *obj = (const char *)cur_game->troop_kinds + vals[1] * 0x1070;
+            const long long *begin = *(const long long *const *)(obj + 0x1058);
+            const long long *end = *(const long long *const *)(obj + 0x1058 + 8);
+            int index = (int)vals[2];
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+        }
+    }
+    set_param(local_variables, value);
+    break;
+}
+
+case 521: // party get slot
+{
+    long long value = 0;
+    if (check_party_no((int)vals[1]))
+    {
+        unsigned long long slot = (unsigned long long)vals[2];
+        if (slot <= 0xfffff)
+        {
+            const char *obj = (const char *)&cur_game->parties[(unsigned int)vals[1]];
+            const long long *begin = *(const long long *const *)(obj + 0x53d8);
+            const long long *end = *(const long long *const *)(obj + 0x53d8 + 8);
+            int index = (int)vals[2];
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+        }
+    }
+    set_param(local_variables, value);
+    break;
+}
+
+case 522: // faction get slot
+{
+    long long value = 0;
+    if (((bool (*)(int))0x9de076)((int)vals[1]))
+    {
+        unsigned long long slot = (unsigned long long)vals[2];
+        if (slot <= 0xfffff)
+        {
+            const char *obj = cur_game->field_141f8 + vals[1] * 0xd48;
+            const long long *begin = *(const long long *const *)(obj + 0x368);
+            const long long *end = *(const long long *const *)(obj + 0x368 + 8);
+            int index = (int)vals[2];
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+        }
+    }
+    set_param(local_variables, value);
+    break;
+}
+
+case 523: // scene get slot
+{
+    long long value = 0;
+    if (((bool (*)(int))0x9ddb9c)((int)vals[1]))
+    {
+        unsigned long long slot = (unsigned long long)vals[2];
+        if (slot <= 0xfffff)
+        {
+            const char *obj = (const char *)cur_game->sites + vals[1] * 0x8328;
+            const long long *begin = *(const long long *const *)(obj + 0x8278);
+            const long long *end = *(const long long *const *)(obj + 0x8278 + 8);
+            int index = (int)vals[2];
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+        }
+    }
+    set_param(local_variables, value);
+    break;
+}
+
+case 524: // party template get slot
+{
+    extern char *party_templates;
+    long long value = 0;
+    if (((bool (*)(int))0x9ddeac)((int)vals[1]))
+    {
+        unsigned long long slot = (unsigned long long)vals[2];
+        if (slot <= 0xfffff)
+        {
+            const char *obj = (const char *)party_templates + vals[1] * 0x1c8;
+            const long long *begin = *(const long long *const *)(obj + 0x1b0);
+            const long long *end = *(const long long *const *)(obj + 0x1b0 + 8);
+            int index = (int)vals[2];
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+        }
+    }
+    set_param(local_variables, value);
+    break;
+}
+
+case 526: // quest get slot
+{
+    long long value = 0;
+    if (((bool (*)(int))0x9ddf1b)((int)vals[1]))
+    {
+        unsigned long long slot = (unsigned long long)vals[2];
+        if (slot <= 0xfffff)
+        {
+            const char *obj = (const char *)cur_game->quests + vals[1] * 0xda0;
+            const long long *begin = *(const long long *const *)(obj + 0xd88);
+            const long long *end = *(const long long *const *)(obj + 0xd88 + 8);
+            int index = (int)vals[2];
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+        }
+    }
+    set_param(local_variables, value);
+    break;
+}
+
+case 527: // item kind get slot
+{
+    long long value = 0;
+    if (((bool (*)(int))0x9de007)((int)vals[1]))
+    {
+        unsigned long long slot = (unsigned long long)vals[2];
+        if (slot <= 0xfffff)
+        {
+            const char *obj = (const char *)item_kinds + vals[1] * 0xd28;
+            const long long *begin = *(const long long *const *)(obj + 0x210);
+            const long long *end = *(const long long *const *)(obj + 0x210 + 8);
+            int index = (int)vals[2];
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+        }
+    }
+    set_param(local_variables, value);
+    break;
+}
+
+case 528: // player get slot
+{
+    int player_no = (int)vals[1];
+    long long value = 0;
+    if (((bool (*)(const int *))0x9de378)(&player_no))
+    {
+        unsigned long long slot = (unsigned long long)vals[2];
+        if (slot <= 0xfffff)
+        {
+            const char *obj = (const char *)(vals[1] * 0x103c8 + 0x3127360);
+            const long long *begin = *(const long long *const *)(obj + 0x8);
+            const long long *end = *(const long long *const *)(obj + 0x8 + 8);
+            int index = (int)vals[2];
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+        }
+    }
+    set_param(local_variables, value);
+    break;
+}
+
+case 500: // troop set slot
+    if (((bool (*)(int))0x9de0ec)((int)vals[0]))
+    {
+        long long slot = vals[1];
+        if ((unsigned long long)slot <= 0xfffff)
+        {
+            Custom_data *slots = (Custom_data *)((char *)cur_game->troop_kinds + vals[0] * 0x1070 + 0x1058);
+            int size = (int)slot + 1;
+            _ZN11Custom_data11ensure_sizeERKi(slots, size);
+            slots->data[slot] = vals[2];
+        }
+    }
+    break;
+
+case 501: // party set slot
+    if (check_party_no((int)vals[0]))
+    {
+        long long slot = vals[1];
+        if ((unsigned long long)slot <= 0xfffff)
+        {
+            Custom_data *slots = (Custom_data *)((char *)&_ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]) + 0x53d8);
+            int size = (int)slot + 1;
+            _ZN11Custom_data11ensure_sizeERKi(slots, size);
+            slots->data[slot] = vals[2];
+        }
+    }
+    break;
+
+case 502: // faction set slot
+    if (((bool (*)(int))0x9de076)((int)vals[0]))
+    {
+        long long slot = vals[1];
+        if ((unsigned long long)slot <= 0xfffff)
+        {
+            Custom_data *slots = (Custom_data *)(cur_game->field_141f8 + vals[0] * 0xd48 + 0x368);
+            int size = (int)slot + 1;
+            _ZN11Custom_data11ensure_sizeERKi(slots, size);
+            slots->data[slot] = vals[2];
+        }
+    }
+    break;
+
+case 503: // scene set slot
+    if (((bool (*)(int))0x9ddb9c)((int)vals[0]))
+    {
+        long long slot = vals[1];
+        if ((unsigned long long)slot <= 0xfffff)
+        {
+            Custom_data *slots = (Custom_data *)((char *)cur_game->sites + vals[0] * 0x8328 + 0x8278);
+            int size = (int)slot + 1;
+            _ZN11Custom_data11ensure_sizeERKi(slots, size);
+            slots->data[slot] = vals[2];
+        }
+    }
+    break;
+
+case 504: // party template set slot
+    if (((bool (*)(int))0x9ddeac)((int)vals[0]))
+    {
+        long long slot = vals[1];
+        if ((unsigned long long)slot <= 0xfffff)
+        {
+            extern char *party_templates;
+            Custom_data *slots = (Custom_data *)(party_templates + vals[0] * 0x1c8 + 0x1b0);
+            int size = (int)slot + 1;
+            _ZN11Custom_data11ensure_sizeERKi(slots, size);
+            slots->data[slot] = vals[2];
+        }
+    }
+    break;
+
+case 506: // quest set slot
+    if (((bool (*)(int))0x9ddf1b)((int)vals[0]))
+    {
+        long long slot = vals[1];
+        if ((unsigned long long)slot <= 0xfffff)
+        {
+            Custom_data *slots = (Custom_data *)((char *)cur_game->quests + vals[0] * 0xda0 + 0xd88);
+            int size = (int)slot + 1;
+            _ZN11Custom_data11ensure_sizeERKi(slots, size);
+            slots->data[slot] = vals[2];
+        }
+    }
+    break;
+
+case 507: // item kind set slot
+    if (((bool (*)(int))0x9de007)((int)vals[0]))
+    {
+        long long slot = vals[1];
+        if ((unsigned long long)slot <= 0xfffff)
+        {
+            Custom_data *slots = (Custom_data *)((char *)item_kinds + vals[0] * 0xd28 + 0x210);
+            int size = (int)slot + 1;
+            _ZN11Custom_data11ensure_sizeERKi(slots, size);
+            slots->data[slot] = vals[2];
+        }
+    }
+    break;
+
+case 508: // player set slot
+{
+    int player_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de378)(&player_no))
+    {
+        long long slot = vals[1];
+        if ((unsigned long long)slot <= 0xfffff)
+        {
+            Custom_data *slots = (Custom_data *)((char *)&multiplayer_data.players[vals[0]] + 0xf3f0);
+            int size = (int)slot + 1;
+            _ZN11Custom_data11ensure_sizeERKi(slots, size);
+            slots->data[slot] = vals[2];
+        }
+    }
+    break;
+}
+
+case 509: // team set slot
+    if ((unsigned long long)vals[0] <= 7)
+    {
+        long long slot = vals[1];
+        if ((unsigned long long)slot <= 0xfffff)
+        {
+            Custom_data *slots = (Custom_data *)((char *)cur_mission + vals[0] * 0x40 + 0xc660 + 0x10);
+            int size = (int)slot + 1;
+            _ZN11Custom_data11ensure_sizeERKi(slots, size);
+            slots->data[slot] = vals[2];
+        }
+    }
+    break;
+
+case 529: // team get slot
+{
+    long long value = 0;
+    if ((unsigned long long)vals[1] <= 7)
+    {
+        unsigned long long slot = (unsigned long long)vals[2];
+        if (slot <= 0xfffff)
+        {
+            const char *team = (const char *)cur_mission + vals[1] * 0x40 + 0xc660;
+            const long long *begin = *(const long long *const *)(team + 0x10);
+            const long long *end = *(const long long *const *)(team + 0x18);
+            if (slot < (unsigned long long)(end - begin))
+                value = begin[slot];
+        }
+    }
+    set_param(local_variables, value);
     break;
 }
 
@@ -465,6 +842,28 @@ case 568: // player slot ge
             if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
                 value = begin[index];
             res = value >= vals[2];
+        }
+    }
+    break;
+}
+
+case 543: // scene slot eq
+{
+    int scene_no = (int)vals[0];
+    res = false;
+    if (((bool (*)(int))0x9ddb9c)(scene_no))
+    {
+        unsigned long long slot = (unsigned long long)vals[1];
+        if (slot <= 0xfffff)
+        {
+            const char *site = (const char *)cur_game->sites + vals[0] * 0x8328;
+            const long long *begin = *(const long long *const *)(site + 0x8278);
+            const long long *end = *(const long long *const *)(site + 0x8280);
+            int index = (int)vals[1];
+            long long value = 0;
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+            res = value == vals[2];
         }
     }
     break;

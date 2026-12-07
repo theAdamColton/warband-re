@@ -17,10 +17,14 @@ rglVec3 Missile::get_movement_dir() const
     return dir;
 }
 
-// WBRE_EQUIV _ZNK7Missile16get_velocity_vecEv: semantically identical (positions[f_18]-positions[f_14]) * 50.0; GCC hoists the 50.0 rodata load before the address math (163 vs 166 bytes), pure instruction scheduling
 rglVec3 Missile::get_velocity_vec() const
 {
-    return (positions[f_18] - positions[f_14]) * 50.0f;
+    rglVec3 r = positions[f_18] - positions[f_14];
+    rglVec3 s;
+    s.x = r.x * 50.0f;
+    s.z = r.z * 50.0f;
+    s.y = r.y * 50.0f;
+    return s;
 }
 
 float Missile::missile_length()

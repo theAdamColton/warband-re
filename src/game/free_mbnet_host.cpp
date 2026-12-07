@@ -23,7 +23,7 @@ extern "C"
 {
     void mbnet_socket_destroy(int fd);
     int mbnet_socket_create(const MBNetHostEndpoint *addr);
-    void mbnet_socket_set_option(int fd, int option, int value);
+    void mbnet_socket_set_option(int fd, unsigned int option, int value);
 
     void mbnet_host_destroy(void *host)
     {

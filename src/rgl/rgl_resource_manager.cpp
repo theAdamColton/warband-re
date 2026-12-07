@@ -1063,28 +1063,27 @@ void *rglResource_manager::add_technique(rglString const &name)
     return technique;
 }
 
-// WBRE_EQUIV _ZN19rglResource_manager10get_shaderERK9rglStringb: same m_shader_objects walk by m_name.same_as, warn-gated def_shader fallback into 0x580 with rgl_warning; only loop rotation, register allocation and return-path merging differ
 rglShader *rglResource_manager::get_shader(rglString const &name, bool warn)
 {
+    rglShader *r = 0;
     std::vector<void *>::iterator it = m_shader_objects.begin();
-    while (it != m_shader_objects.end())
+    while (r == 0 && it != m_shader_objects.end())
     {
         if (((rglShader *)*it)->m_name.same_as(name))
-        {
-            if (*it)
-                return (rglShader *)*it;
-        }
+            r = (rglShader *)*it;
         ++it;
     }
-    if (!warn)
-        return 0;
-    if (!m_at_0x580)
+    if (r == 0 && warn)
     {
-        rglString def("def_shader");
-        m_at_0x580 = get_shader(def, true);
+        if (!m_at_0x580)
+        {
+            rglString def("def_shader");
+            m_at_0x580 = get_shader(def, true);
+        }
+        rgl_warning("Shader could not be found: %s", name.char_p());
+        r = (rglShader *)m_at_0x580;
     }
-    rgl_warning("Shader could not be found: %s", name.char_p());
-    return (rglShader *)m_at_0x580;
+    return r;
 }
 
 rglShader *rglResource_manager::get_working_shader(rglString const &name)

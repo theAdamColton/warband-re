@@ -1362,21 +1362,22 @@ void Server_network::broadcast_event_to_all_players(const MPL_event &event)
     }
 }
 
-// WBRE_EQUIV _ZN14Server_network25process_team_change_eventERKiS1_: identical guards, store order, broadcast loop and force_kill call; target hoists a/b into rbp/edi and spills the param pointers at entry while ours reloads them from the spill slots (227 vs 223 bytes)
 void Server_network::process_team_change_event(const int &a, const int &b)
 {
-    Network_player &p = multiplayer_data.players[a];
-    if (p.team_no == b || b > 3)
+    const int player_no = a;
+    const int team_no = b;
+    Network_player &p = multiplayer_data.players[player_no];
+    if (p.team_no == team_no || team_no > 3)
         return;
     bool was_mode1 = basic_game.mode == 1;
-    p.team_no = b;
+    p.team_no = team_no;
     if (was_mode1)
         return;
     MPL_event event;
     network_manager.get_notify_change_team_event(event, a, b);
     for (Network_player *q = multiplayer_data.players + 1; q != multiplayer_data.players + 250; q++)
         q->add_event_to_send(event);
-    force_kill_player_agent(multiplayer_data.players[a]);
+    force_kill_player_agent(multiplayer_data.players[player_no]);
 }
 
 void Server_network::process_server_settings_change_event(const int &a, const int &b, const int &c)

@@ -34,14 +34,15 @@ class Options_window : public Game_window
         rgl_window_manager.clear_all();
     }
 
-    // WBRE_EQUIV _ZN14Options_window18update_battle_sizeEv: identical float chain (same cvtsi2ss/mulss/floorf/cvttss2si conversions, same snprintf and virtual set_text calls) and the same rounding test -- the target folds the fraction comparison into an add-with-carry (ucomiss 0.5, frac; adc) while GCC 5.4 materialises it with setb; both add 1 when 0.5 < frac (and on NaN, since ucomiss sets CF). Only codegen differs (register allocation and the adc vs setb+add lowering).
     void update_battle_size()
     {
         char buf[0x40];
         float val = (float)(module_ini_options.m_250 - module_ini_options.m_24c) * rgl_config.m_at_0x84;
         float floored = floorf(val);
         float frac = val - floored;
-        int result = module_ini_options.m_24c + (int)floored + !(frac <= 0.5f);
+        int result = module_ini_options.m_24c + (int)floored;
+        if (!(frac <= 0.5f))
+            result++;
         rgl_snprintf(buf, 0x40, "%d", result);
         m_168->set_text(rglString(buf));
     }

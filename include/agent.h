@@ -102,26 +102,12 @@ struct rglSkeleton_pose
 };
 struct rglBone
 {
-    // WBRE_EQUIV _ZN7rglBone19add_particle_systemEP18rglParticle_system: same inlined
-    // push_back slow-path call, but the target duplicates the fast path with distinct
-    // register/history per copy and lays the empty-return blocks between them (block
-    // placement and register allocation only)
     virtual void add_particle_system(rglParticle_system *ps)
     {
         if (meshes_1f0.size() != 0)
-        {
             meshes_1f0[0]->v_238.push_back(ps);
-            return;
-        }
-        if (meta_meshes.size() != 0)
-        {
-            std::vector<rglMesh *> &meshes = meta_meshes[0]->lods[0].meshes;
-            if (meshes.size() != 0)
-            {
-                meshes[0]->v_238.push_back(ps);
-                return;
-            }
-        }
+        else if (meta_meshes.size() != 0 && meta_meshes[0]->lods[0].meshes.size() != 0)
+            meta_meshes[0]->lods[0].meshes[0]->v_238.push_back(ps);
     }
 
     virtual void add_light(rglLight *light)

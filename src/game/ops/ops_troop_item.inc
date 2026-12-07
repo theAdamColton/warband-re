@@ -9,6 +9,14 @@ case 1627: // get accessible point near position
             *(rglVec2 *)&basic_game.position_registers[vals[0]].o);
     break;
 
+case 1628: // get random point near position (no accessibility requirement)
+    res = false;
+    if (check_register_no((int)vals[0]) && check_register_no((int)vals[1]) && vals[2] >= 0)
+        res = cur_game->get_random_point_near_pos(*(rglVec2 *)&basic_game.position_registers[vals[1]].o,
+                                                        (float)vals[2],
+                                                        *(rglVec2 *)&basic_game.position_registers[vals[0]].o, false);
+    break;
+
 case 1629: // get random point near position
     res = false;
     if (check_register_no((int)vals[0]) && check_register_no((int)vals[1]) && vals[2] >= 0)
@@ -1206,6 +1214,26 @@ case 1669: // party set name (marks it renamed)
         if (((bool (*)(int *, int))0x9de162)(&string_no, param_types[1]))
             _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).set_name(
                 basic_game.process_text(string_manager.get_string((int)vals[1], param_types[1]), false));
+    }
+    break;
+
+case 1618: // party wound members of a troop (negative heals), clamped to 0..stack size
+    if (check_party_no((int)vals[0]))
+    {
+        for (int i = 0; i < _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).num_stacks; i++)
+        {
+            if (vals[1] == _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).stacks[i].troop && !(_ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).stacks[i].flags & 1))
+            {
+                Party_stack &stack = _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).stacks[i];
+                int wounded = _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).stacks[i].cap + (int)vals[2];
+                if (wounded > stack.cur)
+                    wounded = stack.cur;
+                if (wounded < 0)
+                    wounded = 0;
+                _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).stacks[i].cap = wounded;
+                break;
+            }
+        }
     }
     break;
 

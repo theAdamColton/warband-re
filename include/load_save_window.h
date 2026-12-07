@@ -12,22 +12,17 @@
 class Load_save_window : public Game_window
 {
   public:
-    // WBRE_EQUIV _ZN16Load_save_windowD2Ev: identical release order and offsets (rglString at
-    // 0xd18, then 9 x 0x140 entries back to 0x150, then the Game_window base); only the loop-entry
-    // guard's cmp operand order differs (1 byte at +0x2c), the loop-back compare matches.
-    // WBRE_EQUIV _ZN16Load_save_windowD1Ev: same body as D2 (alias), same 1-byte cmp order diff.
-    // WBRE_EQUIV _ZN16Load_save_windowD0Ev: D2 body plus operator delete, same cmp order diff.
     ~Load_save_window()
     {
         ((rglString *)(m_payload + 0xbc8))->~rglString();
+        char *start = m_payload;
         char *p = m_payload + 0xb40;
-        char *end = m_payload;
-        do
+        while (start != p)
         {
             p -= 0x140;
             ((rglString *)(p + 0x98))->~rglString();
             ((rglString *)p)->~rglString();
-        } while (end != p);
+        }
     }
 
     void deactivate()

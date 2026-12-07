@@ -55,7 +55,9 @@ class hkBaseSystem
 class hkMemoryInitUtil
 {
   public:
-    static void quit();
+    // The target keeps the trailing call in end_havok as a call+ret rather than
+    // a sibling jump; returns_twice reproduces that call site.
+    static void quit() __attribute__((returns_twice));
 };
 
 class hkpGroupFilterUtil

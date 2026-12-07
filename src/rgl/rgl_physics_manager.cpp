@@ -307,26 +307,23 @@ void *rglPhysicsManager::find_entity_with_data(const rglBody_part *body_part)
 // vtable pointer installed before destroying the havok lifo allocator (Havok-internal symbol).
 extern char _ZTV15hkLifoAllocator[];
 
-// WBRE_EQUIV _ZN17rglPhysicsManager9end_havokEv: same world refcount release, allocator teardown and
-// havok quit order; GCC 5 materialises the 16-bit CAS halves in the opposite registers (ecx/edx vs
-// edx/ecx), reloads f_30 for the releasing vcall, and sibling-calls hkMemoryInitUtil::quit instead
-// of call+pop+ret.
 void rglPhysicsManager::end_havok()
 {
-    if (f_30 && *(rgl_u16 *)((char *)f_30 + 0xa))
+    char *world = (char *)f_30;
+    if (world && *(rgl_u16 *)(world + 0xa))
     {
-        rgl_u32 *count = (rgl_u32 *)((char *)f_30 + 8);
+        rgl_u32 *count = (rgl_u32 *)(world + 8);
         rgl_u32 cur;
         rgl_u32 next;
         do
         {
             cur = *count;
-            next = ((cur - 1) & 0xffffu) | (cur & 0xffff0000u);
+            next = (cur & 0xffff0000u) | ((cur - 1) & 0xffffu);
         } while (!__sync_bool_compare_and_swap(count, cur, next));
-        if (((cur - 1) & 0xffffu) == 0)
+        if ((next & 0xffffu) == 0)
         {
             typedef void (*release_fn)(void *);
-            (*(release_fn **)f_30)[4](f_30);
+            (*(release_fn **)world)[4](world);
         }
     }
     hkMemoryAllocator *alloc = (hkMemoryAllocator *)f_20;

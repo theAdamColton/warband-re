@@ -30,6 +30,7 @@ class alignas(8) rglString
     void append(char c);
     rglString &operator=(char const *s);
     char const *char_p() const;
+    bool begins_with(rglString const &other) const;
 
   private:
     char data_[0x98];
@@ -479,6 +480,7 @@ class Network_manager
     void update_statistics();
     void stop_network_and_server_search();
     bool network_thread_active();
+    bool is_local_ip_address(rglString const &address);
     int get_new_session_id() const;
     void init_num_bits_required();
     void start_server_search(int const &port);
@@ -2344,4 +2346,23 @@ rglString Network_manager::send_https_request(rglString const &url)
     else
         result = "ERROR";
     return result;
+}
+
+// Whether the address is in a private, link-local or loopback range
+// (192.168/16, 10/8, 169.254/16, 127.0.0.1 or 172.16/12).
+bool Network_manager::is_local_ip_address(rglString const &address)
+{
+    if (address.begins_with(rglString("192.168.")) || address.begins_with(rglString("10.")) ||
+        address.begins_with(rglString("169.254.")) || address.begins_with(rglString("127.0.0.1")))
+        return true;
+    if (!address.begins_with(rglString("172.")))
+        return false;
+    return address.begins_with(rglString("172.16.")) || address.begins_with(rglString("172.17.")) ||
+           address.begins_with(rglString("172.18.")) || address.begins_with(rglString("172.19.")) ||
+           address.begins_with(rglString("172.20.")) || address.begins_with(rglString("172.21.")) ||
+           address.begins_with(rglString("172.22.")) || address.begins_with(rglString("172.23.")) ||
+           address.begins_with(rglString("172.24.")) || address.begins_with(rglString("172.25.")) ||
+           address.begins_with(rglString("172.26.")) || address.begins_with(rglString("172.27.")) ||
+           address.begins_with(rglString("172.28.")) || address.begins_with(rglString("172.29.")) ||
+           address.begins_with(rglString("172.30.")) || address.begins_with(rglString("172.31."));
 }

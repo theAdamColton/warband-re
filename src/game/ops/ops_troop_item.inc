@@ -741,6 +741,27 @@ case 1544: // troop set inventory slot modifier
     break;
 }
 
+case 1530: // troop add item (into the first free inventory slot)
+    if (((bool (*)(int))0x9de0ec)((int)vals[0]) && vals[1] >= 0 && vals[1] < num_item_kinds)
+    {
+        if (vals[0] == cur_game->player_troop)
+            cur_game->add_item_to_player_inventory((int)vals[1], (int)vals[2]);
+        else
+        {
+            Troop_kind &troop = cur_game->troop_kinds[vals[0]];
+            int count = troop.inv_count();
+            for (int i = 0; i < count; i++)
+                if (troop.inv[i].item_id == -1)
+                {
+                    long long modifier = vals[2];
+                    troop.inv[i].assign_item_kind((int)vals[1]);
+                    troop.inv[i].set_modifier((int)modifier);
+                    break;
+                }
+        }
+    }
+    break;
+
 case 1540: // get troop inventory capacity
 {
     int troop_no = (int)vals[1];

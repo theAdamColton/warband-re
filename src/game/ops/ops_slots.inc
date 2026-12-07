@@ -274,6 +274,72 @@ case 546: // quest slot eq
     break;
 }
 
+case 545: // agent slot eq
+{
+    res = false;
+    int obj_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&obj_no))
+    {
+        unsigned long long slot = (unsigned long long)vals[1];
+        if (slot <= 0xfffff)
+        {
+            const char *obj = (const char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x108;
+            const long long *begin = *(const long long *const *)obj;
+            const long long *end = *(const long long *const *)(obj + 8);
+            int index = (int)vals[1];
+            long long value = 0;
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+            res = value == vals[2];
+        }
+    }
+    break;
+}
+
+case 550: // scene prop slot eq
+{
+    res = false;
+    int obj_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de64d)(&obj_no))
+    {
+        unsigned long long slot = (unsigned long long)vals[1];
+        if (slot <= 0xfffff)
+        {
+            const char *obj = (const char *)&cur_mission->mission_objects[(unsigned int)vals[0]] + 0x298;
+            const long long *begin = *(const long long *const *)obj;
+            const long long *end = *(const long long *const *)(obj + 8);
+            int index = (int)vals[1];
+            long long value = 0;
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+            res = value == vals[2];
+        }
+    }
+    break;
+}
+
+case 565: // agent slot ge
+{
+    res = false;
+    int obj_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&obj_no))
+    {
+        unsigned long long slot = (unsigned long long)vals[1];
+        if (slot <= 0xfffff)
+        {
+            const char *obj = (const char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x108;
+            const long long *begin = *(const long long *const *)obj;
+            const long long *end = *(const long long *const *)(obj + 8);
+            int index = (int)vals[1];
+            long long value = 0;
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+            res = value >= vals[2];
+        }
+    }
+    break;
+}
+
 case 548: // player slot eq
 {
     int player_no = (int)vals[0];

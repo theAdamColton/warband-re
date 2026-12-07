@@ -887,6 +887,20 @@ case 404: // set_param player's troop
     break;
 }
 
+case 106: // main party has room for vals[0] more prisoners
+    if (vals[0] > 0)
+    {
+        long long limit =
+            _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)cur_game->main_party).get_limit_prisoner_members();
+        Party &party = _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)cur_game->main_party);
+        int count = 0;
+        for (int i = 0; i < party.num_stacks; i++)
+            if (party.stacks[i].flags & 1)
+                count += party.stacks[i].cur;
+        res = limit >= count + vals[0];
+    }
+    break;
+
 case 108: // terminate the party's map event
     if (check_party_no((int)vals[0]) &&
         _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).visibility >= 0)
@@ -1127,6 +1141,18 @@ case 72: // game_key_is_down
         res = (secondary >= 0 && rgl_keys.down[secondary] != 0);
     break;
 }
+
+case 73: // game_key_clicked
+    if ((unsigned long long)vals[0] > 0x33)
+        break;
+    if (cur_game != 0 && cur_game->m_19630 != 0)
+    {
+        res = false;
+        break;
+    }
+    if (!game_keys.clicked((int)vals[0]))
+        res = false;
+    break;
 
 case 413: // set local player's selected troop
 {

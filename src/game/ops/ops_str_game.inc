@@ -1378,6 +1378,26 @@ case 2323: // str_store_troop_name_plural
         basic_game.m_2cc0[vals[0]] = *((const Troop *)&cur_game->troop_kinds[vals[1]])->get_plural_name();
     break;
 
+case 2324: // str_store_troop_name_by_count
+    if (check_register_no((int)vals[0]) && ((bool (*)(int))0x9de0ec)((int)vals[1]))
+    {
+        if (vals[2] > 1)
+            basic_game.m_2cc0[vals[0]] = *((const Troop *)&cur_game->troop_kinds[vals[1]])->get_plural_name();
+        else
+        {
+            const char *troop = (const char *)&cur_game->troop_kinds[vals[1]];
+            const rglString *name = (const rglString *)(troop + 0x8);
+            if (!*(const bool *)troop)
+            {
+                const rglString *translated = language_manager.get_data_text(*(const rglString *)(troop + 0x1d0));
+                if (translated)
+                    name = translated;
+            }
+            basic_game.m_2cc0[vals[0]] = *name;
+        }
+    }
+    break;
+
 case 2325: // str_store_item_name
     if (check_register_no((int)vals[0]) && ((bool (*)(int))0x9de007)((int)vals[1]))
     {

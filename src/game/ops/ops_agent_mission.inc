@@ -108,6 +108,34 @@ case 1998: // clear current tableau scene field_3fc
     break;
 }
 
+case 1723: // store agent field 0x92b4 (0x92b8 when vals[2] is set)
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+    {
+        Agent &agent = cur_mission->agents[(unsigned int)vals[1]];
+        if (vals[2] != 0)
+            set_param(local_variables, (long long)agent.field_92b8);
+        else
+            set_param(local_variables, (long long)agent.field_92b4);
+    }
+    break;
+}
+
+case 1853: // store scene prop kind of a prop instance (fails when unset)
+{
+    int object_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de64d)(&object_no))
+    {
+        int kind = cur_mission->mission_objects[(unsigned int)vals[1]].sub_kind_no;
+        if (kind >= 0)
+            set_param(local_variables, (long long)kind);
+        else
+            res = false;
+    }
+    break;
+}
+
 case 1701: // get game field 0x758 (0x760 when operand 1 is set)
     set_param(local_variables,
               (long long) * (int *)((char *)cur_game + (vals[1] != 0 ? 0x760 : 0x758)));
@@ -1034,6 +1062,22 @@ case 1716: // store agent field_978
     int agent_no = (int)vals[1];
     if (((bool (*)(int *))0x9de5b2)(&agent_no))
         set_param(local_variables, (long long)*(int *)((char *)&cur_mission->agents[(unsigned int)vals[1]] + 0x978));
+    break;
+}
+
+case 1911: // set the current mission template and reset its entries to the module values
+{
+    cur_game->field_14474 = (int)vals[0];
+    Mission_template &mt = mission_templates[vals[0]];
+    Mission_entry *entries = (Mission_entry *)mt.entries;
+    for (int i = 0; i < mt.num_entries; i++)
+    {
+        Mission_entry &entry = entries[i];
+        entry.field_8 = entry.default_field_8;
+        entry.field_24 = entry.default_field_24;
+        for (int j = 0; j < 10; j++)
+            entry.items[j] = entry.default_items[j];
+    }
     break;
 }
 

@@ -282,7 +282,11 @@ struct Mission_entry
     int spawned;              // 0x1c spawns done
     int field_20;             // 0x20 add_agent argument
     int field_24;             // 0x24 add_agent argument
-    char pad_28[0x84 - 0x28]; // 0x28 add_agent int* argument
+    int items[10];            // 0x28 add_agent int* argument (override items)
+    int default_field_8;      // 0x50 module value of field_8 (restored by opcode 1911)
+    int default_field_24;     // 0x54 module value of field_24
+    int default_items[10];    // 0x58 module value of items
+    char pad_80[0x84 - 0x80]; // 0x80
 };
 
 // One spawn-frame slot of the mission (Mission+0xb10, indexed by
@@ -1035,7 +1039,7 @@ class Mission
                             (const Site_point_frame *)((const char *)this + 0xb10) + entry.site_point;
                         int id = add_agent(reinterpret_cast<rglMatrix_frame const &>(*frame),
                                            entry.site_point, troop, o1, o2, o4, o5, o6, face, entry.field_8,
-                                           entry.field_20, entry.field_24, (int *)(entry.pad_28), -1, -1);
+                                           entry.field_20, entry.field_24, entry.items, -1, -1);
                         if (id >= 0)
                             agents[id].mission_entry_no = i;
                         entry.remaining--;

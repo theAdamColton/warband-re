@@ -1153,7 +1153,10 @@ class Agent
     float hit_points_base;              // 0x92a4 hit points restored on knock-down
     float hit_points_f;                 // 0x92a8
     int hit_points_i;                   // 0x92ac
-    char pad_92b0[0x92d4 - 0x92b0];     // 0x92b0
+    char pad_92b0[0x92b4 - 0x92b0];     // 0x92b0
+    int field_92b4;                     // 0x92b4 read by opcode 1723 (vals[2] == 0)
+    int field_92b8;                     // 0x92b8 read by opcode 1723 (vals[2] != 0)
+    char pad_92bc[0x92d4 - 0x92bc];     // 0x92bc
     unsigned char field_92d4;           // 0x92d4 set by tick2 when a riderless corpse nears the map edge
     char pad_92d5[0x92e8 - 0x92d5];     // 0x92d5
     bool field_92e8;                    // 0x92e8 nonzero: thinner quick body capsule

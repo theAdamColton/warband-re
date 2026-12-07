@@ -169,6 +169,18 @@ case 1528: // add gold to troop
     break;
 }
 
+case 1603: // set or clear party flags
+    if (check_party_no((int)vals[0]))
+    {
+        if (vals[2] != 0)
+            _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).flags |= vals[1];
+        else
+            _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).flags &= ~vals[1];
+        _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]).flag_289 = 1;
+        _ZN5Party16setup_party_iconEv(&_ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[0]));
+    }
+    break;
+
 case 1604: // set party field 0x27c
     if (check_party_no((int)vals[0]))
         cur_game->parties[(int)vals[0]].f27c = vals[1];
@@ -612,6 +624,19 @@ case 1522: // raise troop weapon proficiency
                                                (float)vals[2]);
     break;
 }
+
+case 1523: // add to troop weapon proficiency, clamped to 0..1000
+    if (((bool (*)(int))0x9de0ec)((int)vals[0]) && vals[2] != 0 && (unsigned long long)vals[1] <= 6)
+    {
+        float &prof = cur_game->troop_kinds[vals[0]].f2b8[vals[1]];
+        float value = prof + (float)(int)vals[2];
+        prof = value;
+        if (0.0f > value)
+            prof = 0.0f;
+        else if (value > 1000.0f)
+            prof = 1000.0f;
+    }
+    break;
 
 case 1540: // get troop inventory capacity
 {

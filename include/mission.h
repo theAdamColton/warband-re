@@ -127,7 +127,8 @@ class Mission_object
     int m_14;                 // 0x014
     int m_18;                 // 0x018
     rglMatrix_frame m_1c; // 0x01c current animation frame (o replaced by the attached-agent offset in tick2)
-    char pad_5c[0xdc - 0x5c];    // 0x05c
+    char pad_5c[0x9c - 0x5c];    // 0x05c
+    rglMatrix_frame m_9c;        // 0x09c frame read by prop_instance_get_starting_position
     rglMatrix_frame m_dc;        // 0x0dc source animation frame
     rglMatrix_frame m_11c;       // 0x11c animation start frame
     rglTrueVec3 m_15c;           // 0x15c

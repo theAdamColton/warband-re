@@ -244,6 +244,19 @@ case 746: // set position register scale z
             (float)vals[1] / (float)basic_game.fixed_point_multiplier;
     break;
 
+case 741: // normalize position register origin, store its former length (fixed point)
+    if (check_register_no((int)vals[1]))
+    {
+        float length = basic_game.position_registers[vals[1]].o.normalize();
+        float value = (float)basic_game.fixed_point_multiplier * length;
+        float floored = floorf(value);
+        long long rounded = (long long)floored;
+        if (!(value - floored <= 0.5f))
+            ++rounded;
+        set_param(local_variables, rounded);
+    }
+    break;
+
 case 738: // rotate position register about side axis (fixed point)
     if (check_register_no((int)vals[0]))
     {

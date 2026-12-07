@@ -796,6 +796,78 @@ case 1729: // agent has item equipped
     break;
 }
 
+case 1706: // agent is ally of the player agent
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+    {
+        int player_no = cur_mission->player_agent_no;
+        if (cur_mission->agents.is_valid(player_no))
+            res = cur_mission->agents[(unsigned int)player_no].is_friend(
+                cur_mission->agents[(unsigned int)vals[0]]);
+    }
+    break;
+}
+
+case 1720: // store agent hit points (percent, or raw when vals[2] == 1)
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+    {
+        Agent &agent = cur_mission->agents[(unsigned int)vals[1]];
+        if (vals[2] == 1)
+            set_param(local_variables, (long long)agent.hit_points_f);
+        else
+            set_param(local_variables, (long long)(100.0f * agent.hit_points_f / agent.hit_points_base));
+    }
+    break;
+}
+
+case 1750: // agent play voice sound
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && ((bool (*)(int))0x9ddab1)((int)vals[1]))
+    {
+        bool flag = true;
+        int sound_no = (int)vals[1];
+        cur_mission->agents[(unsigned int)vals[0]].make_voice_sound(flag, sound_no, true);
+    }
+    break;
+}
+
+case 1794: // team get order position of a division
+{
+    int team_no = (int)vals[1];
+    if (((bool (*)(int *))0x9dda65)(&team_no) && check_register_no((int)vals[0]))
+    {
+        int division = (int)vals[2];
+        if (division > 8)
+            division = 0;
+        basic_game.position_registers[vals[0]].o = cur_mission->teams[vals[1]].groups[division].position;
+    }
+    break;
+}
+
+case 1825: // store agent weapon slot remaining ammo
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && (unsigned long long)vals[2] <= 3)
+    {
+        Item &item = cur_mission->agents[(unsigned int)vals[1]].item_slot[vals[2]];
+        set_param(local_variables, (long long)(item.max_ammo() - item.b0));
+    }
+    break;
+}
+
+case 1851: // prop instance get starting position
+    if (check_register_no((int)vals[0]))
+    {
+        int object_no = (int)vals[1];
+        if (((bool (*)(int *))0x9de64d)(&object_no))
+            basic_game.position_registers[vals[0]] = cur_mission->mission_objects[(unsigned int)vals[1]].m_9c;
+    }
+    break;
+
 case 1726: // store agent wielded item in hand
 {
     int agent_no = (int)vals[1];

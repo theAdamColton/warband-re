@@ -24,6 +24,16 @@ enum rglWindow_event
 extern unsigned long rgl_cur_msec[5]; // per timer type
 extern float rgl_dt[5];               // frame time in seconds, per timer type
 
+// View over the window manager's queued-message ring (0xff50..0x11257): the
+// count and the tail index sit immediately before the string array, and
+// pop_msg_line_que() walks it through a pointer to this view.
+struct rglMsg_que
+{
+    int count;           // 0xff50 queued lines
+    int tail;            // 0xff54 next line to read
+    rglString lines[32]; // 0xff58 the queued lines
+};
+
 struct rglWindow_manager
 {
     // Add a line to the on-screen message log.
@@ -31,17 +41,17 @@ struct rglWindow_manager
     // Same, but keeps <img=...> tags intact while trimming capitalised runs.
     void post_message_line_killfeed(const rglString &text, const int &color, const bool &flag);
     void post_qued_msg_line(const rglString &text, int color);
-    // WBRE_EQUIV _ZN17rglWindow_manager16pop_msg_line_queEv: same source; GCC codegen differs (no push rbp / lea rbp base, sub rsp 0xb0 vs 0xb8, loop rotated so the empty-queue path skips the rglString dtor call instead of jumping past it)
     void pop_msg_line_que()
     {
         rglString line;
-        while (m_ff50)
+        rglMsg_que *que = reinterpret_cast<rglMsg_que *>(&m_ff50);
+        while (que->count)
         {
-            line = m_ff58[m_ff54];
+            line = que->lines[que->tail];
             bool flag = false;
-            int color = m_11258[m_ff54];
-            m_ff50--;
-            m_ff54 = (m_ff54 + 1) % 32;
+            int color = m_11258[que->tail];
+            que->count--;
+            que->tail = (que->tail + 1) % 32;
             post_message_line(line, color, flag);
         }
     }

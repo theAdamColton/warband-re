@@ -227,6 +227,29 @@ case 2711: // item accuracy
     break;
 }
 
+case 2713: // store item missile length (fixed point)
+    if (((bool (*)(int))0x9de007)((int)vals[1]))
+    {
+        float length = 1.0f;
+        int missile_len = item_kinds[vals[1]].missile_len;
+        if (missile_len)
+            length = (float)missile_len * 0.01f;
+        set_param(local_variables, (long long)(length * (float)basic_game.fixed_point_multiplier));
+    }
+    break;
+
+case 2747: // str_store player field_f2f0 as string
+{
+    if (check_register_no((int)vals[0]))
+    {
+        int player_no = (int)vals[1];
+        if (((bool (*)(int *))0x9de378)(&player_no))
+            basic_game.m_2cc0[vals[0]] = ((rglString(*)(const void *))0x9de21a)(
+                (char *)&multiplayer_data.players[vals[1]] + 0xf2f0);
+    }
+    break;
+}
+
 case 2714: // item horse speed (alt)
 {
     int item_no = (int)vals[1];

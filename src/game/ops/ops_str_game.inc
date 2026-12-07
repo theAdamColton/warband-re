@@ -107,6 +107,45 @@ case 2155:
     set_param(local_variables, 0xa);
     break;
 
+case 2365: // store mission timer a in milliseconds (rounded)
+{
+    float value = (float)(long long)(rgl_cur_msec[*(int *)((char *)cur_mission + 0xcd50)] -
+                                     *(long long *)((char *)cur_mission + 0xcd58)) /
+                  100000.0f * 1000.0f;
+    float floored = floorf(value);
+    long long rounded = (long long)floored;
+    if (!(value - floored <= 0.5f))
+        ++rounded;
+    set_param(local_variables, rounded);
+    break;
+}
+
+case 2366: // store mission timer b in milliseconds (rounded)
+{
+    float value = (float)(long long)(rgl_cur_msec[*(int *)((char *)cur_mission + 0xcd60)] -
+                                     *(long long *)((char *)cur_mission + 0xcd68)) /
+                  100000.0f * 1000.0f;
+    float floored = floorf(value);
+    long long rounded = (long long)floored;
+    if (!(value - floored <= 0.5f))
+        ++rounded;
+    set_param(local_variables, rounded);
+    break;
+}
+
+case 2367: // store mission timer c in milliseconds (rounded)
+{
+    float value = (float)(long long)(rgl_cur_msec[*(int *)((char *)cur_mission + 0xcd70)] -
+                                     *(long long *)((char *)cur_mission + 0xcd78)) /
+                  100000.0f * 1000.0f;
+    float floored = floorf(value);
+    long long rounded = (long long)floored;
+    if (!(value - floored <= 0.5f))
+        ++rounded;
+    set_param(local_variables, rounded);
+    break;
+}
+
 case 2370: // store mission timer a in seconds (rounded)
 {
     float value = (float)(long long)(rgl_cur_msec[*(int *)((char *)cur_mission + 0xcd50)] -
@@ -159,6 +198,14 @@ case 2067: // store agent speed multiplier (percent)
     int agent_no = (int)vals[1];
     if (((bool (*)(int *))0x9de5b2)(&agent_no))
         set_param(local_variables, (long long)(int)(100.0f * cur_mission->agents[(unsigned int)vals[1]].speed_multiplier));
+    break;
+}
+
+case 2069: // store agent field_91fc (percent)
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)(int)(100.0f * cur_mission->agents[(unsigned int)vals[1]].field_91fc));
     break;
 }
 

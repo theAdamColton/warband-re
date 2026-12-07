@@ -117,7 +117,8 @@ static __attribute__((noinline)) void network_buffer_ensure_capacity(Network_buf
 // WBRE_EQUIV _Z21append_bits_to_bufferPhRiPKvi: identical bit-copy algorithm, but GCC keeps the run count
 // in a different register (r9 vs r13/edx copies), folds the mask load into the shift operands differently
 // and makes the memcpy length branchless (cmp/sbb) where the target branches; state updates are the same
-inline void append_bits_to_buffer(unsigned char *buffer, int &pos, void const *data, int bits)
+inline __attribute__((noinline)) void append_bits_to_buffer(unsigned char *buffer, int &pos, void const *data,
+                                                            int bits)
 {
     if (pos & 7)
     {
@@ -216,8 +217,6 @@ class Network_buffer
 
     // Writes a length-prefixed string: the whole string when it is shorter
     // than max_length, otherwise max_length - 1 characters of it.
-    // WBRE_EQUIV _ZN14Network_buffer13append_stringERK9rglStringRKi: branch polarity only
-    // (the capacity/needed test is emitted as cmp reg,mem; jg instead of cmp mem,reg; jl)
     void append_string(rglString const &s, int const &max_length)
     {
         if (s.get_length() < max_length)
@@ -229,8 +228,7 @@ class Network_buffer
             sixteen = 16;
             append_uint16(length, sixteen, needed);
             int bits = s.get_length() * 8;
-            needed = num_bits_ + bits;
-            if (capacity_bits_ < needed)
+            if (capacity_bits_ < (needed = num_bits_ + bits))
                 network_buffer_ensure_capacity(*this, needed);
             append_bits_to_buffer(ptr_, write_bit_, s.char_p(), bits);
             num_bits_ += bits;

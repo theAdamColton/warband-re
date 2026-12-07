@@ -141,14 +141,13 @@ class hkpKeyframedRigidMotion
     void applyForce(float dt, const hkVector4f &force);
 };
 
-// WBRE_EQUIV _ZN5Agent18integrate_velocityERKf: load/store scheduling of the vector add differs
 // Applies the velocity to the position unless a pending integrate is due.
 void Agent::integrate_velocity(const float &dt)
 {
     if ((integrate_flag & 1) &&
         (float)(long long)(rgl_cur_msec[integrate_timer_type] - integrate_msec) / 100000.0f >= 0.0f)
         return;
-    pos_vel = pos_vel + vel;
+    pos_vel = vel + pos_vel;
 }
 void Agent::get_ground_height_at(const rglVec3 &pos, float &height, rglQuad *&quad)
 {

@@ -170,6 +170,22 @@ case 2068: // store agent field_91f8 (percent)
     break;
 }
 
+case 2066: // store agent field_91f0 (percent)
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)(int)(100.0f * cur_mission->agents[(unsigned int)vals[1]].field_91f0));
+    break;
+}
+
+case 2091: // set agent field_91e8 (percent)
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no) && vals[1] >= 0)
+        cur_mission->agents[(unsigned int)vals[0]].field_91e8 = (float)vals[1] * 0.01f;
+    break;
+}
+
 case 2065: // store agent field_91e8 (percent)
 {
     int agent_no = (int)vals[1];
@@ -1221,6 +1237,37 @@ case 2097: // agent uses alternate crossbow stance?
 case 2323: // str_store_troop_name_plural
     if (check_register_no((int)vals[0]) && ((bool (*)(int))0x9de0ec)((int)vals[1]))
         basic_game.m_2cc0[vals[0]] = *((const Troop *)&cur_game->troop_kinds[vals[1]])->get_plural_name();
+    break;
+
+case 2325: // str_store_item_name
+    if (check_register_no((int)vals[0]) && ((bool (*)(int))0x9de007)((int)vals[1]))
+    {
+        Item_kind &kind = item_kinds[vals[1]];
+        const rglString *name = language_manager.get_data_text(kind.name);
+        if (!name)
+            name = &kind.untranslated_name;
+        basic_game.m_2cc0[vals[0]] = *name;
+    }
+    break;
+
+case 2330: // str_store_party_name
+    if (check_register_no((int)vals[0]) && check_party_no((int)vals[1]))
+    {
+        Party &party = _ZN14rglHash_vectorI5PartyEixEj(&cur_game->parties, (unsigned int)vals[1]);
+        const rglString *name = &party.str_b0;
+        if (!*(bool *)0x448f9cc)
+            name = ((const rglString *(*)(Party *))0x9de7f2)(&party); // translated party name
+        basic_game.m_2cc0[vals[0]] = *name;
+    }
+    break;
+
+case 2346: // str_store_party_group_name
+    if (check_register_no((int)vals[0]) && (unsigned long long)vals[1] <= 8)
+    {
+        char buf[1024];
+        rgl_snprintf(buf, sizeof buf, cur_game->party_groups[vals[1]].char_p());
+        basic_game.m_2cc0[vals[0]] = buf;
+    }
     break;
 
 case 2327: // str_store_item_name_by_count

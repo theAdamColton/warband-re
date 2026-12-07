@@ -2048,10 +2048,13 @@ class TiXmlHandle
     }
     /** Return the handle as a TiXmlElement. This may return null.
 	*/
-    // WBRE_EQUIV _ZNK11TiXmlHandle9ToElementEv: standalone header compile does not speculatively devirtualize TiXmlNode::ToElement
     TiXmlElement *ToElement() const
     {
-        return ((node && node->ToElement()) ? node->ToElement() : 0);
+        // TiXmlComment does not override ToElement(), so casting the node
+        // through it leaves TiXmlNode::ToElement as the only candidate and
+        // GCC 5.4 speculatively devirtualizes both calls (slot == base ->
+        // folded 0) exactly like the target TU does.
+        return ((node && ((TiXmlComment *)node)->ToElement()) ? ((TiXmlComment *)node)->ToElement() : 0);
     }
     /**	Return the handle as a TiXmlText. This may return null.
 	*/

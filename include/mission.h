@@ -809,7 +809,6 @@ class Mission
         return n;
     }
 
-    // WBRE_EQUIV _ZN7Mission30fix_mission_objects_visibilityEv: GCC merges the meta_type 1/5 compares into one masked compare and hoists the entity pointer load above the m_197f0 test; identical logic and branches
     void fix_mission_objects_visibility()
     {
         if (!rgl_config.edit_mode)
@@ -831,21 +830,20 @@ class Mission
                 if (!(mob_kinds[obj.sub_kind_no].flags_99 & 0x40))
                     goto next;
             }
-            else if (meta_type == 1)
-            {
-            }
-            else if (meta_type == 5)
-            {
-            }
             else
-                goto next;
-            if (cur_game->m_19634 != 0)
             {
-                if (cur_game->m_197f0 == 0)
-                    obj.entity->f_170 = 1;
-                else
-                    obj.entity->f_170 = 0;
+                switch (meta_type)
+                {
+                case 1:
+                case 5:
+                    goto set;
+                default:
+                    goto next;
+                }
             }
+        set:
+            if (cur_game->m_19634 != 0 && cur_game->m_197f0 == 0)
+                obj.entity->f_170 = 1;
             else
                 obj.entity->f_170 = 0;
         next:

@@ -126,18 +126,8 @@ struct Network_manager
 };
 extern Network_manager network_manager;
 
-// A group's leader: the agent with the highest score in multiplayer, else the
-// highest level (heroes +50); agents not under AI control (players) always win.
-class Agent_group_class
-{
-  public:
-    bool is_new_leader_better(const int &agent_no) const;
-
-    int leader_agent_no; // 0x00
-    char pad_04[0x5c - 0x04];
-    int field_5c; // 0x5c
-    char pad_60[0x10c0 - 0x60];
-};
+// Agent_group_class is defined in include/mission.h (shared with the mission
+// team reset, which pushes the same 0x10c0-byte records onto the team vector).
 
 class Agent_group
 {

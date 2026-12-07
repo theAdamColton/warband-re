@@ -78,10 +78,11 @@ struct Anim_rec_bone
     int end;       // 0x14 one past the last frame
 };
 
-// One animation record of an action: the bone block it was built for.
+// One animation record of an action: the rglAnim_spec it is sampled through
+// sits at 0x18, followed by the bone block it was built for.
 struct Anim_rec
 {
-    char pad_0[0x18];
+    char data[0x18];
     Anim_rec_bone bone; // 0x18
 };
 
@@ -244,13 +245,6 @@ class rglMesh;
 // layout is not needed here.
 struct rglAnim_spec;
 
-// One bone-animation record of an action's animation block: the rglAnim_spec
-// it is sampled through sits at 0x18.
-struct Anim_rec
-{
-    char data[0x18];
-};
-
 struct rglSkeleton_anim_channel;
 struct rglSkeleton
 {
@@ -404,7 +398,6 @@ class Agent
     virtual ~Agent() {}
     void _rgl_construct_obj() {}
 
-    float get_bone_rotation_to_pose(int const &bone, Anim_rec const &rec, float const &time);
     int get_currently_being_used_item_id() const;
     const Item *get_weapon_item_ref(int hand) const;
     const Item *get_weapon_item_ref(int hand);

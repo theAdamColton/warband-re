@@ -24,6 +24,8 @@
 #include "../src/rgl/rgl_timer.h"
 #include "missile.h"
 #include "mission_template.h"
+#include "rgl_sound_manager.h"
+#include "terrain_gen_window.h"
 #include "troop.h"
 
 // Engine-wide bit table: entry n holds 1 << n (0x19dc740, 64 entries).
@@ -348,6 +350,72 @@ struct Mission_module_options
     int particle_flag; // 0x1b0 keeps the systems on when the config flag is off
 };
 
+// A group's leader: the agent with the highest score in multiplayer, else the
+// highest level (heroes +50); agents not under AI control (players) always win.
+// One group (troop class) of a mission team, 0x10c0 bytes. Named
+// Agent_group_class (as in src/game/agent_group.cpp) to match the original's
+// vector element type: the vector<T>::_M_emplace_back_aux instantiation then
+// carries the original's mangled name, keeping the growth path an out-of-line
+// call in both builds. Construction starts the four order timers.
+class Agent_group_class
+{
+  public:
+    bool is_new_leader_better(const int &agent_no) const;
+
+    Agent_group_class()
+    {
+        for (int t = 0; t < 4; t++)
+        {
+            *(int *)((char *)this + 0x18 + t * 0x10) = 2;
+            *(unsigned long *)((char *)this + 0x20 + t * 0x10) = rgl_cur_msec[2];
+        }
+    }
+
+    int leader_agent_no; // 0x00
+    char pad_04[0x5c - 0x04];
+    int field_5c; // 0x5c
+    char pad_60[0x10c0 - 0x60];
+};
+
+// Resets a team (the team number, then its nine group records) to nine fresh
+// records. Duplicates the static helper of the same name in
+// src/game/multiplayer_data.cpp: the target's unnamed 473B helper at 0xf312b0
+// is called only by start_new_party_encounter_mission.
+static void init_team_groups(char *team, const int &team_no)
+{
+    *(int *)(team + 0) = team_no;
+    std::vector<Agent_group_class> *groups = (std::vector<Agent_group_class> *)(team + 8);
+    groups->clear();
+    for (int i = 0; i < 9; i++)
+    {
+        groups->push_back(Agent_group_class());
+        char *g = (char *)&groups->back();
+        *(float *)(g + 0x60) = 20.0f;
+        *(float *)(g + 0x64) = 20.0f;
+        *(float *)(g + 0x68) = 20.0f;
+        *(int *)(g + 0x04) = 0;
+        *(int *)(g + 0x08) = 0;
+        *(int *)(g + 0x0c) = 3;
+        *(int *)(g + 0x10) = 1;
+        *(int *)(g + 0x58) = 0;
+        *(int *)(g + 0x00) = -1;
+        *(int *)(g + 0x5c) = -1;
+        *(float *)(g + 0x88) = 0;
+        *(float *)(g + 0x8c) = 0.001f;
+        *(int *)(g + 0x90) = 0;
+        *(int *)(g + 0x9c) = 4;
+        *(int *)(g + 0xa0) = 2;
+        *(rglVec3 *)(g + 0xa4) = *(rglVec3 *)(g + 0x60);
+        *(long long *)(g + 0x80) = 0;
+        *(int *)(g + 0x70) = 0;
+        *(int *)(g + 0x74) = 0;
+        *(int *)(g + 0x78) = 0;
+        *(int *)(g + 0xb4) = -1;
+        *(int *)(g + 0x98) = 0;
+        *(int *)(g + 0xb8) = 0;
+    }
+}
+
 class Mission
 {
   public:
@@ -468,7 +536,7 @@ class Mission
     Player_animation_record player_animation_records[0x400]; // 0x53bd8
     int anim_record_start;                                   // 0x59bd8
     int anim_record_count;                                   // 0x59bdc
-    char pad_59be0[0x59c78 - 0x59be0];                       // 0x59be0
+    rglString field_59be0;                // 0x59be0 mission string copied to the global title
     char entry_spawned[0x80];             // 0x59c78 per-entry byte: 0 allows an entry spawn
     bool m_59cf8;                         // 0x59cf8
     char pad_59cf9[0x59d00 - 0x59cf9];    // 0x59cf9
@@ -1387,7 +1455,152 @@ class Mission
     void delete_mission_object(int instance_no, bool const &broadcast);
     bool agent_equip_dropped_item(int const &agent_no, Item const &item);
 
-    void start_new_party_encounter_mission(int a, int b, int c, int d, int *e, int f, int g);
+    // Starts a new party-encounter mission: stores the encounter parameters,
+    // collects the parties attached to the two encounter parties and to the
+    // player's party, resets the mission's stable vectors, team orders,
+    // camera, flora and sound state, and copies the player troop's item
+    // backup slots when running single-player.
+    // WBRE_EQUIV _ZN7Mission33start_new_party_encounter_missionEiiiiPiii: identical statements, offsets and memory effects; the target keeps get_all_attached_parties_aux and vector<int>::push_back's rvalue _M_emplace_back_aux<int> as out-of-line calls while standalone GCC 5.4 inlines the recursive aux and the lvalue fast path, and it lays the reset blocks out with different register allocation (1884B vs 1719B). noinline matches the original's out-of-line layout: Multiplayer_server_window::check calls it out of line, and inlining the body there changes that function's fuzz behavior under wild states.
+    __attribute__((noinline)) void start_new_party_encounter_mission(int a, int b, int c, int d, int *e,
+                                                                     int f, int g)
+    {
+        mission_template_no = a;
+        field_d774 = d;
+        scene_no = b;
+        field_c860 = c;
+        attached_counts[0] = 0;
+        attached_counts[1] = 0;
+        field_cc70 = f;
+        if (e[0] >= 0)
+            cur_game->get_all_attached_parties_aux(e[0], attached_parties[0], attached_counts[0]);
+        if (e[1] >= 0)
+        {
+            attached_counts[1] = 0;
+            cur_game->get_all_attached_parties_aux(e[1], attached_parties[1], attached_counts[1]);
+        }
+        field_cc74 = g;
+        int slot = 1 - g;
+        cur_game->get_all_attached_parties_aux(cur_game->main_party, attached_parties[slot],
+                                               attached_counts[slot]);
+        field_cda8 = 0;
+        // Reset the mission-object stable vector: free every allocated slot
+        // and recycle its id.
+        if (mission_objects.free_ids.size() != 0)
+            mission_objects.free_ids.clear();
+        for (int i = 0; i < mission_objects.num_allocated; i++)
+        {
+            mission_objects.chunks[i >> 4][i & 15].valid = 0;
+            mission_objects.free_ids.push_back(i);
+        }
+        *(int *)((char *)&mission_objects + 0x38) = 0;
+        *(int *)((char *)&mission_objects + 0x3c) = 0;
+        mission_objects.num = 0;
+        // The same for the fade-out slots.
+        if (fading_out_entities.free_ids.size() != 0)
+            fading_out_entities.free_ids.clear();
+        for (int i = 0; i < fading_out_entities.num_allocated; i++)
+        {
+            fading_out_entities.chunks[i >> 4][i & 15].valid = 0;
+            fading_out_entities.free_ids.push_back(i);
+        }
+        *(int *)((char *)&fading_out_entities + 0x38) = 0;
+        *(int *)((char *)&fading_out_entities + 0x3c) = 0;
+        fading_out_entities.num = 0;
+        field_d77c = mission_templates[mission_template_no].flags;
+        field_d7a8 = 0;
+        no_agent_sounds = true;
+        cur_game->field_14468 = -1;
+        cur_game->field_1446c = -1;
+        cur_game->field_14470 = 0;
+        cur_game->field_14474 = 0;
+        cur_game->field_14484 = 0;
+        cur_game->field_14485 = 0;
+        field_d8e8 = -1;
+        player_agent_no = -1;
+        field_d4 = -1;
+        field_4c0 = 0;
+        // Team relations: team 7 is neutral to everyone; the other teams are
+        // enemies (-1) except towards their own team (1).
+        char *rel = (char *)this + 0xc648;
+        for (int i = 0; i < 8; i++, rel += 0x40)
+        {
+            *(int *)rel = i;
+            int *row = (int *)(rel + 4);
+            for (int j = 0; j < 8; j++)
+                row[j] = (j == 7 || i == 7) ? 0 : (j == i ? 1 : -1);
+            *(long long *)(rel + 0x30) = *(long long *)(rel + 0x28);
+        }
+        for (int i = 0; i < 251; i++)
+            init_team_groups((char *)&teams + 8 + (long)i * 0x20, i);
+        // Reset the camera frame backup to the identity frame at the origin.
+        float *frame = (float *)((char *)this + 0xd8ec);
+        frame[0] = 1.0f;
+        frame[1] = 0.0f;
+        frame[2] = 0.0f;
+        frame[4] = 0.0f;
+        frame[5] = 1.0f;
+        frame[6] = 0.0f;
+        frame[8] = 0.0f;
+        frame[9] = 0.0f;
+        frame[10] = 1.0f;
+        camera_position.x = 0.0f;
+        camera_position.y = 0.0f;
+        camera_position.z = 0.0f;
+        // Reset the tails of the 15 flora slots and the shadow-grid blocks
+        // that follow them. Raw offsets into terrain_gen (the original
+        // Terrain_generator layout): including terrain_generator.h here would
+        // leak the inline rglSkeleton::setup_frames definition into every
+        // Mission includer and change their codegen.
+        char *tg = (char *)&terrain_gen;
+        for (int i = 0; i < 15; i++)
+        {
+            char *slot_tail = tg + 0x18 + i * 0xc0 + 0x98;
+            *(int *)slot_tail = 0;
+            *(int *)(slot_tail + 4) = 0;
+            *(int *)(slot_tail + 8) = 0;
+            *(long long *)(slot_tail + 0x10) = 0;
+            *(long long *)(slot_tail + 0x18) = 0;
+            *(float *)(slot_tail + 0x20) = 1.0f;
+            long long *grid = (long long *)(tg + 0xfb7458 + (long)i * 0xc8);
+            for (int j = 0; j < 25; j++)
+                grid[j] = 0;
+        }
+        // The shadow grid's first five rows.
+        long long *rows = (long long *)(tg + 0xfb7390);
+        for (int i = 0; i < 25; i++)
+            rows[i] = 0;
+        // Reset the four placed-flora sets (m_count, m_at_0x14) and the two
+        // trailing counters.
+        *(int *)(tg + 0xf929e8) = 0;
+        *(int *)(tg + 0xf929e8 + 0x14) = 0;
+        *(int *)(tg + 0xf921b8) = 0;
+        *(int *)(tg + 0xf921b8 + 0x14) = 0;
+        *(int *)(tg + 0xf925d0) = 0;
+        *(int *)(tg + 0xf925d0 + 0x14) = 0;
+        *(int *)(tg + 0xf92e00) = 0;
+        *(int *)(tg + 0xf92e00 + 0x14) = 0;
+        *(int *)(tg + 0xfb72ac) = 0;
+        *(int *)(tg + 0xfb72b0) = 0;
+        rgl_sound_manager.stop_all_sounds(false);
+        void **ceb0 = (void **)field_ceb0_ptrs;
+        if (ceb0[1] != ceb0[0])
+            ceb0[1] = ceb0[0];
+        announce_reinforcements = 0;
+        announce_enemies = 0;
+        field_59be0 = "";
+        last_key_press = 0;
+        if (basic_game.mode == 0 && ((field_d77c >> 16) & 1))
+        {
+            const char *troop =
+                (const char *)cur_game->troop_kinds + (long long)cur_game->player_troop * 0x1070;
+            for (int i = 0; i < 96; i++)
+            {
+                if (i < 10)
+                    extra_item_slots[i] = *(Item *)(troop + 0x1008 + i * 8);
+                item_slots[i] = *(Item *)(troop + 0x2f0 + i * 8);
+            }
+        }
+    }
     void setup_battle_scene();
 
     void tick(float dt, bool);

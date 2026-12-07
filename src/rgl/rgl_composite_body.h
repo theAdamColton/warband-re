@@ -114,22 +114,15 @@ class rglComposite_body : public rglBody_part
         result.z = mz;
         return result;
     }
-    // WBRE_EQUIV _ZN17rglComposite_body8box_max_Ev: target spills the 3 float accumulators to stack across the virtual call (loop bottom-tested); GCC 5.4 keeps them in xmm registers here
     virtual rglVec3 box_max_()
     {
-        rglVec3 result;
-        result.x = -1000000.0f;
-        result.y = -1000000.0f;
-        result.z = -1000000.0f;
+        rglVec3 result = {-1000000.0f, -1000000.0f, -1000000.0f, 0.0f};
         for (int i = 0; i < part_count_; ++i)
         {
-            rglVec3 *b = parts_[i]->box_max();
-            if (b->x > result.x)
-                result.x = b->x;
-            if (b->y > result.y)
-                result.y = b->y;
-            if (b->z > result.z)
-                result.z = b->z;
+            rglVec3 *b = (parts_[i]->*(&rglBody_part::box_max))();
+            result.x = result.x > b->x ? result.x : b->x;
+            result.y = result.y > b->y ? result.y : b->y;
+            result.z = result.z > b->z ? result.z : b->z;
         }
         return result;
     }

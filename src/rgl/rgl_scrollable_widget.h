@@ -460,18 +460,14 @@ class rglScrollbar_widget : public rglWidget_base
             value_f = f_30c < result ? f_30c : result;
     }
 
-    // WBRE_EQUIV _ZN19rglScrollbar_widget6renderEP17rglRender_contextRfRK7rglVec2S5_: register allocation differs (target uses r9 for axis with SIB scale, ours uses eax+shl for pre-scaled offset); semantics identical
     void render(rglRender_context *ctx, float &time, const rglVec2 &a, const rglVec2 &b) override
     {
-        rglMesh *m = meshes[4];
         mesh_flags[4] = true;
         mesh_flags[0] = true;
-        if (m != nullptr)
+        if (meshes[4])
         {
-            float ratio = (value_f - f_308) / (f_30c - f_308);
-            float dim = ((float *)&layout_size)[f_6a8];
-            float value = ratio * (dim - f_6ac);
-            ((float *)&m->f_278.o)[f_6a8] = value;
+            unsigned int axis = f_6a8;
+            meshes[4]->f_278.o.v[axis] = (value_f - f_308) / (f_30c - f_308) * (layout_size.v[axis] - f_6ac);
         }
         rglWidget_base::render(ctx, time, a, b);
     }

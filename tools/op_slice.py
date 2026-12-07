@@ -55,15 +55,23 @@ def shard_for_opcode(op: int) -> str:
 
 
 def implemented_opcodes(root: Path = ROOT) -> dict[int, str]:
-    """Return {opcode: rel_inc_path} for all `case <N>:` implemented in src/game/ops/*.inc."""
+    """Return {opcode: rel_inc_path} for all top-level `case <N>:` implemented in src/game/ops/*.inc."""
     ops_dir = root / "src" / "game" / "ops"
     found: dict[int, str] = {}
     if not ops_dir.is_dir():
         return found
     for inc in sorted(ops_dir.glob("*.inc")):
         rel = inc.relative_to(root).as_posix()
-        for m in _CASE_RE.finditer(inc.read_text(errors="replace")):
-            found[int(m.group(1), 0)] = rel
+        depth = 0
+        for line in inc.read_text(errors="replace").splitlines():
+            code = line.split("//", 1)[0]
+            if depth == 0:
+                m = _CASE_RE.match(code)
+                if m:
+                    op = int(m.group(1), 0)
+                    if op >= JT_MIN_OP:
+                        found[op] = rel
+            depth = max(0, depth + code.count("{") - code.count("}"))
     return found
 
 

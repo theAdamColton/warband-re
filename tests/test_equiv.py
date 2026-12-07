@@ -711,3 +711,81 @@ def test_demote_equiv_marker_handles_backslashes(tmp_path):
     assert out.startswith("// WBRE_WIP _Z3foov: minor diff [demoted seed=0x1234: ")
     assert r"b'\x00\x01\x02'" in out
     assert r"\1\g<1>" in out
+
+
+def test_large_stack_frame_reset_between_runs(built):
+    """A function with a >8KB stack frame (like Operation::run's 68KB frame) must not leak
+    stale stack bytes from earlier runs into later runs."""
+    d, _, _, _ = built
+    src = d / "big_frame.cpp"
+    src.write_text(
+        r"""
+extern "C" void sink_out(int *p);
+int big_frame(int x) {
+    volatile char pad[0x10000];
+    int out;
+    pad[0] = (char)x;
+    sink_out(&out);
+    return out + (int)pad[0];
+}
+int small_frame(int x) {
+    int out;
+    sink_out(&out);
+    return out + (char)x;
+}
+extern "C" __attribute__((noinline)) void sink_out(int *p) { *p = 7; }
+int main() { return 0; }
+"""
+    )
+    base_o = _compile(d, src, "bf_base")
+    subprocess.run([GXX, "-rdynamic", base_o.name, "-o", "bf_target"], cwd=d, check=True)
+    tgt = compare.Target(d / "bf_target")
+    syms = equiv.SymIndex(tgt, data_dir=None)
+    loc = tgt.locate("_Z9big_framei")
+    assert loc is not None
+
+    # Compare target's 64KB-frame big_frame against an identically-behaving small-frame version:
+    # previously, `out` in target lived below STACK_TOP - 2*PAGE, so stub writes from run #1
+    # leaked into run #2's call arguments while ours reset cleanly to 0 -> false DIFF.
+    ours_src = d / "bf_ours.cpp"
+    ours_src.write_text(
+        r"""
+extern "C" void sink_out(int *p);
+int big_frame(int x) {
+    int out;
+    sink_out(&out);
+    return out + (char)x;
+}
+"""
+    )
+    ours_o = _compile(d, ours_src, "bf_ours")
+    r = equiv.check_equiv(
+        compare.ObjFile(ours_o).func("_Z9big_framei"), tgt, *loc, syms=syms, seed_base=1, seeds_file=None
+    )
+    assert r.status == "EQUIV", equiv.render(r)
+
+
+def test_op_slice_ignores_nested_switch_cases(tmp_path):
+    import op_slice
+
+    ops_dir = tmp_path / "src" / "game" / "ops"
+    ops_dir.mkdir(parents=True)
+    (ops_dir / "ops_test.inc").write_text(
+        """
+case 100:
+{
+    switch (x)
+    {
+    case 0:
+    case 1:
+    case 35:
+        break;
+    }
+    break;
+}
+case 200:
+    break;
+"""
+    )
+    found = op_slice.implemented_opcodes(tmp_path)
+    assert sorted(found) == [100, 200]

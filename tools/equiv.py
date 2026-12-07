@@ -33,6 +33,7 @@ import sqlite3
 import struct
 import subprocess
 import sys
+import threading
 import time
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
@@ -936,6 +937,7 @@ class SymIndex:
         self.tgt = tgt
         self.demangled_by_addr: dict[int, str] = {}
         self.demangled_by_sym: dict[str, str] = {}
+        self.size_by_addr: dict[int, int] = {}
         self.plt_addrs: set[int] = set()
         self._arg_cache: dict[int, list[ArgSpec] | None] = {}
         self._data_dir = data_dir
@@ -954,12 +956,17 @@ class SymIndex:
             db = data_dir / "symbols.db"
             if db.exists():
                 con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-                for addr, sym, dem in con.execute("SELECT addr, symbol, demangled FROM functions"):
+                for addr, sz, sym, dem in con.execute("SELECT addr, size, symbol, demangled FROM functions"):
+                    if sz:
+                        self.size_by_addr[addr] = sz
                     if dem:
                         self.demangled_by_addr[addr] = dem
                         if sym:
                             self.demangled_by_sym[sym] = dem
                 con.close()
+
+    def size_at(self, addr: int) -> int | None:
+        return self.tgt.size_at(addr) or self.size_by_addr.get(addr)
 
     def is_plt(self, addr: int) -> bool:
         return self._plt_lo <= addr < self._plt_hi
@@ -1668,13 +1675,17 @@ class Sandbox:
         mu.mem_map(STACK_BASE, STACK_SIZE, UC_PROT_READ | UC_PROT_WRITE)
         for p in range(STACK_BASE, STACK_TOP, PAGE):
             self.fixed_pages.add(p)
+        self._stack_reset = 2 * PAGE
 
         # Map function code (and .o local sections if ours)
+        self._writable_ours_sections: list[tuple[int, bytes]] = []
         if is_ours:
             assert loaded_obj is not None
             for base, data, perms in loaded_obj.sections.values():
                 mu.mem_map(base, len(data), perms)
                 mu.mem_write(base, data)
+                if perms & UC_PROT_WRITE:
+                    self._writable_ours_sections.append((base, data))
                 for p in range(base, base + len(data), PAGE):
                     self.fixed_pages.add(p)
         # The target function's pages (int3 traps around its real bytes), mapped read/exec only so a
@@ -1700,7 +1711,7 @@ class Sandbox:
 
         # Pre-map any allowed inlined helper functions from mb_warband_linux .text
         for h_addr in sorted(inline_helpers):
-            h_sz = tgt.size_at(h_addr)
+            h_sz = syms.size_at(h_addr)
             if not h_sz or h_sz > MAX_INLINE_HELPER_SIZE:
                 continue
             h_lo = h_addr & PAGE_MASK
@@ -1712,6 +1723,24 @@ class Sandbox:
                     self.fixed_pages.add(p)
             mu.mem_write(h_addr, tgt.img.read(h_addr, h_sz))
             self.mapped_inline.add(h_addr)
+
+        # Size the per-run stack reset to cover the function's own stack frame (+ 2 pages margin),
+        # so large-frame functions like Operation::run (sub rsp, 0x108d8) don't leak stale stack
+        # bytes between runs or skip uninit_poison.
+        try:
+            prologue = bytes(mu.mem_read(entry, min(128, max(0, code_hi - entry))))
+            frame_sz = 0
+            for ins in CS.disasm(prologue, entry):
+                if ins.mnemonic == "sub" and ins.op_str.startswith("rsp, "):
+                    try:
+                        frame_sz += int(ins.op_str.split(", ", 1)[1], 0)
+                    except ValueError:
+                        pass
+            if frame_sz > 0:
+                need = (frame_sz + 2 * PAGE + PAGE - 1) & PAGE_MASK
+                self._stack_reset = min(STACK_SIZE, max(self._stack_reset, need))
+        except UcError:
+            pass
 
         # Per-run mutable state
         self._seed = 0
@@ -2088,6 +2117,9 @@ class Sandbox:
         except UcError:
             return
         if STACK_BASE <= addr < STACK_TOP:
+            need = (STACK_TOP - addr + 2 * PAGE + PAGE - 1) & PAGE_MASK
+            if need > self._stack_reset:
+                self._stack_reset = min(STACK_SIZE, need)
             for i, v in enumerate(data):
                 self._stub_stack[addr + i] = v
                 self._stub_handed.pop(addr + i, None)
@@ -2487,10 +2519,14 @@ class Sandbox:
         # Refresh previously mapped dynamic pages with this run's deterministic seed + overrides
         for p in self._run_pages:
             mu.mem_write(p, self._fill_page(p))
+        for base, data in self._writable_ours_sections:
+            mu.mem_write(base, data)
+        mu.mem_write(FS_BASE + 0x28, struct.pack("<Q", STUB_CANARY))
 
-        # Reset stack top (only top 2 pages need initialization)
+        # Reset stack frame (+ margin); poison runs fill the full reset window.
         stack_fill = bytes([uninit_poison & 0xFF]) if uninit_poison is not None else b"\x00"
-        mu.mem_write(STACK_TOP - 2 * PAGE, stack_fill * (2 * PAGE))
+        reset_sz = self._stack_reset
+        mu.mem_write(STACK_TOP - reset_sz, stack_fill * reset_sz)
         rsp = STACK_TOP - 8 - 8 * STACK_ARG_SLOTS
         mu.mem_write(rsp, struct.pack("<Q", RET_ADDR))
         # Stack-passed arguments (7th+ integer / 9th+ SSE) live just above the return address
@@ -2910,6 +2946,8 @@ def _compare_traces(
 
 
 _TARGET_CONST_CACHE: dict[tuple[int, int], tuple[list[int], list[float], set[int], set[int]]] = {}
+_FN_PREP_CACHE: dict[tuple, tuple] = {}
+_SANDBOX_TLS = threading.local()
 
 
 def _check_equiv_once(
@@ -2928,81 +2966,126 @@ def _check_equiv_once(
     t0 = time.perf_counter()
     res = EquivResult(fn.name, addr, seed_base=seed_base)
 
-    loaded = load_obj_function(fn, tgt)
-    if loaded.unresolved:
-        res.status = "ERROR"
-        res.problems.append(f"unresolved relocations in .o: {', '.join(sorted(set(loaded.unresolved))[:8])}")
-        res.elapsed_ms = (time.perf_counter() - t0) * 1000
-        return res
-
-    target_code = tgt.img.read(addr, size)
-    if len(target_code) != size:
-        res.status = "ERROR"
-        res.problems.append(f"could not read {size} bytes at {addr:#x}")
-        res.elapsed_ms = (time.perf_counter() - t0) * 1000
-        return res
-
-    ck = (addr, size)
-    cached_t = _TARGET_CONST_CACHE.get(ck)
-    if cached_t is None:
-        cached_t = harvest_constants(target_code, addr, tgt)
-        _TARGET_CONST_CACHE[ck] = cached_t
-    t_ints, t_floats, t_callees, t_bbs = cached_t
-    o_ints, o_floats, o_direct_callees, o_bbs = harvest_constants(loaded.all_code, loaded.entry, tgt)
-    o_callees = loaded.ext_callees | o_direct_callees
-
-    # Allow stepping into small internal .text helpers that only ONE side calls (inlining diff)
-    # Never inline PLT / external library calls!
-    text_sec = tgt.img.sections.get(".text")
-    text_lo = text_sec["sh_addr"] if text_sec else 0
-    text_hi = text_lo + text_sec["sh_size"] if text_sec else 0
-
-    def _inlineable(cands: set[int]) -> set[int]:
-        out: set[int] = set()
-        for c in cands:
-            if not syms.is_plt(c) and text_lo <= c < text_hi:
-                sz = tgt.size_at(c)
-                if sz and sz <= MAX_INLINE_HELPER_SIZE:
-                    out.add(c)
-        return out
-
-    t_inline = _inlineable(t_callees - o_callees)
-    o_inline = _inlineable(o_callees - t_callees)
-    # A helper one side steps into may itself call what the other side calls directly (target calls
-    # vector::push_back, which calls _M_emplace_back_aux; ours inlines push_back and calls
-    # _M_emplace_back_aux): that callee is the same call one level deeper, so neither side may step
-    # into it, or ours runs its body (operator new on garbage) where the target traps the call.
-    o_inline -= syms.direct_callees(t_inline)
-    t_inline -= syms.direct_callees(o_inline)
-
-    scans: dict[str, set[str]] = {}
-    ghidra_rtype = syms.ghidra_return_type(addr)
-    inferred_rk, ours_writes_i8 = infer_return_kind(
-        fn.name, target_code, loaded.all_code, ghidra_rtype, scans
-    )
-    value_kinds = {"i8", "i16", "i32", "i64", "f32", "f64"}
-    readers: list[int] | None = None
-    if inferred_rk == "void" and ghidra_rtype == "void" and scans.get("target", set()) & value_kinds:
-        # Ghidra often types float/vector returns as `void` (e.g. Agent::get_weapon_quality). When the
-        # original's ret paths write a return register and its callers read it, the code wins.
-        readers = syms.callers_reading_return(addr)
-        if readers:
-            inferred_rk, ours_writes_i8 = infer_return_kind(
-                fn.name, target_code, loaded.all_code, None, scans
+    prep_k = (id(tgt), fn.name, addr, size, len(fn.code), hash(fn.code))
+    cached_prep = _FN_PREP_CACHE.get(prep_k)
+    if cached_prep is not None:
+        (
+            loaded,
+            t_ints,
+            t_floats,
+            t_bbs,
+            o_ints,
+            o_floats,
+            o_bbs,
+            t_inline,
+            o_inline,
+            inferred_rk,
+            ours_writes_i8,
+            scans,
+            readers,
+        ) = cached_prep
+    else:
+        loaded = load_obj_function(fn, tgt)
+        if loaded.unresolved:
+            res.status = "ERROR"
+            res.problems.append(
+                f"unresolved relocations in .o: {', '.join(sorted(set(loaded.unresolved))[:8])}"
             )
-            if inferred_rk in ("xmm01", "f64") and not syms.callers_reading_return(addr, families=("xmm1",)):
-                # xmm1 is scratch on the ret path, not the second half of a vector: a scalar return
-                inferred_rk = "f32" if "f32" in scans["target"] else "f64"
-    elif (
-        inferred_rk in ("i8", "i16", "i32", "i64", "f32", "f64", "xmm01")
-        and (
-            ghidra_rtype in (None, "void") or ghidra_rtype.startswith("undefined")
-        )  # undefinedN: a Ghidra guess
-        and syms.return_unused(addr, ("rax",) if inferred_rk.startswith("i") else ("xmm0", "xmm1"))
-    ):
-        # e.g. rglScene::get_neighbour_ai_mesh_face_for_position_aux: rax holds a leftover pointer on
-        # the ret path, but no caller reads it, so it is not part of the behaviour
-        inferred_rk = "void"
+            res.elapsed_ms = (time.perf_counter() - t0) * 1000
+            return res
+
+        target_code = tgt.img.read(addr, size)
+        if len(target_code) != size:
+            res.status = "ERROR"
+            res.problems.append(f"could not read {size} bytes at {addr:#x}")
+            res.elapsed_ms = (time.perf_counter() - t0) * 1000
+            return res
+
+        ck = (addr, size)
+        cached_t = _TARGET_CONST_CACHE.get(ck)
+        if cached_t is None:
+            cached_t = harvest_constants(target_code, addr, tgt)
+            _TARGET_CONST_CACHE[ck] = cached_t
+        t_ints, t_floats, t_callees, t_bbs = cached_t
+        o_ints, o_floats, o_direct_callees, o_bbs = harvest_constants(loaded.all_code, loaded.entry, tgt)
+        o_callees = loaded.ext_callees | o_direct_callees
+
+        # Allow stepping into small internal .text helpers that only ONE side calls (inlining diff)
+        # Never inline PLT / external library calls!
+        text_sec = tgt.img.sections.get(".text")
+        text_lo = text_sec["sh_addr"] if text_sec else 0
+        text_hi = text_lo + text_sec["sh_size"] if text_sec else 0
+
+        def _inlineable(cands: set[int]) -> set[int]:
+            out: set[int] = set()
+            for c in cands:
+                if not syms.is_plt(c) and text_lo <= c < text_hi:
+                    sz = syms.size_at(c)
+                    if sz and sz <= MAX_INLINE_HELPER_SIZE:
+                        out.add(c)
+            return out
+
+        t_inline = _inlineable(t_callees - o_callees)
+        o_inline = _inlineable(o_callees - t_callees)
+        # A helper one side steps into may itself call what the other side calls directly (target calls
+        # vector::push_back, which calls _M_emplace_back_aux; ours inlines push_back and calls
+        # _M_emplace_back_aux): that callee is the same call one level deeper, so neither side may step
+        # into it, or ours runs its body (operator new on garbage) where the target traps the call.
+        o_inline -= syms.direct_callees(t_inline)
+        t_inline -= syms.direct_callees(o_inline)
+        # If ours calls a t_inline helper indirectly via a hardcoded address constant
+        # (e.g. `((bool (*)(int))0x9de0ec)(x)` -> `mov eax, 0x9de0ec; call rax`), harvest_constants
+        # only saw it in t_callees, not o_callees; map t_inline in sb_o too so both sides step into it.
+        o_inline |= t_inline
+
+        scans = {}
+        ghidra_rtype = syms.ghidra_return_type(addr)
+        inferred_rk, ours_writes_i8 = infer_return_kind(
+            fn.name, target_code, loaded.all_code, ghidra_rtype, scans
+        )
+        value_kinds = {"i8", "i16", "i32", "i64", "f32", "f64"}
+        readers = None
+        if inferred_rk == "void" and ghidra_rtype == "void" and scans.get("target", set()) & value_kinds:
+            # Ghidra often types float/vector returns as `void` (e.g. Agent::get_weapon_quality). When the
+            # original's ret paths write a return register and its callers read it, the code wins.
+            readers = syms.callers_reading_return(addr)
+            if readers:
+                inferred_rk, ours_writes_i8 = infer_return_kind(
+                    fn.name, target_code, loaded.all_code, None, scans
+                )
+                if inferred_rk in ("xmm01", "f64") and not syms.callers_reading_return(
+                    addr, families=("xmm1",)
+                ):
+                    # xmm1 is scratch on the ret path, not the second half of a vector: a scalar return
+                    inferred_rk = "f32" if "f32" in scans["target"] else "f64"
+        elif (
+            inferred_rk in ("i8", "i16", "i32", "i64", "f32", "f64", "xmm01")
+            and (
+                ghidra_rtype in (None, "void") or ghidra_rtype.startswith("undefined")
+            )  # undefinedN: a Ghidra guess
+            and syms.return_unused(addr, ("rax",) if inferred_rk.startswith("i") else ("xmm0", "xmm1"))
+        ):
+            # e.g. rglScene::get_neighbour_ai_mesh_face_for_position_aux: rax holds a leftover pointer on
+            # the ret path, but no caller reads it, so it is not part of the behaviour
+            inferred_rk = "void"
+        if len(_FN_PREP_CACHE) >= 16:
+            _FN_PREP_CACHE.clear()
+        _FN_PREP_CACHE[prep_k] = (
+            loaded,
+            t_ints,
+            t_floats,
+            t_bbs,
+            o_ints,
+            o_floats,
+            o_bbs,
+            t_inline,
+            o_inline,
+            inferred_rk,
+            ours_writes_i8,
+            scans,
+            readers,
+        )
+    value_kinds = {"i8", "i16", "i32", "i64", "f32", "f64"}
     rk = ret_kind or inferred_rk
     res.ret_kind = rk
     # Static ABI check, independent of coverage: the original's callers read its return register and
@@ -3032,29 +3115,37 @@ def _check_equiv_once(
     seed_runs = min(runs, max(16, runs // 3))
     seed_sched = generate_inputs(arg_specs, all_ints, all_floats, seed_runs, seed_base=seed_base)
 
-    sb_t = Sandbox(
-        entry=addr,
-        code_lo=addr,
-        code_hi=addr + size,
-        tgt=tgt,
-        syms=syms,
-        inline_helpers=t_inline,
-        rodata_ranges=[],
-        is_ours=False,
-        guard=(addr, addr + size),
-    )
-    sb_o = Sandbox(
-        entry=loaded.entry,
-        code_lo=loaded.code_lo,
-        code_hi=loaded.code_hi,
-        tgt=tgt,
-        syms=syms,
-        inline_helpers=o_inline,
-        rodata_ranges=loaded.rodata_ranges,
-        is_ours=True,
-        loaded_obj=loaded,
-        guard=(addr, addr + size),
-    )
+    # Reuse Sandbox instances on the same thread across repeated trials / per-opcode checks
+    # of the exact same (fn, target) pair (avoids remapping 200KB+ of code & 256KB stack).
+    sb_key = (prep_k, id(syms))
+    cached_sb = getattr(_SANDBOX_TLS, "entry", None)
+    if cached_sb is not None and cached_sb[0] == sb_key:
+        sb_t, sb_o = cached_sb[1]
+    else:
+        sb_t = Sandbox(
+            entry=addr,
+            code_lo=addr,
+            code_hi=addr + size,
+            tgt=tgt,
+            syms=syms,
+            inline_helpers=t_inline,
+            rodata_ranges=[],
+            is_ours=False,
+            guard=(addr, addr + size),
+        )
+        sb_o = Sandbox(
+            entry=loaded.entry,
+            code_lo=loaded.code_lo,
+            code_hi=loaded.code_hi,
+            tgt=tgt,
+            syms=syms,
+            inline_helpers=o_inline,
+            rodata_ranges=loaded.rodata_ranges,
+            is_ours=True,
+            loaded_obj=loaded,
+            guard=(addr, addr + size),
+        )
+        _SANDBOX_TLS.entry = (sb_key, (sb_t, sb_o))
 
     # Same base assignment as generate_inputs: the i-th pointer arg lives at ARG_HEAP_BASE + i * stride
     ptr_specs = [sp for sp in (arg_specs or []) if sp.kind == "ptr"]

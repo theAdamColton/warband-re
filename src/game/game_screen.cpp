@@ -22,9 +22,6 @@ __attribute__((used)) inline void Game_screen::set_active_window(int window_id)
     push_active_window(window_id);
 }
 
-// WBRE_EQUIV _ZN11Game_screen18push_active_windowEi: gate's -fkeep-inline-functions
-// inlines _M_push_back_aux and GCC speculatively devirtualizes the empty
-// Game_window slots; the target calls both out of line.
 __attribute__((used, noinline)) inline void Game_screen::push_active_window(int window_id)
 {
     rgl_window_manager.set_overlay_mesh(0, true);

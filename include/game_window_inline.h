@@ -7,4 +7,9 @@
 
 inline void Game_window::deactivate() {}
 
+inline bool Game_window::mouse_visible()
+{
+    return true;
+}
+
 #endif

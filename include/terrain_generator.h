@@ -242,6 +242,213 @@ class Terrain_generator
             (long long)y * 0x94);
     }
 
+    // Compute the per-vertex normals of the terrain grid. Four passes over the
+    // (w + 1) x (h + 1) cell grid (cell (x, y) = 0xb68 + x * 0x911c + y * 0x94,
+    // 0x94-byte cells; the position lives at cell + 0x08 and the normal
+    // accumulator at cell + 0x28):
+    //   1. for every cell (x = 0..w-1, y = 1..h) compute the two half-quad
+    //      (flip) face normals from the cell's corner positions and store them
+    //      in the vertex grid at 0x8e51f0 (row y - 1): one (x, y) there holds
+    //      a flag int 12 bytes below and two 16-byte normal slots (y stride
+    //      0x70, x stride 0x6d60); the flag picks the corner set (the
+    //      diagonal split).
+    //   2. zero every cell's normal accumulator (x = 0..w, y = 0..h).
+    //   3. splat each face normal into its three triangle-corner accumulators.
+    //   4. normalize every accumulator; a near-zero one becomes the unit y axis.
+    // WBRE_EQUIV _ZN17Terrain_generator15compute_normalsEv: identical statements, sqrtf calls, offsets (0x8e51f0 vertex grid with the flag at -0xc, y stride 0x70 / x stride 0x6d60; 0xb70 positions and 0xb90 accumulators, x stride 0x911c / y stride 0x94), corner sets per (flag, flip), loop bounds (incl. the h<0 early-out and the h==0 pass-2/pass-4-only path) and float operation order; the target materialises the six corner ints in a stack buffer shared by all four variants, spills more xmm registers around the sqrtf() calls (frame 0xa8 vs 0x68) and rotates the loop blocks (1539B vs 1701B).
+    inline void compute_normals()
+    {
+        int w = m_0b60;
+        int h = m_0b64;
+        char *base = reinterpret_cast<char *>(this);
+        for (int y = 1; y <= h; ++y)
+        {
+            for (int x = 0; x < w; ++x)
+            {
+                char *slot = base + 0x8e51f0 + (y - 1) * 0x70 + x * 0x6d60;
+                int flag = *reinterpret_cast<int *>(slot - 0xc);
+                for (int flip = 0; flip < 2; ++flip)
+                {
+                    // Triangle corners (cell coords), (x, y) interleaved; the
+                    // flag selects the diagonal split of the quad (y - 1 row).
+                    int ab[6];
+                    if (flag != 0)
+                    {
+                        if (flip == 0)
+                        {
+                            ab[0] = x;
+                            ab[1] = y - 1;
+                            ab[2] = x + 1;
+                            ab[3] = y - 1;
+                            ab[4] = x + 1;
+                            ab[5] = y;
+                        }
+                        else
+                        {
+                            ab[0] = x;
+                            ab[1] = y - 1;
+                            ab[2] = x + 1;
+                            ab[3] = y;
+                            ab[4] = x;
+                            ab[5] = y;
+                        }
+                    }
+                    else
+                    {
+                        if (flip == 0)
+                        {
+                            ab[0] = x + 1;
+                            ab[1] = y - 1;
+                            ab[2] = x;
+                            ab[3] = y;
+                            ab[4] = x;
+                            ab[5] = y - 1;
+                        }
+                        else
+                        {
+                            ab[0] = x + 1;
+                            ab[1] = y - 1;
+                            ab[2] = x + 1;
+                            ab[3] = y;
+                            ab[4] = x;
+                            ab[5] = y;
+                        }
+                    }
+                    const rglVec3 *pa = reinterpret_cast<const rglVec3 *>(
+                        base + 0xb70 + (long long)ab[0] * 0x911c + (long long)ab[1] * 0x94);
+                    const rglVec3 *pb = reinterpret_cast<const rglVec3 *>(
+                        base + 0xb70 + (long long)ab[2] * 0x911c + (long long)ab[3] * 0x94);
+                    const rglVec3 *pc = reinterpret_cast<const rglVec3 *>(
+                        base + 0xb70 + (long long)ab[4] * 0x911c + (long long)ab[5] * 0x94);
+                    float ux = pb->x - pa->x;
+                    float uy = pb->y - pa->y;
+                    float uz = pb->z - pa->z;
+                    float vx = pc->x - pa->x;
+                    float vy = pc->y - pa->y;
+                    float vz = pc->z - pa->z;
+                    float nx = uy * vz - uz * vy;
+                    float ny = uz * vx - vz * ux;
+                    float nz = ux * vy - vx * uy;
+                    float len = sqrtf(nx * nx + ny * ny + nz * nz);
+                    rglVec3 *out = reinterpret_cast<rglVec3 *>(slot + flip * 0x10);
+                    if (len > 1e-10f)
+                    {
+                        float inv = 1.0f / len;
+                        out->x = nx * inv;
+                        out->y = ny * inv;
+                        out->z = inv * nz;
+                    }
+                    else
+                    {
+                        out->x = 0.0f;
+                        out->y = 1.0f;
+                        out->z = 0.0f;
+                    }
+                }
+            }
+        }
+        for (int y = 0; y <= h; ++y)
+        {
+            for (int x = 0; x <= w; ++x)
+            {
+                float *acc =
+                    reinterpret_cast<float *>(base + 0xb90 + (long long)x * 0x911c + (long long)y * 0x94);
+                acc[0] = 0.0f;
+                acc[1] = 0.0f;
+                acc[2] = 0.0f;
+            }
+        }
+        for (int y = 1; y <= h; ++y)
+        {
+            for (int x = 0; x < w; ++x)
+            {
+                char *slot = base + 0x8e51f0 + (y - 1) * 0x70 + x * 0x6d60;
+                int flag = *reinterpret_cast<int *>(slot - 0xc);
+                for (int flip = 0; flip < 2; ++flip)
+                {
+                    int ab[6];
+                    if (flag != 0)
+                    {
+                        if (flip == 0)
+                        {
+                            ab[0] = x;
+                            ab[1] = y - 1;
+                            ab[2] = x + 1;
+                            ab[3] = y - 1;
+                            ab[4] = x + 1;
+                            ab[5] = y;
+                        }
+                        else
+                        {
+                            ab[0] = x;
+                            ab[1] = y - 1;
+                            ab[2] = x + 1;
+                            ab[3] = y;
+                            ab[4] = x;
+                            ab[5] = y;
+                        }
+                    }
+                    else
+                    {
+                        if (flip == 0)
+                        {
+                            ab[0] = x + 1;
+                            ab[1] = y - 1;
+                            ab[2] = x;
+                            ab[3] = y;
+                            ab[4] = x;
+                            ab[5] = y - 1;
+                        }
+                        else
+                        {
+                            ab[0] = x + 1;
+                            ab[1] = y - 1;
+                            ab[2] = x + 1;
+                            ab[3] = y;
+                            ab[4] = x;
+                            ab[5] = y;
+                        }
+                    }
+                    const rglVec3 &n = *reinterpret_cast<const rglVec3 *>(slot + flip * 0x10);
+                    for (int k = 0; k < 3; ++k)
+                    {
+                        float *acc = reinterpret_cast<float *>(base + 0xb90 + (long long)ab[k * 2] * 0x911c +
+                                                               (long long)ab[k * 2 + 1] * 0x94);
+                        acc[0] = acc[0] + n.x;
+                        acc[1] = n.y + acc[1];
+                        acc[2] = n.z + acc[2];
+                    }
+                }
+            }
+        }
+        for (int y = 0; y <= h; ++y)
+        {
+            for (int x = 0; x <= w; ++x)
+            {
+                float *acc =
+                    reinterpret_cast<float *>(base + 0xb90 + (long long)x * 0x911c + (long long)y * 0x94);
+                float nx = acc[0];
+                float ny = acc[1];
+                float nz = acc[2];
+                float len2 = nz * nz + (ny * ny + nx * nx);
+                float len = sqrtf(len2);
+                if (len > 1e-10f)
+                {
+                    float inv = 1.0f / len;
+                    acc[0] = nx * inv;
+                    acc[1] = ny * inv;
+                    acc[2] = inv * nz;
+                }
+                else
+                {
+                    acc[0] = 0.0f;
+                    acc[1] = 1.0f;
+                    acc[2] = 0.0f;
+                }
+            }
+        }
+    }
+
     // Widen the tracked paths one step: for every cell of the (w + 1) x (h + 1)
     // grid, average the direction vectors of the marked neighbours (those whose
     // flags pass `mask`), remember the result in `marked`, and finally OR

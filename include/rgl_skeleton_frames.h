@@ -33,8 +33,7 @@ inline float rglVec3::normalize()
     return len;
 }
 
-// WBRE_EQUIV _ZN11rglTrueVec39normalizeEv: identical math (same sqrtss/ucomiss NaN path, 1e-10 test); the scaling block differs only in register allocation -- GCC keeps 1/len in xmm1 with memory-operand mulss, while the target spills 1/len and reloads it per component with an extra xmm2 copy
-inline void rglTrueVec3::normalize()
+inline float rglTrueVec3::normalize()
 {
     float len2 = x * x + y * y + z * z;
     float len = std::isnan(len2) ? sqrtf(len2) : sqrtf(len2);
@@ -51,6 +50,7 @@ inline void rglTrueVec3::normalize()
         y = 1.0f;
         z = 0.0f;
     }
+    return len;
 }
 
 inline rglVec3 rglMat3::transform_to_parent(const rglVec3 &p) const

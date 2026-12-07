@@ -18,8 +18,6 @@ template <class T> class rglProximity_map_point
         void *data; // 0x10 block of T, allocated with new[]
     };
 
-    // WBRE_EQUIV _ZN22rglProximity_map_pointIP5AgentED1Ev: identical calls and order; only the empty-list test's cmp operand order differs (GCC folds it the other way)
-    // WBRE_EQUIV _ZN22rglProximity_map_pointIP5AgentED2Ev: same body as the D1 alias
     ~rglProximity_map_point()
     {
         for (int i = 0; i < m_num; i++)
@@ -33,17 +31,17 @@ template <class T> class rglProximity_map_point
 
         node *const end = reinterpret_cast<node *>(&m_list);
         node *e = m_list;
-        if (e != end)
+        if (reinterpret_cast<unsigned long>(e) != reinterpret_cast<unsigned long>(end))
         {
             do
             {
                 if (e->data != nullptr)
                     operator delete[](e->data);
                 e = e->next;
-            } while (e != end);
+            } while (end != e);
 
             node *p = m_list;
-            while (p != end)
+            while (end != p)
             {
                 node *n = p->next;
                 operator delete(p);

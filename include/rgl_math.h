@@ -238,8 +238,8 @@ struct rglTrueVec3
     float z; // 0x08
 
     // Rescales the vector to unit length; a near-zero vector becomes the unit
-    // y axis.
-    void normalize();
+    // y axis. Returns the length before scaling.
+    float normalize();
 };
 
 // Position/orientation frame (a script "position"): three rotation axes and

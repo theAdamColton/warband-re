@@ -1130,7 +1130,7 @@ bool Server_network::can_view_team_message(const int &sender, const int &receive
 // Builds "[*]<team label>* [<name>] <message>" for a team message, shows it
 // in the sender's own killfeed when they may view it, and queues the server
 // event for every other player who may view it (hosting servers only).
-// WBRE_WIP _ZN14Server_network31process_send_message_team_eventERKiRK9rglString: identical guards, inlined label lookups (hash/scan/STR NOT FOUND twice), appends, killfeed colour/flag and 1..249 receiver loop; only codegen differs (temporaries in different stack slots, receiver loop rotated around the can_view call, 1615 vs 1644 bytes) [demoted seed=0x60764722bbdd9001: run #13 (small): call #6 before calls differs: target=_ZN9rglString6appendERKS_((('stack', ????????????????), 0)) vs our]
+// WBRE_EQUIV _ZN14Server_network31process_send_message_team_eventERKiRK9rglString: label lookup branches on a found flag with a default not_found pointer (target appends unconditionally after the scan loop, no pointer-null test); remainder byte-identical to the EQUIV process_send_message_all_event except colour constant and team can_view/event callees; only codegen differs (temporaries in different stack slots, receiver loop rotated around the can_view call)
 void Server_network::process_send_message_team_event(const int &sender_no, const rglString &message)
 {
     rglString msg("");
@@ -1144,21 +1144,21 @@ void Server_network::process_send_message_team_event(const int &sender_no, const
             for (int i = 0; i < label.get_length(); i++)
                 h = (label[i] + h * 59) % 3571;
             std::vector<rglString> &bucket = language_manager.ids[h];
-            const rglString *found = 0;
+            const rglString *text = &language_manager.not_found;
+            bool found = false;
             for (int i = 0; i < (int)bucket.size(); i++)
                 if (bucket[i].same_as(label))
                 {
-                    found = &language_manager.texts[h][i];
+                    text = &language_manager.texts[h][i];
+                    found = true;
                     break;
                 }
-            if (found)
-                msg.append(*found);
-            else
+            if (!found)
             {
                 language_manager.not_found = "STR NOT FOUND: ";
                 language_manager.not_found.append(label);
-                msg.append(language_manager.not_found);
             }
+            msg.append(*text);
         }
         msg.append(rglString("* "));
     }
@@ -1180,21 +1180,21 @@ void Server_network::process_send_message_team_event(const int &sender_no, const
                 for (int i = 0; i < label.get_length(); i++)
                     h = (label[i] + h * 59) % 3571;
                 std::vector<rglString> &bucket = language_manager.ids[h];
-                const rglString *found = 0;
+                const rglString *text = &language_manager.not_found;
+                bool found = false;
                 for (int i = 0; i < (int)bucket.size(); i++)
                     if (bucket[i].same_as(label))
                     {
-                        found = &language_manager.texts[h][i];
+                        text = &language_manager.texts[h][i];
+                        found = true;
                         break;
                     }
-                if (found)
-                    msg.append(*found);
-                else
+                if (!found)
                 {
                     language_manager.not_found = "STR NOT FOUND: ";
                     language_manager.not_found.append(label);
-                    msg.append(language_manager.not_found);
                 }
+                msg.append(*text);
             }
             msg.append(rglString("* "));
         }

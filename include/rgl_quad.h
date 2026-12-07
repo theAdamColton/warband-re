@@ -215,28 +215,21 @@ class rglQuad : public rglBody_part
         }
         refresh_min_max();
     }
-    // WBRE_EQUIV _ZN7rglQuad8box_min_Ev: same count-guarded scan (assert on <= 0, no loop when
-    // vertex_count == 1, do-while over world_vertices[1..vertex_count)) and identical fused
-    // minss-with-memory-operand loop body, packing and stack-protector epilogue; differs only in
-    // the count register (ecx vs edx), the 32-bit (n-2)+7 vs sign-extended n+5 end-pointer
-    // computation, the n == 1 branch placement and the cmp operand order (codegen only).
+    // The target aligns the scan loop and computes its end pointer as
+    // (vertex_count - 2) + 7; GCC only emits both when the loop condition is
+    // marked likely.
     virtual rglVec3 box_min_()
     {
         if (!(vertex_count > 0))
             __assert_fail("num_edges > 0", "/home/taleworlds/Develop/MBExp/Program/src/../../rgl/rglBody.h",
                           733, "virtual rglVec3 rglQuad::box_min_()");
         rglVec3 result = world_vertices[0];
-        const rglVec3 *p = &world_vertices[1];
-        const rglVec3 *last = &world_vertices[vertex_count];
-        if (vertex_count != 1)
+        for (int i = 1; __builtin_expect(i != vertex_count, 1); ++i)
         {
-            do
-            {
-                result.x = (result.x < p->x) ? result.x : p->x;
-                result.y = (result.y < p->y) ? result.y : p->y;
-                result.z = (result.z < p->z) ? result.z : p->z;
-                ++p;
-            } while (p != last);
+            const rglVec3 &v = world_vertices[i];
+            result.x = (result.x < v.x) ? result.x : v.x;
+            result.y = (result.y < v.y) ? result.y : v.y;
+            result.z = (result.z < v.z) ? result.z : v.z;
         }
         return result;
     }

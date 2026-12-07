@@ -328,9 +328,6 @@ void Multiplayer_data::set_server_value(const int &a, const int &b, const int &c
     }
 }
 
-// WBRE_EQUIV _ZN16Multiplayer_data16set_server_valueERKiS1_S1_RKjRKb: size and all blocks (incl. unwind
-// cleanup pad) match; only diff is addressing-mode folding of the 0xfdb300 table base (folded into the
-// lea index scale by our GCC vs the memory displacement in the target).
 void Multiplayer_data::set_server_value(const int &a, const int &b, const int &c, const unsigned int &val,
                                         const bool &force)
 {
@@ -350,12 +347,13 @@ void Multiplayer_data::set_server_value(const int &a, const int &b, const int &c
     int size = idx + 1;
     network_manager.ensure_server_table_size(a, size);
     long long ta = a;
-    char *slot = (char *)tables_[ta * 3] + (long long)idx * 48;
+    void **tables = (void **)((char *)this + 0xfdb300);
+    char *slot = (char *)tables[ta * 3] + (long long)idx * 48;
     if (*(unsigned int *)(slot + 8) != val || force)
     {
         *(unsigned int *)(slot + 8) = val;
-        long long ta2 = a;
-        *(int *)((char *)tables_[ta2 * 3] + (long long)idx * 48 + 0x2c) =
+        void **table = (void **)((char *)this + 0xfdb300);
+        *(int *)((char *)table[(long long)a * 3] + (long long)idx * 48 + 0x2c) =
             *(int *)((char *)this + 0xfdb5c0) + 1;
     }
 }

@@ -24,12 +24,12 @@ class String_manager
         QUICK = 0x16
     };
 
-    // WBRE_EQUIV _ZN14String_managerD1Ev: identical two delete[] loops; only GCC's register allocation of this/cursor differs (target keeps this in rbp and the array in r12, we swap them)
-    // WBRE_EQUIV _ZN14String_managerD2Ev: same body as D1 (alias in the target)
     ~String_manager()
     {
-        delete[] strings;
-        delete[] quick_strings;
+        if (strings != 0)
+            delete[] strings;
+        if (quick_strings != 0)
+            delete[] quick_strings;
     }
 
     // type 0 indexes the string registers of basic_game, type QUICK the quick

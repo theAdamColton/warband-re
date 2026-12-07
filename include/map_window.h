@@ -10,6 +10,7 @@
 #include "game_window.h"
 #include "language_manager.h"
 #include "module_ini_options.h"
+#include "party.h"
 #include "rgl_math.h"
 #include "rgl_window_manager.h"
 #include "../src/rgl/rgl_io.h"
@@ -18,7 +19,45 @@
 #include "../src/rgl/rgl_text_box.h"
 #include "widget_create.h"
 
+#include <cstddef>
+
 extern Module_ini_options module_ini_options;
+
+// The map window's scene widget: the pointer kept at Map_window+0x158 and
+// created in activate(). set_context_menu reads its camera frame, the
+// world-to-screen mapping and the depth-projection flag; the offsets are
+// pinned from the disassembly.
+struct map_scene_widget
+{
+    char pad_000[0x1a4];
+    float screen_x; // 0x1a4 x base of the screen mapping
+    float screen_y; // 0x1a8 y base of the screen mapping
+    char pad_1ac[8];
+    float scale_x; // 0x1b4 x scale of the screen mapping
+    float scale_y; // 0x1b8 y scale of the screen mapping
+    char pad_1bc[0x21c];
+    unsigned char project; // 0x3d8 divide the view axes by the depth
+    char pad_3d9[0xc7];
+    rglMatrix_frame frame; // 0x4a0 view frame (its rows are the axes)
+    float range_x0;        // 0x4e0
+    float range_x1;        // 0x4e4
+    float range_y0;        // 0x4e8
+    float range_y1;        // 0x4ec
+    float depth_scale;     // 0x4f0
+};
+
+static_assert(offsetof(map_scene_widget, frame) == 0x4a0, "map_scene_widget layout");
+
+// The label the context menu shows for a party: the party's own str_10 when its
+// f_a8 flag is set, otherwise the language-manager text of str_b0 (falling back
+// to str_10 when there is no entry).
+static inline const rglString *map_context_menu_party_name(Party &party)
+{
+    if (party.f_a8)
+        return &party.str_10;
+    const rglString *text = language_manager.get_data_text(party.str_b0);
+    return text ? text : &party.str_10;
+}
 
 // The binary's context-menu state lives in the .bss run just before
 // average_sb_check_interval (0x19dcd48): old_cm_mouseover_index at 0x19dcd34
@@ -353,7 +392,8 @@ class Map_window : public Game_window
     char pad_468[0x47c - 0x468];
     float cm_fade; // 0x47c context-menu fade timer
     char pad_480[0x484 - 0x480];
-    int cm_state; // 0x484 context-menu state (0: none, 1: redraw entries, 2: mesh only)
+    int cm_state;                // 0x484 context-menu state (0: none, 1: redraw entries, 2: mesh only)
+    char pad_488[0x490 - 0x488]; // 0x488 (the window is 0x490 bytes)
 };
 
 #endif

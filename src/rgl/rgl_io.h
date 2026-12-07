@@ -285,20 +285,21 @@ class rglIO_binary_stream : public rglIO_Stream
 class rglIO_Input_binary_file_stream : public rglIO_binary_stream
 {
   public:
-    // WBRE_EQUIV _ZN30rglIO_Input_binary_file_stream8try_openEPKc: same calls, order, and return values; the target zeroes eax explicitly on the failure path while GCC reuses the known-null rax from fcaseopen (register choice only)
     virtual unsigned char try_open(const char *filename)
     {
         m_a = filename;
         m_file = fcaseopen(filename, "rb");
-        if (m_file == nullptr)
+        if (m_file != nullptr)
+        {
+            f_150 = false;
+            unsigned int size = rgl_file_size(m_file);
+            m_b.read_file(m_file, size);
+            fclose(m_file);
+        }
+        else
         {
             f_150 = true;
-            return 0;
         }
-        f_150 = false;
-        unsigned int size = rgl_file_size(m_file);
-        m_b.read_file(m_file, size);
-        fclose(m_file);
         return !f_150;
     }
 
@@ -1231,20 +1232,21 @@ class rglIO_Input_text_file_stream : public rglIO_text_stream
   public:
     rglIO_Input_text_file_stream() : m_file(0), f_150(true) {}
 
-    // WBRE_EQUIV _ZN28rglIO_Input_text_file_stream8try_openEPKc: identical calls and logic; only the failure-path epilogue differs (GCC drops the redundant xor eax,eax)
     unsigned char try_open(const char *filename)
     {
         m_a = filename;
         m_file = fcaseopen(filename, "r");
-        if (m_file == nullptr)
+        if (m_file != nullptr)
+        {
+            f_150 = false;
+            unsigned int size = rgl_file_size(m_file);
+            m_b.read_file(m_file, size);
+            fclose(m_file);
+        }
+        else
         {
             f_150 = true;
-            return 0;
         }
-        f_150 = false;
-        unsigned int size = rgl_file_size(m_file);
-        m_b.read_file(m_file, size);
-        fclose(m_file);
         return !f_150;
     }
 

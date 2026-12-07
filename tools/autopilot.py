@@ -29,6 +29,9 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
+import diff_fn
+
+import compare
 import inspect_fn
 import op_slice
 import wbre_config
@@ -165,7 +168,9 @@ def acquire_func_lease(
     key = re.sub(r"[^A-Za-z0-9._-]+", "_", f"fn__{worker}__{area}__{cls}")[:120]
     p = lease_dir / f"{key}.lock"
     payload = (
-        json.dumps({"worker": worker, "key": f"{area}:{cls}", "syms": list(syms), "expires": time.time() + ttl})
+        json.dumps(
+            {"worker": worker, "key": f"{area}:{cls}", "syms": list(syms), "expires": time.time() + ttl}
+        )
         + "\n"
     )
     try:
@@ -531,6 +536,71 @@ def pick_batch(
     return None
 
 
+def find_marker_locations(syms: set[str]) -> dict[str, tuple[str, int]]:
+    """Find `file:line` for any WBRE_EQUIV or WBRE_WIP marker matching `syms`."""
+    if not syms:
+        return {}
+    found: dict[str, tuple[str, int]] = {}
+    for root_dir in (ROOT / "src", ROOT / "include"):
+        if not root_dir.is_dir():
+            continue
+        for p in sorted(root_dir.rglob("*")):
+            if p.suffix not in (".cpp", ".h", ".hpp", ".cc", ".inc"):
+                continue
+            try:
+                txt = p.read_text(errors="replace")
+            except OSError:
+                continue
+            if "WBRE_EQUIV" not in txt and "WBRE_WIP" not in txt:
+                continue
+            rel = str(p.relative_to(ROOT))
+            for lineno, line in enumerate(txt.splitlines(), 1):
+                if "WBRE_EQUIV" not in line and "WBRE_WIP" not in line:
+                    continue
+                for sym in syms:
+                    if sym not in found and sym in line:
+                        found[sym] = (rel, lineno)
+            if len(found) == len(syms):
+                return found
+    return found
+
+
+def build_equiv_diff_section(
+    funcs: list[dict],
+    marker_locs: dict[str, tuple[str, int]],
+    tgt: compare.Target | None,
+    units: dict[int, dict] | None,
+) -> str:
+    """Pre-compute compact sequence-aligned diffs for existing WBRE_EQUIV/WBRE_WIP targets."""
+    if not marker_locs:
+        return ""
+    blocks: list[str] = []
+    for u in funcs:
+        sym = u["symbol"]
+        loc = marker_locs.get(sym)
+        if not loc:
+            continue
+        rel, lineno = loc
+        src_path = ROOT / rel
+        if src_path.suffix not in (".cpp", ".h", ".hpp", ".cc"):
+            continue
+        try:
+            _rc, txt = diff_fn.diff_symbol(src_path, sym, tgt=tgt, units=units, context=4, max_lines=55)
+        except (OSError, ValueError, RuntimeError) as exc:
+            log(f"  diff_fn skipped for {sym}: {exc}")
+            continue
+        blocks.append(f"### `{u.get('demangled') or sym}` ({rel}:{lineno})\n```text\n{txt}\n```")
+        if len(blocks) >= 3:
+            break
+    if not blocks:
+        return ""
+    return (
+        "\n## Current Diffs for Existing WBRE_EQUIV / WBRE_WIP Targets (Turn-0 Head Start)\n"
+        + "\n\n".join(blocks)
+        + "\n"
+    )
+
+
 def build_prompt(
     *,
     branch: str,
@@ -546,6 +616,8 @@ def build_prompt(
     allow_equiv: bool = False,
     wip: set[str] | None = None,
     equiv: set[str] | None = None,
+    marker_locs: dict[str, tuple[str, int]] | None = None,
+    diff_section: str = "",
 ) -> str:
     file_hint = (
         "Existing related files (read these FIRST to reuse class layouts and conventions):\n"
@@ -564,24 +636,31 @@ def build_prompt(
     elif ref_root is not None:
         ref_hint = (
             f"\nOptional read-only reference: `{ref_root}/src` (M&B 1.011 Windows decomp; "
-            "searchable for logic/field-name hints, though Warband 1.174 disassembly below is ALWAYS ground truth).\n"
+            "query via `uv run tools/inspect_fn.py --ref <Class::method>`, though Warband 1.174 disassembly below is ALWAYS ground truth).\n"
         )
+
+    def _loc_hint(sym: str) -> str:
+        if marker_locs and sym in marker_locs:
+            rel, lineno = marker_locs[sym]
+            return f"at `{rel}:{lineno}`"
+        return f"(`rg -n {sym} src include`)"
+
     fn_list = "\n".join(
         f"  {i + 1}. `{u.get('demangled') or u['symbol']}` ({u['size']}B, {u.get('binding')}, {u['addr']})"
         + (
             (
-                f" — ALREADY HAS a `// WBRE_WIP {u['symbol']}: ...` body (`rg -n {u['symbol']} src include`): read its "
+                f" — ALREADY HAS a `// WBRE_WIP {u['symbol']}: ...` body {_loc_hint(u['symbol'])}: read its "
                 "reason, fix the real semantic difference it describes (or confirm it is codegen-only), then flip the "
                 "marker to `WBRE_EQUIV`/remove it once the gate passes. If it still fails, leave it as WIP untouched."
                 if allow_equiv
-                else f" — ALREADY HAS a `// WBRE_WIP {u['symbol']}: ...` body (`rg -n {u['symbol']} src include`): read its "
-                "reason, match its bytes exactly, and remove the `WBRE_WIP` marker once it `MATCH`es. "
+                else f" — ALREADY HAS a `// WBRE_WIP {u['symbol']}: ...` body {_loc_hint(u['symbol'])}: read its "
+                "current diff below, match its bytes exactly, and remove the `WBRE_WIP` marker once it `MATCH`es. "
                 "If it still fails after 6 tries, leave it as WIP untouched."
             )
             if wip and u["symbol"] in wip
             else (
-                f" — ALREADY HAS a `// WBRE_EQUIV {u['symbol']}: ...` body (`rg -n {u['symbol']} src include`): read "
-                "its existing body and `gate.py` diff, tighten it to exact byte `MATCH`, and remove the `WBRE_EQUIV` "
+                f" — ALREADY HAS a `// WBRE_EQUIV {u['symbol']}: ...` body {_loc_hint(u['symbol'])}: read "
+                "its existing body and current diff below, tighten it to exact byte `MATCH`, and remove the `WBRE_EQUIV` "
                 "marker once it `MATCH`es (if it still doesn't `MATCH` after 6 tries, leave it untouched)."
                 if equiv and u["symbol"] in equiv
                 else ""
@@ -609,16 +688,25 @@ def build_prompt(
             "`gate.py`, report it via `uv run tools/report_seed.py <mangled_sym> <seed> [...]` so `mergeq` verifies and "
             "demotes it on `master`."
         )
-        ckpt_label = "`MATCH` or `EQUIV`"
+        guide_block = ""
     else:
         rule4 = (
             "4. **EXACT MATCH ONLY + 6-STRIKE RULE (critical):** New `WBRE_EQUIV` markers are PROHIBITED and "
             "rejected by `gate.py` — only exact byte `MATCH` is accepted. If a function does not `MATCH` after "
-            "**6** edit-gate iterations, STOP fighting it immediately — revert/remove its body (leave declared-only "
+            "**6** edit-diff iterations, STOP fighting it immediately — revert/remove its body (leave declared-only "
             "if new, or leave its existing `WBRE_EQUIV`/`WBRE_WIP` body untouched) and move to the next function. "
-            "Never burn turns writing brute-force scripts or inspecting compiler internals."
+            "Never burn turns writing brute-force scripts or inspecting compiler/tool internals."
         )
-        ckpt_label = "`MATCH`"
+        guide_block = """
+## GCC 5.4.0 -O2 Matching Field Guide (check in order)
+- **Fix the first divergence first:** later register/scheduling diffs almost always cascade from the earliest mismatch.
+- **Float vs double:** `0.0f`/`1.0f` vs `0.0`/`1.0` (`cvtss2sd`/`cvtsi2sd`), `xorps` vs `.LC` load, `minss`/`maxss` operand order (`x < m ? x : m` vs `std::min` vs `if (x < m) m = x`).
+- **Integer width & signedness:** `int` vs `unsigned`/`size_t`/`long` (`cdqe`/`movsxd` vs 32-bit zero-extend, `sar` vs `shr`).
+- **Containers & loops:** for `rglVector`/`rglHash_vector`/`std::vector`, test index loop `for (int i = 0; i < (int)v.size(); ++i)` vs hoisted `int n = v.size()` vs pointer/iterator loop.
+- **Branches vs `cmov`:** `?:` vs `if/else`, combined `if (a && b)` vs nested `if (a) if (b)`, early `return` vs `else`.
+- **Frame & regalloc:** local declaration order, `const`/ref vs value copy, loading a member into a local vs reloading through `this` (pointer aliasing).
+- **Inlining:** if target inlines a helper, ensure it is `inline` in the header or `static` in the same TU.
+"""
     return f"""You are a fast, focused decompilation worker on branch `{branch}` (already created from latest `master`).
 
 ## Target batch: `{cls}` (area `{area}`, tier <= {tier}B, {len(funcs)} functions)
@@ -628,14 +716,19 @@ def build_prompt(
 {ref_hint}
 
 ## Hard Rules (follow strictly for maximum speed)
-1. **Work ONE function at a time (smallest first) and edit early.** Read existing files for `{cls}` first, then implement function #1 and run `gate.py --fix <changed_files>` within your first 2-3 turns — do NOT plan the whole batch in your head before compiling (let GCC give you real diffs fast). Never move, delete, or break already-MATCHing or already-`WBRE_EQUIV` methods (only add missing fields/declarations; if an edit upgrades an existing `WBRE_EQUIV` into a `MATCH`, remove its `WBRE_EQUIV` marker).
+1. **Work ONE function at a time (smallest first) and edit early.** Read existing files for `{cls}` first, then implement/edit function #1 within your first 2-3 turns — do NOT plan the whole batch in your head before compiling (let GCC give you real diffs fast). Never move, delete, or break already-MATCHing or already-`WBRE_EQUIV` methods (only add missing fields/declarations; if an edit upgrades an existing `WBRE_EQUIV` into a `MATCH`, remove its `WBRE_EQUIV` marker).
 2. **Binding rule:** `weak` -> inline in a header (headers compile standalone: include what you use); `global` -> out-of-line in a `.cpp`.
-3. **Inner loop & checkpoints:** Run `uv run tools/gate.py --fix <changed_files>` after every edit (auto-formats + compiles + diffs in <1s). As soon as a function achieves {ckpt_label} and `gate.py --fix <changed_files>` prints `gate: PASS`, checkpoint it immediately with `git add src include && git commit -m "wip: match <func>"` before starting the next function — that way a later mismatch or timeout never loses completed work.
+3. **Fast inner loop & checkpoints:**
+   - While iterating on a single function, run **`uv run tools/diff_fn.py <file> <mangled_sym>`** — it compiles just that file, ignores `WBRE_EQUIV`/`WBRE_WIP` markers, and prints a compact sequence-aligned diff for ONLY that symbol (never run `gate.py` repeatedly just to `sed`/`grep` one diff, and never invoke `wbre-g++` manually).
+   - As soon as `diff_fn.py` prints `MATCH`, remove any `WBRE_EQUIV`/`WBRE_WIP` marker on that function, run **`uv run tools/gate.py --fix <changed_files>`** to format + verify the TU prints `gate: PASS`, and checkpoint immediately with `git add src include && git commit -m "wip: match <func>"` before starting the next function.
 {rule4}
 5. **No `WBRE_WIP`** unless a function is needed by a matching caller in the same TU and is ~99% done. Default for non-matching functions: leave declared-only / omitted.
-6. **Need to inspect a callee, vtable, or another symbol?** Run `uv run tools/inspect_fn.py <name_or_0xaddr> --limit 3` or `uv run tools/inspect_fn.py --vtable <Class>` — do NOT write ad-hoc python/objdump/sqlite3 scripts.
-7. **Ship early & clean (CRITICAL):** The driver **DISCARDS uncommitted edits** if `uv run tools/gate.py --fix <changed_files>` exits non-zero for **ANY** symbol (including compiler-generated side-effect `D1`/`D2` destructors). Before stopping, revert/remove every non-matching definition (or mark an unavoidable side-effect symbol with `// WBRE_WIP <mangled_sym>: <reason>`) and verify `uv run tools/gate.py --fix <changed_files>` prints `gate: PASS` (exit 0) — do NOT run full-repo `gate.py` without file arguments (the merge queue handles full transitive verification). Then STOP immediately and print a 2-line summary (matched/equiv list, skipped list). Do NOT run `wbre-pr` or `wbre-pr sync` — the driver automatically squashes checkpoints and submits your PR.
-{vt_block}
+6. **Use the fast CLI tools (do NOT write ad-hoc python/objdump/sqlite3/grep loops):**
+   - **Struct offset -> field name:** `uv run tools/struct_layout.py <TypeName> [0xoffset ...]` (exact GCC 5.4.0 offsets, types, sizes, and `header:line` in <1s — use this instead of grepping headers!).
+   - **Single-symbol aligned diff:** `uv run tools/diff_fn.py <file> <symbol> [--full]`
+   - **Callee / vtable / 1.011 ref:** `uv run tools/inspect_fn.py <name_or_0xaddr> --limit 3`, `--vtable <Class>`, or `--ref <Class::method>`.
+7. **Ship early & clean (CRITICAL):** The driver **DISCARDS uncommitted edits** if `uv run tools/gate.py --fix <changed_files>` exits non-zero for **ANY** symbol (including compiler-generated side-effect `D1`/`D2` destructors). Before stopping, revert/remove every non-matching definition (or mark an unavoidable side-effect symbol with `// WBRE_WIP <mangled_sym>: <reason>`) and verify `uv run tools/gate.py --fix <changed_files>` prints `gate: PASS` (exit 0) — do NOT run full-repo `gate.py` without file arguments (the merge queue handles full transitive verification). Then STOP immediately and print a 2-line summary (matched list, skipped list). Do NOT run `wbre-pr` or `wbre-pr sync` — the driver automatically squashes checkpoints and submits your PR.
+{guide_block}{vt_block}{diff_section}
 ## Ground-Truth Function Packet (annotated disassembly + Ghidra reading aid)
 {packet}
 """
@@ -1005,6 +1098,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_ops_loop(a, st, worker, lease_dir)
     batches_this_run = 0
     added_this_run = 0
+    diff_tgt: compare.Target | None = None
+    diff_units: dict[int, dict] | None = None
     while max_batches == 0 or batches_this_run < max_batches:
         head = (
             sh(["git", "rev-parse", "--short", "HEAD"], check=True).stdout.strip()
@@ -1076,7 +1171,9 @@ def main(argv: list[str] | None = None) -> int:
             continue
         if choice is None and (leased_syms or leased_cls):
             # Literally every remaining function is currently being worked on by another worker.
-            log(f"all remaining functions are leased by other workers ({len(leased_syms)} funcs); sleeping 15s...")
+            log(
+                f"all remaining functions are leased by other workers ({len(leased_syms)} funcs); sleeping 15s..."
+            )
             if a.once or a.dry_run:
                 return 0
             time.sleep(15)
@@ -1128,6 +1225,20 @@ def main(argv: list[str] | None = None) -> int:
 
         packet = "\n\n".join(insp.render_function(u, show_ghidra=True, max_ghidra_lines=40) for u in funcs)
         ref_files = find_ref_files(cls, area, ref_root)
+        marked_syms = {
+            u["symbol"]
+            for u in funcs
+            if (not a.allow_equiv and u["symbol"] in base_equiv)
+            or (a.include_wip and u["symbol"] in base_wip)
+        }
+        marker_locs = find_marker_locations(marked_syms)
+        diff_section = ""
+        if marker_locs:
+            if diff_tgt is None:
+                units_path = wbre_config.DATA / "units.json"
+                diff_tgt = compare.Target(wbre_config.require_target(wbre_config.load()), units_path)
+                diff_units = {int(u["addr"], 16): u for u in json.loads(units_path.read_text())["functions"]}
+            diff_section = build_equiv_diff_section(funcs, marker_locs, diff_tgt, diff_units)
         branch = f"ap-{slugify(cls)}-{st['stats']['batches'] + 1}"
         prompt = build_prompt(
             branch=branch,
@@ -1143,6 +1254,8 @@ def main(argv: list[str] | None = None) -> int:
             allow_equiv=a.allow_equiv,
             wip=base_wip if a.include_wip else None,
             equiv=base_equiv if not a.allow_equiv else None,
+            marker_locs=marker_locs,
+            diff_section=diff_section,
         )
 
         if a.dry_run:
@@ -1223,19 +1336,23 @@ def main(argv: list[str] | None = None) -> int:
                     "invalid api key",
                 )
             )
-            transient_err = credit_err or dur < 5.0 or any(
-                k in out_lo
-                for k in (
-                    "429:",
-                    "rate limit",
-                    "too many requests",
-                    "502:",
-                    "503:",
-                    "504:",
-                    "overloaded",
-                    "econnreset",
-                    "connection refused",
-                    "etimedout",
+            transient_err = (
+                credit_err
+                or dur < 5.0
+                or any(
+                    k in out_lo
+                    for k in (
+                        "429:",
+                        "rate limit",
+                        "too many requests",
+                        "502:",
+                        "503:",
+                        "504:",
+                        "overloaded",
+                        "econnreset",
+                        "connection refused",
+                        "etimedout",
+                    )
                 )
             )
             if transient_err:

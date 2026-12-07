@@ -513,11 +513,101 @@ def pending_functions(
     return out
 
 
+def find_ref_root() -> Path | None:
+    for cand in (
+        Path("/ref/mountandblade-decomp/src"),
+        wbre_config.ROOT.parent / "mountandblade-decomp" / "src",
+    ):
+        if cand.is_dir():
+            return cand
+    return None
+
+
+def search_ref(query: str, limit: int = 3, max_body_lines: int = 80) -> str:
+    """Search M&B 1.011 reference decomp for a class/method/symbol and return compact snippets."""
+    ref_src = find_ref_root()
+    if ref_src is None:
+        return "Reference decomp not available (/ref/mountandblade-decomp/src not found)."
+    q_low = query.lower()
+    # Also support "Class::method" -> match either full "Class::method" or "method(" in a file mentioning Class.
+    parts = query.split("::", 1)
+    cls_part = parts[0].lower() if len(parts) == 2 else ""
+    fn_part = parts[1].lower() if len(parts) == 2 else q_low
+
+    hits: list[tuple[int, Path, int, list[str]]] = []
+    for p in sorted(ref_src.rglob("*")):
+        if p.suffix not in (".cpp", ".h", ".hpp", ".c", ".inl"):
+            continue
+        try:
+            txt = p.read_text(errors="replace")
+        except OSError:
+            continue
+        txt_low = txt.lower()
+        if fn_part not in txt_low:
+            continue
+        if cls_part and cls_part not in txt_low and cls_part not in p.stem.lower():
+            continue
+        lines = txt.splitlines()
+        for idx, line in enumerate(lines):
+            ll = line.lower()
+            if q_low in ll:
+                # Rank definitions (with '(' and not ending in ';') highest.
+                is_def = "(" in line and not line.rstrip().endswith(";")
+                rank = 0 if is_def else 2
+                hits.append((rank, p, idx, lines))
+            elif cls_part and f"{fn_part}(" in ll:
+                is_def = not line.rstrip().endswith(";")
+                rank = 1 if is_def else 3
+                hits.append((rank, p, idx, lines))
+
+    if not hits:
+        return f"No matches for {query!r} in {ref_src}."
+
+    # Deduplicate nearby hits in the same file.
+    hits.sort(key=lambda x: (x[0], str(x[1]), x[2]))
+    chosen: list[tuple[Path, int, list[str]]] = []
+    for _rank, p, idx, lines in hits:
+        if any(cp == p and abs(ci - idx) < 15 for cp, ci, _ in chosen):
+            continue
+        chosen.append((p, idx, lines))
+        if len(chosen) >= limit:
+            break
+
+    blocks: list[str] = []
+    for p, idx, lines in chosen:
+        rel = p.relative_to(ref_src.parent)
+        start = max(0, idx - 2)
+        # Try to capture a brace-balanced function/struct body if '{' appears within 5 lines.
+        end = min(len(lines), idx + 25)
+        depth = 0
+        opened = False
+        for j in range(idx, min(len(lines), idx + max_body_lines)):
+            for ch in lines[j]:
+                if ch == "{":
+                    depth += 1
+                    opened = True
+                elif ch == "}":
+                    depth -= 1
+            if opened and depth <= 0:
+                end = j + 1
+                break
+            if not opened and j - idx > 5:
+                break
+        if opened and depth > 0:
+            end = min(len(lines), idx + max_body_lines)
+        snippet = "\n".join(f"  {k + 1:4d}: {lines[k]}" for k in range(start, end))
+        if opened and depth > 0:
+            snippet += "\n  ... (truncated)"
+        blocks.append(f"=== REF {rel}:{idx + 1} ===\n{snippet}")
+    return "\n\n".join(blocks)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("queries", nargs="*", help="symbol, demangled substring, or 0xADDR")
     ap.add_argument("--class", dest="cls", help="exact class name (e.g. rglWidget_base)")
     ap.add_argument("--vtable", help="print vtable slot layout for exact class name")
+    ap.add_argument("--ref", help="search M&B 1.011 reference decomp (e.g. rglMesh::compute_bounding_box)")
     ap.add_argument("--queue", action="store_true", help="list unmatched pending classes/functions")
     ap.add_argument("--area", help="comma-separated areas: rgl,d3d,tinyxml,nv_dds,game")
     ap.add_argument("--max-size", type=int, default=300)
@@ -527,6 +617,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--gate-json", type=Path, help="reuse existing gate.py --json output")
     ap.add_argument("--all", action="store_true", help="include already-matched functions when using --class")
     a = ap.parse_args(argv)
+
+    if a.ref:
+        print(search_ref(a.ref, limit=min(a.limit, 5)))
+        return 0
 
     areas = {x.strip() for x in a.area.split(",") if x.strip()} if a.area else None
 

@@ -75,7 +75,6 @@ class Troop
         return false;
     }
 
-    // WBRE_EQUIV _ZNK5Troop9can_equipERK4Item: only register allocation differs (this/item in rbp/rbx and level/required in edx/ecx are swapped); identical code otherwise
     bool can_equip(const Item &item) const
     {
         int attr;
@@ -86,9 +85,7 @@ class Troop
             level = (&strength)[attr];
         else if (skill >= 0)
         {
-            level = get_skill_level(skill);
-            if (skills[skill].max_level < level)
-                level = skills[skill].max_level;
+            level = troop_min(get_skill_level(skill), skills[skill].max_level);
         }
         else
             level = 0;

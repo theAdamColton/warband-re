@@ -1858,9 +1858,10 @@ class Game
     char pad_756[0x774 - 0x756];
     int field_774; // 0x0774
     int field_778; // 0x0778
-    char pad_77c[0x818 - 0x77c];
-    long conv_begin; // 0x0818
-    long conv_end;   // 0x0820
+    char pad_77c[0x780 - 0x77c];
+    rglString field_780; // 0x0780 the main-menu header text (Menu_window::setup_menu)
+    long conv_begin;     // 0x0818
+    long conv_end;       // 0x0820
     char pad_828[0x850 - 0x828];
     Map_event **events; // 0x0850 base of an 8-byte-stride array (leave_battle)
     char pad_858[0x870 - 0x858];

@@ -200,7 +200,10 @@ class rglWidget_base
     {
         return value_i;
     }
-    virtual void _vpad16() {}
+    virtual void set_value_f(float v)
+    {
+        value_f = v;
+    }
     virtual float get_value_f()
     {
         return value_f;
@@ -397,11 +400,6 @@ class rglWidget_base
     void undisable()
     {
         flags &= ~2u;
-    }
-
-    void set_value_f(float v)
-    {
-        value_f = v;
     }
 
     void set_text_is_password(const bool &v)

@@ -68,13 +68,6 @@ extern void application_load_game_variables(bool flag);
 
 extern rglIni_file game_variables_ini;
 
-// WBRE_EQUIV _ZN15Starting_window5checkEf: identical logic: step/total progress math, the
-// devirtualisation guard (compare vtable[0x98] to rglProgressbar_widget::set_value_f, then
-// inline clamp + value_f/m_dirty store or indirect call), and the finished branch
-// (set_active_window(4) vs renderer restore + window(3) field writes + set_active_window(3))
-// plus the trailing log are all reproduced; only codegen differs: the target uses a 16-byte
-// stack-protector frame and lays the clamp/indirect/finished blocks out cold (465B) while
-// ours stays compact (372B).
 // WBRE_EQUIV _ZN15Starting_windowD0Ev: register allocation/tail-call codegen differs from target
 // WBRE_EQUIV _ZN15Starting_windowD1Ev: register allocation/tail-call codegen differs from target
 // WBRE_EQUIV _ZN15Starting_windowD2Ev: register allocation/tail-call codegen differs from target
@@ -219,21 +212,7 @@ class Starting_window : public Game_window
         if (m_210 > 1)
             progress += (float)m_20c / (float)m_210;
         progress /= 7.0f;
-        rglWidget_base *bar = m_160;
-        typedef void (*set_value_f_fn)(rglWidget_base *, float);
-        set_value_f_fn fn = ((set_value_f_fn *)(*(void ***)bar))[0x98 / sizeof(void *)];
-        if (fn == reinterpret_cast<set_value_f_fn>(&rglProgressbar_widget::set_value_f))
-        {
-            float v = progress;
-            if (v < 0.01f)
-                v = 0.01f;
-            else if (v > 1.0f)
-                v = 1.0f;
-            *(float *)((char *)bar + 0x304) = v;
-            *(char *)((char *)bar + 0x328) = 1;
-        }
-        else
-            fn(bar, progress);
+        static_cast<rglProgressbar_widget *>(m_160)->set_value_f(progress);
         if (finished)
         {
             if (basic_game.field_7f6c == 0)

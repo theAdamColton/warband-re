@@ -199,7 +199,7 @@ void Game_sounds::play_sound_no(int sound_id, rglSound_properties *props, const 
 }
 
 // The 130 sound codes the module sound file may define, in code order.
-static const char *snd_code_names[] = {
+static const char *const snd_code_names[] = {
     "snd_click",
     "snd_gong",
     "snd_quest_taken",
@@ -334,30 +334,24 @@ static const char *snd_code_names[] = {
 
 // Maps each of the 130 sound codes to the index of the sound entry with that
 // name in the loaded module data; unmapped codes get -1 and a log warning.
-// WBRE_EQUIV _ZN11Game_sounds20setup_sound_code_mapEv: same names, comparison order, writes, and warning; GCC 5.4 nests the k/i loops differently than the target's peeled first iteration with a stack-held dst/table pointer pair (loop structure and register allocation only)
 void Game_sounds::setup_sound_code_map()
 {
     for (int k = 0; k < 130; k++)
     {
         const char *name = snd_code_names[k];
         int found = -1;
-        for (int i = 0; i < m_0; i++)
+        int i = 0;
+        while (found == -1)
         {
-            if (m_8[i].m_string == name)
-            {
-                found = i;
+            if (i >= m_0)
                 break;
-            }
+            if (m_8[i].m_string == name)
+                found = i;
+            ++i;
         }
-        if (found < 0)
-        {
+        if (found == -1)
             rgl_log << "WARNING: UNABLE TO MAP SOUND CODE: " << name << "\n";
-            sound_array[k] = -1;
-        }
-        else
-        {
-            sound_array[k] = found;
-        }
+        sound_array[k] = found;
     }
 }
 

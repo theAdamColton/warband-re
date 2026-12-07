@@ -26,21 +26,24 @@ __attribute__((used, noinline)) inline void Game_screen::push_active_window(int 
 {
     rgl_window_manager.set_overlay_mesh(0, true);
     m_100.push_back(window_id);
-    m_windows[window_id]->activate();
+    typedef void (*activate_fn)(Game_window *);
+    Game_window *window = m_windows[window_id];
+    ((activate_fn *)(*(void ***)window))[0x18 / sizeof(void *)](window);
     rgl_window_manager.set_mouse_visible(m_windows[m_100.back()]->mouse_visible());
 }
 
-// WBRE_EQUIV _ZN11Game_screen17pop_active_windowEv: gate's -fdevirtualize-speculatively
-// devirtualizes the inline Game_window::reactivate/mouse_visible slots; the target
-// calls both through the vtable out of line.
 __attribute__((used)) inline void Game_screen::pop_active_window()
 {
     rgl_window_manager.set_overlay_mesh(0, true);
     m_windows[m_100.back()]->deactivate();
     m_100.pop_back();
-    if (!m_100.empty())
-    {
-        m_windows[m_100.back()]->reactivate();
-        rgl_window_manager.set_mouse_visible(m_windows[m_100.back()]->mouse_visible());
-    }
+    if (m_100.empty())
+        return;
+    typedef void (*reactivate_fn)(Game_window *);
+    Game_window *window = m_windows[m_100.back()];
+    ((reactivate_fn *)(*(void ***)window))[0x28 / sizeof(void *)](window);
+    typedef bool (*mouse_visible_fn)(Game_window *);
+    window = m_windows[m_100.back()];
+    rgl_window_manager.set_mouse_visible(
+        ((mouse_visible_fn *)(*(void ***)window))[0x58 / sizeof(void *)](window));
 }

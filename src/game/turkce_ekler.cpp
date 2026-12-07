@@ -56,14 +56,9 @@ bool TurkceEkler::harfUnluKalin(const rglString &s)
     return last2.same_as(i_);
 }
 
-// WBRE_EQUIV _ZN11TurkceEkler16iyelikEkiSeslisiERK9rglString: GCC turns the call into a tail call and omits the stack canary (no protected locals); the callee receives identical arguments (rdi=this, rsi=s) and the return value is identical.
-TurkceEkler *TurkceEkler::iyelikEkiSeslisi(const rglString &s)
+rglString TurkceEkler::iyelikEkiSeslisi(const rglString &s)
 {
-    // The original call passes the visible arguments straight through (no
-    // temporary for the ignored return value), so retype the call to match.
-    typedef void (*str_fn)(TurkceEkler *, const rglString &);
-    reinterpret_cast<str_fn>(&TurkceEkler::iyelikEkiSeslisiStr)(this, s);
-    return this;
+    return iyelikEkiSeslisiStr(s);
 }
 
 rglString TurkceEkler::ekle_sahis3_tekil(const rglString &s)

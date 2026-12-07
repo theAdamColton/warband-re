@@ -150,6 +150,54 @@ class rglManifold
         return -1;
     }
 
+    // Walks the joker region's untagged neighbours (tag 99999999) depth-first
+    // and records the first two distinct tags found around them in f_4c and
+    // f_50; `path[0..depth]` holds the regions already on the walk.
+    void find_accessible_regions_for_joker_region(const int &joker_region, const int &region, int *path,
+                                                  int &depth)
+    {
+        for (int i = 0; i < faces[region].vertex_count; ++i)
+        {
+            int next = faces[region].neighbours[i];
+            bool on_path = false;
+            for (int j = 0; j <= depth; ++j)
+            {
+                if (next == path[j])
+                {
+                    on_path = true;
+                    break;
+                }
+            }
+            if (on_path || next < 0)
+                continue;
+            int tag = faces[next].f_48;
+            if (tag != 99999999)
+            {
+                rglManifold_face &joker = faces[joker_region];
+                if (joker.f_4c == -1)
+                {
+                    joker.f_4c = tag;
+                    continue;
+                }
+                if (tag != joker.f_4c)
+                {
+                    joker.f_50 = tag;
+                    break;
+                }
+            }
+            else
+            {
+                int old = depth;
+                ++depth;
+                path[depth] = region;
+                find_accessible_regions_for_joker_region(joker_region, next, path, depth);
+                depth = old;
+                if (faces[joker_region].f_50 != -1)
+                    break;
+            }
+        }
+    }
+
     // WBRE_EQUIV _ZN11rglManifold14add_extra_faceEiPK7rglVec3: fails fuzz --runs 1500 --seed 0x9e3779b97f4a7c15 (run #500): written pages differ: target_only=['0xf00000000'] ou; was EQUIV: identical resizes,
     // cross/normalise math (1e-10 test, isnan sqrtf path, (0,1,0) fallback), the
     // packed vertex stores and the face neighbour/centroid writes; only register

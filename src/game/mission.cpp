@@ -13,6 +13,7 @@
 #include "../rgl/rgl_strategic_entity.h"
 #include "../rgl/rgl_particle_system_manager.h"
 #include "../rgl/rgl_scene.h"
+#include "../../include/rgl_quad.h"
 #include "../../include/terrain_gen_window.h"
 
 #include <cmath>

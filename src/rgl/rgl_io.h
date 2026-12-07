@@ -1080,16 +1080,15 @@ class rglOutput_binary_file_stream_auto_flush : public rglIO_binary_stream
         return *this;
     }
 
-    // WBRE_EQUIV _ZN39rglOutput_binary_file_stream_auto_flushlsERKi: identical sum of the 4 bytes and fwrite; GCC 5.4 re-associates the signed-int add chain (folds b0 into m before b3 instead of b3 first) so the intermediate adds differ, final value and side effects identical
     rglOutput_binary_file_stream_auto_flush &operator<<(int const &v)
     {
         if (open)
         {
-            unsigned char b1 = (unsigned char)(v >> 8);
-            m_bytes_written += (unsigned char)(v >> 24);
-            m_bytes_written += (unsigned char)v;
-            m_bytes_written += b1;
-            m_bytes_written += (unsigned char)((v << 8) >> 24);
+            long long &written = *reinterpret_cast<long long *>(&m_bytes_written);
+            written += (unsigned char)(v >> 24);
+            written += (unsigned char)v;
+            written += (unsigned char)(v >> 8);
+            written += (unsigned char)((v << 8) >> 24);
             fwrite(&v, 4, 1, m_file);
         }
         return *this;

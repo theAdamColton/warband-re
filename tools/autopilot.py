@@ -499,6 +499,7 @@ def build_prompt(
     packet: str,
     allow_equiv: bool = False,
     wip: set[str] | None = None,
+    equiv: set[str] | None = None,
 ) -> str:
     file_hint = (
         "Existing related files (read these FIRST to reuse class layouts and conventions):\n"
@@ -529,10 +530,16 @@ def build_prompt(
                 if allow_equiv
                 else f" — ALREADY HAS a `// WBRE_WIP {u['symbol']}: ...` body (`rg -n {u['symbol']} src include`): read its "
                 "reason, match its bytes exactly, and remove the `WBRE_WIP` marker once it `MATCH`es. "
-                "If it still fails after 3 tries, leave it as WIP untouched."
+                "If it still fails after 6 tries, leave it as WIP untouched."
             )
             if wip and u["symbol"] in wip
-            else ""
+            else (
+                f" — ALREADY HAS a `// WBRE_EQUIV {u['symbol']}: ...` body (`rg -n {u['symbol']} src include`): read "
+                "its existing body and `gate.py` diff, tighten it to exact byte `MATCH`, and remove the `WBRE_EQUIV` "
+                "marker once it `MATCH`es (if it still doesn't `MATCH` after 6 tries, leave it untouched)."
+                if equiv and u["symbol"] in equiv
+                else ""
+            )
         )
         for i, u in enumerate(funcs)
     )
@@ -559,11 +566,11 @@ def build_prompt(
         ckpt_label = "`MATCH` or `EQUIV`"
     else:
         rule4 = (
-            "4. **EXACT MATCH ONLY + 3-STRIKE RULE (critical):** New `WBRE_EQUIV` markers are PROHIBITED and "
+            "4. **EXACT MATCH ONLY + 6-STRIKE RULE (critical):** New `WBRE_EQUIV` markers are PROHIBITED and "
             "rejected by `gate.py` — only exact byte `MATCH` is accepted. If a function does not `MATCH` after "
-            "**3** edit-gate iterations, STOP fighting it immediately — remove its body (leave declared-only if "
-            "needed) and move to the next function. Never burn turns writing brute-force scripts or inspecting "
-            "compiler internals."
+            "**6** edit-gate iterations, STOP fighting it immediately — revert/remove its body (leave declared-only "
+            "if new, or leave its existing `WBRE_EQUIV`/`WBRE_WIP` body untouched) and move to the next function. "
+            "Never burn turns writing brute-force scripts or inspecting compiler internals."
         )
         ckpt_label = "`MATCH`"
     return f"""You are a fast, focused decompilation worker on branch `{branch}` (already created from latest `master`).
@@ -966,8 +973,9 @@ def main(argv: list[str] | None = None) -> int:
             time.sleep(30)
             continue
 
+        done_syms = (base_funcs | base_equiv) if a.allow_equiv else base_funcs
         in_flight_syms, newly_merged = reconcile_in_flight(
-            st, base_funcs | base_equiv | (set() if a.include_wip else base_wip), worker
+            st, done_syms | (set() if a.include_wip else base_wip), worker
         )
         if newly_merged:
             added_this_run += newly_merged
@@ -976,7 +984,7 @@ def main(argv: list[str] | None = None) -> int:
         leased = active_leased_classes(lease_dir, worker) if not a.dry_run else set()
         choice = pick_batch(
             insp.units,
-            base_funcs | base_equiv | in_flight_syms,
+            done_syms | in_flight_syms,
             set() if a.include_wip else base_wip,
             areas=areas,
             tiers=tiers,
@@ -1049,6 +1057,7 @@ def main(argv: list[str] | None = None) -> int:
             packet=packet,
             allow_equiv=a.allow_equiv,
             wip=base_wip if a.include_wip else None,
+            equiv=base_equiv if not a.allow_equiv else None,
         )
 
         if a.dry_run:

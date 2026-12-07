@@ -813,13 +813,11 @@ static const short base_action_map[74] = {
     364, 364, 369, 369, 369, 369, 369, 374, 374, 374, 374, 374, 379, 379, 379, 379, 379,
 };
 
-// WBRE_EQUIV _ZNK7Mission15get_base_actionEi: .rodata table address differs (the original indexes the shared
-// module table at 0x14343c0 directly, so only the reloc differs)
 int Mission::get_base_action(int action_no) const
 {
-    int i = action_no - 0x136;
     int result = -1;
-    if ((unsigned)i <= 0x49)
+    unsigned i = (unsigned)action_no - 0x136;
+    if (__builtin_expect(i <= 0x49, 1))
         result = base_action_map[i];
     return result;
 }
@@ -848,12 +846,11 @@ int Mission::get_gap_distance_from_group_class(const int &team_no, const int &gr
     return g[i].gap_distance;
 }
 
-// WBRE_EQUIV _ZN7Mission29update_last_control_record_dtERKf: layout of the 0x118-stride record array conflicts with member offsets 0x53bd0/0x53bd4
 void Mission::update_last_control_record_dt(const float &dt)
 {
     int sum = m_53bd0 + m_53bd4;
-    int idx = (sum % 0x400 + 0x3ff) & 0x3ff;
-    *(float *)((char *)this + 0xdbfc + (unsigned)idx * 0x118) = dt;
+    unsigned idx = (sum % 0x400 + 0x3ff) & 0x3ff;
+    player_control_records[idx].field_dt = dt;
 }
 
 // WBRE_EQUIV _ZN7Mission29update_player_control_recordsEv: target coalesces the contiguous player/mount field ranges into qword stack stores while GCC keeps them in xmm registers before the final record copy; identical field capture, ring trimming and indexing
@@ -967,42 +964,39 @@ void Mission::add_new_player_animation_record(int action, const int &a, const in
     }
 }
 
-// WBRE_EQUIV _ZN7Mission26get_order_from_group_classERKiS1_: .rodata table address differs
 int Mission::get_order_from_group_class(const int &team_no, const int &group_class)
 {
     int i = group_class < 9 ? group_class : 0;
     Group_orders *g = *(Group_orders **)((char *)this + ((long)team_no + 0x537) * 32 + 16);
-    unsigned v = (unsigned)g[i].field_4;
     int result = -1;
-    if (v < 5)
+    unsigned v = (unsigned)g[i].field_4;
+    if (__builtin_expect(v < 5, 1))
         result = order_map[v];
     return result;
 }
 
 static const int riding_order_map[8] = {0, 1, 2, 0, 2, 0, 1, 11};
 
-// WBRE_EQUIV _ZN7Mission33get_riding_order_from_group_classERKiS1_: .rodata table address differs
 int Mission::get_riding_order_from_group_class(const int &team_no, const int &group_class)
 {
     int i = group_class < 9 ? group_class : 0;
     Group_orders *g = *(Group_orders **)((char *)this + ((long)team_no + 0x537) * 32 + 16);
-    unsigned v = (unsigned)g[i].field_8;
     int result = -1;
-    if (v < 3)
+    unsigned v = (unsigned)g[i].field_8;
+    if (__builtin_expect(v < 3, 1))
         result = riding_order_map[v];
     return result;
 }
 
 static const int blunt_order_map[8] = {2, 3, 1, 0, 0, 1, 2, 0};
 
-// WBRE_EQUIV _ZN7Mission49get_use_only_blunt_weapons_order_from_group_classERKiS1_: .rodata table address differs
 int Mission::get_use_only_blunt_weapons_order_from_group_class(const int &team_no, const int &group_class)
 {
     int i = group_class < 9 ? group_class : 0;
     Group_orders *g = *(Group_orders **)((char *)this + ((long)team_no + 0x537) * 32 + 16);
-    unsigned v = (unsigned)g[i].field_c;
     int result = -1;
-    if (v < 4)
+    unsigned v = (unsigned)g[i].field_c;
+    if (__builtin_expect(v < 4, 1))
         result = blunt_order_map[v];
     return result;
 }

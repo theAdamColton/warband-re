@@ -222,7 +222,9 @@ struct Player_control_record
     unsigned int agent_flags_lo; // 0x020
     unsigned int agent_flags_hi; // 0x024
     bool face_look_dir;          // 0x028
-    char pad_29[0x30 - 0x29];    // 0x029
+    char pad_29[0x2c - 0x29];    // 0x029
+    float field_dt;              // 0x02c
+    char pad_30[0x30 - 0x30];    // 0x030
     Agent *anim_record_agent;    // 0x030
     float kick_vel_x;            // 0x038
     float kick_vel_y;            // 0x03c

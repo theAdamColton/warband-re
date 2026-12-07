@@ -770,6 +770,19 @@ case 488: // set the server settings value in network_manager.f0
     }
     break;
 
+case 410: // player buy item
+{
+    int player_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de378)(&player_no) && (unsigned long long)vals[1] <= 8 &&
+        ((bool (*)(int))0x9de007)((int)vals[2]))
+    {
+        int item_no = (int)vals[2];
+        int slot = (int)vals[1];
+        _ZN14Network_player8buy_itemERKiS1_(&multiplayer_data.players[vals[0]], slot, item_no);
+    }
+    break;
+}
+
 case 411: // set_param local player's team
     if (basic_game.mode != 0 && multiplayer_data.local_player_slot >= 0)
         set_param(local_variables,

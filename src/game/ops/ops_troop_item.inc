@@ -658,6 +658,47 @@ case 1561: // store troop upgrade path
     }
     break;
 
+case 1601: // store number of companions in party (members before the first prisoner stack)
+    if (check_party_no((int)vals[1]))
+    {
+        Party &party = cur_game->parties[(unsigned int)vals[1]];
+        int total = 0;
+        for (int i = 0; i < party.num_stacks && !(party.stacks[i].flags & 1); i++)
+            total += party.stacks[i].cur;
+        set_param(local_variables, (long long)total);
+    }
+    break;
+
+case 1651: // store number of prisoner stacks in party
+    if (check_party_no((int)vals[1]))
+    {
+        Party &party = cur_game->parties[(unsigned int)vals[1]];
+        int num_stacks = party.num_stacks;
+        int i;
+        for (i = 0; i < num_stacks; i++)
+            if (party.stacks[i].flags & 1)
+                break;
+        set_param(local_variables, (long long)(num_stacks - i));
+    }
+    break;
+
+case 1503: // troop set face keys from the selected multiplayer profile
+    if (((bool (*)(int))0x9de0ec)((int)vals[0]))
+    {
+        long long profile = multiplayer_data.m_0;
+        if (profile >= 0)
+        {
+            const unsigned long long *keys =
+                (const unsigned long long *)((char *)multiplayer_data.m_8 + profile * 0x118 + 0xa0);
+            Troop_kind &troop = cur_game->troop_kinds[vals[0]];
+            troop.face_keys[0] = keys[0];
+            troop.face_keys[1] = keys[1];
+            troop.face_keys[2] = keys[2];
+            troop.face_keys[3] = keys[3];
+        }
+    }
+    break;
+
 case 1602: // store number of heroes in party
     if (check_party_no((int)vals[1]))
     {

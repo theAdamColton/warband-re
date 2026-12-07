@@ -134,7 +134,9 @@ struct Troop_kind
     int troop_class;   // 0x2ec default group class
     Item inv[96];      // 0x2f0..0x5f0 the troop's inventory items
     unsigned int gold; // 0x5f0
-    char pad_5f4[0x1008 - 0x5f4];
+    char pad_5f4[0x600 - 0x5f4];
+    unsigned long long face_keys[4]; // 0x600 packed face code
+    char pad_620[0x1008 - 0x620];
     Item f_1008[10]; // 0x1008..0x1058 the ten equipment slots
     char pad_1058[0x1070 - 0x1058];
 };

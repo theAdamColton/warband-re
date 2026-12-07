@@ -10,6 +10,7 @@
 #include "../../include/mission.h"
 #include "../../include/mission_template.h"
 #include "../../include/mob_kind.h"
+#include "../../include/network_random_synch.h"
 #include "../../include/rgl_random.h"
 #include "../rgl/rgl_capsule.h"
 #include "../rgl/rgl_entity.h"
@@ -81,7 +82,9 @@ class Network_player
     int team; // 0xf38c team the player joined
     char pad_f390[0xf512 - 0xf390];
     short score; // 0xf512
-    char pad_f514[0x103c8 - 0xf514];
+    char pad_f514[0xf550 - 0xf514];
+    Network_random_synch random_synch; // 0xf550 per-player random-value synchroniser
+    char pad_f558[0x103c8 - 0xf558];
 
   public:
     void add_event_to_send(const MPL_event &event);
@@ -99,6 +102,7 @@ class Multiplayer_data
   public:
     void set_server_value(const int &, const int &, const int &, const int &, const bool &);
     void edit_server_value_without_update(const int &, const int &, const int &, const int &);
+    int get_player_with_agent_id(const int &agent_id);
 
     char pad_0[0xf0];
     int selected_player_no; // 0xf0 -1 = none
@@ -1766,4 +1770,100 @@ float Agent::get_weapon_speed(int hand, bool mounted) const
     }
 
     return speed;
+}
+
+// Direction `dir` turned by a random amount of at most aim_error radians, in a
+// uniformly random direction: the target is a point on the circle of radius
+// sin(tilt) around dir, its position on that circle picked by the azimuth. The
+// random values come from the player's network synchroniser while hosting or
+// when the agent belongs to a player, from the local generator otherwise.
+// WBRE_EQUIV _ZN5Agent22get_dir_with_aim_errorE7rglVec3f: same observable behaviour (same get_player_with_agent_id / sincosf calls and arguments, same returns, same writes; sqrtss inlines here as in the target); only the rglVec3 by-value ABI (12-byte original vs 16-byte header), the target's zero-product terms being folded, and register/spill allocation differ
+rglVec3 Agent::get_dir_with_aim_error(rglVec3 dir, float aim_error)
+{
+    float spread_range = aim_error + aim_error;
+
+    // -1: no player, use the local generator.
+    int player = -1;
+    if (basic_game.mode != 0)
+    {
+        if (basic_game.mode == 1)
+            player = 0;
+        else if (controller == 0)
+            player = multiplayer_data.get_player_with_agent_id(no);
+    }
+
+    int first, second;
+    float scale;
+    if (player >= 0)
+    {
+        Network_random_synch &synch = multiplayer_data.players[player].random_synch;
+        first = synch.next() % 323482;
+        second = synch.next() % 323482;
+        scale = 323482.0f;
+    }
+    else
+    {
+        first = vc_rand() % 15817;
+        second = vc_rand() % 15817;
+        scale = 15817.0f;
+    }
+
+    float spread = ((float)first / scale - 0.5f) * spread_range;
+    float angle = (float)second / scale * 6.2831854820251465f;
+
+    float sin_a, cos_a, spread_sin, spread_cos;
+    sincosf(angle, &sin_a, &cos_a);
+    sincosf(spread, &spread_sin, &spread_cos);
+
+    float zero_cos = spread_cos * 0.0f;
+    float zero_sin = sin_a * 0.0f;
+    float axis_cos = ((zero_cos + spread_sin) * cos_a) - zero_sin;
+    float axis_sin = (cos_a * 0.0f) + sin_a * spread_sin;
+
+    // Unit direction.
+    float ux, uy, uz;
+    float len = sqrtf(dir.y * dir.y + dir.x * dir.x + dir.z * dir.z);
+    if (len > 0.0f)
+    {
+        float inv = 1.0f / len;
+        ux = dir.x * inv;
+        uy = dir.y * inv;
+        uz = inv * dir.z;
+    }
+    else
+    {
+        ux = 0.0f;
+        uy = 1.0f;
+        uz = 0.0f;
+    }
+
+    // Unit direction of the horizontal part, and the axis to turn around.
+    float zero_x = ux * 0.0f;
+    float zero_z = uz * 0.0f;
+    float zero_y = uy * 0.0f;
+    float perp_y = uy - zero_z;
+    float perp_x = zero_z - ux;
+    float zero_r = zero_x - zero_y;
+    float h = sqrtf(perp_x * perp_x + perp_y * perp_y + zero_r * zero_r);
+    float side_x, side_y, roll;
+    if (h > 0.0f)
+    {
+        float inv_h = 1.0f / h;
+        side_x = perp_x * inv_h;
+        side_y = perp_y * inv_h;
+        roll = inv_h * zero_r;
+    }
+    else
+    {
+        // No horizontal part: any perpendicular will do.
+        side_x = 1.0f;
+        side_y = 0.0f;
+        roll = 0.0f;
+    }
+
+    rglVec3 result;
+    result.x = ((side_x * uz - roll * uy) * axis_cos) + ((spread_cos * ux) + (axis_sin * side_y));
+    result.y = ((roll * ux - side_y * uz) * axis_cos) + ((uy * spread_cos) + (axis_sin * side_x));
+    result.z = (roll * axis_sin + uz * spread_cos) + (axis_cos * (side_y * uy - ux * side_x));
+    return result;
 }

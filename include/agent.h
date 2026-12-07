@@ -397,6 +397,7 @@ class Agent
     float get_shoot_speed() const;
     void get_ai_eye(rglVec3 &pos, rglVec3 &dir) const;
     rglVec3 get_agent_targeting_origin() const;
+    rglVec3 get_dir_with_aim_error(rglVec3 dir, float aim_error);
     bool agent_is_visible(int agent_no, rglBody_part *obstacle);
     void fill_agent_cache();
     int select_nearest_cached_enemy();

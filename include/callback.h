@@ -28,7 +28,10 @@ struct UserStatsReceived_t
 {
     uint64_t m_nGameID;     // 0x00
     int32_t m_eResult;      // 0x08
-    uint64_t m_steamIDUser; // 0x0c
+    uint32_t m_unk;         // 0x0c
+    uint32_t m_bits20 : 20; // 0x10
+    uint32_t m_bits4 : 4;   // 0x10
+    uint32_t m_bits8 : 8;   // 0x10
 };
 struct UserStatsStored_t
 {

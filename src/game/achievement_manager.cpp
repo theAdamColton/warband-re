@@ -161,7 +161,6 @@ __attribute__((noinline)) void Achievement_manager::OnUserStatsReceived(UserStat
     }
 }
 
-// WBRE_EQUIV _ZN19Achievement_manager17OnUserStatsStoredEP17UserStatsStored_t: same guards, same stack UserStatsReceived_t (garbage m_steamIDUser ignored by callee) and same call; only the dead-field init sequence (garbage-preserving masks vs omitted stores) and block layout differ
 void Achievement_manager::OnUserStatsStored(UserStatsStored_t *s)
 {
     if (s->m_nGameID != m_game_id)
@@ -169,18 +168,22 @@ void Achievement_manager::OnUserStatsStored(UserStatsStored_t *s)
     if (s->m_eResult != 8)
         return;
     UserStatsReceived_t r;
-    r.m_nGameID = s->m_nGameID;
+    r.m_bits4 = 0;
+    r.m_bits8 = 0;
+    r.m_unk = 0;
+    r.m_bits20 = 0;
     r.m_eResult = 1;
+    r.m_nGameID = s->m_nGameID;
     OnUserStatsReceived(&r);
 }
 
-// WBRE_EQUIV _ZN19Achievement_manager34get_achievement_stat_of_bool_arrayEii: same magic-div quotient/remainder, shift fixup (cmov) and signed-parity test; only register allocation/scheduling of the division sequence differs
-bool Achievement_manager::get_achievement_stat_of_bool_array(int a, int b)
+int Achievement_manager::get_achievement_stat_of_bool_array(int a, int b)
 {
+    int idx = b / 30;
     int shift = b % 30;
     if (shift < 0)
         shift += 30;
-    int v = m_achievements[a].stats[b / 30] >> shift;
+    int v = m_achievements[a].stats[idx] >> shift;
     int r = v % 2;
     return r != 0;
 }

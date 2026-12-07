@@ -65,10 +65,9 @@ class rglContainer_widget : public rglWidget_base
     }
     // noinline: the original kept every `->add_child()` call a plain virtual call (its body is
     // visible in the header, so without this GCC speculatively devirtualises and inlines it).
-    // WBRE_EQUIV _ZN19rglContainer_widget9add_childEP14rglWidget_base: same semantics, but
-    // with update_child's body visible GCC speculatively inlines it instead of the original
-    // plain indirect call (the real TU had derived update_child overrides out of view).
-    virtual void add_child(rglWidget_base *child) __attribute__((noinline))
+    // flatten: the original TU inlined vector's push_back growth path (_M_emplace_back_aux) into
+    // the function; forcing the direct call inlined keeps the target's exact codegen.
+    virtual void add_child(rglWidget_base *child) __attribute__((noinline, flatten))
     {
         m_children.push_back(child);
         child->parent = this;

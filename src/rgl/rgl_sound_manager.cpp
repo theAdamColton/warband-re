@@ -183,26 +183,36 @@ rglSound_manager::rglSound_manager()
     reset();
 }
 
-// WBRE_EQUIV _ZN16rglSound_managerD1Ev: byte-identical except the second loop's back-edge test (GCC flips the cmp operand order/branch polarity: `cmp i,count; jb` vs target `cmp count,i; ja`); same delete+nullify loops, same clear() stores, same member-vector frees
-// WBRE_EQUIV _ZN16rglSound_managerD2Ev: same function as D1Ev (alias), same reason
+// Each owner is torn down by its own helper so that both delete loops are
+// emitted from separate inline expansions (as in the original).
+static inline void rgl_delete_all(std::vector<FMOD::Sound *> &v)
+{
+    for (size_t i = 0; i < v.size(); i++)
+    {
+        if (v[i])
+        {
+            delete (rglSound *)v[i];
+            v[i] = 0;
+        }
+    }
+}
+
+static inline void rgl_delete_all(std::vector<rglMusic_track *> &v)
+{
+    for (size_t i = 0; i < v.size(); i++)
+    {
+        if (v[i])
+        {
+            delete v[i];
+            v[i] = 0;
+        }
+    }
+}
+
 rglSound_manager::~rglSound_manager()
 {
-    for (size_t i = 0; i < sounds.size(); i++)
-    {
-        if (sounds[i])
-        {
-            delete (rglSound *)sounds[i];
-            sounds[i] = 0;
-        }
-    }
-    for (size_t i = 0; i < music_tracks.size(); i++)
-    {
-        if (music_tracks[i])
-        {
-            delete music_tracks[i];
-            music_tracks[i] = 0;
-        }
-    }
+    rgl_delete_all(sounds);
+    rgl_delete_all(music_tracks);
     sounds.clear();
     music_tracks.clear();
 }

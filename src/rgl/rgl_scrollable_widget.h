@@ -362,10 +362,9 @@ class rglScrollbar_widget : public rglWidget_base
         }
     }
 
-    // WBRE_EQUIV _ZN19rglScrollbar_widget14focus_releasedEv: instruction scheduling only (vptr load hoisted before global store); semantics identical
     void focus_released() override
     {
-        rgl_window_manager.m_18 = nullptr;
+        *(void **)&rgl_window_manager.m_18 = nullptr;
         f_6b4 = 0;
         add_event((rglWindow_event)0x10000);
     }

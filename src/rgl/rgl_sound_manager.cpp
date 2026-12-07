@@ -732,7 +732,6 @@ void rglSound_manager::reset()
 
 rglSound_manager rgl_sound_manager;
 
-// WBRE_EQUIV _ZN16rglSound_manager16channel_callbackEP12FMOD_CHANNEL25FMOD_CHANNEL_CALLBACKTYPEPvS3_: identical behaviour (critical-section enter, getUserData only for type 0, store -1 through the user data, leave, return 0); GCC keeps the cold type==0 block out of line after the stack-canary check (129 vs 143 bytes) while the target lays it out inline
 // FMOD channel callback: on a set-position request the channel's user data is
 // marked as dead (-1) so the owning track stops using it.
 FMOD_RESULT rglSound_manager::channel_callback(FMOD_CHANNEL *channel, FMOD_CHANNEL_CALLBACKTYPE type,
@@ -740,15 +739,26 @@ FMOD_RESULT rglSound_manager::channel_callback(FMOD_CHANNEL *channel, FMOD_CHANN
 {
     (void)userdata;
     (void)userdata2;
-    rgl_sound_manager.cs.enter(true);
-    if (type == FMOD_CHANNEL_CALLBACKTYPE_SETPOSITION)
+    // Scoped hold on the critical section; the original's RAII guard is what
+    // makes the callback carry a cleanup landing pad.
+    struct critical_hold
+    {
+        critical_hold()
+        {
+            rgl_sound_manager.cs.enter(true);
+        }
+        ~critical_hold()
+        {
+            rgl_sound_manager.cs.leave(true);
+        }
+    } hold;
+    if (__builtin_expect(type == FMOD_CHANNEL_CALLBACKTYPE_SETPOSITION, 1))
     {
         void *data;
         ((FMOD::Channel *)channel)->getUserData(&data);
         if (data)
             *(int *)data = -1;
     }
-    rgl_sound_manager.cs.leave(true);
     return 0;
 }
 

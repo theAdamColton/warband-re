@@ -128,31 +128,35 @@ extern "C"
         return n == -1 ? -(errno != EAGAIN) : n;
     }
 
-    // WBRE_EQUIV mbnet_socket_receive: codegen-only diff: GCC merges the duplicated msg.msg_iov store into the branch predecessor (target keeps per-branch copies), shifting arg-setup order and error-block placement; behavior identical
     int mbnet_socket_receive(int fd, MBNetAddressInfo *src, struct iovec *iov)
     {
         struct msghdr msg;
         struct sockaddr_in sa;
+        int n;
         memset(&msg, 0, sizeof(msg));
         if (src != nullptr)
         {
-            msg.msg_iov = iov;
+            msg.msg_name = &sa;
             msg.msg_namelen = sizeof(sa);
             msg.msg_iovlen = 1;
-            msg.msg_name = &sa;
-            int n = recvmsg(fd, &msg, MSG_NOSIGNAL);
-            if (n == -1)
-                return -(errno != EAGAIN);
-            src->addr = sa.sin_addr.s_addr;
-            src->port = ntohs(sa.sin_port);
-            return n;
+            msg.msg_iov = iov;
+            n = recvmsg(fd, &msg, MSG_NOSIGNAL);
+            if (n != -1)
+            {
+                src->addr = sa.sin_addr.s_addr;
+                src->port = ntohs(sa.sin_port);
+                return n;
+            }
         }
-        msg.msg_iov = iov;
-        msg.msg_iovlen = 1;
-        int n = recvmsg(fd, &msg, MSG_NOSIGNAL);
-        if (n == -1)
-            return -(errno != EAGAIN);
-        return n;
+        else
+        {
+            msg.msg_iov = iov;
+            msg.msg_iovlen = 1;
+            n = recvmsg(fd, &msg, MSG_NOSIGNAL);
+            if (n != -1)
+                return n;
+        }
+        return -(errno != EAGAIN);
     }
 }
 

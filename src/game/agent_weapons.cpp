@@ -838,15 +838,16 @@ void Agent::update_weapons_if_necessary(const int *want)
     set_wielded_item(hand, want[1]);
     update_weapons();
 }
-// WBRE_EQUIV _ZN5Agent16try_equip_weaponERKi: block layout differs
 // Wields the item in the given slot: wielding the off-hand item again drops
 // it (when the off hand is usable), otherwise the item goes to the hand
 // chosen by get_weapon_wield_index, clearing the main hand for two-handed
 // use.
 void Agent::try_equip_weapon(const int &slot)
 {
-    int w[2] = {wielded[0], wielded[1]};
+    int w0 = wielded[0];
     int s = slot;
+    int w1 = wielded[1];
+    int w[2] = {w0, w1};
     if (s == w[1] && field_a10 == 0)
         w[1] = -1;
     else if (w[0] != s && item_slot[s].item_id >= 0)

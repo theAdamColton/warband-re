@@ -1790,6 +1790,90 @@ void Mission::check_create_multiplayer_agents()
     }
 }
 
+// WBRE_EQUIV _ZN7Mission18add_corpse_to_fadeEP5Agentbb: identical owner_type/shape clear, ground-height
+// compare, stacked-entity search and flag tests, corpse-queue push and overflow drain, weapon/quiver mesh
+// un-hiding and the reference clear; only codegen differs -- GCC 5.4 inlines rglStable_vector::add_new (the
+// target calls it out of line, 1835 vs 1614 bytes), keeps the vector cursor in rbp and devirtualises
+// position() against a null vtable test instead of the target's base-implementation compare
+// Queues a dead agent for fading out: its body part is dropped, the agent is
+// placed on the ground quad it stands on, and either a fade-out slot is taken
+// right away (when the body is more than 1.5 m off the ground, or the caller
+// forces it) or the agent's input entity is queued behind the other corpses --
+// and once more than rgl_config.m_at_0x40 are waiting the oldest ones are
+// forced into fade-out slots as well. Finally the held weapon/quiver meshes are
+// made visible again and the agent's entity references are cleared.
+void Mission::add_corpse_to_fade(Agent *agent, bool stack, bool force_fade)
+{
+    rglEntity *ent = (rglEntity *)agent->input;
+    ent->owner_type = 0;
+    float height;
+    rglQuad *quad = 0;
+    agent->get_ground_height_at(*ent->position(), height, quad);
+    if (ent->f_a8)
+    {
+        delete ent->f_a8;
+        ent->f_a8 = 0;
+    }
+    if (!(fabsf(ent->position()->z - height) > 1.5f) && !force_fade)
+    {
+        // Standing on solid ground: keep the body until the corpse limit forces
+        // it out, riding the entity whose part it lies on when that one moves.
+        if (quad && quad->entity_id >= 0)
+        {
+            rglEntity *found = 0;
+            std::vector<rglEntity *> &statics = scene->m_static_entities;
+            for (std::vector<rglEntity *>::iterator it = statics.begin(); it < statics.end(); ++it)
+                if ((*it)->m_index == quad->entity_id)
+                {
+                    found = *it;
+                    break;
+                }
+            if (!found)
+            {
+                std::vector<rglEntity *> &entities = scene->m_entities;
+                for (std::vector<rglEntity *>::iterator it = entities.begin(); it < entities.end(); ++it)
+                    if ((*it)->m_index == quad->entity_id)
+                        found = *it;
+            }
+            if (found)
+            {
+                std::vector<rglBody_part *> &parts = found->body_parts;
+                if (parts.size() != 0 && (parts[0]->flags & 0x60000))
+                {
+                    if (stack)
+                        ent->initial_frame.o.z = height + 0.2f;
+                    if (parts.size() != 0 && (parts[0]->flags & 0x40000))
+                        ent->m_move_on = found;
+                }
+            }
+        }
+        fade_corpses.push_back((rglStrategic_entity *)agent->input);
+        while ((int)fade_corpses.size() > rgl_config.m_at_0x40)
+        {
+            int id = fading_out_entities.add_new();
+            fading_out_entities[id].set_entity(fade_corpses.front(), true);
+            fade_corpses.erase(fade_corpses.begin());
+        }
+    }
+    else
+    {
+        int id = fading_out_entities.add_new();
+        fading_out_entities[id].set_entity((rglStrategic_entity *)agent->input, true);
+        ent->m_move_on = 0;
+    }
+    // The agent's entity pointer table (Agent+0x870): the four held weapons and
+    // the three quiver groups behind them lose their mesh visibility mask.
+    void **entity_ptrs = (void **)((char *)agent + 0x870);
+    for (int slot = 0; slot < 4; slot++)
+        for (int group = 0; group < 3; group++)
+        {
+            void *obj = entity_ptrs[9 + group * 4 + slot];
+            if (obj)
+                *(int *)((char *)obj + 0x108) = 0;
+        }
+    agent->clear_entity_and_meta_mesh_refs_after_removal();
+}
+
 // WBRE_EQUIV _ZN7Mission22check_corpse_movementsEv: identical guards (stacked entity or more than
 // rgl_config.m_at_0x40 waiting), the same inlined add_new chunk/free-id bookkeeping, set_entity, erase and
 // move_on clear; only codegen differs -- GCC 5.4 inlines the weak vector<int>::emplace_back here (the target

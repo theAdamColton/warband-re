@@ -832,6 +832,7 @@ class Agent
     bool weapon_mode_available(int mode) const;
     float get_weapon_quality(const Item &item, float dist, bool a, bool b) const;
     float get_weapon_mode_rating(int mode, float dist, bool a, bool b, bool &keep) const;
+    void set_weapon_mode(int mode, float dist, bool a, bool b);
     void update_weapons_if_necessary(const int *wielded);
     void equip_next_weapon(int hand);
     void do_dynamics_havok(const float &dt, const bool &flag);
@@ -1099,7 +1100,8 @@ class Agent
     char pad_8bec[0x8bf8 - 0x8bec];
     int field_8bf8; // 0x8bf8 copied to control.agent_flags_lo
     int field_8bfc; // 0x8bfc copied to control.agent_flags_hi
-    char pad_8c00[0x8c08 - 0x8c00];
+    char pad_8c00[0x8c04 - 0x8c00];
+    int field_8c04;                                    // 0x8c04 bit 17 set by set_weapon_mode
     std::deque<Control_stream_element> control_stream; // 0x8c08 input-history records (ends 0x8c58)
     char input_control[0x25];                          // 0x8c58 copy of the latest Control_rec
     char pad_8c7d[0x8c80 - 0x8c7d];

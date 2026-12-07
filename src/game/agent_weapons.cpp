@@ -36,11 +36,12 @@ struct Module_ini_options
     char pad_0[0x130];
     float armor_soak_factor[3];      // 0x130 against cut, pierce, blunt
     float armor_reduction_factor[3]; // 0x13c against cut, pierce, blunt
-    char pad_148[0x188 - 0x148];
-    int field_188; // 0x188
-    int field_18c; // 0x18c nonzero: weapon proficiency slows movement while aiming
-    int field_190; // 0x190 nonzero: alternative athletics/agility speed formula
-    int field_194; // 0x194
+    char pad_148[0x184 - 0x148];
+    int use_fire_orders; // 0x184 fire orders replace hold-fire orders
+    int field_188;       // 0x188
+    int field_18c;       // 0x18c nonzero: weapon proficiency slows movement while aiming
+    int field_190;       // 0x190 nonzero: alternative athletics/agility speed formula
+    int field_194;       // 0x194
     char pad_198[0x1b4 - 0x198];
     int field_1b4; // 0x1b4 nonzero: tighter turn limit while thrusting
     char pad_1b8[0x1d4 - 0x1b8];
@@ -455,6 +456,191 @@ float Agent::get_weapon_mode_rating(int mode, float dist, bool a, bool b, bool &
         keep = true;
     return best;
 }
+// The default group class of the agent's troop (0 without one).
+static int get_class_detail(const Agent *agent)
+{
+    if (agent->troop_no < 0)
+        return 0;
+    return cur_game->troop_kinds[agent->troop_no].troop_class;
+}
+
+// WBRE_EQUIV _ZN5Agent15set_weapon_modeEifbb: same reads, branches, calls and order; the target
+// keeps its three get_weapon_quality call sites and its two class-helper calls separate (cold
+// split) while ours merges the identical rating blocks, so block order, stack slots and the
+// mode dispatch layout differ (codegen only)
+// Picks the weapon mode (1 one-handed melee, 2 ranged, 3 thrown) the agent keeps and
+// wields the best item of that mode in each hand.
+void Agent::set_weapon_mode(int mode, float dist, bool a, bool b)
+{
+    if (weapon_mode == mode && wielded[0] >= 0 && !b)
+        return;
+
+    int hit = -1;  // right-hand slot chosen for the mode (-1 none)
+    int hit2 = -1; // left-hand slot (bows / thrown weapons) (-1 none)
+    long t = group_no_client;
+    if (!basic_game.mode)
+    {
+        if ((unsigned long)t > 7)
+            t = 7;
+    }
+    else if ((unsigned long)t > 250)
+        t = 250;
+    int g = special_class;
+    if (g < 0)
+        g = get_class_detail(this);
+    Group_orders *o = &(*(Group_orders **)((char *)cur_mission + (t + 0x537) * 32 + 16))[g];
+    int ra = o->field_c;
+    int rb = module_ini_options.use_fire_orders ? 0 : o->hold_fire;
+
+    float best = -1.0f;
+    int rated = 0;
+    for (int i = 3; i >= 0; i--)
+    {
+        const Item &item = item_slot[i];
+        if (item.item_id < 0)
+            continue;
+        const Item_kind &kind = item_kinds[item.item_id];
+        // an item only counts when neither of its damages is a blunt one above the
+        // threshold, unless the group's order says blunt weapons are fine
+        bool ok = ((kind.thrust_damage >> 8) & 3) == 2 || item.strike_damage(0) <= 1;
+        if (ok)
+            ok = ((kind.swing_damage >> 8) & 3) == 2 || item.strike_damage(1) <= 1;
+        if (ra != 2 || ok)
+        {
+            unsigned long long props = kind.properties;
+            unsigned int type = (unsigned char)props;
+            if (rb == 0 || (type - 8 > 2 && type - 0x10 > 1))
+            {
+                if (horse_agent_no < 0 || (props & 0x10000000) == 0)
+                {
+                    if (mode == 1)
+                    {
+                        if (type - 2 <= 2 && (props & 0x400000))
+                        {
+                            float q = get_weapon_quality(item, dist, a, ra == 2);
+                            if (q > best)
+                            {
+                                hit = i;
+                                best = q;
+                                rated = 1;
+                            }
+                        }
+                        else if ((props & 0x20400000) == 0x20400000)
+                        {
+                            Item next = item;
+                            next.item_id += 1;
+                            bool has_ammo = true;
+                            if (type == 10)
+                            {
+                                int ammo, max_ammo, slot;
+                                get_ammo_info(i, ammo, max_ammo, slot);
+                                has_ammo = ammo > 0;
+                            }
+                            if (has_ammo)
+                            {
+                                float q = get_weapon_quality(next, dist, a, ra == 2);
+                                if (q > best)
+                                {
+                                    hit = i;
+                                    best = q;
+                                    rated = 1;
+                                }
+                            }
+                        }
+                    }
+                    else if (mode == 2)
+                    {
+                        if (type - 8 <= 2 || type - 0x10 <= 1)
+                        {
+                            int ammo, max_ammo, slot;
+                            get_ammo_info(i, ammo, max_ammo, slot);
+                            if (ammo > 0 && ((props & 0x100000) == 0 || horse_agent_no == -1))
+                            {
+                                float q = get_weapon_quality(item, dist, a, ra == 2);
+                                if (q > best)
+                                {
+                                    hit = i;
+                                    best = q;
+                                    rated = 1;
+                                }
+                            }
+                        }
+                    }
+                    else if (mode == 3 && type == 4)
+                    {
+                        float q = get_weapon_quality(item, dist, a, ra == 2);
+                        if (q > best)
+                        {
+                            hit = i;
+                            best = q;
+                            rated = 1;
+                        }
+                    }
+                }
+            }
+        }
+        // a two-handed weapon that is not spent keeps the left hand
+        if ((unsigned char)kind.properties == 7 && (int)(unsigned short)item.cur_ammo > 1)
+            hit2 = i;
+    }
+
+    if (hit != -1)
+    {
+        if (hit != wielded[0] && rgl_HLSL_mode != 0 && wielded[0] >= 0)
+        {
+            rglMeta_mesh *meta = (rglMeta_mesh *)entity_ptrs[wielded[0] + 9];
+            if (meta)
+            {
+                int n = meta->num_lods;
+                for (int k = 0; k < n; k++)
+                {
+                    rglMesh *mesh = meta->lods[k].meshes[0];
+                    mesh->f_174 = 0;
+                    mesh->color = 0xffffffff;
+                    if ((mesh->material->flags & 0x700) == 0x700)
+                        mesh->sorting_key_valid = false;
+                }
+            }
+        }
+        int hand = 0;
+        set_wielded_item(hand, hit);
+        if (alternate_mode[hit] == rated)
+            pre_target_agent_position.field_1c &= ~0x800;
+        else
+            pre_target_agent_position.field_1c |= 0x800;
+    }
+    else if (mode == 1 && wielded[0] != -1)
+    {
+        if (rgl_HLSL_mode != 0 && wielded[0] >= 0)
+        {
+            rglMeta_mesh *meta = (rglMeta_mesh *)entity_ptrs[wielded[0] + 9];
+            if (meta)
+            {
+                int n = meta->num_lods;
+                for (int k = 0; k < n; k++)
+                {
+                    rglMesh *mesh = meta->lods[k].meshes[0];
+                    mesh->f_174 = 0;
+                    mesh->color = 0xffffffff;
+                    if ((mesh->material->flags & 0x700) == 0x700)
+                        mesh->sorting_key_valid = false;
+                }
+            }
+        }
+        int hand = 0;
+        set_wielded_item(hand, -1);
+    }
+    if (hit2 != -1)
+    {
+        int hand = 1;
+        set_wielded_item(hand, hit2);
+    }
+    field_8c04 |= 0x20000;
+    weapon_mode = mode;
+    field_8bd0 = 0;
+    update_weapons();
+}
+
 // WBRE_EQUIV _ZN5Agent14update_weaponsEv: r10 instead of r9 for the right-hand item and the HLSL test is scheduled before the wielded[0] load
 // Re-derives everything that depends on the wielded weapons: the two-handed
 // flag, weapon meshes, haptics and the attack/defend direction timers.

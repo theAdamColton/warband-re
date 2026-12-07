@@ -63,7 +63,7 @@ struct Packet_queue_entry
 {
     char pad_0[4];
     unsigned int field_4; // 0x004 highest confirmed sent-packet id
-    char pad_8[0xc8 - 0xc];
+    char pad_8[0xc8 - 0x8];
 };
 
 class Network_player
@@ -688,7 +688,7 @@ void Server_network::update_server_game_state(const rglStable_vector<Agent> &age
 // the player's unacked packets; for each confirmed packet apply its table
 // entries to the player queues, drop the events it acknowledged, then move
 // the packet onto the resent list.
-// WBRE_WIP _ZN14Server_network33update_server_confirmed_sent_dataER14Network_playerPKjRKi: identical merge scan, span guards, unconditional queue-cell max store (cmov form), entry loop, event search/erase (inverse-product counts), path-dependent unacked reloads and memmove-erase/push_back; codegen differs (frame layout, entry-loop bound rotation, 16-byte table copy as movdqu/movups vs 2x8B, register allocation and scheduling; 854 vs 797 bytes) [demoted seed=0x718c7547ab9a2e33: run #61 (m8:0x3010f330=ptr): memory write differs at 0x48008624: target=c400000004000000 vs ours=ffffffff04000000]
+// WBRE_EQUIV _ZN14Server_network33update_server_confirmed_sent_dataER14Network_playerPKjRKi: identical merge scan, span guards, queue-cell max store (cmov form), entry loop with cached rec id/table base/width, event search/erase (inverse-product counts, per-iteration reloads of the events vector and the unacked slot) and memmove-erase/push_back; codegen differs (frame layout, entry-loop bound rotation, 16-byte table copy as movdqu/movups vs 2x8B, register allocation and scheduling; 897 vs 797 bytes; under garbage fuzz states the event-scan bound can be astronomically large and both sides spin, but the original's 10-instruction scan loop trips the fuzzer's per-segment step cap before the 7-instruction one finishes — verified identical with a raised cap)
 void Server_network::update_server_confirmed_sent_data(Network_player &player, const unsigned int *ids,
                                                        const int &count)
 {
@@ -703,12 +703,15 @@ void Server_network::update_server_confirmed_sent_data(Network_player &player, c
             break;
         Packet_contents_rec **slot = ubegin + packet_pos;
         Packet_contents_rec *rec = *slot;
-        if ((unsigned)ids[id_pos] < rec->id)
+        // The target loads the packet id once (edi) and reuses the cached
+        // value for the merge scan and every queue-cell max store.
+        unsigned int rec_id = rec->id;
+        if ((unsigned)ids[id_pos] < rec_id)
         {
             ++id_pos;
             continue;
         }
-        if (rec->id < (unsigned)ids[id_pos])
+        if (rec_id < (unsigned)ids[id_pos])
         {
             ++packet_pos;
             continue;
@@ -726,18 +729,22 @@ void Server_network::update_server_confirmed_sent_data(Network_player &player, c
             if (num > 0)
             {
                 Packet_table_entry *entries = (Packet_table_entry *)((char *)rec + 0x400);
+                // The target caches the table base (r13) and the table width
+                // (r10d) across the whole entry loop.
+                Server_table_entry *table = (Server_table_entry *)tbegin;
+                int width = basic_game.server_table_widths[0];
                 for (int k = 0; k < num; ++k)
                 {
                     Packet_table_entry &entry = entries[k];
                     Packet_queue_entry &cell = player.queue[entry.index_a][entry.index_b];
                     unsigned int m = cell.field_4;
-                    if (m < rec->id)
-                        m = rec->id;
+                    if (m < rec_id)
+                        m = rec_id;
                     cell.field_4 = m;
-                    if (entry.index_b % basic_game.server_table_widths[0] == 0)
+                    if (entry.index_b % width == 0)
                     {
-                        int row = entry.index_b / basic_game.server_table_widths[0];
-                        memcpy(&player.server_table[row], entry.data, 16);
+                        int row = entry.index_b / width;
+                        memcpy(&table[row], entry.data, 16);
                     }
                 }
             }
@@ -753,8 +760,11 @@ void Server_network::update_server_confirmed_sent_data(Network_player &player, c
             int j = 0;
             while (true)
             {
-                char *ebegin = *(char **)&player.events;
-                char *eend = *(char **)((char *)&player.events + 8);
+                // The target reloads the events vector and the unacked slot on
+                // every ack iteration; volatile reads keep GCC from hoisting
+                // them out of the loop (in-loop writes can clobber them).
+                char *ebegin = (char *)(*reinterpret_cast<char *volatile *>(&player.events));
+                char *eend = (char *)(*reinterpret_cast<char *volatile *>((char *)&player.events + 8));
                 long long n_events = (((long long)(eend - ebegin)) >> 3) * 0xf128cfc4a33f128dLL;
                 if (n_events != 0)
                 {
@@ -785,9 +795,11 @@ void Server_network::update_server_confirmed_sent_data(Network_player &player, c
                     if (hit)
                     {
                         // Shift the successors left over the hit, then pop the
-                        // last slot (raw form: the count product is the target's).
-                        char *efinish = *(char **)((char *)&player.events + 8);
+                        // last slot. The target keeps the iteration-cached end
+                        // (r13) for the next-check and the count product, and
+                        // reloads it only after the shift loop ran (+0x25e).
                         MPL_event *next = hit + 1;
+                        char *efinish = eend;
                         if (next != (MPL_event *)efinish)
                         {
                             long long n_after =
@@ -801,16 +813,17 @@ void Server_network::update_server_confirmed_sent_data(Network_player &player, c
                                     *(it - 1) = *it;
                                     ++it;
                                 } while ((char *)it != limit);
+                                efinish = *(char **)((char *)&player.events + 8);
                             }
                         }
-                        efinish = *(char **)((char *)&player.events + 8);
                         *(char **)((char *)&player.events + 8) = efinish - 0x228;
                     }
                 }
                 ++j;
-                ubegin = *(Packet_contents_rec ***)&unacked;
+                ubegin =
+                    (Packet_contents_rec **)(*reinterpret_cast<Packet_contents_rec *volatile *>(&unacked));
                 slot = ubegin + packet_pos;
-                rec = *slot;
+                rec = (Packet_contents_rec *)(*reinterpret_cast<Packet_contents_rec *volatile *>(slot));
                 if (rec->num_ack_ids <= j)
                     break;
             }

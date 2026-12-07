@@ -820,30 +820,33 @@ class Terrain_generator
         }
     }
 
-    // Pick the flora set matching the kind's placement flags and place it;
-    // returns the shade flag.
-    // WBRE_EQUIV _ZN17Terrain_generator17place_extra_floraEiRK15rglMatrix_frameRK7rglVec3ib: the target
-    // returns shade by popping the pushed stack argument into rax; ours keeps it
-    // in rbx and returns via mov eax,ebx after the same pop. The last flags
-    // test encodes as cmovne here vs a jne to the call site there; frame 5B
-    // larger. Return value and all memory effects identical.
-    inline bool place_extra_flora(int kind, const rglMatrix_frame &frame, const rglVec3 &scale, int rand_seed,
+    // Pick the flora set matching the kind's placement flags and place it.
+    // The call is repeated per branch; GCC's tail merging folds it back into a
+    // single shared block (the target has one call and no return value).
+    inline void place_extra_flora(int kind, const rglMatrix_frame &frame, const rglVec3 &scale, int rand_seed,
                                   bool shade)
     {
         unsigned long long flags = flora_kinds[kind].flags;
-        Placed_flora_set *set = reinterpret_cast<Placed_flora_set *>(&m_f929e8);
         if (flags & 0x80000)
-            goto done;
-        set = reinterpret_cast<Placed_flora_set *>(&m_f925d0);
+        {
+            place_extra_flora_to_set(*reinterpret_cast<Placed_flora_set *>(&m_f929e8), kind, frame, scale,
+                                     rand_seed, shade);
+            return;
+        }
         if (flags & 0x400000)
-            goto done;
-        set = reinterpret_cast<Placed_flora_set *>(&m_f92e00);
+        {
+            place_extra_flora_to_set(*reinterpret_cast<Placed_flora_set *>(&m_f925d0), kind, frame, scale,
+                                     rand_seed, shade);
+            return;
+        }
         if (flags & 0x2000000)
-            goto done;
-        set = reinterpret_cast<Placed_flora_set *>(&m_f921b8);
-    done:
-        place_extra_flora_to_set(*set, kind, frame, scale, rand_seed, shade);
-        return shade;
+        {
+            place_extra_flora_to_set(*reinterpret_cast<Placed_flora_set *>(&m_f92e00), kind, frame, scale,
+                                     rand_seed, shade);
+            return;
+        }
+        place_extra_flora_to_set(*reinterpret_cast<Placed_flora_set *>(&m_f921b8), kind, frame, scale,
+                                 rand_seed, shade);
     }
 
     // Shade the placed-flora sets for the shadow pass (HLSL mode with realistic

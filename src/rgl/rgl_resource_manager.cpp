@@ -1274,19 +1274,26 @@ void *rglResource_manager::get_body(rglString const &name)
     return *m_bodies.begin();
 }
 
-// WBRE_EQUIV _ZN19rglResource_manager17get_skeleton_animERK9rglString: identical to get_body over m_skeleton_anims with the "get_skeleton_anim failed for: %s" warning; only loop rotation and register allocation differ
 void *rglResource_manager::get_skeleton_anim(rglString const &name)
 {
+    bool found = false;
+    void *result = 0;
     std::vector<void *>::iterator it = m_skeleton_anims.begin();
-    while (it != m_skeleton_anims.end())
+    while (!found && it != m_skeleton_anims.end())
     {
-        void *anim = *it;
+        if (((rglResource *)*it)->m_name.same_as(name))
+        {
+            result = *it;
+            found = true;
+        }
         ++it;
-        if (((rglResource *)anim)->m_name.same_as(name))
-            return anim;
     }
-    rgl_post_warning_line("get_skeleton_anim failed for: %s", name.char_p());
-    return *m_skeleton_anims.begin();
+    if (!found)
+    {
+        rgl_post_warning_line("get_skeleton_anim failed for: %s", name.char_p());
+        return *m_skeleton_anims.begin();
+    }
+    return result;
 }
 
 // WBRE_EQUIV _ZN19rglResource_manager25get_dynamic_image_textureERK9rglStringS2_i: body identical; only the vector loop comparison operand order and the compiler-generated EH landing-pad block order (delete[] vs rglString dtor) differ
@@ -1401,19 +1408,26 @@ void rglResource_manager::update_material_shaders()
     }
 }
 
-// WBRE_EQUIV _ZN19rglResource_manager18get_skeleton_modelERK9rglString: identical name scan over m_skeleton_models with the rgl_warning fallback returning the first entry; only loop rotation and register allocation differ
 rglSkeleton_model *rglResource_manager::get_skeleton_model(rglString const &name)
 {
+    bool found = false;
+    rglSkeleton_model *result = 0;
     std::vector<rglSkeleton_model *>::iterator it = m_skeleton_models.begin();
-    while (it != m_skeleton_models.end())
+    while (!found && it != m_skeleton_models.end())
     {
-        rglSkeleton_model *model = *it;
+        if (((rglResource *)*it)->m_name.same_as(name))
+        {
+            result = *it;
+            found = true;
+        }
         ++it;
-        if (((rglResource *)model)->m_name.same_as(name))
-            return model;
     }
-    rgl_warning("get_object failed for skeleton model: %s", name.char_p());
-    return *m_skeleton_models.begin();
+    if (!found)
+    {
+        rgl_warning("get_object failed for skeleton model: %s", name.char_p());
+        return *m_skeleton_models.begin();
+    }
+    return result;
 }
 
 // WBRE_EQUIV _ZN19rglResource_manager15get_sphere_meshEv: identical cache check, physics_sphere copy, inlined bounding-box recompute, centre translate and 2/(max-min) scale; target keeps the mesh in rbx and the scale vector on the stack, ours reloads members slightly differently (register/stack allocation only)

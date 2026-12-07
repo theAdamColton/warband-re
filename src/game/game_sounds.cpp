@@ -136,7 +136,6 @@ class rglSound_manager
 extern rglSound_manager rgl_sound_manager;
 extern unsigned int vc_rand_seed;
 
-// WBRE_EQUIV _ZN11Game_sounds13play_sound_noEiP19rglSound_propertiesRKi: identical guards, count loop, k-th-match random selection and id<=0 shortcut; GCC differs only in codegen: different loop rotation/registers, a duplicated random-pick block instead of a shared one, the k=0 zeroing hoisted before the num_matches branch, and cmp operand order
 void Game_sounds::play_sound_no(int sound_id, rglSound_properties *props, const int &id)
 {
     if (props->m_0)
@@ -148,29 +147,30 @@ void Game_sounds::play_sound_no(int sound_id, rglSound_properties *props, const 
         int count = entry->m_num_codes;
         if (count >= 1)
         {
-            int index;
+            int num_matches = count;
             if (id > 0)
             {
-                int num_matches = 0;
+                num_matches = 0;
                 for (int i = 0; i < count; i++)
                 {
-                    unsigned char code = entry->m_codes[i].code;
+                    unsigned int code = entry->m_codes[i].code;
                     if (code == 0 || code == id)
                         num_matches++;
                 }
-                // index doubles as the pick counter: each matching sample
-                // decrements it and the counter landing on -1 selects that
-                // sample (a k of 0 when there are <= 1 matches, so the first
-                // match wins).
-                index = 0;
-                if (num_matches > 1)
-                {
-                    vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
-                    index = (int)((vc_rand_seed >> 16) & 0x7fff) % num_matches;
-                }
+            }
+
+            int index = 0;
+            if (num_matches > 1)
+            {
+                vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
+                index = (int)((vc_rand_seed >> 16) & 0x7fff) % num_matches;
+            }
+
+            if (id > 0)
+            {
                 for (int i = 0; i < count; i++)
                 {
-                    unsigned char code = entry->m_codes[i].code;
+                    unsigned int code = entry->m_codes[i].code;
                     if (code == 0 || code == id)
                     {
                         if (--index == -1)
@@ -180,15 +180,6 @@ void Game_sounds::play_sound_no(int sound_id, rglSound_properties *props, const 
                         }
                     }
                 }
-            }
-            else if (count == 1)
-            {
-                index = 0;
-            }
-            else
-            {
-                vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
-                index = (int)((vc_rand_seed >> 16) & 0x7fff) % count;
             }
 
             int sound_no = entry->m_sounds[index];

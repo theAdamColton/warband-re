@@ -391,6 +391,42 @@ case 2122:
     set_param(local_variables, vals[1] * vals[2]);
     break;
 
+case 2127: // store sin of an angle in degrees (fixed point, rounded)
+{
+    float fpm = (float)basic_game.fixed_point_multiplier;
+    float value = sinf((float)vals[1] * 0.017453292f / fpm) * fpm;
+    float floored = floorf(value);
+    long long rounded = (long long)floored;
+    if (!(value - floored <= 0.5f))
+        ++rounded;
+    set_param(local_variables, rounded);
+    break;
+}
+
+case 2128: // store cos of an angle in degrees (fixed point, rounded)
+{
+    float fpm = (float)basic_game.fixed_point_multiplier;
+    float value = cosf((float)vals[1] * 0.017453292f / fpm) * fpm;
+    float floored = floorf(value);
+    long long rounded = (long long)floored;
+    if (!(value - floored <= 0.5f))
+        ++rounded;
+    set_param(local_variables, rounded);
+    break;
+}
+
+case 2129: // store tan of an angle in degrees (fixed point, rounded)
+{
+    float fpm = (float)basic_game.fixed_point_multiplier;
+    float value = tanf((float)vals[1] * 0.017453292f / fpm) * fpm;
+    float floored = floorf(value);
+    long long rounded = (long long)floored;
+    if (!(value - floored <= 0.5f))
+        ++rounded;
+    set_param(local_variables, rounded);
+    break;
+}
+
 case 2130:
     set_param(local_variables, (long long)*(const int *)0x40f6368 * vals[0]);
     break;

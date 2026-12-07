@@ -669,6 +669,19 @@ case 1601: // store number of companions in party (members before the first pris
     }
     break;
 
+case 1650: // store number of companion stacks in party
+    if (check_party_no((int)vals[1]))
+    {
+        Party &party = cur_game->parties[(unsigned int)vals[1]];
+        int num_stacks = party.num_stacks;
+        int i;
+        for (i = 0; i < num_stacks; i++)
+            if (party.stacks[i].flags & 1)
+                break;
+        set_param(local_variables, (long long)i);
+    }
+    break;
+
 case 1651: // store number of prisoner stacks in party
     if (check_party_no((int)vals[1]))
     {

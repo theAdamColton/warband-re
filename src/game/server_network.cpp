@@ -58,7 +58,8 @@ struct Server_table_entry
 };
 
 // One queued outgoing packet; +0x004 holds the highest sent-packet id that
-// the client has confirmed for it.
+// the client has confirmed for it. 0xc8 bytes: the target indexes rows with a
+// 200-byte stride (25 qwords).
 struct Packet_queue_entry
 {
     char pad_0[4];

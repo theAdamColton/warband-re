@@ -610,7 +610,7 @@ class Presentation_container
         }
     }
 
-    // WBRE_EQUIV _ZN22Presentation_container19set_object_positionEiRK7rglVec2: same operations and calls; [demoted: flaky insufficient coverage 1/28]
+    // WBRE_WIP _ZN22Presentation_container19set_object_positionEiRK7rglVec2: same operations and calls; [demoted: flaky insufficient coverage 1/28] [demoted seed=0x96bce36cc37e927a: insufficient coverage: only 1/28 target blocks executed]
     // GCC lays the horizontal-offset 3-way branch out on the opposite arm than the target and its
     // PIC build compares the update_children vtable slot through the GOT where the target used a
     // direct absolute function address; only branch placement and that guard relocation differ.

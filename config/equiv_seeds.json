@@ -187,6 +187,9 @@
   "_ZN22Presentation_container19add_text_box_objectEv": [
     "0xc632e5a082341143"
   ],
+  "_ZN22Presentation_container19set_object_positionEiRK7rglVec2": [
+    "0x96bce36cc37e927a"
+  ],
   "_ZN22Presentation_container22add_fill_slider_objectEii": [
     "0xb6ddbf92dc6355b"
   ],

@@ -222,19 +222,11 @@ void Agent::refill_ammo(int)
 }
 // The item slot held in a hand, or null when the hand is empty (or it is
 // the off hand and field_a10 disables it).
-// WBRE_EQUIV _ZNK5Agent19get_weapon_item_refEi: GCC shares the slot address as (slot + 0x134) * 8 + 4 and if-converts the off-hand test (target: two leas at +0x9a4, no cmov)
 __attribute__((noinline)) const Item *Agent::get_weapon_item_ref(int hand) const
 {
     int slot = wielded[hand];
-    const Item *item = 0;
-    if (slot >= 0 && item_slot[slot].item_id >= 0)
-    {
-        if (hand == 0)
-            item = &item_slot[slot];
-        else if (field_a10 == 0)
-            item = &item_slot[slot];
-    }
-    return item;
+    int ok = (slot >= 0) && (item_slot[slot].item_id >= 0) && (hand == 0 || field_a10 == 0);
+    return ok ? &item_slot[slot] : 0;
 }
 const Item *Agent::get_weapon_item_ref(int hand)
 {

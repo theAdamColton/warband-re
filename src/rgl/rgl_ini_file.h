@@ -136,7 +136,8 @@ class rglIni_file
         return 0;
     }
     // WBRE_EQUIV _ZN11rglIni_file22get_hex_value_with_keyERK9rglString: GCC 5.4 prologue scheduling (interleaved mov/push) and register allocation (running pointer for same_as via rbp vs index-based); loop structure produces 199B vs target 177B
-    unsigned int get_hex_value_with_key(const rglString &key)
+    // noinline: Starting_window::activate() calls it out of line (0xedb670).
+    __attribute__((noinline)) unsigned int get_hex_value_with_key(const rglString &key)
     {
         unsigned int result = 0;
         int i = 0;

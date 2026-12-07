@@ -361,3 +361,17 @@ case 2700: // item weight
     }
     break;
 }
+
+case 2670: // store agent AI cache count
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].num_ai_cache);
+    break;
+}
+
+case 2712: // store item horse speed (fixed point)
+    if (((bool (*)(int))0x9de007)((int)vals[1]))
+        set_param(local_variables, (long long)((float)basic_game.fixed_point_multiplier *
+                                               ((float)item_kinds[vals[1]].horse_speed * 0.01f)));
+    break;

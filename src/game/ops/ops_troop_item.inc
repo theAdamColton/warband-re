@@ -588,3 +588,126 @@ case 1611: // add prisoners to party
         basic_game.registers[0] = cur_game->add_troops_to_party((int)vals[0], (int)vals[1],
                                                                  (int)vals[2], true);
     break;
+
+case 1660: // attach party to party
+    if (check_party_no((int)vals[0]) && check_party_no((int)vals[1]))
+    {
+        cur_game->attach_party_to_party((int)vals[0], (int)vals[1]);
+        *(char *)((char *)&cur_game->parties[(unsigned int)vals[0]] + 0x2ac) = 0;
+    }
+    break;
+
+case 1561: // store troop upgrade path
+    if (((bool (*)(int))0x9de0ec)((int)vals[1]) && (unsigned long long)vals[2] <= 1)
+    {
+        if (vals[2] == 0)
+            set_param(local_variables, (long long)(unsigned int)cur_game->troop_kinds[vals[1]].upgrade_troop);
+        else
+            set_param(local_variables, (long long)(unsigned int)cur_game->troop_kinds[vals[1]].upgrade_troop_2);
+    }
+    break;
+
+case 1602: // store number of heroes in party
+    if (check_party_no((int)vals[1]))
+    {
+        Party &party = cur_game->parties[(unsigned int)vals[1]];
+        int total = 0;
+        for (int i = 0; i < party.num_stacks; i++)
+            if (party.stacks[i].flags & 1)
+                total += party.stacks[i].cur;
+        set_param(local_variables, (long long)total);
+    }
+    break;
+
+case 1606: // set party field 0x218 high nibble
+    if (check_party_no((int)vals[0]))
+    {
+        Party &party = cur_game->parties[(unsigned int)vals[0]];
+        int value = (int)vals[1];
+        if (value > 15)
+            value = 15;
+        if (value < 0)
+            value = 0;
+        party.f218 = (party.f218 & ~0xf0) | (value << 4);
+    }
+    break;
+
+case 1615: // remove troops from party
+    basic_game.registers[0] = 0;
+    if (check_party_no((int)vals[0]) && ((bool (*)(int))0x9de0ec)((int)vals[1]) && vals[2] > 0)
+        basic_game.registers[0] =
+            cur_game->remove_troops_from_party((int)vals[0], (int)vals[1], (int)vals[2], false, false);
+    break;
+
+case 1639: // set party f340 (percentage, 0..100)
+    if (check_party_no((int)vals[0]))
+    {
+        Party &party = cur_game->parties[(unsigned int)vals[0]];
+        int value = (int)vals[1];
+        if (value > 100)
+            value = 100;
+        if (value < 0)
+            value = 0;
+        party.f340 = (float)value / 100.0f;
+    }
+    break;
+
+case 1647: // set party f344 (0..9999, scaled by 1/100)
+    if (check_party_no((int)vals[0]))
+    {
+        Party &party = cur_game->parties[(unsigned int)vals[0]];
+        int value = (int)vals[1];
+        if (value > 9999)
+            value = 9999;
+        if (value < 0)
+            value = 0;
+        party.f344 = (float)value / 100.0f;
+    }
+    break;
+
+case 1555: // troop_set_age
+    if (((bool (*)(int))0x9de0ec)((int)vals[0]))
+    {
+        int age = (int)vals[1];
+        if (age > 99)
+            age = 99;
+        if (age < 0)
+            age = 0;
+        ((Troop *)&cur_game->troop_kinds[vals[0]])->set_age((float)age * 0.01f);
+    }
+    break;
+
+case 1631: // party_count_members_of_type
+case 1632: // party_count_prisoners_of_type
+    if (check_party_no((int)vals[1]) && ((bool (*)(int))0x9de0ec)((int)vals[2]))
+        set_param(local_variables, (long long)cur_game->count_troops_in_party((int)vals[2], (int)vals[1],
+                                                                              op == 1632));
+    break;
+
+case 1505: // troop_set_face_skin
+    if (((bool (*)(int))0x9de0ec)((int)vals[0]))
+    {
+        int skin = 0;
+        int value = (int)vals[1];
+        if (value >= 0)
+            skin = value < (int)face_gen.num_skins ? value : (int)face_gen.num_skins - 1;
+        Troop_kind &troop = cur_game->troop_kinds[vals[0]];
+        troop.flags = (troop.flags & ~0xfULL) | (unsigned long long)(skin & 0xf);
+    }
+    break;
+
+case 1529: // troop_remove_gold
+    if (vals[1] > 0)
+    {
+        if (vals[0] == cur_game->player_troop)
+            _ZN4Game22remove_gold_from_troopEii(cur_game, (int)vals[1], (int)vals[0]);
+        else if (((bool (*)(int))0x9de0ec)((int)vals[0]))
+        {
+            Troop_kind &troop = cur_game->troop_kinds[vals[0]];
+            int gold = (int)troop.gold - (int)vals[1];
+            if (gold < 0)
+                gold = 0;
+            troop.gold = gold;
+        }
+    }
+    break;

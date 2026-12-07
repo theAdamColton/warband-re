@@ -268,7 +268,9 @@ struct Agent_input_subobj
     int field_10; // 0x10 index of the agent's scene entity
     char pad_14[0x68 - 0x14];
     rglMatrix_frame frame; // 0x68 world frame
-    char pad_a8[0x338 - 0xa8];
+    char pad_a8[0x170 - 0xa8];
+    bool field_170; // 0x170 script-set flag (opcode 2096)
+    char pad_171[0x338 - 0x171];
     union
     {
         Agent_input_inner *inner; // 0x338
@@ -850,6 +852,7 @@ class Agent
     friend class Mission;
     friend class Tactical_window;
     friend class Client_network;
+    friend class Operation;
     friend class Network_player;
     friend void put_into_cache(const rglVec3 &pos, Agent_cache_record *cache, int &count, const Agent &agent);
     void set_next_action_client(const int &slot, const int &action);
@@ -1035,9 +1038,11 @@ class Agent
     char pad_ac4[0xac8 - 0xac4];        // 0x0ac4
     unsigned int alarm_flags;           // 0x0ac8 bit 0: alarm active
     int ai_state;                       // 0x0acc AI behavior state
-    char pad_ad0[0xb48 - 0xad0];        // 0x0ad0
+    int field_ad0;                      // 0x0ad0 script-readable (opcode 2082)
+    char pad_ad4[0xb48 - 0xad4];        // 0x0ad4
     int follow_agent_no;                // 0x0b48 agent this one is going after
-    char pad_b4c[0xb58 - 0xb4c];        // 0x0b4c
+    int field_b4c;                      // 0x0b4c script-readable (opcode 2080)
+    char pad_b50[0xb58 - 0xb50];        // 0x0b50
     rglAI_mesh_face *path_faces[1023];  // 0x0b58 AI faces parallel to the path points
     Agent_path_point path_points[1024]; // 0x2b50 AI path, last point = destination
     char pad_8b50[0x8b58 - 0x8b50];     // 0x8b50
@@ -1076,7 +1081,9 @@ class Agent
     int num_ai_cache;                // 0x9000
     char pad_9004[0x9050 - 0x9004];  // 0x9004
     int preferred_weapon_slot;       // 0x9050 weapon slot kept when the rating ties to it (-1 none)
-    char pad_9054[0x9068 - 0x9054];  // 0x9054
+    char pad_9054[0x9060 - 0x9054];  // 0x9054
+    float field_9060;                // 0x9060 script-set (value / 3.6)
+    char pad_9064[0x9068 - 0x9064];  // 0x9064
     bool weapon_mode_dirty;          // 0x9068 re-run auto_select_weapon_mode on the next AI state change
     char pad_9069[0x9070 - 0x9069];
     int field_9070;   // 0x9070 attack/defend input state (-2: held, <0: none, 0..3: index)

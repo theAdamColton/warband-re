@@ -131,7 +131,9 @@ class Network_player
     Mpd_record records_a[20];                     // 0x00060 outgoing buffers
     char pad_7900[0x7908 - 0x7900];               // 0x7900
     Mpd_record records_b[20];                     // 0x07908 incoming buffers
-    char pad_f1a8[0xf1b8 - 0xf1a8];               // 0xf1a8
+    char pad_f1a8[0xf1b0 - 0xf1a8];               // 0xf1a8
+    int field_f1b0;                               // 0xf1b0 kickable when <= 2 (opcode 465)
+    char pad_f1b4[0xf1b8 - 0xf1b4];               // 0xf1b4
     rglString string_f1b8;                        // 0xf1b8
     rglString string_f250;                        // 0xf250
     int field_f2e8;                               // 0xf2e8 troop-table index base

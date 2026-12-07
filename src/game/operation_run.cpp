@@ -20,6 +20,7 @@
 #include "../../include/string_manager.h"
 
 #include "../../include/conversation_manager.h"
+#include "../../include/face_generator.h"
 #include "../rgl/rgl_keys.h"
 #include "../rgl/rgl_gl_common.h"
 #include "../rgl/rgl_postfx_params.h"
@@ -32,8 +33,11 @@ extern "C" void _ZN4Game16add_xp_as_rewardEi(Game *, int);                      
 extern "C" int _ZN4Game16get_random_troopEib(Game *, int, bool);                    // 0x105a850
 extern "C" int _ZN4Game29count_item_instances_on_troopEiib(Game *, int, int, bool); // 0x1059310
 extern "C" int _ZN4Game21count_troops_in_partyEiib(Game *, int, int, bool);         // 0x105d300
-extern "C" void _ZN7Mission18add_reinforcementsEii(Mission *, int, int);            // 0x105c6f0
-extern Conversation_manager conversation_man;                                       // 0x2106560
+extern "C" void _ZN4Game22remove_gold_from_troopEii(Game *, int, int);              // 0xeebdf0
+extern "C" void _ZN16Multiplayer_data35kick_player_later_with_notificationERKi(void *,
+                                                                               const int &); // 0xe8bc30
+extern "C" void _ZN7Mission18add_reinforcementsEii(Mission *, int, int);                     // 0x105c6f0
+extern Conversation_manager conversation_man;                                                // 0x2106560
 extern "C" void _ZN15Network_manager25get_module_client_messageER9MPL_eventRKj(Network_manager *, MPL_event &,
                                                                                const unsigned int &);
 extern "C" void _ZN15Network_manager21get_module_client_intER9MPL_eventRKjRKi(Network_manager *, MPL_event &,

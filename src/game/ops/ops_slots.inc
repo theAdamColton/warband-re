@@ -469,3 +469,25 @@ case 568: // player slot ge
     }
     break;
 }
+
+case 543: // scene slot eq
+{
+    int scene_no = (int)vals[0];
+    res = false;
+    if (((bool (*)(int))0x9ddb9c)(scene_no))
+    {
+        unsigned long long slot = (unsigned long long)vals[1];
+        if (slot <= 0xfffff)
+        {
+            const char *site = (const char *)cur_game->sites + vals[0] * 0x8328;
+            const long long *begin = *(const long long *const *)(site + 0x8278);
+            const long long *end = *(const long long *const *)(site + 0x8280);
+            int index = (int)vals[1];
+            long long value = 0;
+            if ((unsigned long long)(long long)index < (unsigned long long)(end - begin))
+                value = begin[index];
+            res = value == vals[2];
+        }
+    }
+    break;
+}

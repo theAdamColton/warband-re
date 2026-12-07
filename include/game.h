@@ -112,13 +112,13 @@ struct Troop_kind
     unsigned long long flags;    // 0x268 troop flags (0x10 hero)
     unsigned long long flags_hi; // 0x270 (only the 0x10 bit is read; 0x278 must stay zero in codegen)
     char pad_278[0x284 - 0x278];
-    int f_284;         // 0x284 faction index
-    int upgrade_troop; // 0x288 nonzero: the troop can upgrade
-    char pad_28c[0x290 - 0x28c];
-    int strength; // 0x290
-    int agility;  // 0x294
-    int f298;     // 0x298
-    int f29c;     // 0x29c
+    int f_284;           // 0x284 faction index
+    int upgrade_troop;   // 0x288 nonzero: the troop can upgrade
+    int upgrade_troop_2; // 0x28c second upgrade path
+    int strength;        // 0x290
+    int agility;         // 0x294
+    int f298;            // 0x298
+    int f29c;            // 0x29c
     union
     {
         unsigned int skill_levels[6];   // 0x2a0 4-bit skill levels, eight per word

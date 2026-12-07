@@ -1111,3 +1111,36 @@ case 65: // set string register from a game key's control assignment
     }
     break;
 }
+
+case 130: // party is engaged with behavior target (behavior 8)
+    if (check_party_no((int)vals[0]))
+    {
+        if (cur_game->parties[(unsigned int)vals[0]].behavior != 8 ||
+            (long long)cur_game->parties[(unsigned int)vals[0]].behavior_target != vals[1])
+            res = false;
+    }
+    break;
+
+case 461: // player item slot is picked up
+{
+    int player_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de378)(&player_no) && (unsigned long long)vals[1] <= 9 &&
+        (basic_game.mode == 2 || basic_game.mode == 3))
+    {
+        int slot = (int)vals[1];
+        res = multiplayer_data.players[vals[0]].item_slot_is_picked_up(slot);
+    }
+    break;
+}
+
+case 465: // kick player
+{
+    int player_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de378)(&player_no) && multiplayer_data.players[vals[0]].field_f1b0 <= 2 &&
+        vals[0] != 0 && (basic_game.mode == 2 || basic_game.mode == 3))
+    {
+        int kick_no = (int)vals[0];
+        _ZN16Multiplayer_data35kick_player_later_with_notificationERKi(&multiplayer_data, kick_no);
+    }
+    break;
+}

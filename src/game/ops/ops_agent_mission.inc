@@ -533,3 +533,206 @@ case 1797: // set weather mode and fade
             *(int *)((char *)cur_mission + 0xd8c4) = 3;
     }
     break;
+
+case 1704: // agent field_2c is zero?
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        res = *(int *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x2c) == 0;
+    break;
+}
+
+case 1752: // agent stop running away
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        cur_mission->agents[(unsigned int)vals[0]].stop_running_away();
+    break;
+}
+
+case 1809: // set agent float field_9440
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        *(float *)((char *)&cur_mission->agents[(unsigned int)vals[0]] + 0x9440) = (float)vals[1];
+    break;
+}
+
+case 1714: // store agent field_120
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)*(int *)((char *)&cur_mission->agents[(unsigned int)vals[1]] + 0x120));
+    break;
+}
+
+case 1715: // store agent field_124
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)*(int *)((char *)&cur_mission->agents[(unsigned int)vals[1]] + 0x124));
+    break;
+}
+
+case 1716: // store agent field_978
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)*(int *)((char *)&cur_mission->agents[(unsigned int)vals[1]] + 0x978));
+    break;
+}
+
+case 1940: // set mission template entry field_8
+    if (((bool (*)(int))0x9ddb2d)((int)vals[0]) && vals[1] >= 0 &&
+        vals[1] < mission_templates[vals[0]].num_entries)
+        ((Mission_entry *)mission_templates[vals[0]].entries)[vals[1]].field_8 = (int)vals[2];
+    break;
+
+case 1941: // clear mission template entry field_24
+    if (((bool (*)(int))0x9ddb2d)((int)vals[0]) && vals[1] >= 0 &&
+        vals[1] < mission_templates[vals[0]].num_entries)
+        ((Mission_entry *)mission_templates[vals[0]].entries)[vals[1]].field_24 = 0;
+    break;
+
+case 1717: // store agent mission entry no
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].mission_entry_no);
+    break;
+}
+
+case 1718: // store agent troop id
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].troop_no);
+    break;
+}
+
+case 1719: // store agent item id
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].item.item_id);
+    break;
+}
+
+case 1724: // store agent player no
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].player_no);
+    break;
+}
+
+case 1736: // set agent field_9060
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        cur_mission->agents[(unsigned int)vals[0]].field_9060 = (float)vals[1] / 3.6f;
+    break;
+}
+
+case 1738: // store agent ai state
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].ai_state);
+    break;
+}
+
+case 1739: // store agent field_8bd0
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].field_8bd0);
+    break;
+}
+
+case 1756: // store agent attached object
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].attached_object);
+    break;
+}
+
+case 1761: // store number of enemies following agent
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables,
+                  (long long)cur_mission->agents[(unsigned int)vals[1]].get_number_of_enemies_following());
+    break;
+}
+
+case 1763: // store agent class
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].agent_class);
+    break;
+}
+
+case 1764: // store agent field_90a0
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].field_90a0);
+    break;
+}
+
+case 1765: // store agent client group no
+{
+    int agent_no = (int)vals[1];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+        set_param(local_variables, (long long)cur_mission->agents[(unsigned int)vals[1]].group_no_client);
+    break;
+}
+
+case 1783: // set agent special class
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+    {
+        int cls = (int)vals[1];
+        cur_mission->agents[(unsigned int)vals[0]].set_special_class(cls);
+    }
+    break;
+}
+
+case 1796: // set team relation (symmetric)
+    if ((unsigned long long)vals[0] <= 7 && (unsigned long long)vals[1] <= 7 &&
+        (unsigned long long)(vals[2] + 1) <= 2)
+    {
+        cur_mission->team_relations[vals[0]][vals[1]] = (int)vals[2];
+        cur_mission->team_relations[vals[1]][vals[0]] = (int)vals[2];
+    }
+    break;
+
+case 1806: // agent is AI with alarm set?
+{
+    int agent_no = (int)vals[0];
+    if (((bool (*)(int *))0x9de5b2)(&agent_no))
+    {
+        Agent &agent = cur_mission->agents[(unsigned int)vals[0]];
+        res = agent.controller == 1 && (agent.alarm_flags & 1) != 0;
+    }
+    break;
+}
+
+case 1988: // set current tableau scene camera frame from position register
+    if (check_register_no((int)vals[0]))
+    {
+        char *begin = *(char **)0x40f3ef8;
+        char *end = *(char **)0x40f3f00;
+        long long count = (end - begin) >> 3;
+        if (count != 0)
+        {
+            char *scene = *(char **)(begin + (count - 1) * 8);
+            *(rglMatrix_frame *)(scene + 0x4f0) = basic_game.position_registers[vals[0]];
+            ((rglCamera *)(scene + 0x428))->compute_clip_planes();
+        }
+    }
+    break;

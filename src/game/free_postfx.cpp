@@ -28,12 +28,13 @@ rglString get_final_node_name(bool first, int n, bool last)
     return name;
 }
 
-// Binding-less helper shared with postfx_different callers: compares two
-// parameter sets; the "close enough" floats use a tolerance, three floats and
-// the name must be bitwise identical.
-static bool postfx_different(const rglPostFX_params *a, const rglPostFX_params *b) __attribute__((noinline));
+// Compares two parameter sets: the "close enough" floats use a tolerance, three
+// floats and the name must be bitwise identical. Kept out of line so the
+// caller's call site matches the target (which calls the static original).
+bool postfx_params_differ(const rglPostFX_params *a, const rglPostFX_params *b)
+    __attribute__((noinline, noclone));
 
-static bool postfx_different(const rglPostFX_params *a, const rglPostFX_params *b)
+bool postfx_params_differ(const rglPostFX_params *a, const rglPostFX_params *b)
 {
     if (fabsf(a->m_a0 - b->m_a0) < 0.01f && fabsf(a->m_a4 - b->m_a4) < 0.01f &&
         fabsf(a->m_a8 - b->m_a8) < 0.01f && fabsf(a->m_b0 - b->m_b0) < 0.01f &&
@@ -44,19 +45,31 @@ static bool postfx_different(const rglPostFX_params *a, const rglPostFX_params *
     return true;
 }
 
-// WBRE_EQUIV _Z22change_selected_postfxPK16rglPostFX_params: codegen-only diff: GCC
-// merges the two adjacent int field compares into one qword cmp and orders the
-// 48-byte float copy's qword load/store pairs hi-first; semantics identical.
+// The 12 floats at 0xa0 are copied as three 4-float groups.
+struct postfx_floats4
+{
+    float v[4];
+};
+
 bool change_selected_postfx(const rglPostFX_params *params)
 {
-    if (params->m_98 == rgl_selected_postfx_params.m_98 && params->m_9c == rgl_selected_postfx_params.m_9c &&
-        !postfx_different(&rgl_selected_postfx_params, params))
-        return false;
+    if (rgl_selected_postfx_params.m_98 == params->m_98)
+    {
+        if (rgl_selected_postfx_params.m_9c == params->m_9c)
+        {
+            if (!postfx_params_differ(&rgl_selected_postfx_params, params))
+                return false;
+        }
+    }
 
     rgl_selected_postfx_params.m_name = params->m_name;
     rgl_selected_postfx_params.m_98 = params->m_98;
     rgl_selected_postfx_params.m_9c = params->m_9c;
-    memcpy(&rgl_selected_postfx_params.m_a0, &params->m_a0, sizeof(float) * 12);
+    postfx_floats4 *dst = (postfx_floats4 *)&rgl_selected_postfx_params.m_a0;
+    const postfx_floats4 *src = (const postfx_floats4 *)&params->m_a0;
+    dst[0] = src[0];
+    dst[1] = src[1];
+    dst[2] = src[2];
     rgl_renderer.restore_hardcoded_fxs();
     return true;
 }

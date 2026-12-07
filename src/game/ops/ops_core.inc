@@ -913,6 +913,16 @@ case 470: // set map info (alternative slot): mission template, scene, word
     }
     break;
 
+case 150: // player has item
+{
+    Troop_kind &troop = cur_game->troop_kinds[cur_game->player_troop];
+    res = false;
+    for (int i = 0; i < troop.inv_count(); i++)
+        if (troop.inv[i].item_id == vals[0])
+            res = true;
+    break;
+}
+
 case 457: // set map info faction (attacker or defender)
     if (basic_game.mode != 0 && (unsigned long long)vals[0] <= 1 &&
         ((bool (*)(int))0x9de076)((int)vals[1]))

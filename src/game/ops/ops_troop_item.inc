@@ -638,6 +638,89 @@ case 1523: // add to troop weapon proficiency, clamped to 0..1000
     }
     break;
 
+case 1534: // troop set inventory slot ammo (clears the slot when amount <= 0)
+{
+    long long slot = vals[1];
+    if (((bool (*)(int))0x9de0ec)((int)vals[0]) && slot >= 0 &&
+        slot < cur_game->troop_kinds[vals[0]].inv_count() + 10)
+    {
+        Troop_kind &troop = cur_game->troop_kinds[vals[0]];
+        Item &item = slot < 10 ? troop.f_1008[slot] : troop.inv[slot - 10];
+        if (vals[2] > 0)
+            item.b0 = item.max_ammo() - (int)vals[2];
+        else
+            item.item_id = -1;
+    }
+    break;
+}
+
+case 1537: // store troop inventory slot remaining ammo
+{
+    long long slot = vals[2];
+    if (((bool (*)(int))0x9de0ec)((int)vals[1]) && slot >= 0 &&
+        slot < cur_game->troop_kinds[vals[1]].inv_count() + 10)
+    {
+        Troop_kind &troop = cur_game->troop_kinds[vals[1]];
+        Item &item = slot < 10 ? troop.f_1008[slot] : troop.inv[slot - 10];
+        set_param(local_variables, (long long)(item.max_ammo() - item.b0));
+    }
+    break;
+}
+
+case 1538: // store troop inventory slot max ammo
+{
+    long long slot = vals[2];
+    if (((bool (*)(int))0x9de0ec)((int)vals[1]) && slot >= 0 &&
+        slot < cur_game->troop_kinds[vals[1]].inv_count() + 10)
+    {
+        Troop_kind &troop = cur_game->troop_kinds[vals[1]];
+        Item &item = slot < 10 ? troop.f_1008[slot] : troop.inv[slot - 10];
+        set_param(local_variables, (long long)item.max_ammo());
+    }
+    break;
+}
+
+case 1541: // store troop inventory slot item (or -1)
+{
+    long long slot = vals[2];
+    if (((bool (*)(int))0x9de0ec)((int)vals[1]) && slot >= 0 &&
+        slot < cur_game->troop_kinds[vals[1]].inv_count() + 10)
+    {
+        Troop_kind &troop = cur_game->troop_kinds[vals[1]];
+        Item &item = slot < 10 ? troop.f_1008[slot] : troop.inv[slot - 10];
+        set_param(local_variables, (long long)item.item_id);
+    }
+    else
+        set_param(local_variables, -1);
+    break;
+}
+
+case 1543: // troop set inventory slot item
+{
+    long long slot = vals[1];
+    if (((bool (*)(int))0x9de0ec)((int)vals[0]) && slot >= 0 &&
+        slot < cur_game->troop_kinds[vals[0]].inv_count() + 10)
+    {
+        Troop_kind &troop = cur_game->troop_kinds[vals[0]];
+        Item &item = slot < 10 ? troop.f_1008[slot] : troop.inv[slot - 10];
+        item.assign_item_kind((int)vals[2]);
+    }
+    break;
+}
+
+case 1544: // troop set inventory slot modifier
+{
+    long long slot = vals[1];
+    if (((bool (*)(int))0x9de0ec)((int)vals[0]) && slot >= 0 &&
+        slot < cur_game->troop_kinds[vals[0]].inv_count() + 10)
+    {
+        Troop_kind &troop = cur_game->troop_kinds[vals[0]];
+        Item &item = slot < 10 ? troop.f_1008[slot] : troop.inv[slot - 10];
+        item.set_modifier((int)vals[2]);
+    }
+    break;
+}
+
 case 1540: // get troop inventory capacity
 {
     int troop_no = (int)vals[1];

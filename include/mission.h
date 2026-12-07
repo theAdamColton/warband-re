@@ -1373,21 +1373,19 @@ class Mission
     int add_agent_aux(rglMatrix_frame const &, int, int, int, int, int, int const &, int, int const &, int,
                       int, int, int *, int, int, Item &, Item const &, int);
 
-    // WBRE_EQUIV _ZN7Mission11spawn_troopEi: GCC hoists the cur_game/troop_kinds loads above the -1 fill loop (the target keeps them after it and loop-aligns it with a nop, 206 vs 211 bytes); identical stores, seed update and call arguments
     // Adds one agent of `troop_no` at the mission's spawn frame: no group, no
-    // horse, a fresh random appearance seed and no equipment overrides.
-    void spawn_troop(int troop_no)
+    // horse, a fresh random appearance seed, no equipment overrides, and reports
+    // the agent number add_agent picked.
+    int spawn_troop(int troop_no)
     {
+        int item_ids[10];
+        for (int i = 0; i < 10; i++)
+            item_ids[i] = -1;
         int group_no = 0;
         int face = (unsigned int)cur_game->troop_kinds[troop_no].flags & 0xf;
-        int item_ids[10];
-        int *item = item_ids;
-        int *item_end = item_ids + 10;
-        while (item != item_end)
-            *item++ = -1;
         vc_rand_seed = vc_rand_seed * 0x343fd + 0x269ec3;
-        add_agent(cur_game->spawn_frame, -1, troop_no, -1, -1, 0, group_no, (vc_rand_seed >> 0x10) & 0x7fff,
-                  face, 0, 0, 0, item_ids, -1, -1);
+        return add_agent(cur_game->spawn_frame, -1, troop_no, -1, -1, 0, group_no,
+                         (vc_rand_seed >> 0x10) & 0x7fff, face, 0, 0, 0, item_ids, -1, -1);
     }
 
     int get_agent_id_of_troop(int troop)

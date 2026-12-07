@@ -129,7 +129,6 @@ extern Network_manager network_manager;
 
 extern int rgl_HLSL_mode;
 
-// WBRE_EQUIV _ZN5Agent17get_reload_actionERK9Item_kind: logic matches; the shared hand-slot block and case 0x8 are laid out in a different order
 void Agent::get_reload_action(const Item_kind &kind)
 {
     reload_action = -1;
@@ -152,14 +151,13 @@ void Agent::get_reload_action(const Item_kind &kind)
         }
     }
     if (wielded[0] >= 0)
-        reload_action = ((item_slot[wielded[0]].cur_ammo & 0xf00) >> 8) + 0x1d9;
+        reload_action = ((((unsigned)item_slot[wielded[0]].cur_ammo) & 0xf00) >> 8) + 0x1d9;
 by_kind:
     unsigned long long reload_kind = kind.capabilities & 0xf000000000ULL;
     if (!reload_kind)
         return;
-    switch (reload_kind)
+    if (reload_kind == 0x7000000000ULL)
     {
-    case 0x7000000000ULL:
         if (!module_ini_options.field_194)
             reload_action = 0xc4;
         else if (wielded[0] >= 0)
@@ -168,13 +166,16 @@ by_kind:
             if (item_slot[wielded[0]].cur_ammo & 0xf00)
                 reload_action = 0x1e3;
         }
-        break;
-    case 0x8000000000ULL:
-        if (!module_ini_options.field_194)
+    }
+    else if (reload_kind == 0x8000000000ULL)
+    {
+        if (module_ini_options.field_194)
+        {
+            if (wielded[0] >= 0)
+                reload_action = ((((unsigned)item_slot[wielded[0]].cur_ammo) & 0xf00) >> 8) + 0x1d9;
+        }
+        else
             reload_action = 0xc7;
-        else if (wielded[0] >= 0)
-            reload_action = ((item_slot[wielded[0]].cur_ammo & 0xf00) >> 8) + 0x1d9;
-        break;
     }
 }
 // Weapon class the AI state forces: melee for states 4, 7 and 8, ranged for

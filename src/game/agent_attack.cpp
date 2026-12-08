@@ -983,14 +983,13 @@ bool Agent::is_defend_action(int const &action) const
 }
 // Client side: starts the attack the server asked for once the agent is free
 // to act (no busy upper-body action, not stunned, attack input held).
-// WBRE_EQUIV _ZN5Agent34handle_combat_actions_melee_clientERKf: the module-option check is laid out inline instead of out of line
 void Agent::handle_combat_actions_melee_client(const float &dt)
 {
     if (action_slot[1].state >= 0 && (action_slot[1].action_id & 0xfff) >= 10)
         return;
     if ((float)(long long)(rgl_cur_msec[stun_timer_type] - stun_msec) / 100000.0f < 0.0f)
         return;
-    if (module_ini_options.field_1d4 && !(integrate_flag & 1) && horse_agent_no < 0)
+    if (__builtin_expect(module_ini_options.field_1d4, 0) && !(integrate_flag & 1) && horse_agent_no < 0)
         return;
     unsigned int high = agent_flags >> 32;
     if (!(high & 0x1e00) || (high & 0x3e000))

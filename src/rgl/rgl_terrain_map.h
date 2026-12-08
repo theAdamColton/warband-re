@@ -22,7 +22,7 @@ class rglTerrain_map
     };
 
     // WBRE_EQUIV _ZNK14rglTerrain_map13get_height_atE7rglVec2RfRi: identical lazy height-field loads and interpolation; GCC 5.4 keeps indices in different registers, uses cmov for the row/column clamps, and orders the triangle branches differently
-    void get_height_at(rglVec2 pos, float &height, int &info) const
+    __attribute__((noinline)) void get_height_at(rglVec2 pos, float &height, int &info) const
     {
         float inv = 1.0f / m_cell_size;
         float gx = pos.x * inv;

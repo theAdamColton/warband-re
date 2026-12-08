@@ -17,8 +17,9 @@ class rglGrid_node
 {
   public:
     // WBRE_EQUIV _ZN12rglGrid_node25merge_intersecting_bodiesERK7rglVec3S2_RK12rglDimensioniPP12rglBody_partRi: same sorted merge of intersecting bodies; visible inline box_min/box_max definitions trigger GCC devirtualisation and a different register/frame layout
-    void merge_intersecting_bodies(const rglVec3 &a, const rglVec3 &b, const rglDimension &dim, int mask,
-                                   rglBody_part **out, int &out_count)
+    __attribute__((noinline)) void merge_intersecting_bodies(const rglVec3 &a, const rglVec3 &b,
+                                                             const rglDimension &dim, int mask,
+                                                             rglBody_part **out, int &out_count)
     {
         rglBody_part *temp[8192];
         int out_i = 0;

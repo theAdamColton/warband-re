@@ -395,6 +395,10 @@ class Agent
     rglVec3 get_agent_targeting_origin() const;
     rglVec3 get_dir_with_aim_error(rglVec3 dir, float aim_error);
     bool agent_is_visible(int agent_no, rglBody_part *obstacle);
+    void do_ai_movement();
+    bool compute_path();
+    int ai_target_clear(int agent_no, int &blocker);
+    int select_ranged_target();
     void fill_agent_cache();
     int select_nearest_cached_enemy();
     bool test_agent(int agent_no, unsigned int flags, float max_dist, float &dist);
@@ -1056,13 +1060,27 @@ class Agent
     rglAI_mesh_face *move_target_face;  // 0x0a68 AI mesh face of move_target
     rglAI_mesh_face *field_a70;         // 0x0a70 another AI mesh face (cleared with move_target_face)
     int field_a78;                      // 0x0a78
-    char pad_a7c[0xac0 - 0xa7c];        // 0x0a7c
+    float field_a7c;                    // 0x0a7c arrive radius at move_target
+    char pad_a80[0xa84 - 0xa80];        // 0x0a80
+    rglVec3 aim_dir;                    // 0x0a84 unit vector the AI aims along
+    char pad_a94[0xac0 - 0xa94];        // 0x0a94
     float ai_state_timer;               // 0x0ac0 time left in the AI state (cleared when the alarm is raised)
-    char pad_ac4[0xac8 - 0xac4];        // 0x0ac4
+    bool field_ac4;                     // 0x0ac4 set when a ranged attack is dropped for a closing target
+    char pad_ac5[0xac8 - 0xac5];        // 0x0ac5
     unsigned int alarm_flags;           // 0x0ac8 bit 0: alarm active
     int ai_state;                       // 0x0acc AI behavior state
     int field_ad0;                      // 0x0ad0 script-readable (opcode 2082)
-    char pad_ad4[0xb48 - 0xad4];        // 0x0ad4
+    char pad_ad4[0xae4 - 0xad4];        // 0x0ad4
+    int field_ae4;                      // 0x0ae4 set to 2 when the ranged target is blocked
+    char pad_ae8[0xb20 - 0xae8];        // 0x0ae8
+    int field_b20;                      // 0x0b20 rgl_cur_msec index for field_b28
+    char pad_b24[0xb28 - 0xb24];        // 0x0b24
+    unsigned long field_b28;            // 0x0b28 when a friend last blocked the way
+    int field_b30;                      // 0x0b30 rgl_cur_msec index for field_b38
+    char pad_b34[0xb38 - 0xb34];        // 0x0b34
+    unsigned long field_b38;            // 0x0b38 next formation-hold check time
+    bool field_b40;                     // 0x0b40 formation-hold checks enabled
+    char pad_b41[0xb48 - 0xb41];        // 0x0b41
     int follow_agent_no;                // 0x0b48 agent this one is going after
     int field_b4c;                      // 0x0b4c script-readable (opcode 2080)
     char pad_b50[0xb58 - 0xb50];        // 0x0b50
@@ -1070,7 +1088,7 @@ class Agent
     Agent_path_point path_points[1024]; // 0x2b50 AI path, last point = destination
     char pad_8b50[0x8b58 - 0x8b50];     // 0x8b50
     int field_8b58;                     // 0x8b58
-    char pad_8b5c[0x8b60 - 0x8b5c];     // 0x8b5c
+    int path_index;                     // 0x8b5c path point being walked to
     int num_path_points;                // 0x8b60
     unsigned char field_8b64;           // 0x8b64
     char pad_8b65[0x8b6c - 0x8b65];     // 0x8b65
@@ -1081,21 +1099,39 @@ class Agent
     float formation_jitter_x;           // 0x8b7c
     float formation_jitter_y;           // 0x8b80
     rglVec3 flee_target;                // 0x8b84 point start_running_away sent the agent to
-    char pad_8b94[0x8ba8 - 0x8b94];     // 0x8b94
+    float field_8b94;                   // 0x8b94 mounted AI speed
+    float field_8b98;                   // 0x8b98 AI steering angle (radians)
+    rglVec2 field_8b9c;                 // 0x8b9c x/y offset to the movement target
+    char pad_8ba4[0x8ba8 - 0x8ba4];     // 0x8ba4
     int field_8ba8;                     // 0x8ba8 rgl_cur_msec index for field_8bb0
     char pad_8bac[0x8bb0 - 0x8bac];     // 0x8bac
     unsigned long field_8bb0;           // 0x8bb0 random AI recheck time
-    char pad_8bb8[0x8bd0 - 0x8bb8];     // 0x8bb8
+    int field_8bb8;                     // 0x8bb8 rgl_cur_msec index for field_8bc0
+    char pad_8bbc[0x8bc0 - 0x8bbc];     // 0x8bbc
+    unsigned long field_8bc0;           // 0x8bc0 melee AI decision time
+    int field_8bc8;                     // 0x8bc8 AI movement state bits
+    int field_8bcc;                     // 0x8bcc mounted slope hysteresis
   public:
     int field_8bd0; // 0x8bd0
   private:
-    char pad_8bd4[0x8be0 - 0x8bd4]; // 0x8bd4
-    float field_8be0;               // 0x8be0 atan2 pair (y source, negated)
-    float field_8be4;               // 0x8be4 atan2 pair (x source)
-    float field_8be8;               // 0x8be8 look pitch input, clamped to +-0.999 into look_dir.z
-    char pad_8bec[0x8bf8 - 0x8bec];
-    int field_8bf8; // 0x8bf8 copied to control.agent_flags_lo
-    int field_8bfc; // 0x8bfc copied to control.agent_flags_hi
+    char pad_8bd4[0x8bd8 - 0x8bd4]; // 0x8bd4
+    int field_8bd8;                 // 0x8bd8 last ai_target_clear result
+    float field_8bdc;               // 0x8bdc AI heading (atan2 of the move direction)
+    union
+    {
+        struct
+        {
+            float field_8be0; // 0x8be0 atan2 pair (y source, negated)
+            float field_8be4; // 0x8be4 atan2 pair (x source)
+            float field_8be8; // 0x8be8 look pitch input, clamped to +-0.999 into look_dir.z
+            float field_8bec; // 0x8bec
+        };
+        rglVec3 ai_move_dir; // 0x8be0 AI movement direction written by do_ai_movement
+    };
+    float field_8bf0; // 0x8bf0 AI turn rate (0..1)
+    float field_8bf4; // 0x8bf4 time of the last turn-rate update (s)
+    int field_8bf8;   // 0x8bf8 copied to control.agent_flags_lo
+    int field_8bfc;   // 0x8bfc copied to control.agent_flags_hi
     char pad_8c00[0x8c04 - 0x8c00];
     int field_8c04;                                    // 0x8c04 bit 17 set by set_weapon_mode
     std::deque<Control_stream_element> control_stream; // 0x8c08 input-history records (ends 0x8c58)
@@ -1103,11 +1139,13 @@ class Agent
     char pad_8c7d[0x8c80 - 0x8c7d];
     Agent_cache_record ai_cache[16]; // 0x8c80 nearby agents, nearest first
     int num_ai_cache;                // 0x9000
-    char pad_9004[0x900c - 0x9004];  // 0x9004
+    char pad_9004[0x9008 - 0x9004];  // 0x9004
+    float field_9008;                // 0x9008 stuck metric (-1..1)
     rglMatrix_frame frame_900c;      // 0x900c script-readable frame (agent_get_... position)
-    char pad_904c[0x9050 - 0x904c];  // 0x904c
+    int field_904c;                  // 0x904c
     int preferred_weapon_slot;       // 0x9050 weapon slot kept when the rating ties to it (-1 none)
-    char pad_9054[0x9060 - 0x9054];  // 0x9054
+    char pad_9054[0x905c - 0x9054];  // 0x9054
+    int field_905c;                  // 0x905c bit 0: crouching (lowers the aim point)
     float field_9060;                // 0x9060 script-set (value / 3.6)
     float field_9064;                // 0x9064 seconds (set from ms by script)
     bool weapon_mode_dirty;          // 0x9068 re-run auto_select_weapon_mode on the next AI state change
@@ -1190,7 +1228,9 @@ class Agent
     int field_9310;                     // 0x9310 rgl_cur_msec index read by the kick-clear check
     char pad_9314[0x9318 - 0x9314];     // 0x9314
     unsigned long field_9318;           // 0x9318 rgl_cur_msec value the kick-clear check ages out
-    char pad_9320[0x9340 - 0x9320];     // 0x9320
+    char pad_9320[0x9330 - 0x9320];     // 0x9320
+    int field_9330;                     // 0x9330 rgl_cur_msec index for field_9338
+    unsigned long field_9338;           // 0x9338 next stuck re-path time
     int death_timer_type;               // 0x9340 rgl_cur_msec index
     unsigned long death_msec;           // 0x9348 time of death
     char pad_9350[0x9384 - 0x9350];     // 0x9350

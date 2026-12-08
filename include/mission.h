@@ -177,8 +177,8 @@ struct Group_orders
     char pad_14[0x3c - 0x14];
     int group_no; // 0x3c index of this group within its team
     char pad_40[0x58 - 0x40];
-    int hold_fire; // 0x58 0 none, 1 hold, else release
-    char pad_5c[0x60 - 0x5c];
+    int hold_fire;                   // 0x58 0 none, 1 hold, else release
+    int field_5c;                    // 0x5c
     rglVec3 position;                // 0x60 formation anchor
     rglVec3 formation_pos;           // 0x70 position agents of the group are sent to
     rglAI_mesh_face *formation_face; // 0x80 AI mesh face of formation_pos
@@ -933,6 +933,9 @@ class Mission
     bool check_defend_dir_blocks_attack_dir(const int &defend_dir, const int &attack_dir) const;
     bool check_attack_crush_trough_block(const int &victim_no, const int &attacker_no, const Item &item,
                                          Missile *missile, Blow &blow, Attack_rec &attack);
+    int check_parry(const int &defender_no, const int &attacker_no, const Missile *missile,
+                    const rglVec3 &pos, const rglVec3 &dir, const Attack_rec &attack, float &out_a,
+                    float &out_b) const;
     bool check_attack_collides_buildings(rglVec3 *, rglCapsule &, rglVec3 &, rglBody_part *&, bool const &);
     float get_swing_power(const int &agent_no, const int &target_agent_no, bool flag) const;
     void multiplayer_callback_write_missile_to_buffer(int missile_no, Network_buffer &buffer);

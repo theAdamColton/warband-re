@@ -37,7 +37,8 @@ struct rglVec2
         }
     }
 #else
-    void normalize();
+    // Out-of-line form returns the length before scaling.
+    float normalize();
 #endif
 
     float &operator[](int i)

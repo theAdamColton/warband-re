@@ -358,9 +358,6 @@ void Multiplayer_data::set_server_value(const int &a, const int &b, const int &c
     }
 }
 
-// WBRE_EQUIV _ZN16Multiplayer_data16set_server_valueERKiS1_S1_RK7rglVec3RKb: loads/stores, comparison
-// chain and cleanup pad verified against the disassembly; remaining gap is register allocation (which
-// parameter GCC spills across the enter call), 0xfdb300 addressing-mode folding and branch polarity.
 void Multiplayer_data::set_server_value(const int &a, const int &b, const int &c, const rglVec3 &v,
                                         const bool &force)
 {
@@ -380,9 +377,11 @@ void Multiplayer_data::set_server_value(const int &a, const int &b, const int &c
     int size = idx + 1;
     network_manager.ensure_server_table_size(a, size);
     long long ta = a;
-    char *slot = (char *)tables_[ta * 3] + (long long)idx * 48;
-    if (v.x != *(float *)(slot + 0xc) || v.y != *(float *)(slot + 0x10) || v.z != *(float *)(slot + 0x14) ||
-        force)
+    void **tables = (void **)((char *)this + 0xfdb300);
+    char *slot = (char *)tables[ta * 3] + (long long)idx * 48;
+    bool upd =
+        *(float *)(slot + 0xc) != v.x || *(float *)(slot + 0x10) != v.y || *(float *)(slot + 0x14) != v.z;
+    if (upd || force)
     {
         *(rglVec3 *)(slot + 0xc) = v;
         *(int *)(slot + 0x2c) = *(int *)((char *)this + 0xfdb5c0) + 1;

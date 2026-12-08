@@ -483,30 +483,24 @@ void rglGraphics_context::update_supported_pure_msaa_array()
 
 // Drops every cached GL resource: the object pointer arrays are zeroed after
 // each delete so a second call is a no-op.
-// WBRE_EQUIV _ZN19rglGraphics_context20invalidate_resourcesEv: same five pointer-walk delete-and-zero ranges (0x158, 0x1d8, 0x228..0x240 singles, 0x200, 0x248) in the same order; ours is 306B vs the target's 298B, only register roles in the first two loops and loop padding differ
 void rglGraphics_context::invalidate_resources()
 {
-    void **p = m_ptrs_0x158;
-
-    void **end = m_ptrs_0x1d8;
-    do
+    for (int i = 0; i < 16; ++i)
     {
-        if (*p)
+        if (m_ptrs_0x158[i])
         {
-            operator delete(*p);
-            *p = 0;
+            operator delete(m_ptrs_0x158[i]);
+            m_ptrs_0x158[i] = 0;
         }
-    } while (++p != end);
-
-    end = m_ptrs_0x200;
-    do
+    }
+    for (int i = 0; i < 5; ++i)
     {
-        if (*p)
+        if (m_ptrs_0x1d8[i])
         {
-            operator delete(*p);
-            *p = 0;
+            operator delete(m_ptrs_0x1d8[i]);
+            m_ptrs_0x1d8[i] = 0;
         }
-    } while (++p != end);
+    }
 
     if (m_ptr_0x228)
     {
@@ -529,23 +523,20 @@ void rglGraphics_context::invalidate_resources()
         m_ptr_0x240 = 0;
     }
 
-    end = m_ptrs_0x200 + 5;
-    do
+    for (int i = 0; i < 5; ++i)
     {
-        if (*p)
+        if (m_ptrs_0x200[i])
         {
-            operator delete(*p);
-            *p = 0;
+            operator delete(m_ptrs_0x200[i]);
+            m_ptrs_0x200[i] = 0;
         }
-    } while (++p != end);
-
-    end = m_ptrs_0x248 + 5;
-    do
+    }
+    for (int i = 0; i < 5; ++i)
     {
-        if (*p)
+        if (m_ptrs_0x248[i])
         {
-            operator delete(*p);
-            *p = 0;
+            operator delete(m_ptrs_0x248[i]);
+            m_ptrs_0x248[i] = 0;
         }
-    } while (++p != end);
+    }
 }

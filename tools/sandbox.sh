@@ -60,11 +60,21 @@ workspace() {
     [ -d "$FORGE" ] || git init -q --bare "$FORGE"
     mkdir -p "$ws/tmp" "$ROOT/build/mergeq/status"
     if [ ! -d "$repo/.git" ]; then
+        local author email
+        author="$(git -C "$ROOT" config user.name)" && email="$(git -C "$ROOT" config user.email)" ||
+            die "set git user.name and user.email first (sandbox commits use them)"
         git clone -q "$ROOT" "$repo"
         git -C "$repo" remote set-url origin /upstream
         git -C "$repo" remote add forge /forge
-        git -C "$repo" config user.name "wbre-agent $1"
-        git -C "$repo" config user.email "agent-$1@wbre.local"
+        # Commits are yours; the hook records which agent made them.
+        git -C "$repo" config user.name "$author"
+        git -C "$repo" config user.email "$email"
+        mkdir -p "$repo/.git/hooks"
+        cat > "$repo/.git/hooks/commit-msg" <<'EOF'
+#!/bin/sh
+exec git interpret-trailers --in-place --if-exists addIfDifferent --trailer "Agent: $SANDBOX" "$1"
+EOF
+        chmod +x "$repo/.git/hooks/commit-msg"
         echo "new workspace $repo (from master $(git -C "$ROOT" rev-parse --short master))"
     fi
 }

@@ -3,7 +3,7 @@
 Differences between the game with `libwbre.so` injected and the original, seen in play. Custom
 battles start, load and run without crashing.
 
-Both open issues were observed on 5 December 2026 (commit `79fdba4`) and have not been re-tested
+Both open issues were observed on 5 December 2026 and have not been re-tested
 in play since. To narrow one down, see
 [RUNTIME.md](RUNTIME.md#finding-the-function-behind-a-bug).
 

@@ -35,6 +35,8 @@ a sandbox is `C-a`.
 | `/forge` | bare repository that receives submissions |
 | `/mergeq` | results from the merge queue |
 
+Commits are made under your git name and email, with an `Agent: NAME` line in the message.
+
 GCC 5.4 runs from a copy of the toolchain image by `chroot`, so the container has no access to
 Docker. The game can't be run inside.
 

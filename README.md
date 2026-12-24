@@ -11,6 +11,12 @@ diagnose and fix engine bugs and performance problems on Linux.
 fuzzing, 61 are in progress. `uv run tools/gate.py` prints the current numbers. Known gameplay
 bugs with the injected library are in [docs/ISSUES.md](docs/ISSUES.md).
 
+![Progress by functions and by code bytes: matching, equivalent, remaining](docs/progress.svg)
+
+The charts count the game's own named functions. They leave out Havok, the C++ standard library
+and C runtime code, so their totals are lower than the counts above. In-progress functions count
+as remaining. `uv run tools/progress.py` redraws them.
+
 > **You need your own copy of the game.** This repository contains no game binaries, assets or
 > bytes extracted from them. The tools read your installed copy and refuse any binary whose
 > SHA-256 differs from the one pinned in `config/target.toml`. This project is not affiliated

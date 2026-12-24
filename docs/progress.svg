@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 164" width="740" height="164" role="img">
+<title>Progress by functions and by bytes</title>
+<style>
+text { font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328 }
+.title { font-weight: 600; font-size: 14px }
+.s0 { --c: #1a7f37 } .s1 { --c: #8250df } .s2 { --c: #d0d7de }
+circle { fill: none; stroke: var(--c) } rect { fill: var(--c) }
+@media (prefers-color-scheme: dark) {
+  text { fill: #e6edf3 }
+  .s0 { --c: #3fb950 } .s1 { --c: #a371f7 } .s2 { --c: #3d444d }
+}
+</style>
+<g transform="translate(8 0)">
+<text class="title" x="0" y="18">Functions (3,127)</text>
+<circle class="s0" cx="60" cy="92" r="30" stroke-width="60" pathLength="100" stroke-dasharray="59.99 40.01" stroke-dashoffset="-0.00" transform="rotate(-90 60 92)"/>
+<rect class="s0" x="140" y="52" width="11" height="11" rx="2"/>
+<text x="158" y="62">Matching 60.0% (1,876)</text>
+<circle class="s1" cx="60" cy="92" r="30" stroke-width="60" pathLength="100" stroke-dasharray="23.28 76.72" stroke-dashoffset="-59.99" transform="rotate(-90 60 92)"/>
+<rect class="s1" x="140" y="78" width="11" height="11" rx="2"/>
+<text x="158" y="88">Equivalent 23.3% (728)</text>
+<circle class="s2" cx="60" cy="92" r="30" stroke-width="60" pathLength="100" stroke-dasharray="16.73 83.27" stroke-dashoffset="-83.27" transform="rotate(-90 60 92)"/>
+<rect class="s2" x="140" y="104" width="11" height="11" rx="2"/>
+<text x="158" y="114">Remaining 16.7% (523)</text>
+</g>
+<g transform="translate(378 0)">
+<text class="title" x="0" y="18">Code bytes (3.11 MB)</text>
+<circle class="s0" cx="60" cy="92" r="30" stroke-width="60" pathLength="100" stroke-dasharray="9.42 90.58" stroke-dashoffset="-0.00" transform="rotate(-90 60 92)"/>
+<rect class="s0" x="140" y="52" width="11" height="11" rx="2"/>
+<text x="158" y="62">Matching 9.4% (292.9 KB)</text>
+<circle class="s1" cx="60" cy="92" r="30" stroke-width="60" pathLength="100" stroke-dasharray="16.82 83.18" stroke-dashoffset="-9.42" transform="rotate(-90 60 92)"/>
+<rect class="s1" x="140" y="78" width="11" height="11" rx="2"/>
+<text x="158" y="88">Equivalent 16.8% (523.2 KB)</text>
+<circle class="s2" cx="60" cy="92" r="30" stroke-width="60" pathLength="100" stroke-dasharray="73.77 26.23" stroke-dashoffset="-26.23" transform="rotate(-90 60 92)"/>
+<rect class="s2" x="140" y="104" width="11" height="11" rx="2"/>
+<text x="158" y="114">Remaining 73.8% (2.29 MB)</text>
+</g>
+</svg>

@@ -17,6 +17,7 @@ Everything Python runs through uv: `uv run tools/<name>.py --help`. Paths come f
 | `flags.py` | find which compiler flags make a file match |
 | `ghidra_export.py` | pseudo-C for every in-scope function |
 | `build_wbre.py`, `e2e.py`, `bisect_e2e.py` | run the game with our code ([RUNTIME.md](RUNTIME.md)) |
+| `progress.py` | redraw the README's progress charts from a fresh gate run |
 | `check.py` | all linters and tests |
 
 ## Toolchain

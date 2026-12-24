@@ -25,6 +25,8 @@ Requirements:
 - [uv](https://docs.astral.sh/uv/) (installs Python and all Python packages)
 - Docker, for the GCC 5.4.0 toolchain
 - `readelf` (binutils) and `curl`
+- Optional: Ghidra 12 and a JDK, to [generate pseudo-C](docs/TOOLS.md#ghidra-pseudo-c) as a reading
+  aid. It is derived from the game binary, so it isn't included here.
 
 ```sh
 uv sync

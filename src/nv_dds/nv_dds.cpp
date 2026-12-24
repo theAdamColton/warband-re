@@ -1,5 +1,5 @@
-///////////////////////////////////////////////////////////////////////////////
-//
+// This software contains source code provided by NVIDIA Corporation.
+// License: http://developer.download.nvidia.com/licenses/general_license.txt
 // Description:
 //
 // Loads DDS images (DXTC1, DXTC3, DXTC5, RGB (888, 888X), and RGBA (8888) are

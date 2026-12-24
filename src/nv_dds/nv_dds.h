@@ -1,3 +1,6 @@
+// This software contains source code provided by NVIDIA Corporation.
+// License: http://developer.download.nvidia.com/licenses/general_license.txt
+//
 // NVIDIA OpenGL SDK nv_dds (altered for mb_warband_linux x86_64 GCC 5.4.0:
 // standalone GL/GLEW declarations, 64-bit uint32_t DDS header fields,
 // Warband load_from_file / load_from_file_in_memory declarations).

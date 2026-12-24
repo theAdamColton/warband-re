@@ -1,4 +1,4 @@
-// I5 assert-tolerance fixture. Variants shift only what each test needs:
+// assert-tolerance fixture. Variants shift only what each test needs:
 //   -DSHIFT     same code, assert on a different line       -> ASSERT_LINE
 //   -DFILE_ALT  same line, different __FILE__ path          -> ASSERT_FILE
 //   -DALT_EXPR  different assert expression text            -> MISMATCH

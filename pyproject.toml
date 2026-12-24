@@ -1,11 +1,14 @@
 [project]
 name = "warband-re"
 version = "0.0.0"
-description = "Warband Linux engine reconstruction tooling"
+description = "Matching decompilation of the Mount & Blade: Warband 1.174 Linux engine"
+readme = "README.md"
+license = "GPL-2.0-only"
 requires-python = ">=3.11"
 dependencies = [
     "capstone>=5.0",
     "pyelftools>=0.31",
+    "pyyaml>=6.0",
     "unicorn>=2.1.4",
 ]
 

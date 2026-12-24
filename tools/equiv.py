@@ -39,7 +39,7 @@ from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Self
 
 from capstone import CS_ARCH_X86, CS_MODE_64, Cs
 from unicorn import (
@@ -237,7 +237,7 @@ class StaleBytes(bytes):
 
     wild: frozenset[int]
 
-    def __new__(cls, data: bytes, wild: frozenset[int]) -> "StaleBytes":
+    def __new__(cls, data: bytes, wild: frozenset[int]) -> Self:
         obj = super().__new__(cls, data)
         obj.wild = wild
         return obj
@@ -246,7 +246,8 @@ class StaleBytes(bytes):
         if not isinstance(other, bytes) or len(other) != len(self):
             return False
         ow = other.wild if isinstance(other, StaleBytes) else frozenset()
-        return all(a == b for i, (a, b) in enumerate(zip(self, other)) if i not in self.wild and i not in ow)
+        skip = self.wild | ow
+        return all(a == b for i, (a, b) in enumerate(zip(self, other, strict=True)) if i not in skip)
 
     def __ne__(self, other: object) -> bool:
         return not self.__eq__(other)
@@ -560,7 +561,9 @@ def parse_arg_specs(demangled: str | None, symbol: str = "") -> list[ArgSpec] | 
                     obj = OBJ_RANGES[base]
                 plain = is_cstr or base in PLAIN_POINTEES or base in OBJ_RANGES
                 out: tuple[tuple[int, str], ...] = ()
-                if not is_const and not (norm.endswith("*") and base in ("char", "unsigned char", "signed char")):
+                if not is_const and not (
+                    norm.endswith("*") and base in ("char", "unsigned char", "signed char")
+                ):
                     if base in OUT_FORMATS:
                         out = ((0, OUT_FORMATS[base]),)
                     elif base in OBJ_RANGES:
@@ -2019,7 +2022,7 @@ class Sandbox:
 
         out: list[object] = []
         for m in _FMT_RE.finditer(fmt):
-            flags, width, prec, length, conv = m.groups()
+            _flags, width, prec, length, conv = m.groups()
             if conv == b"%":
                 continue
             for wp in (width, prec):
@@ -2128,7 +2131,16 @@ class Sandbox:
 
     _VEC_EMPLACE_CACHE: ClassVar[dict[tuple[int, int], int | None]] = {}
     _VEC_TRIVIAL_CALLEES: ClassVar[frozenset[str]] = frozenset(
-        {"_Znwm", "_ZdlPv", "memmove", "memcpy", "__cxa_begin_catch", "__cxa_rethrow", "__cxa_end_catch", "_Unwind_Resume"}
+        {
+            "_Znwm",
+            "_ZdlPv",
+            "memmove",
+            "memcpy",
+            "__cxa_begin_catch",
+            "__cxa_rethrow",
+            "__cxa_end_catch",
+            "_Unwind_Resume",
+        }
     )
 
     def _vec_emplace_elem_size(self, callee: int, cname: str) -> int | None:
@@ -2222,7 +2234,7 @@ class Sandbox:
             outs = [math.sin(x), math.cos(x)]
         except (ValueError, OverflowError):  # inf/nan in: libm gives nan out
             outs = [math.nan, math.nan]
-        for reg, val in zip((UC_X86_REG_RDI, UC_X86_REG_RSI), outs):
+        for reg, val in zip((UC_X86_REG_RDI, UC_X86_REG_RSI), outs, strict=True):
             ptr = self.mu.reg_read(reg)
             try:
                 self.mu.mem_write(ptr, struct.pack(fmt, val))
@@ -2300,9 +2312,9 @@ class Sandbox:
             pass
         elif cname in LIBM_OUT_PARAMS:
             self._write_libm_outputs(cname)
-        elif (vec_esz := self._vec_emplace_elem_size(callee, cname)) is not None and self._emulate_vec_emplace_back_aux(
-            vec_esz
-        ):
+        elif (
+            vec_esz := self._vec_emplace_elem_size(callee, cname)
+        ) is not None and self._emulate_vec_emplace_back_aux(vec_esz):
             pass
         elif specs is not None and cname not in NORETURN_FUNCS:
             self._note_handed(specs, rsp)
@@ -2789,8 +2801,10 @@ def record_regression_seed(symbol: str, seed_base: int, path: Path = SEEDS_FILE,
     old = next((i for i, (sd, _) in enumerate(existing) if sd == seed_base), None)
     if old is None:
         existing.append((seed_base, run))
-    elif run is not None and (existing[old][1] is None or existing[old][1] < run):
-        existing[old] = (seed_base, run)
+    elif run is not None:
+        old_run = existing[old][1]
+        if old_run is None or old_run < run:
+            existing[old] = (seed_base, run)
     path.parent.mkdir(parents=True, exist_ok=True)
     formatted = {
         sym: [f"{sd:#x}" + (f"@{r}" if r is not None else "") for sd, r in pins]

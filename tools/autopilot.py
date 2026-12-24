@@ -18,6 +18,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -339,18 +340,9 @@ def load_master_snapshot() -> tuple[bool, set[str], set[str], set[str], str]:
     return run_full_gate(fix=False)
 
 
-def find_mb_ref() -> Path | None:
-    """Locate optional read-only mountandblade-decomp reference checkout."""
-    for cand in (
-        os.environ.get("WBRE_MB_DECOMP"),
-        "/ref/mountandblade-decomp",
-        str(ROOT.parent / "mountandblade-decomp"),
-    ):
-        if cand:
-            p = Path(cand)
-            if (p / "src").is_dir():
-                return p
-    return None
+def model_args(model: str) -> list[str]:
+    """pi's --model arguments; none for an empty model (pi's own default)."""
+    return ["--model", model] if model else []
 
 
 def find_ref_files(cls: str, area: str, ref_root: Path | None) -> list[str]:
@@ -989,8 +981,7 @@ Available locals inside `switch (op)` in `{inc_rel}`:
                 "pi",
                 "-p",
                 "--no-extensions",
-                "--model",
-                a.model,
+                *model_args(a.model),
                 "--thinking",
                 a.thinking,
                 "--session-dir",
@@ -1040,7 +1031,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--min-size", type=int, default=0, help="minimum function size in bytes (default 0)")
     ap.add_argument("--batch-size", type=int, default=None, help="override functions per batch")
     ap.add_argument("--slot", help="optional shard K/N (0-indexed, e.g. 0/2 or 1/2) by class hash")
-    ap.add_argument("--model", default="local/qwen3.8-27b", help="pi --model value")
+    ap.add_argument(
+        "--model",
+        default=wbre_config.load()["agents"]["autopilot_model"],
+        help="pi --model value (default: agents.autopilot_model; empty: pi's own default)",
+    )
     ap.add_argument("--thinking", default="low", help="pi --thinking level (off|minimal|low|medium|high)")
     ap.add_argument(
         "--timeout", type=int, default=900, help="hard timeout per batch in seconds (default 900)"
@@ -1082,13 +1077,13 @@ def main(argv: list[str] | None = None) -> int:
 
     a.session_dir.mkdir(parents=True, exist_ok=True)
     insp = inspect_fn.Inspector()
-    ref_root = find_mb_ref()
+    ref_root = wbre_config.REFERENCE
     t_start = time.time()
     max_batches = 1 if a.once else a.max_batches
 
     log(
         f"autopilot start: sandbox={os.environ.get('SANDBOX', 'host')} areas={sorted(areas)} "
-        f"tiers={tiers} min_size={a.min_size} model={a.model} thinking={a.thinking} "
+        f"tiers={tiers} min_size={a.min_size} model={a.model or 'default'} thinking={a.thinking} "
         f"allow_equiv={a.allow_equiv} timeout={a.timeout}s slot={slot} ref={ref_root}"
     )
 
@@ -1123,7 +1118,11 @@ def main(argv: list[str] | None = None) -> int:
             save_state(a.state, st)
 
         leased_cls, leased_syms = active_leases(lease_dir, worker) if not a.dry_run else (set(), set())
-        pick_kw = dict(
+        pick = functools.partial(
+            pick_batch,
+            insp.units,
+            done_syms | in_flight_syms,
+            set() if a.include_wip else base_wip,
             areas=areas,
             tiers=tiers,
             min_size=a.min_size,
@@ -1136,32 +1135,11 @@ def main(argv: list[str] | None = None) -> int:
         shared_cls = False
         # 1) Own slot, unleased class; 2) steal unleased class from any slot;
         # 3) share a busy class at function granularity (excluding leased_syms).
-        choice = pick_batch(
-            insp.units,
-            done_syms | in_flight_syms,
-            set() if a.include_wip else base_wip,
-            slot=slot,
-            leased=leased_cls,
-            **pick_kw,
-        )
+        choice = pick(slot=slot, leased=leased_cls)
         if choice is None and slot is not None:
-            choice = pick_batch(
-                insp.units,
-                done_syms | in_flight_syms,
-                set() if a.include_wip else base_wip,
-                slot=None,
-                leased=leased_cls,
-                **pick_kw,
-            )
+            choice = pick(slot=None, leased=leased_cls)
         if choice is None and leased_cls:
-            choice = pick_batch(
-                insp.units,
-                done_syms | in_flight_syms,
-                set() if a.include_wip else base_wip,
-                slot=None,
-                leased=None,
-                **pick_kw,
-            )
+            choice = pick(slot=None, leased=None)
             shared_cls = choice is not None
         if choice is None and st["skipped"]:
             n_sk = sum(len(v) for v in st["skipped"].values())
@@ -1283,8 +1261,7 @@ def main(argv: list[str] | None = None) -> int:
             "pi",
             "-p",
             "--no-extensions",
-            "--model",
-            a.model,
+            *model_args(a.model),
             "--thinking",
             a.thinking,
             "--session-dir",
@@ -1462,8 +1439,7 @@ def main(argv: list[str] | None = None) -> int:
                     "pi",
                     "-p",
                     "--no-extensions",
-                    "--model",
-                    a.model,
+                    *model_args(a.model),
                     "--thinking",
                     a.thinking,
                     "--session-dir",

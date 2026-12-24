@@ -1,4 +1,4 @@
-"""Unit I3: build the symbol database and units.json from the pinned ELF.
+"""Build the symbol database and units.json from the pinned ELF.
 
 Sources, in order of authority:
   1. .eh_frame FDEs   - compiler-emitted [start, end) for every function,

@@ -1,4 +1,4 @@
-// I5 comparator fixture. Linked as the "target"; recompiled with -D
+// comparator fixture. Linked as the "target"; recompiled with -D
 // mutations to prove each class of difference is caught.
 #include <cstdio>
 #include <cstdlib>

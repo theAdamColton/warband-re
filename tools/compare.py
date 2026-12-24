@@ -1,4 +1,4 @@
-"""Unit I5: relocation-aware function comparator (the L3 check).
+"""Relocation-aware function comparator (the MATCH check).
 
 Compares one function in a match-build object file against the same function
 in a linked target executable (by default the pinned game binary).

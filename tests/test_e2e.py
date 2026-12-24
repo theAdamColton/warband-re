@@ -1,4 +1,4 @@
-"""I7 acceptance on the real game (slow: ~26 s per boot). Opt in with WBRE_E2E=1.
+"""Hook loader on the real game (slow: ~26 s per boot). Opt in with WBRE_E2E=1.
 
 Needs the pinned binary, gamescope, the toolchain image and a module named
 Native. Runs sequentially (one GPU, little free VRAM).
@@ -14,7 +14,7 @@ import e2e
 import wbre_config
 
 ROOT = wbre_config.ROOT
-OUT = ROOT / "build" / "tests" / "i7e2e"
+OUT = ROOT / "build" / "tests" / "e2e"
 HOOK = "_Z17rgl_get_thread_idv"
 
 pytestmark = pytest.mark.skipif(os.environ.get("WBRE_E2E") != "1", reason="slow game E2E: set WBRE_E2E=1")
@@ -47,7 +47,7 @@ def test_e1_injected_leaf():
 
 
 def test_e1_broken_replacement_attributed():
-    lib = _build("broken", str(ROOT / "tests" / "fixtures" / "i7" / "game_broken"))
+    lib = _build("broken", str(ROOT / "tests" / "fixtures" / "loader" / "game_broken"))
     r = e2e.run_e1(lib, timeout=60, name="t-broken")
     assert not r["ok"]
     assert r["crashed"]

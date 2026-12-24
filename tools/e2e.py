@@ -1,4 +1,4 @@
-"""E2E runner (I7/I8a).
+"""End-to-end runner: boot the real game, optionally with libwbre.so injected.
 
 Scenarios:
   e1  launch -> main menu ("Finished All" in rgl_log.txt)
@@ -310,7 +310,7 @@ def run_e1(
     battle_settle_s: float | None = None,
 ) -> dict:
     if not shutil.which("gamescope"):
-        sys.exit("gamescope not found: E2E runs need it (headless backend). Arch: pacman -S gamescope")
+        sys.exit("gamescope not found: E2E runs need its headless backend (see docs/RUNTIME.md)")
     prune_runs(max(keep - 1, 0))
     cfg = wbre_config.load()
     exe = wbre_config.require_target(cfg)

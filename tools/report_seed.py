@@ -21,6 +21,8 @@ import sys
 import time
 from pathlib import Path
 
+import wbre_config
+
 _GATE_FAIL_RE = re.compile(
     r"^FAIL ([^:\s]+): (DIFF|ERROR) (\S+) @ 0x[0-9a-f]+ .*?seed=(0x[0-9a-f]+)",
     re.MULTILINE,
@@ -30,8 +32,7 @@ _GATE_FAIL_RE = re.compile(
 def report_dir() -> Path:
     if Path("/forge").is_dir():
         return Path("/forge/flake-reports")
-    sb_home = Path(os.environ.get("WBRE_SANDBOX_HOME", Path.home() / ".local/share/wbre-sandbox"))
-    return sb_home / "forge.git" / "flake-reports"
+    return wbre_config.SANDBOX_HOME / "forge.git" / "flake-reports"
 
 
 def _parse_seed(raw: str) -> str:

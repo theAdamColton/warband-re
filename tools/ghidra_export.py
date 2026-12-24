@@ -1,4 +1,4 @@
-"""I6: Ghidra pseudo-C for every in-scope function, as reference for agents.
+"""Export Ghidra pseudo-C for every in-scope function, as a reading aid.
 
   uv run --group ghidra tools/ghidra_export.py [--only ADDR,...] [--jobs N]
 
@@ -18,7 +18,7 @@ callees from symbols.db) and Ghidra's pseudo-C. Pseudo-C is a reading aid, not
 source: it doesn't compile and doesn't preserve codegen. Output stays in build/
 (derived from the binary; never committed).
 
-Needs Ghidra (GHIDRA_INSTALL_DIR, default /opt/ghidra) and a JDK.
+Needs Ghidra 12 (paths.ghidra_dir in config/template.yaml) and a JDK.
 """
 
 from __future__ import annotations
@@ -104,10 +104,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--stage", choices=["analyze", "types", "export"], default="export", help="stop after")
     a = ap.parse_args(argv)
 
-    target = wbre_config.require_target(wbre_config.load())
+    cfg = wbre_config.load()
+    if not cfg["paths"]["ghidra_dir"]:
+        sys.exit("Ghidra not found: set paths.ghidra_dir in config/config.yaml")
+    os.environ["GHIDRA_INSTALL_DIR"] = cfg["paths"]["ghidra_dir"]
+    target = wbre_config.require_target(cfg)
     units = json.loads((wbre_config.DATA / "units.json").read_text())["functions"]
     sha = hashlib.sha256(target.read_bytes()).hexdigest()
-    os.environ.setdefault("GHIDRA_INSTALL_DIR", "/opt/ghidra")
 
     import pyghidra  # noqa: PLC0415 - optional dependency group, heavy JVM start
 

@@ -12,7 +12,8 @@ FROM wbre-gcc54 AS gcc54
 FROM ghcr.io/astral-sh/uv:0.11.17 AS uv
 
 FROM ubuntu:24.04
-ARG HOST_HOME=/home/user
+# Your home directory's path; tools/sandbox.sh passes it.
+ARG HOST_HOME
 ARG NODE_VERSION=26.13.1
 
 RUN apt-get update \

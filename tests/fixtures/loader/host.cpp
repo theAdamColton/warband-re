@@ -1,4 +1,4 @@
-// I7 hermetic host: a non-PIE -rdynamic exe shaped like the game.
+// Hermetic host: a non-PIE -rdynamic exe shaped like the game.
 #include <cstdio>
 #include <cstdlib>
 

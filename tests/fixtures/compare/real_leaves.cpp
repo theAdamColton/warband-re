@@ -1,4 +1,4 @@
-// I5 known-good leaves against the real binary: small functions rewritten
+// known-good leaves against the real binary: small functions rewritten
 // from the disassembly. Enum values are the public Direct3D 9 / OpenGL ones.
 #include <pthread.h>
 #include <sys/socket.h>

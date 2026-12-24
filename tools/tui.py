@@ -32,13 +32,15 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-DATA = Path(os.environ.get("WBRE_DATA", str(ROOT / "build")))
+import wbre_config
+
+ROOT = wbre_config.ROOT
+DATA = wbre_config.DATA
 MERGEQ_STATE = ROOT / "build" / "mergeq" / "state.json"
 MERGEQ_GATE = ROOT / "build" / "mergeq" / "gate.json"
 MERGEQ_AUDIT = ROOT / "build" / "mergeq" / "equiv_audit.json"
 EQUIV_SEEDS = ROOT / "config" / "equiv_seeds.json"
-SBHOME = Path(os.environ.get("WBRE_SANDBOX_HOME", str(Path.home() / ".local" / "share" / "wbre-sandbox")))
+SBHOME = wbre_config.SANDBOX_HOME
 
 OUT_OF_SCOPE = {"havok", "plt", "crt", "std"}
 HAVOK_ADDR = 0x10F2CC0

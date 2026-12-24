@@ -1,7 +1,7 @@
-"""I5 self-test: the comparator accepts identical code and rejects each class
+"""Comparator self-test: accepts identical code and rejects each class
 of difference (bytes, call target, string, constant, jump table).
 
-Hermetic: builds tests/fixtures/i5/sample.cpp with the I2 toolchain into a
+Hermetic: builds tests/fixtures/compare/sample.cpp with the toolchain image into a
 non-PIE -rdynamic executable (same shape as the game) and compares against it.
 """
 
@@ -13,7 +13,7 @@ import pytest
 import compare
 import wbre_config
 
-SRC = wbre_config.ROOT / "tests" / "fixtures" / "i5" / "sample.cpp"
+SRC = wbre_config.ROOT / "tests" / "fixtures" / "compare" / "sample.cpp"
 GXX = str(wbre_config.ROOT / "tools" / "bin" / "wbre-g++")
 FLAGS = ["-O2", "-fstack-protector-strong", "-D_FORTIFY_SOURCE=2"]
 FUNCS = [
@@ -41,7 +41,7 @@ def _cc(out_dir: Path, name: str, *defines: str) -> Path:
 
 @pytest.fixture(scope="module")
 def built(tmp_path_factory):
-    d = tmp_path_factory.mktemp("i5")
+    d = tmp_path_factory.mktemp("compare")
     obj = _cc(d, "base")
     subprocess.run([GXX, "-rdynamic", obj.name, "-o", "target"], cwd=d, check=True)
     return d, compare.Target(d / "target")
@@ -125,9 +125,9 @@ def test_cli_exit_codes(built):
 
 
 # ---------------------------------------------------------------- real binary
-REAL = wbre_config.ROOT / "tests" / "fixtures" / "i5" / "real_leaves.cpp"
+REAL = wbre_config.ROOT / "tests" / "fixtures" / "compare" / "real_leaves.cpp"
 # Flags differ per TU in the original: the rgl/mbnet code never turns calls
-# into tail jumps, while e.g. refresh_video_memory_Imp does (settled by I4).
+# into tail jumps, while e.g. refresh_video_memory_Imp does (see tools/flags.py).
 REAL_CASES = [
     ("_Z27d3d_blend_op_to_gl_blend_op11_D3DBLENDOP", []),  # .rodata lookup table
     ("_Z21d3d_blend_to_gl_blend9_D3DBLEND", []),  # .rodata lookup table

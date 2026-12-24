@@ -1,4 +1,4 @@
-"""I7 hermetic loader checks on a small host exe (tests/fixtures/i7/host.cpp).
+"""Hermetic loader checks on a small host exe (tests/fixtures/loader/host.cpp).
 
 The host is non-PIE -rdynamic like the game; libwbre.so is built from a
 replacement dir with tools/build_wbre.py and preloaded. Covers patching, hit
@@ -16,11 +16,11 @@ import pytest
 import build_wbre
 import wbre_config
 
-FIX = wbre_config.ROOT / "tests" / "fixtures" / "i7"
+FIX = wbre_config.ROOT / "tests" / "fixtures" / "loader"
 GXX = str(wbre_config.ROOT / "tools" / "bin" / "wbre-g++")
 BASE = "140"  # host output with the original answer()
 REPL = "3009"
-OUT = wbre_config.ROOT / "build" / "tests" / "i7"  # with repl/answer.cpp (1000 + x)
+OUT = wbre_config.ROOT / "build" / "tests" / "loader"  # with repl/answer.cpp (1000 + x)
 
 
 pytestmark = pytest.mark.skipif(

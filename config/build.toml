@@ -1,4 +1,4 @@
-# Build settings shared by the match build and libwbre.so (consumed from I7 on).
+# Build settings shared by the match build and libwbre.so. Part of the project, not per machine.
 # Warning flags never change generated code, so they are safe on match builds.
 
 [warnings]
@@ -9,8 +9,8 @@ hook = ["-Wall", "-Wextra", "-Werror"]
 src = ["-Wall", "-Wextra"]
 
 [flags]
-# Match-build codegen flags for reconstructed code. Settled by unit I4
-# (`uv run tools/flags.py`); every src/ function matches with exactly these.
+# Match-build codegen flags for reconstructed code. Settled by
+# `uv run tools/flags.py`; every src/ function matches with exactly these.
 #   -O2                       rglString loops match only at -O2; nv_dds rules out -O3
 #   -fstack-protector-strong  binary survey: 876 canaried functions pass a local's
 #                             address; the 45 without only take a *parameter's* address

@@ -40,11 +40,10 @@ Q = ROOT / "build" / "mergeq"
 WT = Q / "wt"
 STATUS = Q / "status"
 STATE = Q / "state.json"
-FORGE = Path(os.environ.get("WBRE_SANDBOX_HOME", Path.home() / ".local/share/wbre-sandbox")) / "forge.git"
+FORGE = wbre_config.SANDBOX_HOME / "forge.git"
 FLAKE_REPORTS = FORGE / "flake-reports"
 ALLOWED = ("src/", "include/")
 MAX_FILE = 256 * 1024
-DEFAULT_INTEGRATOR_MODEL = "local/qwen4-35b-a3b"
 IDENT = {
     "GIT_COMMITTER_NAME": "wbre-mergeq",
     "GIT_COMMITTER_EMAIL": "mergeq@wbre.local",
@@ -99,17 +98,15 @@ def checkout(rev: str) -> None:
 
 def _wt_env() -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if k not in ("WBRE_E2E", "VIRTUAL_ENV")}
-    # The host's generated data and paths (game dir) instead of copies in the worktree.
-    env["WBRE_DATA"] = str(wbre_config.DATA)
-    env |= {f"WBRE_PATHS_{k.upper()}": v for k, v in wbre_config.load()["paths"].items() if v}
-    return env
+    # The worktree has no config.yaml or build/ data of its own: hand it this checkout's settings.
+    return env | wbre_config.as_env(wbre_config.load())
 
 
 def gate(log: list[str], base: str | None) -> tuple[bool, set[str], set[str]]:
     """Run tools/gate.py in WT. Returns (passed, matched funcs, equiv funcs)."""
     out = Q / "gate.json"
     out.unlink(missing_ok=True)
-    jobs = os.environ.get("WBRE_JOBS", "6")
+    jobs = str(wbre_config.load()["build"]["jobs"] or min(6, os.cpu_count() or 4))
     cmd = [
         "uv",
         "run",
@@ -748,7 +745,7 @@ def tick(
     st: dict,
     *,
     batch_size: int = 4,
-    integrator_model: str | None = DEFAULT_INTEGRATOR_MODEL,
+    integrator_model: str | None = None,
     integrator_timeout: int = 300,
     run_audit_equiv: bool = False,
 ) -> None:
@@ -791,8 +788,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument(
         "--integrator-model",
-        default=DEFAULT_INTEGRATOR_MODEL,
-        help="pi --model for 1-shot conflict resolution (empty string disables)",
+        default=wbre_config.load()["agents"]["integrator_model"],
+        help="pi --model for 1-shot conflict resolution (default: agents.integrator_model; empty disables)",
     )
     ap.add_argument(
         "--integrator-timeout",

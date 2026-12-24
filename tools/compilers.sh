@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# I2: provision the GCC 5.4.0 toolchain (Ubuntu 16.04 container).
+# Provision the GCC 5.4.0 toolchain (Ubuntu 16.04 container).
 #
 #   tools/compilers.sh build   # fetch + verify debs, build image wbre-gcc54
 #   tools/compilers.sh check   # print compiler .comment vs the binary's
@@ -7,7 +7,7 @@
 # Afterwards use tools/bin/wbre-gcc and tools/bin/wbre-g++ like gcc/g++.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-IMAGE="${WBRE_TOOLCHAIN_IMAGE:-wbre-gcc54}"
+IMAGE=wbre-gcc54  # also in tools/bin/wbre-gcc and tools/wbre_config.py
 VER="5.4.0-6ubuntu1~16.04.10"
 CTX="$ROOT/build/toolchain"
 TC="$ROOT/tools/toolchain"
@@ -36,7 +36,7 @@ check() {
     echo 'int f(int x){return x+1;}' > "$tmp/t.c"
     (cd "$tmp" && "$ROOT/tools/bin/wbre-gcc" -c t.c -o t.o)
     got="$(readelf -p .comment "$tmp/t.o" | grep -o 'GCC:.*')"
-    bin="$(uv run --project "$ROOT" "$ROOT/tools/wbre_config.py" | sed 's/^OK //')"
+    bin="$(uv run --project "$ROOT" "$ROOT/tools/wbre_config.py" --target)"
     want="$(readelf -p .comment "$bin" | grep -o 'GCC:.*5\.4\.0.*')"
     echo "compiler: $got"; echo "binary:   $want"
     [[ "$got" == "$want" ]] && echo MATCH || { echo MISMATCH; exit 1; }

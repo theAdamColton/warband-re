@@ -12,18 +12,24 @@
 #   tools/sandbox.sh ls | stop NAME | rm NAME | build | mergeq | tui
 #
 # Each sandbox is container wbre-sb-NAME with its own clone in
-# $WBRE_SANDBOX_HOME/NAME (default ~/.local/share/wbre-sandbox). The clone's
+# sandbox.home/NAME (settings: config/template.yaml). The clone's
 # origin is your repo (read-only); agents submit with `wbre-pr` to a local
 # forge, and the merge queue (tmux window "mergeq", started here if needed)
 # gates each PR and fast-forwards master. Inner tmux prefix is C-a.
 # The container is disposable (stop/start freely); the clone persists.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SBHOME="${WBRE_SANDBOX_HOME:-$HOME/.local/share/wbre-sandbox}"
-FORGE="$SBHOME/forge.git"
 IMAGE=wbre-sandbox
 
 die() { echo "sandbox: $*" >&2; exit 2; }
+# Sets WBRE_<SECTION>_<KEY> for every setting. Only for commands that need it (~0.1 s).
+load_config() {
+    local settings
+    settings="$(uv run -q --project "$ROOT" "$ROOT/tools/wbre_config.py" --sh)" || die "bad configuration"
+    eval "$settings"
+    SBHOME="$WBRE_SANDBOX_HOME"
+    FORGE="$SBHOME/forge.git"
+}
 ctr() { case "$1" in wbre-sb-*) echo "$1" ;; *) echo "wbre-sb-$1" ;; esac; }
 running() { [ "$(docker inspect -f '{{.State.Running}}' "$(ctr "$1")" 2>/dev/null)" = true ]; }
 need_running() { running "$1" || die "$1 is not running (tools/sandbox.sh $1)"; }
@@ -78,12 +84,8 @@ copy_configs() {
     return 0
 }
 
-game_dir() {
-    (cd "$ROOT" && uv run -q python -c \
-        'import sys; sys.path.insert(0, "tools"); import wbre_config; print(wbre_config.require_target(wbre_config.load()).parent)')
-}
-
 start() {
+    load_config
     local name="$1" agent="${2:-claude}" ws="$SBHOME/$1" gd
     shift $(( $# >= 2 ? 2 : 1 ))
     [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || die "bad name '$name'"
@@ -92,17 +94,17 @@ start() {
     else
         build
         workspace "$name"
-        gd="$(game_dir)"
+        gd="$(dirname "$(uv run -q --project "$ROOT" "$ROOT/tools/wbre_config.py" --target)")"
         local m=(
             -v "$ws:/work" -v "$ws:/opt/gcc54/work"
             -v "$ws/tmp:/tmp" -v "$ws/tmp:/opt/gcc54/tmp" -v /dev/null:/opt/gcc54/dev/null
             -v "$ROOT:/upstream:ro" -v "$FORGE:/forge" -v "$ROOT/build/mergeq/status:/mergeq:ro"
-            -v "$gd:$gd:ro"
+            -v "$gd:/game:ro" -v "$WBRE_PATHS_DATA_DIR:/data:ro"
         )
-        local ref_env=() mb_ref="${WBRE_MB_DECOMP:-$ROOT/../mountandblade-decomp}"
-        if [ -d "$mb_ref" ]; then
-            m+=(-v "$mb_ref:/ref/mountandblade-decomp:ro")
-            ref_env=(-e WBRE_MB_DECOMP=/ref/mountandblade-decomp)
+        local ref_env=()
+        if [ -n "$WBRE_PATHS_REFERENCE_DIR" ]; then
+            m+=(-v "$WBRE_PATHS_REFERENCE_DIR:/ref/mountandblade-decomp:ro")
+            ref_env=(-e WBRE_PATHS_REFERENCE_DIR=/ref/mountandblade-decomp)
         fi
         # Host agent configs are copied (refreshed on every start; the sandbox's own sessions
         # are kept), agent installs mounted read-only, uv caches shared. Same paths as the host.
@@ -119,10 +121,11 @@ start() {
         done
         docker rm -f "$(ctr "$name")" >/dev/null 2>&1 || true
         docker run -d --name "$(ctr "$name")" --hostname "sb-$name" --network host --init \
-            --cpus="${WBRE_CPUS:-3}" \
-            -e SANDBOX="$name" -e WBRE_JOBS="${WBRE_JOBS:-2}" \
+            --cpus="$WBRE_SANDBOX_CPUS" \
+            -e SANDBOX="$name" -e WBRE_BUILD_JOBS="$WBRE_SANDBOX_JOBS" \
             -e WBRE_AGENT_CMD="$(agent_cmd "$agent" "$@")" \
-            -e WBRE_DATA=/upstream/build -e WBRE_PATHS_GAME_DIR="$gd" \
+            -e WBRE_PATHS_DATA_DIR=/data -e WBRE_PATHS_GAME_DIR=/game \
+            -e WBRE_AGENTS_AUTOPILOT_MODEL="$WBRE_AGENTS_AUTOPILOT_MODEL" \
             "${ref_env[@]}" "${m[@]}" "$IMAGE" >/dev/null
         for _ in $(seq 50); do
             docker exec "$(ctr "$name")" tmux has-session -t "$name" 2>/dev/null && break
@@ -182,6 +185,7 @@ stop)
     ;;
 rm)
     name="${2:?name}"
+    load_config
     read -r -p "delete sandbox $name and its workspace $SBHOME/$name (unpushed work is lost)? [y/N] " yn
     [ "$yn" = y ] || exit 1
     docker rm -f "$(ctr "$name")" >/dev/null 2>&1 || true

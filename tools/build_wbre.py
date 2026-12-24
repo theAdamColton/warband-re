@@ -1,4 +1,4 @@
-"""Unit I7: build libwbre.so = hook loader + reconstructed src + hook table.
+"""Build libwbre.so = hook loader + reconstructed src + hook table.
 
 - src/**/*.cpp     compiled with -fPIC + [flags].src + [tu_flags] + [warnings].src
 - hook/*.cpp       compiled with [flags].hook + [warnings].hook (-Werror)

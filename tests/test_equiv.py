@@ -24,6 +24,7 @@ import pytest
 import compare
 import equiv
 import lint_src
+import op_slice
 import wbre_config
 
 GXX = str(wbre_config.ROOT / "tools" / "bin" / "wbre-g++")
@@ -766,8 +767,6 @@ int big_frame(int x) {
 
 
 def test_op_slice_ignores_nested_switch_cases(tmp_path):
-    import op_slice
-
     ops_dir = tmp_path / "src" / "game" / "ops"
     ops_dir.mkdir(parents=True)
     (ops_dir / "ops_test.inc").write_text(

@@ -1,4 +1,4 @@
-"""I6 checks on build/ghidra/export (run `uv run --group ghidra tools/ghidra_export.py` first)."""
+"""Checks on build/ghidra/export (run `uv run --group ghidra tools/ghidra_export.py` first)."""
 
 import json
 import re

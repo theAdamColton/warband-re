@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import sqlite3
 import struct
@@ -145,26 +144,21 @@ def parse_jump_table(exe: Path | None = None) -> list[dict]:
 
 
 def _find_1011_case(opcode: int) -> str | None:
-    for base in (
-        Path(os.environ["WBRE_MB_DECOMP"]) if os.environ.get("WBRE_MB_DECOMP") else None,
-        Path("/ref/mountandblade-decomp"),
-        ROOT.parent / "mountandblade-decomp",
-    ):
-        if not base:
-            continue
-        p = base / "src" / "game" / "script" / "operation_execute.cpp"
-        if not p.is_file():
-            continue
-        lines = p.read_text(errors="replace").splitlines()
-        pat = re.compile(rf"^\s*case\s+(?:{opcode}|{opcode:#x})\b")
-        for idx, line in enumerate(lines):
-            if pat.match(line):
-                out = [line]
-                for j in range(idx + 1, min(len(lines), idx + 80)):
-                    if re.match(r"^\s*(?:case\s+|default\s*:)", lines[j]) and j > idx + 1:
-                        break
-                    out.append(lines[j])
-                return "\n".join(out)
+    if wbre_config.REFERENCE is None:
+        return None
+    p = wbre_config.REFERENCE / "src" / "game" / "script" / "operation_execute.cpp"
+    if not p.is_file():
+        return None
+    lines = p.read_text(errors="replace").splitlines()
+    pat = re.compile(rf"^\s*case\s+(?:{opcode}|{opcode:#x})\b")
+    for idx, line in enumerate(lines):
+        if pat.match(line):
+            out = [line]
+            for j in range(idx + 1, min(len(lines), idx + 80)):
+                if re.match(r"^\s*(?:case\s+|default\s*:)", lines[j]) and j > idx + 1:
+                    break
+                out.append(lines[j])
+            return "\n".join(out)
     return None
 
 

@@ -1,5 +1,5 @@
-# Machine-specific config
-config/local.toml
+# Your machine's settings (copy of config/template.yaml)
+config/config.yaml
 
 # Generated output (rebuilt from the user's own binary; never committed)
 build/

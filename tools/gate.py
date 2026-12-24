@@ -75,6 +75,8 @@ def load_equiv_allowlist(path: Path = EQUIV_ALLOWLIST) -> set[str] | None:
         if s and not s.startswith("#"):
             out.add(s)
     return out
+
+
 HEADER_FLAGS = build_wbre.HEADER_FLAGS
 OUT_OF_SCOPE = build_wbre.OUT_OF_SCOPE
 SHAPE = {
@@ -376,9 +378,7 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="re-run Unicorn equiv fuzzing on grandfathered WBRE_EQUIV functions (skipped by default)",
     )
-    default_jobs = int(os.environ.get("WBRE_JOBS", "0") or 0) or (
-        min(4, os.cpu_count() or 4) if os.environ.get("SANDBOX") else (os.cpu_count() or 4)
-    )
+    default_jobs = wbre_config.load()["build"]["jobs"] or os.cpu_count() or 4
     ap.add_argument("-j", "--jobs", type=int, default=default_jobs)
     a = ap.parse_args(argv)
     t0 = time.time()
@@ -438,9 +438,8 @@ def main(argv: list[str] | None = None) -> int:
         units = load_units(units_path)
         # Share one SymIndex across worker threads only if we will actually run Unicorn equiv
         syms = None
-        if check_equiv_gf and any("WBRE_EQUIV" in j[0].read_text(errors="replace") for j in todo):
-            syms = equiv.SymIndex(tgt, wbre_config.DATA)
-        elif any("_ZN9Operation3runEPxRKiRi" in j[0].read_text(errors="replace") for j in todo):
+        markers = ["_ZN9Operation3runEPxRKiRi"] + (["WBRE_EQUIV"] if check_equiv_gf else [])
+        if any(m in j[0].read_text(errors="replace") for j in todo for m in markers):
             syms = equiv.SymIndex(tgt, wbre_config.DATA)
         CACHE.mkdir(parents=True, exist_ok=True)
         with ThreadPoolExecutor(a.jobs) as ex:

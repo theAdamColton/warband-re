@@ -1,4 +1,4 @@
-"""I4 acceptance: every reconstructed src/ function (.cpp files and headers) MATCHes with the configured flags.
+"""Every reconstructed src/ function (.cpp files and headers) MATCHes with the configured flags.
 
 Match build: non-PIC, [flags].src + [tu_flags] from config/build.toml. Needs
 the toolchain image, the pinned binary and build/units.json.

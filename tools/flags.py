@@ -1,4 +1,4 @@
-"""I4 flag discovery: compile sources under a matrix of GCC flag sets and
+"""Flag discovery: compile sources under a matrix of GCC flag sets and
 compare every defined function against the target.
 
 Match-build style: non-PIC, -c, no hook flags. For each source file prints

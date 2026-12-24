@@ -1,6 +1,6 @@
 """Gate checks on the original's shape: header-inline (weak) vs out-of-line (global) definitions.
 
-Needs the I2 toolchain, the pinned binary and build/units.json (with "binding").
+Needs the toolchain image, the pinned binary and build/units.json (with "binding").
 """
 
 import json
@@ -40,10 +40,10 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.fixture(scope="module")
-def env():
+def env(game_binary):
     if not UNITS.exists() or "binding" not in json.loads(UNITS.read_text())["functions"][0]:
         pytest.skip("build/units.json missing or old: run `uv run tools/symbols.py`")
-    tgt = compare.Target(wbre_config.require_target(wbre_config.load()), UNITS)
+    tgt = compare.Target(game_binary, UNITS)
     units = {int(u["addr"], 16): u for u in json.loads(UNITS.read_text())["functions"]}
     return tgt, units
 

@@ -39,10 +39,6 @@ COPY = ["/usr/include", "/usr/local/include", "/usr/lib/gcc/x86_64-linux-gnu/5"]
 GCC_ONLY = {"-fno-optimize-sibling-calls"}  # flags clang warns about; irrelevant to analysis
 
 
-def image() -> str:
-    return os.environ.get("WBRE_TOOLCHAIN_IMAGE", "wbre-gcc54")
-
-
 def ensure_sysroot() -> Path:
     chroot = os.environ.get("WBRE_TOOLCHAIN_CHROOT")  # agent sandbox: same image rootfs, no docker
     if chroot:
@@ -54,14 +50,17 @@ def ensure_sysroot() -> Path:
             stamp.write_text("chroot")
         return SYSROOT
     img_id = subprocess.run(
-        ["docker", "image", "inspect", "-f", "{{.Id}}", image()], check=True, capture_output=True, text=True
+        ["docker", "image", "inspect", "-f", "{{.Id}}", wbre_config.TOOLCHAIN_IMAGE],
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout.strip()
     stamp = SYSROOT / ".image"
     if stamp.exists() and stamp.read_text() == img_id:
         return SYSROOT
     shutil.rmtree(SYSROOT, ignore_errors=True)
     cid = subprocess.run(
-        ["docker", "create", image()], check=True, capture_output=True, text=True
+        ["docker", "create", wbre_config.TOOLCHAIN_IMAGE], check=True, capture_output=True, text=True
     ).stdout.strip()
     try:
         for d in COPY:

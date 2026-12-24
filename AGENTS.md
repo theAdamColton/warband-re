@@ -4,6 +4,8 @@ Goal: C++ that GCC 5.4.0 compiles to the **same bytes** as `mb_warband_linux` 1.
 
 ## Loop
 
+In a sandbox (`$SANDBOX` is set; docs/SANDBOX.md):
+
 ```
 wbre-pr start <topic>                          # new branch from the latest master
 uv run tools/gate.py --fix src/rgl/foo.cpp     # format, compile, and diff one file/header
@@ -14,19 +16,22 @@ git commit -am "..." && wbre-pr                # submit; wbre-pr status for the 
 Master is `origin/master`. `wbre-pr sync` fetches it and rebases your branch;
 run it whenever `wbre-pr` says master moved, then re-run the gate.
 
+Elsewhere there is no `wbre-pr`: use the same gate commands, and commit or push only when asked.
+
 ## Context
 
-Data generated from the binary is in `$WBRE_DATA` (`/upstream/build`, read-only;
-host: `build/`). Tools read it from there.
+Data generated from the binary is in `$WBRE_PATHS_DATA_DIR` (sandbox: `/data`, read-only;
+if unset: `build/`). Tools find it themselves.
 
 - `ghidra/export/`: pseudo-C per function (reading aid; disassembly is ground truth), indexed by `index.tsv`.
 - `units.json`: address, size, symbol, `binding` per function.
 - `symbols.db`: call graph (`edges`), vtables, PLT names.
-- `/ref/mountandblade-decomp` (when present, read-only; host: `../mountandblade-decomp`): M&B 1.011 Windows decompilation reference (logic, field names, TinyXML/D3D/RGL idioms; 1.174 x86_64 differs in offsets, so disassembly is ground truth).
+- `$WBRE_PATHS_REFERENCE_DIR` (sandbox: `/ref/mountandblade-decomp`; if unset: `../mountandblade-decomp`; may be absent): M&B 1.011 Windows decompilation reference (logic, field names, TinyXML/D3D/RGL idioms; 1.174 x86_64 differs in offsets, so disassembly is ground truth).
 
 ```
-grep -i rglstring $WBRE_DATA/ghidra/export/index.tsv
-sqlite3 $WBRE_DATA/symbols.db "select distinct printf('%x',src_func), demangled from edges
+D=${WBRE_PATHS_DATA_DIR:-build}
+grep -i rglstring $D/ghidra/export/index.tsv
+sqlite3 $D/symbols.db "select distinct printf('%x',src_func), demangled from edges
   join functions on addr = src_func where target_func = 0xdeb710"
 ```
 
@@ -46,7 +51,7 @@ sqlite3 $WBRE_DATA/symbols.db "select distinct printf('%x',src_func), demangled 
 
 ## Rules
 
-- Touch only `src/` and `include/`.
+- For matching work, touch only `src/` and `include/`.
 - Don't rewrite functions that already MATCH.
 - No asm, `#pragma` (except `once`/`pack`), `optimize`/`target` attributes, `NOLINT`, `clang-format off`, or dummy code to dodge optimisations.
 - No game binaries, assets, extracted bytes, or Havok (`hk*`).

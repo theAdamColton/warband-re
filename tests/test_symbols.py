@@ -1,4 +1,4 @@
-"""I3 checks on build/units.json and build/symbols.db.
+"""Checks on build/units.json and build/symbols.db.
 
 Run `uv run tools/symbols.py` first; these tests read its output.
 """

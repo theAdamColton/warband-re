@@ -513,21 +513,11 @@ def pending_functions(
     return out
 
 
-def find_ref_root() -> Path | None:
-    for cand in (
-        Path("/ref/mountandblade-decomp/src"),
-        wbre_config.ROOT.parent / "mountandblade-decomp" / "src",
-    ):
-        if cand.is_dir():
-            return cand
-    return None
-
-
 def search_ref(query: str, limit: int = 3, max_body_lines: int = 80) -> str:
     """Search M&B 1.011 reference decomp for a class/method/symbol and return compact snippets."""
-    ref_src = find_ref_root()
-    if ref_src is None:
-        return "Reference decomp not available (/ref/mountandblade-decomp/src not found)."
+    if wbre_config.REFERENCE is None:
+        return "Reference decomp not available (paths.reference_dir in config/template.yaml)."
+    ref_src = wbre_config.REFERENCE / "src"
     q_low = query.lower()
     # Also support "Class::method" -> match either full "Class::method" or "method(" in a file mentioning Class.
     parts = query.split("::", 1)

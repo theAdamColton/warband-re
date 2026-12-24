@@ -1,4 +1,4 @@
-"""I2 checks: the containerised compiler is the one that built the binary.
+"""The containerised compiler is the one that built the binary.
 
 Needs docker and the image from `tools/compilers.sh build`; skips otherwise.
 """
@@ -13,7 +13,6 @@ from elftools.elf.sections import SymbolTableSection
 import wbre_config
 
 BIN = wbre_config.ROOT / "tools" / "bin"
-IMAGE = os.environ.get("WBRE_TOOLCHAIN_IMAGE", "wbre-gcc54")
 
 
 pytestmark = pytest.mark.skipif(
@@ -34,9 +33,8 @@ def _compile(tmp_path, tool: str, name: str, src: str, *flags: str):
     return tmp_path / "out.o"
 
 
-def test_comment_matches_binary(tmp_path):
-    binary = wbre_config.require_target(wbre_config.load())
-    want = [c for c in _comment(binary) if "5.4.0" in c]
+def test_comment_matches_binary(tmp_path, game_binary):
+    want = [c for c in _comment(game_binary) if "5.4.0" in c]
     assert want, "binary has no GCC 5.4.0 .comment"
     obj = _compile(tmp_path, "wbre-gcc", "t.c", "int f(int x) { return x + 1; }\n")
     assert _comment(obj) == want

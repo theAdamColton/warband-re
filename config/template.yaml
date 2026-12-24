@@ -1,0 +1,45 @@
+# Machine settings: every key, with its default. Committed; don't edit it for your machine.
+#
+#   cp config/template.yaml config/config.yaml    # git-ignored; keep only the keys you change
+#
+# - An empty value means "discover it" (or "off", where noted).
+# - An environment variable overrides any key: WBRE_<SECTION>_<KEY>,
+#   e.g. WBRE_PATHS_GAME_DIR=/games/warband
+# - `~` is expanded; relative paths are relative to the repo root.
+# - `uv run tools/wbre_config.py` shows the resolved values and what is missing.
+
+paths:
+  # Folder containing mb_warband_linux. Empty: search your Steam libraries.
+  game_dir: ""
+
+  # Ghidra 12 install (contains support/analyzeHeadless). Only for tools/ghidra_export.py.
+  # Empty: $GHIDRA_INSTALL_DIR, /opt/ghidra, /usr/share/ghidra.
+  ghidra_dir: ""
+
+  # Data generated from your binary (units.json, symbols.db, ghidra/). Empty: build/.
+  # Point extra worktrees at one checkout's build/ to share it.
+  data_dir: ""
+
+  # Optional checkout of github.com/NoahBPeterson/mountandblade-decomp, used as a reading aid.
+  # Empty: ../mountandblade-decomp if it exists.
+  reference_dir: ""
+
+build:
+  # Parallel compile jobs for the gate. 0: pick from the CPU count.
+  jobs: 0
+
+# Optional agent sandboxes (docs/SANDBOX.md). Nothing below matters for working by hand.
+sandbox:
+  # Sandbox workspaces and the local PR forge.
+  home: ~/.local/share/wbre-sandbox
+
+  # Per container: CPU limit and compile jobs.
+  cpus: 3
+  jobs: 2
+
+agents:
+  # `pi --model` for tools/autopilot.py. Empty: pi's own default model.
+  autopilot_model: ""
+
+  # `pi --model` the merge queue uses to resolve conflicts. Empty: off (conflicts are rejected).
+  integrator_model: ""
